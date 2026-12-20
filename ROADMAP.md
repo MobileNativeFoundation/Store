@@ -41,18 +41,18 @@ under principle 1. The confidence range above is real: treat Q1 2027 as the hone
 
 | | |
 |---|---|
-| `core`, `testing` | The engine and its conformance kit. |
-| `mutations` | The write path: journal, drain, rebase, conflict stack, restart replay. Experimental artifact, in the floor rather than the may-slip list. |
-| `graphql`, `realtime` | Experimental integration artifacts: GraphQL fetcher integration and server-message bindings onto stores. |
-| `mutations-sqldelight`, `mutations-testing` | Experimental companions to `mutations`: SQLDelight-backed journal storage and the journal and mutator contract kits. |
-| `sqldelight`, `room`, `compose` | Experimental persistence and UI adapters in the alpha shipping roster. |
-| `paging-androidx`, `opentelemetry`, `ktor`, `file`, `mutations-conflicts` | Experimental extension artifacts: Paging 3 interop, an OpenTelemetry sink for JVM and Android, a Ktor fetcher kit, file-backed persistence, and a conflict-strategy pack. |
-| `bom` | Version alignment for the fifteen shipping libraries. |
+| `store6-core`, `store6-testing` | The engine and its conformance kit. |
+| `store6-mutations` | The write path: journal, drain, rebase, conflict stack, restart replay. Experimental artifact, in the floor rather than the may-slip list. |
+| `store6-graphql`, `store6-realtime` | Experimental integration artifacts: GraphQL fetcher integration and server-message bindings onto stores. |
+| `store6-mutations-sqldelight`, `store6-mutations-testing` | Experimental companions to `store6-mutations`: SQLDelight-backed journal storage and the journal and mutator contract kits. |
+| `store6-sqldelight`, `store6-room`, `store6-compose` | Experimental persistence and UI adapters in the alpha shipping roster. |
+| `store6-paging-androidx`, `store6-opentelemetry`, `store6-ktor`, `store6-file`, `store6-mutations-conflicts` | Experimental extension artifacts: Paging 3 interop, an OpenTelemetry sink for JVM and Android, a Ktor fetcher kit, file-backed persistence, and a conflict-strategy pack. |
+| `store6-bom` | Version alignment for the fifteen shipping libraries. |
 | STABILITY.md + this roadmap | The published policy: tiers, deprecation cycle, cadence commitment. |
 | Quickstart + Important Defaults | The mental model before the API reference. |
 
-**Deferred from alpha01:** the devtools MVP (`devtools`, `devtools-inspector`), the drain
-scheduler (`mutations-drain`, `mutations-drain-meeseeks`), the Swift facade, and the remaining
+**Deferred from alpha01:** the devtools MVP (`store6-devtools`, `store6-devtools-inspector`), the drain
+scheduler (`store6-mutations-drain`, `store6-mutations-drain-meeseeks`), the Swift facade, and the remaining
 documentation pages. Passing a build does not add an artifact to that roster; the publication
 allowlist, BOM, and [stability table](STABILITY.md) must agree before it ships.
 

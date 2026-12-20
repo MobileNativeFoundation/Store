@@ -27,7 +27,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:sqldelight:6.0.0-SNAPSHOT")
+    implementation("org.mobilenativefoundation.store:store6-sqldelight:6.0.0-SNAPSHOT")
     implementation("app.cash.sqldelight:sqlite-driver:2.1.0") // JVM sample
 }
 ```

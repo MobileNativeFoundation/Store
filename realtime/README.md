@@ -41,7 +41,7 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 implementation(
-                    "org.mobilenativefoundation.store:realtime:6.0.0-SNAPSHOT",
+                    "org.mobilenativefoundation.store:store6-realtime:6.0.0-SNAPSHOT",
                 )
             }
         }

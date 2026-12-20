@@ -12,7 +12,7 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 implementation(
-                    "org.mobilenativefoundation.store:devtools-inspector:6.0.0-SNAPSHOT",
+                    "org.mobilenativefoundation.store:store6-devtools-inspector:6.0.0-SNAPSHOT",
                 )
             }
         }
