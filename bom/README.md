@@ -5,8 +5,13 @@ platform dependency pins every Store 6 artifact of the same release to one versi
 align the modules you use without stating each version:
 
 ```kotlin
-implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-SNAPSHOT"))
+implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+implementation("org.mobilenativefoundation.store:store6-core")
 ```
+
+In a Kotlin Multiplatform `commonMain` source set, wrap the coordinate in
+`project.dependencies.platform(...)`. The [quickstart](../docs/store6/quickstart.md#install) has
+both forms and the list of artifacts the BOM covers.
 
 The BOM has no API surface and declares no dependencies; it only constrains versions of the
 artifacts that ship in the corresponding release (STABILITY.md §3). An artifact joins the BOM

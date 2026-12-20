@@ -13,28 +13,23 @@ GraphQL documents and never normalizes responses into entities.
 
 ## Install
 
-The alpha artifacts are not yet available from Maven Central. For a local build, use JDK 17
-and configure an Android SDK containing platform 36 through `sdk.dir` in `local.properties`
-or `ANDROID_HOME`. Publish `core` and `graphql` from the repository root:
-
-```shell
-./gradlew :core:publishToMavenLocal :graphql:publishToMavenLocal -Pkotlin.native.enableKlibsCrossCompilation=true
-```
+`store6-graphql` is on Maven Central. Import the BOM to keep it on the same version as
+`store6-core`:
 
 ```kotlin
 repositories {
-    mavenLocal()
     mavenCentral()
     google()
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:store6-graphql:6.0.0-SNAPSHOT")
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation("org.mobilenativefoundation.store:store6-graphql")
 }
 ```
 
-Use the version in `gradle.properties` (currently `6.0.0-SNAPSHOT`). Native KLIB publication
-does not establish Native execution; Apple execution and linking require macOS with Xcode.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-graphql:6.0.0-alpha01`.
+For `6.0.0-SNAPSHOT` builds, see [Snapshots](../docs/store6/quickstart.md#snapshots) in the quickstart.
 
 ## First result
 

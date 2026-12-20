@@ -1,13 +1,111 @@
 # Quickstart
 
-> Store 6 is in development; **alpha artifacts are not yet available from Maven Central**. This page describes the API as
-> it stands on `store6`; the install coordinates land with 6.0.0-alpha01.
+> Store 6 is in alpha. The latest release is **6.0.0-alpha01**, on Maven Central. This page
+> describes the API as it stands on `store6`; shapes can change before the beta01 freeze candidate.
 
 Store needs two things from you: a **key** that identifies what you want, and a **fetcher** that
 knows how to fetch it. Store shares in-flight requests, serves resident values, and tracks
 staleness. `maxIdleKeys` bounds idle engine residency. The default in-memory source of truth and
 bookkeeper retain entries for distinct keys for the Store's lifetime; configure persistent
 implementations when key cardinality can grow without limit.
+
+## Install
+
+Store 6 artifacts use the group `org.mobilenativefoundation.store` and are published to Maven
+Central. Add `store6-core`:
+
+```kotlin
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")
+}
+```
+
+In a Kotlin Multiplatform module, declare it in `commonMain`:
+
+```kotlin
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")
+        }
+    }
+}
+```
+
+### Align versions with the BOM
+
+When you use more than one Store 6 artifact, import `store6-bom` and leave the versions off. The
+BOM pins every Store 6 library of a release to the same version:
+
+```kotlin
+dependencies {
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation("org.mobilenativefoundation.store:store6-core")
+    implementation("org.mobilenativefoundation.store:store6-sqldelight")
+    testImplementation("org.mobilenativefoundation.store:store6-testing")
+}
+```
+
+In a Kotlin Multiplatform module, import the BOM through `project.dependencies.platform`:
+
+```kotlin
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+            implementation("org.mobilenativefoundation.store:store6-core")
+        }
+        commonTest.dependencies {
+            implementation("org.mobilenativefoundation.store:store6-testing")
+        }
+    }
+}
+```
+
+The 6.0.0-alpha01 BOM covers these fifteen libraries. [STABILITY.md §3](../../STABILITY.md)
+gives the tier of each one.
+
+| Artifact | What it is |
+|---|---|
+| `store6-core` | The read engine: `store { }`, `Store`, `StoreResult`, freshness, and invalidation. |
+| `store6-testing` | Contract kits and test doubles for your sources of truth and bookkeepers. |
+| `store6-sqldelight` | SQLDelight source of truth and bookkeeper. |
+| `store6-room` | Room source of truth and bookkeeper. |
+| `store6-compose` | Compose Multiplatform state holders. |
+| `store6-graphql` | Fetcher kit for GraphQL operations. |
+| `store6-realtime` | Bindings from server messages onto stores. |
+| `store6-mutations` | The write path: journal, optimistic overlays, and push. |
+| `store6-mutations-testing` | Contract kits for journal storage and mutator purity. |
+| `store6-mutations-sqldelight` | SQLDelight-backed durable mutation journal. |
+| `store6-mutations-conflicts` | Canned conflict merge policies. |
+| `store6-paging-androidx` | AndroidX Paging 3 interop. |
+| `store6-opentelemetry` | OpenTelemetry telemetry sink (JVM and Android). |
+| `store6-ktor` | Ktor HTTP fetcher kit. |
+| `store6-file` | Filesystem source of truth and bookkeeper. |
+
+`store6-core` is stable-track, and its API is not frozen until the beta01 freeze candidate. Every
+other library is experimental: opt in to `@ExperimentalStoreApi` where you use one.
+
+### Snapshots
+
+Builds of `store6` between releases are published as `6.0.0-SNAPSHOT` to the Maven Central
+snapshot repository only when a maintainer dispatches the publishing workflow, so a current
+snapshot may not exist. A snapshot can change or disappear at any time, and it has no tag, GitHub
+Release, or changelog entry. To try one, add the repository and use `6.0.0-SNAPSHOT` as the
+version:
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven("https://central.sonatype.com/repository/maven-snapshots/")
+}
+```
+
+## The five-line store
 
 Here is the whole idea in five lines.
 
@@ -134,7 +232,8 @@ uses resident and fetched data.
 ## Write path (experimental)
 
 > **Experimental.** `store6-mutations` is a separate artifact and every public symbol is
-> `@ExperimentalStoreApi`. It is in the 6.0.0-alpha01 roster; the artifact is not yet available from Maven Central.
+> `@ExperimentalStoreApi`. Add `org.mobilenativefoundation.store:store6-mutations`, on its own or
+> through the BOM in [Install](#install).
 >
 > **The spelling below is the current API surface.** The module is still experimental — shapes
 > can change in any release — but the snippet below matches the implementation.

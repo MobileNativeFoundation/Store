@@ -59,3 +59,29 @@ their own report-based checks should do the same.
 
 `./gradlew :compose-demo:run` — refreshing spinner-over-content, STALE badge, and
 error-with-stale-data against a fake fetcher with toggleable latency and failure.
+
+## Install
+
+`store6-compose` is on Maven Central. Import the BOM to keep it on the same version as
+`store6-core`:
+
+```kotlin
+repositories {
+    mavenCentral()
+    google()
+}
+```
+
+```kotlin
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+            implementation("org.mobilenativefoundation.store:store6-compose")
+        }
+    }
+}
+```
+
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-compose:6.0.0-alpha01`.
+For `6.0.0-SNAPSHOT` builds, see [Snapshots](../docs/store6/quickstart.md#snapshots) in the quickstart.

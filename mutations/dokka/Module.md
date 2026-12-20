@@ -1,7 +1,8 @@
 # Module mutations
 
-Store 6 is in development and nothing is published yet. This reference describes the API as it
-stands on `main`; install coordinates begin with 6.0.0-alpha01.
+Store 6 is in alpha; 6.0.0-alpha01 is the first release on Maven Central. Install
+`org.mobilenativefoundation.store:store6-mutations` as the quickstart's Install section shows. This
+reference describes the API as it stands on `store6`.
 
 ## Experimental tier
 

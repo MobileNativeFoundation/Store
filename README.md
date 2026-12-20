@@ -15,8 +15,37 @@ residency with a `maxIdleKeys` LRU. Every zero-config behavior is named and cove
 test you can read; the zero-config in-memory persistence itself is unbounded by design — install a
 persistent source of truth and bookkeeper when key cardinality can grow without limit.
 
-**Status: in development, targeting 6.0.0-alpha01.** The alpha artifacts are not yet available
-from Maven Central.
+**Status: 6.0.0-alpha01, the first alpha.** The Store 6 artifacts are on Maven Central.
+
+### Install
+
+Add `store6-core` from Maven Central:
+
+```kotlin
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")
+}
+```
+
+To use more than one Store 6 artifact, import `store6-bom` and leave the versions off. The BOM
+pins all fifteen Store 6 libraries of a release to the same version:
+
+```kotlin
+dependencies {
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation("org.mobilenativefoundation.store:store6-core")
+    implementation("org.mobilenativefoundation.store:store6-sqldelight")
+    testImplementation("org.mobilenativefoundation.store:store6-testing")
+}
+```
+
+The [quickstart](./docs/store6/quickstart.md#install) shows the same snippets for a Kotlin
+Multiplatform `commonMain` source set, lists every artifact in the BOM, and explains how to use
+`6.0.0-SNAPSHOT` builds.
 
 Two things about the first alpha, stated up front rather than discovered later:
 

@@ -8,29 +8,29 @@ The Store6 seam is a **freeze candidate, not frozen** — see [STABILITY.md](../
 
 ### 0. Prerequisites
 
-Use Kotlin 2.3, SQLDelight 2.1.0, a JDK supported by your build, and a synchronous SQLDelight driver. This repository's executable sample uses JDK 11 bytecode and the JDBC SQLite driver. Until the snapshot is published remotely, publish `core` and `sqldelight` to Maven Local:
-
-```shell
-./gradlew :core:publishToMavenLocal :sqldelight:publishToMavenLocal
-```
+Use Kotlin 2.3, SQLDelight 2.1.0, a JDK supported by your build, and a synchronous SQLDelight driver. This repository's executable sample uses JDK 11 bytecode and the JDBC SQLite driver.
 
 On Linux, native executables also require the SQLite development package and `pkg-config`; the module resolves SQLite's host library directory through `pkg-config` when linking its native-driver tests.
 
 ### 1. Add the adapter
 
-Keep the SQLDelight plugin and the driver for your platform, then add the Store6 adapter:
+Keep the SQLDelight plugin and the driver for your platform, then add the Store6 adapter from Maven Central. The BOM keeps it on the same version as `store6-core`:
 
 ```kotlin
 repositories {
-    mavenLocal()
     mavenCentral()
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:store6-sqldelight:6.0.0-SNAPSHOT")
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation("org.mobilenativefoundation.store:store6-sqldelight")
     implementation("app.cash.sqldelight:sqlite-driver:2.1.0") // JVM sample
 }
 ```
+
+Without the BOM, write the version on the adapter instead:
+`org.mobilenativefoundation.store:store6-sqldelight:6.0.0-alpha01`. For `6.0.0-SNAPSHOT`
+builds, see [Snapshots](../docs/store6/quickstart.md#snapshots) in the quickstart.
 
 ### 2. Keep your existing schema
 
@@ -128,4 +128,4 @@ The walkthrough was measured on July 22, 2026 from a nonexistent consumer direct
 | Second process and durable-meta zero-refetch check | 0.96 s |
 | **Total** | **62.72 s (1m 2.72s)** |
 
-This automated run is evidence that the documented path fits comfortably inside 15 minutes on this machine.
+This automated run is evidence that the walkthrough as it stood on that date fit comfortably inside 15 minutes on this machine. It predates Maven Central publication: it included a local publish step that the walkthrough no longer has, and it has not been re-measured against Central.

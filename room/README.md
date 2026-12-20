@@ -13,8 +13,8 @@ The runnable sample starts with a version-1 database that contains only a
 
 ### 1. Add the dependencies (2 minutes)
 
-Use the same Store6 version for `core`, `room`, and
-`testing`. Replace `<version>` with the release you consume:
+Store6 is on Maven Central. Import the BOM so `core`, `room`, and `testing` stay on one
+version:
 
 ```kotlin
 plugins {
@@ -32,8 +32,9 @@ kotlin {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:store6-core:<version>")
-    implementation("org.mobilenativefoundation.store:store6-room:<version>")
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation("org.mobilenativefoundation.store:store6-core")
+    implementation("org.mobilenativefoundation.store:store6-room")
     implementation("androidx.room3:room3-runtime:3.0.0")
     implementation("androidx.sqlite:sqlite-bundled:2.7.0")
     ksp("androidx.room3:room3-compiler:3.0.0")
@@ -166,7 +167,7 @@ claim verified:
 
 ## Testing your wiring
 
-Add `org.mobilenativefoundation.store:store6-testing:<version>` to the test
+Add `org.mobilenativefoundation.store:store6-testing` (versioned by the BOM) to the test
 source set. Extend `SourceOfTruthContractKit<K, V>` for your
 `RoomSourceOfTruth` fixture and `BookkeeperContractKit` for your
 `RoomBookkeeper` fixture. Return a fresh database-backed adapter from each

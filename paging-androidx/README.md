@@ -12,24 +12,23 @@ except `iosX64`, which `androidx.paging` dropped at 3.4.0-rc01.
 
 ## Install
 
-This artifact ships in 6.0.0-alpha01, which is not released yet. Until then, publish `core`
-and `paging-androidx` to Maven Local:
-
-```shell
-./gradlew :core:publishToMavenLocal :paging-androidx:publishToMavenLocal
-```
+`store6-paging-androidx` is on Maven Central. Import the BOM to keep it on the same version as
+`store6-core`:
 
 ```kotlin
 repositories {
-    mavenLocal()
     mavenCentral()
     google()
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:store6-paging-androidx:6.0.0-SNAPSHOT")
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation("org.mobilenativefoundation.store:store6-paging-androidx")
 }
 ```
+
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-paging-androidx:6.0.0-alpha01`.
+For `6.0.0-SNAPSHOT` builds, see [Snapshots](../docs/store6/quickstart.md#snapshots) in the quickstart.
 
 ## First result
 
