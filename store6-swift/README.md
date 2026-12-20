@@ -5,11 +5,12 @@ Swift Package Manager facade over the Store6 Kotlin core: typed async reads, a n
 
 ## Consuming
 
-The package manifest lives at the repository root. During the pre-release window the binary
-target is built locally:
+The package manifest is `store6-swift/Package.swift`, not the repository root, so the repository
+cannot be added as a Swift package dependency during the pre-release window. The binary target
+is built locally. From the repository root:
 
     ./gradlew :store6-swift:assembleStore6KotlinDebugXCFramework
-    swift test
+    swift test --package-path store6-swift
 
 Products:
 
