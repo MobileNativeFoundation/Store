@@ -39,7 +39,7 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 implementation(
-                    "org.mobilenativefoundation.store:mutations-conflicts:6.0.0-SNAPSHOT",
+                    "org.mobilenativefoundation.store:store6-mutations-conflicts:6.0.0-SNAPSHOT",
                 )
             }
         }

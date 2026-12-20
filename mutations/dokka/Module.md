@@ -5,7 +5,7 @@ stands on `main`; install coordinates begin with 6.0.0-alpha01.
 
 ## Experimental tier
 
-`mutations` is an experimental, separate artifact. Every public symbol is marked
+`store6-mutations` is an experimental, separate artifact. Every public symbol is marked
 `@ExperimentalStoreApi`, its shapes may change in any release, and no mutations signature is
 frozen. The first graduation review is at 6.1 with a target window of roughly 6.3, but graduation is
 criteria-gated rather than date-driven.

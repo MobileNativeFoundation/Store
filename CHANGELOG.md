@@ -10,11 +10,16 @@ stability policy is in [STABILITY.md](./STABILITY.md); each artifact's tier is s
 
 **New Features**
 
-* The alpha roster contains stable-track `core`, experimental `testing`, `mutations`,
-  `mutations-sqldelight`, `mutations-testing`, `mutations-conflicts`, `sqldelight`, `room`,
-  `compose`, `graphql`, `realtime`, `file`, `ktor`, `opentelemetry`, and `paging-androidx`, plus
-  `bom` for version alignment. Other modules remain deferred as listed in
-  [STABILITY.md](STABILITY.md); a passing build does not change release eligibility.
+* Every Store 6 artifact id now starts with `store6-` in the `org.mobilenativefoundation.store`
+  group, for example `org.mobilenativefoundation.store:store6-core`. `6.0.0-SNAPSHOT` builds
+  published before this change used unprefixed ids such as `core`, `paging-androidx`, and `room`;
+  those ids receive no further snapshots, so update dependencies to the `store6-` ids.
+* The alpha roster contains stable-track `store6-core`, experimental `store6-testing`,
+  `store6-mutations`, `store6-mutations-sqldelight`, `store6-mutations-testing`,
+  `store6-mutations-conflicts`, `store6-sqldelight`, `store6-room`, `store6-compose`,
+  `store6-graphql`, `store6-realtime`, `store6-file`, `store6-ktor`, `store6-opentelemetry`, and
+  `store6-paging-androidx`, plus `store6-bom` for version alignment. Other modules remain deferred
+  as listed in [STABILITY.md](STABILITY.md); a passing build does not change release eligibility.
 * `KtorExchange`'s constructor is public, so a `KtorErrorMapper` can be unit-tested without
   driving a fetch.
 * The OpenTelemetry instrumentation-scope version is generated from the build version; a
@@ -116,7 +121,8 @@ stability policy is in [STABILITY.md](./STABILITY.md); each artifact's tier is s
   committed at every released tag and checked on every pull request.
 * Answers [#722](https://github.com/MobileNativeFoundation/Store/issues/722) and
   [#578](https://github.com/MobileNativeFoundation/Store/issues/578) with the mutations floor in
-  this alpha — `mutations`, `mutations-sqldelight`, and `mutations-testing` — described in
+  this alpha — `store6-mutations`, `store6-mutations-sqldelight`, and `store6-mutations-testing` —
+  described in
   [STABILITY.md](STABILITY.md#mutations).
 
 The release date and the next-alpha target month await the release owner; the target month is

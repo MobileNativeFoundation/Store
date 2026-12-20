@@ -129,9 +129,17 @@ def require_new_release(existing):
         raise ValueError('A release record already exists. Inspect its receipt and use record repair; do not republish.')
 
 
-def publish_modules(record, path, publish):
+def gradle_project(artifact, prefix):
+    # Published artifact ids carry the prefix; Gradle project paths do not.
+    if not prefix or not artifact.startswith(prefix) or artifact == prefix:
+        raise ValueError(f'artifact {artifact!r} does not carry the artifact prefix {prefix!r}')
+    return ':' + artifact[len(prefix):]
+
+
+def publish_modules(record, path, publish, prefix):
     if Path(path).exists():
         raise ValueError('publication receipt already exists; inspect and repair instead of republishing')
+    projects = {module: gradle_project(module, prefix) for module in record['artifacts']}
     receipt = dict(record, publication_status='started', published_modules=[])
     write_json(path, receipt)
     for module in record['artifacts']:
@@ -139,7 +147,7 @@ def publish_modules(record, path, publish):
         write_json(path, receipt)
         task = 'publishToMavenCentral' if record['version'].endswith('-SNAPSHOT') else 'publishAndReleaseToMavenCentral'
         try:
-            publish(f':{module}:{task}')
+            publish(f'{projects[module]}:{task}')
         except BaseException:
             receipt['publication_status'] = 'partial'
             write_json(path, receipt)
@@ -158,7 +166,7 @@ def repair_record(receipt, update):
     update(receipt)
 
 
-def publication_versions(repository, version, group, modules, artifacts, expected_publications=None):
+def publication_versions(repository, version, group, modules, artifacts, expected_publications=None, *, bom):
     if not expected_publications or len(expected_publications) != len(set(expected_publications)):
         raise ValueError('an explicit, nonduplicated expected publication inventory is required')
     if not set(modules).issubset(expected_publications):
@@ -186,10 +194,12 @@ def publication_versions(repository, version, group, modules, artifacts, expecte
             if dependency.findtext('m:groupId', namespaces=ns) == group:
                 if dependency.findtext('m:version', namespaces=ns) != version:
                     raise ValueError(f'internal dependency version differs in {pom}')
-        if artifact == 'bom':
+                if dependency.findtext('m:artifactId', namespaces=ns) not in expected_publications:
+                    raise ValueError(f'internal dependency id outside the inventory in {pom}')
+        if artifact == bom:
             constraints = root.findall('m:dependencyManagement/m:dependencies/m:dependency', ns)
             names = [dependency.findtext('m:artifactId', namespaces=ns) for dependency in constraints]
-            if sorted(names) != sorted(set(artifacts) - {'bom'}):
+            if sorted(names) != sorted(set(artifacts) - {bom}):
                 raise ValueError('BOM inventory differs from the publication allowlist')
         metadata = pom.with_suffix('.module')
         if not metadata.is_file():
@@ -224,9 +234,13 @@ def publication_versions(repository, version, group, modules, artifacts, expecte
                     if not constraint or any(value != version for key, value in constraint.items()
                                              if key in ['requires', 'strictly', 'prefers']):
                         raise ValueError(f'Gradle dependency version differs in {metadata}')
+                    if dependency.get('module') not in expected_publications:
+                        raise ValueError(f'Gradle dependency id outside the inventory in {metadata}')
             available = variant.get('available-at', {})
             if available.get('group') == group and available.get('version') != version:
                 raise ValueError(f'Gradle target version differs in {metadata}')
+            if available.get('group') == group and available.get('module') not in expected_publications:
+                raise ValueError(f'Gradle target id outside the inventory in {metadata}')
         count += 1
     return count
 
@@ -562,7 +576,8 @@ def main():
         return
     if args.command == 'publication-versions':
         count = publication_versions(Path(args.repository), version, properties(ROOT / 'gradle.properties')['GROUP'],
-                                     args.modules, manifest['artifacts'], args.publications)
+                                     args.modules, manifest['artifacts'], args.publications,
+                                     bom=manifest['artifact_prefix'] + 'bom')
         print(f'Validated {count} publication POMs and Gradle metadata files at version {version}')
         return
     context = context_from_env()
@@ -602,7 +617,8 @@ def main():
         validate_context(context, version, manifest)
         if record['source_sha'] != context['sha'] or record['version'] != version:
             raise ValueError('release evidence version or SHA differs')
-        publish_modules(record, args.receipt, lambda task: subprocess.run(['./gradlew', task, '--stacktrace'], check=True))
+        publish_modules(record, args.receipt, lambda task: subprocess.run(['./gradlew', task, '--stacktrace'], check=True),
+                        manifest['artifact_prefix'])
     elif args.command == 'record':
         receipt = json.loads(Path(args.receipt).read_text())
         if context['repository'] != manifest['repository'] or receipt['repository'] != context['repository']:

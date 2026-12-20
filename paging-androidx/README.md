@@ -27,7 +27,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:paging-androidx:6.0.0-SNAPSHOT")
+    implementation("org.mobilenativefoundation.store:store6-paging-androidx:6.0.0-SNAPSHOT")
 }
 ```
 

@@ -19,7 +19,7 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 implementation(
-                    "org.mobilenativefoundation.store:mutations-drain-meeseeks:6.0.0-SNAPSHOT",
+                    "org.mobilenativefoundation.store:store6-mutations-drain-meeseeks:6.0.0-SNAPSHOT",
                 )
             }
         }

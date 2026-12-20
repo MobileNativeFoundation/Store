@@ -798,6 +798,8 @@ jobs:
           group_id="org.mobilenativefoundation.store"
           version="$(python3 .github/scripts/release_control.py version)"
           repository="${HOME}/.m2/repository/org/mobilenativefoundation/store"
+          # Published artifact ids are the Gradle project names below with this prefix.
+          artifact_prefix="$(jq -er '.artifact_prefix' .github/release-manifest.json)"
 
           modules=(core testing sqldelight compose room devtools devtools-inspector mutations mutations-testing mutations-sqldelight mutations-drain mutations-drain-meeseeks mutations-conflicts paging-androidx graphql realtime file ktor opentelemetry bom)
           suffixes=(
@@ -852,7 +854,7 @@ jobs:
                   continue
                   ;;
               esac
-              artifact_id="${module}${suffix}"
+              artifact_id="${artifact_prefix}${module}${suffix}"
               publications+=("${artifact_id}")
               artifact_dir="${repository}/${artifact_id}/${version}"
               case "${suffix}" in
@@ -881,7 +883,7 @@ jobs:
           done
           if [[ "${failed}" -ne 0 ]]; then exit "${failed}"; fi
           python3 .github/scripts/release_control.py publication-versions \
-            --repository "${repository}" --modules "${modules[@]}" \
+            --repository "${repository}" --modules "${modules[@]/#/${artifact_prefix}}" \
             --publications "${publications[@]}"
 
       - name: Record checked-source validation provenance

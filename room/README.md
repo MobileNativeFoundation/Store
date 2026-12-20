@@ -32,8 +32,8 @@ kotlin {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:core:<version>")
-    implementation("org.mobilenativefoundation.store:room:<version>")
+    implementation("org.mobilenativefoundation.store:store6-core:<version>")
+    implementation("org.mobilenativefoundation.store:store6-room:<version>")
     implementation("androidx.room3:room3-runtime:3.0.0")
     implementation("androidx.sqlite:sqlite-bundled:2.7.0")
     ksp("androidx.room3:room3-compiler:3.0.0")
@@ -166,7 +166,7 @@ claim verified:
 
 ## Testing your wiring
 
-Add `org.mobilenativefoundation.store:testing:<version>` to the test
+Add `org.mobilenativefoundation.store:store6-testing:<version>` to the test
 source set. Extend `SourceOfTruthContractKit<K, V>` for your
 `RoomSourceOfTruth` fixture and `BookkeeperContractKit` for your
 `RoomBookkeeper` fixture. Return a fresh database-backed adapter from each

@@ -95,13 +95,31 @@ class WorkflowContract(unittest.TestCase):
     def test_publication_roster_matches_bom_and_root_version(self):
         bom = (ROOT / 'bom/build.gradle.kts').read_text()
         constraints = re.findall(r'api\("\$group:([^:]+):\$version"\)', bom)
-        self.assertEqual(set(constraints), set(self.manifest['artifacts']) - {'bom'})
+        self.assertEqual(set(constraints), set(self.manifest['artifacts']) - {self.manifest['artifact_prefix'] + 'bom'})
         self.assertNotIn('version="6.0.0-SNAPSHOT"', self.matrix)
         self.assertIn('release_control.py version', self.matrix)
         self.assertIn('release_control.py publication-versions', self.matrix)
         rows = re.findall(r'^\| `([^`]+)` \|.*\| (alpha01[^|]*)\|$',
                           (ROOT / 'STABILITY.md').read_text(), re.MULTILINE)
         self.assertEqual({module for module, _ in rows}, set(self.manifest['artifacts']))
+
+    def test_every_published_module_uses_the_prefixed_artifact_id(self):
+        prefix = self.manifest['artifact_prefix']
+        self.assertEqual(prefix, 'store6-')
+        published = {}
+        for properties in ROOT.glob('*/gradle.properties'):
+            match = re.search(r'(?m)^POM_ARTIFACT_ID=(.+)$', properties.read_text())
+            if match:
+                published[properties.parent.name] = match[1].strip()
+        self.assertTrue(set(self.manifest['artifacts']) <= set(published.values()))
+        for project, artifact in published.items():
+            with self.subTest(project=project):
+                # Gradle project paths stay unprefixed; only the published artifact id carries the prefix.
+                self.assertEqual(artifact, prefix + project)
+        matrix_modules = re.search(r'(?m)^ +modules=\(([^)]*)\)$', self.matrix)[1].split()
+        self.assertEqual(set(matrix_modules), set(published))
+        self.assertIn('artifact_id="${artifact_prefix}${module}${suffix}"', self.matrix)
+        self.assertIn('--modules "${modules[@]/#/${artifact_prefix}}"', self.matrix)
 
     def test_record_repair_cannot_invoke_maven(self):
         path = ROOT / '.github/workflows/store6-release-record.yml'
