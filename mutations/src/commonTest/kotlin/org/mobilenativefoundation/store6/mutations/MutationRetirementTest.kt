@@ -747,7 +747,6 @@ private fun openRetirementFixture(
             baseReader = { key -> handle.read(key) },
             absentAdoption = { key -> handle.recordClear(key) },
             wallClock = clock,
-            clientId = RETIREMENT_CLIENT_ID,
         ).also { it.bind(handle) }
     return RetirementEngineFixture(engine, journal)
 }

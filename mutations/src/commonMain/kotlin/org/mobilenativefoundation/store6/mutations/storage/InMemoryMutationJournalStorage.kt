@@ -59,6 +59,13 @@ private class InMemoryTransaction(
         return state.clients[clientId]?.freshCopy()
     }
 
+    override fun clients(): List<MutationClientRecord> {
+        requireActive()
+        return state.clients.values
+            .sortedBy { it.clientId }
+            .map { it.freshCopy() }
+    }
+
     override fun intents(clientId: String): List<MutationIntentRecord> {
         requireActive()
         return state.intents.entries

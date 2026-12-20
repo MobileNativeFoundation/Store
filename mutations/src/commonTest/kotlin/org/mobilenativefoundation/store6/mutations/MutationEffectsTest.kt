@@ -111,7 +111,6 @@ class MutationEffectsTest {
                 valueCodecVersion = 1,
                 valueCodec = FixtureStringArgsCodec,
                 baseReader = { "base" },
-                clientId = "client-0",
             )
         val key = MutationsTestKey("throwing-stales")
         val mutationId = engine.mutate(key, effectful, "pending")

@@ -628,7 +628,6 @@ private fun openEventEngine(
         baseReader = handle::read,
         absentAdoption = { key -> handle.clear(key) },
         wallClock = clock,
-        clientId = EVENT_CLIENT_ID,
     ).also { it.bind(handle) }
 }
 

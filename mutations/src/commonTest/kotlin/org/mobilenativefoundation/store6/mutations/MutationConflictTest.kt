@@ -902,6 +902,7 @@ private fun openConflictStore(
         valueCodecVersion = 1,
         valueCodec = valueCodec,
     ) {
+        clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
         fetcherOfResult(fetcher)
         persistence(sourceOfTruth)
         bookkeeper(bookkeeper)
@@ -943,7 +944,6 @@ private fun openConflictEngine(
         baseReader = baseReader,
         freshnessBarrier = freshnessBarrier,
         wallClock = wallClock,
-        clientId = CONFLICT_CLIENT_ID,
     ).also { it.bind(handle) }
 }
 

@@ -41,6 +41,7 @@ public abstract class org/mobilenativefoundation/store6/mutations/testing/Mutati
 	public final fun attemptGeneration_isImmutableAndAppendOnly ()V
 	public final fun blobs_areCopiedOnEntryAndDelivery ()V
 	public final fun clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation ()V
+	public final fun clients_listsEveryClientRowInIdOrderAndSurvivesReopenAndRollback ()V
 	public abstract fun createStorage ()Lorg/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage;
 	public final fun effect_startsPendingAndAdvancesDispositionForwardOnly ()V
 	public final fun enqueue_intentAndUnpreparedExecutionCommitAtomically ()V

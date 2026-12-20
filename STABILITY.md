@@ -160,7 +160,7 @@ Every claim in this document is checkable from a released tag.
 <a id="mutations"></a>
 
 `store6-mutations` is in the alpha01 floor, not the may-slip list: an app that writes should not
-have to wait for a later alpha. Three things about it are worth stating plainly.
+have to wait for a later alpha. The subsections below state what it guarantees.
 
 ### (a) The tier
 
@@ -214,6 +214,32 @@ The alpha exposes no discard or requeue API for parked work. Recovery that requi
 that intent needs an application-specific journal migration; normal drain retries do not
 provide it. An `ACKED` adoption failure is a different state: recovery resumes its stored
 acknowledgement without pushing that generation again.
+
+### (e) Installation identity
+
+Every push carries a client ID, `MutationPush.clientId`, and every idempotency key starts with it,
+followed by the intent's client sequence. Retirement checkpoints carry the same ID. Servers should
+scope deduplication and retirement watermarks to that ID.
+
+The journal owns the ID. On first use, a store adopts the single client row already in its journal
+storage. When the storage holds no client row, the store generates a random UUID and writes its
+client row in the same transaction, so every later store opened over that storage adopts it.
+
+A journal created by an earlier snapshot holds a row for the fixed ID `client-0` and keeps using
+it, so its queued work drains under the ID it was written with. Nothing removes a client row, so
+such a journal shares `client-0` with every other upgraded installation indefinitely. To leave it,
+either reset the journal storage, or drain it and then set `MutationStoreBuilder.clientId` to an
+app-supplied value that is unique per installation.
+
+`MutationStoreBuilder.clientId` fixes the ID instead of adopting one. It is required when the
+storage holds rows for more than one client ID (without it, the store's first read or write
+fails), and setting it over storage that already has a row
+for another ID creates that second row, so keep the setter in place from then on. Changing the ID
+over storage that still holds pending mutations for the previous ID leaves those mutations
+undrained.
+
+A store built on the default in-memory journal storage starts with no client row, so each such
+store instance generates a new ID.
 
 ## 9. Reading pending writes and staleness
 

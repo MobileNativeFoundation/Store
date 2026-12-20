@@ -226,6 +226,10 @@ internal class ConflictsPackMeta(
     override val etag: String?,
 ) : StoreMeta
 
+// A fixed ID keeps idempotency keys comparable across the separate journals a restart case and
+// its uninterrupted control run use.
+private const val CONFLICTS_PACK_CLIENT_ID: String = "conflicts-pack-client"
+
 internal fun openStringStore(
     storage: MutationJournalStorage,
     server: ConflictsPackBackend<String>,
@@ -239,6 +243,7 @@ internal fun openStringStore(
         valueCodecVersion = 1,
         valueCodec = ConflictsPackStringCodec,
     ) {
+        clientId(CONFLICTS_PACK_CLIENT_ID)
         fetcherOfResult { key -> server.loadResult(key) }
         journalStorage(storage)
         wallClock(clock)
@@ -260,6 +265,7 @@ internal fun openStampedStore(
         valueCodecVersion = 1,
         valueCodec = ConflictsPackStampedCodec,
     ) {
+        clientId(CONFLICTS_PACK_CLIENT_ID)
         fetcherOfResult { key -> server.loadResult(key) }
         journalStorage(storage)
         wallClock(clock)
