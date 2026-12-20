@@ -156,6 +156,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /** Changed only by [replaceResidenceLocked] while stateLock is held. */
     private var residenceRevision: Long = 0L
 
+    /**
+     * The fetch whose slot settled at commit and whose source-of-truth write and success
+     * bookkeeping have not yet returned. Residence and durable status still read as stale during
+     * that tail, so fetch-requiring demand joins this ticket instead of launching another fetch.
+     * Read and written only while stateLock is held; cleared when the ticket settles.
+     */
+    private var committingFetch: FetchTicket? = null
+
     /** Exists only for configured engines and immediately obsoletes revision-bound waiters. */
     private val projectionResidence: MutableStateFlow<ProjectionResidence<V>>? =
         overlay?.let {
@@ -1261,7 +1269,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         enforceCollectorEligibility: Boolean = false,
     ): FetchReservation<V>? {
         while (true) {
-            val statusResidenceRevision = stateLock.withLock { residenceRevision }
+            var statusCommittingFetch: FetchTicket? = null
+            val statusResidenceRevision =
+                stateLock.withLock {
+                    statusCommittingFetch = committingFetch
+                    residenceRevision
+                }
             val status = readStatus()
             var retryStaleStatus = false
             var pendingRevalidationOwner: FetchTicket? = null
@@ -1271,7 +1284,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     val now = wallClock.nowEpochMillis()
                     val snapshot = mutableState.value
                     val currentResidence = residence.value
-                    if (residenceRevision != statusResidenceRevision) {
+                    // Success bookkeeping does not advance the residence revision, so a commit
+                    // that settled after the status read is detected by its ticket instead.
+                    if (
+                        residenceRevision != statusResidenceRevision ||
+                        (statusCommittingFetch != null && committingFetch !== statusCommittingFetch)
+                    ) {
                         retryStaleStatus = true
                         return@withLock null
                     }
@@ -1307,6 +1325,19 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     val plan = planFor(freshness, snapshot, planningResidence, now, status)
                     if (plan is FetchPlan.Skip) {
                         return@withLock null
+                    }
+                    val committing = committingFetch
+                    if (
+                        committing != null &&
+                        snapshot.fetch is FetchSlot.Idle &&
+                        !committing.outcome.isCompleted
+                    ) {
+                        return@withLock PlannedFetchEffect(
+                            effect = KeyEffect.Join(committing),
+                            collectorEligibleResidence = planningResidence,
+                            collectorEligibleRevision = planningRevision,
+                            plan = plan,
+                        )
                     }
                     val ticket =
                         FetchTicket(
@@ -1446,6 +1477,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         if (result.effect == KeyEffect.Commit) {
                             val committedAttribution = checkNotNull(attribution)
                             mutableState.value = result.state
+                            committingFetch = ticket
                             ticket.disposition.value =
                                 FetchDisposition.Committing(
                                     attribution = committedAttribution,
@@ -1843,6 +1875,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             disposition === FetchDisposition.Failed ||
                 disposition === FetchDisposition.Cancelled,
         )
+        if (committingFetch === ticket) committingFetch = null
         val revoked = transition(mutableState.value, KeyEvent.RevokeAttribution)
         mutableState.value = revoked.state
         syncObservedAttributionLocked(revoked.state)
@@ -2002,6 +2035,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private suspend fun settleFetch(ticket: FetchTicket) {
         withContext(NonCancellable) {
             stateLock.withLock {
+                if (committingFetch === ticket) committingFetch = null
                 val result = transition(mutableState.value, KeyEvent.SettleFetch(ticket))
                 mutableState.value = result.state
             }
@@ -2093,6 +2127,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         ticket: FetchTicket,
         outcome: FetchOutcome,
     ): FetchOutcome {
+        if (committingFetch === ticket) committingFetch = null
         val result = transition(mutableState.value, KeyEvent.SettleFetch(ticket))
         val classified = when (result.effect) {
             KeyEffect.Superseded -> FetchOutcome.Superseded
@@ -2774,7 +2809,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     effectiveTicket != null &&
                         !effectiveTicket.outcome.isCompleted &&
                         (snapshot.state.fetch as? FetchSlot.InFlight)?.ticket !== effectiveTicket &&
-                        effectiveTicket.requestRevision != snapshot.revision
+                        effectiveTicket.requestRevision != snapshot.revision &&
+                        !(
+                            effectiveTicket === ticket &&
+                                effectiveTicket.disposition.value is FetchDisposition.Committing &&
+                                reservedCollectorRevision == snapshot.revision
+                        )
                 val pendingExactRevalidation =
                     pendingSettledTailAtRecapture &&
                         (effectiveTicket.disposition.value as? FetchDisposition.Revalidated)
