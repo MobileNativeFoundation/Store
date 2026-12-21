@@ -55,8 +55,8 @@ artifacts keep their existing ids, and you can use them in the same build.
   XCFramework workflow are still prerelease. See [STABILITY.md](STABILITY.md).
 * `store5-interop` targets 6.0.0 and is not in alpha01.
 * `store6-devtools`, `store6-devtools-inspector`, `store6-mutations-drain`, and
-  `store6-mutations-drain-meeseeks` target alpha02. A passing build does not change whether a
-  module is eligible for release. [STABILITY.md](STABILITY.md) lists the status of each artifact.
+  `store6-mutations-drain-meeseeks` target alpha02. [STABILITY.md](STABILITY.md) lists the status
+  of each artifact.
 
 **Changes for `6.0.0-SNAPSHOT` users**
 
@@ -164,8 +164,8 @@ These changes affect builds that depended on `6.0.0-SNAPSHOT` before this releas
   `localOnly_prePopulatedSot_getServesWithoutFetcher` in
   [SourceOfTruthConformanceTest](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/SourceOfTruthConformanceTest.kt).
 * Closes [#702](https://github.com/MobileNativeFoundation/Store/issues/702) and
-  [#602](https://github.com/MobileNativeFoundation/Store/issues/602). `paging-androidx` builds an
-  androidx `PagingSource` and a `RemoteMediator` over any Store: `refreshLoad_mapsFirstDataFrameToPage`
+  [#602](https://github.com/MobileNativeFoundation/Store/issues/602). `store6-paging-androidx` builds
+  an androidx `PagingSource` and a `RemoteMediator` over any Store: `refreshLoad_mapsFirstDataFrameToPage`
   and `appendLoad_usesPageKeyFromParams` in
   [StorePagingSourceTest](paging-androidx/src/commonTest/kotlin/org/mobilenativefoundation/store6/paging/StorePagingSourceTest.kt),
   and `mediatorRefresh_invalidatesThenGetsFresh` and `mediatorAppend_getsCachedOrFetch` in
