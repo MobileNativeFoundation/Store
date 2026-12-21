@@ -1,0 +1,26 @@
+name: Store6 full mutations JVM suite
+
+# GitHub runs schedules only from the default branch. This file holds the daily schedule for
+# Store 6 and starts the workflow of the same name on the store6 branch. It doesn't check out
+# or build anything on main. RELEASING.md on store6 describes the setup.
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  start-on-store6:
+    # Only main starts runs, so a copy of this file on store6 can't start itself in a loop.
+    if: ${{ github.repository == 'MobileNativeFoundation/Store' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the full suite on store6
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run store6-full-jvm.yml --repo "${GITHUB_REPOSITORY}" --ref store6

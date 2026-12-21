@@ -1,0 +1,51 @@
+name: Store6 release record repair
+
+# GitHub offers manual runs only for workflows on the default branch. This file starts the
+# workflow of the same name on the store6 branch with the same inputs. It doesn't check out
+# code or change a release. RELEASING.md on store6 describes the procedure.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag whose Maven publication completed
+        required: true
+        type: string
+      source_run_id:
+        description: CI run that saved the completed publication receipt
+        required: true
+        type: string
+      source_run_attempt:
+        description: Attempt that saved the completed publication receipt
+        required: true
+        type: string
+      dry_run:
+        description: Run every check and print the GitHub Release commands without running them
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  start-on-store6:
+    # Only main starts runs, so a copy of this file on store6 can't start itself in a loop.
+    if: ${{ github.repository == 'MobileNativeFoundation/Store' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the repair on store6
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          gh workflow run store6-release-record.yml --repo "${GITHUB_REPOSITORY}" --ref store6 \
+            -f release_tag="${RELEASE_TAG}" \
+            -f source_run_id="${SOURCE_RUN_ID}" \
+            -f source_run_attempt="${SOURCE_RUN_ATTEMPT}" \
+            -f dry_run="${DRY_RUN}"
