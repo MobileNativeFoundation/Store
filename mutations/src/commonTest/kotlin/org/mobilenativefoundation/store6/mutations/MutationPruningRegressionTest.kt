@@ -418,7 +418,6 @@ private fun openPruningEngine(
         valueCodecVersion = 1,
         valueCodec = FixtureStringArgsCodec,
         baseReader = { "base" },
-        clientId = PRUNING_CLIENT_ID,
     ).also { engine -> engine.bind(adoption) }
 
 private class CountingAckServer(

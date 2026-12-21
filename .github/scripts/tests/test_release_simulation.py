@@ -110,8 +110,8 @@ if os.environ.get('STUB_FAIL_MODULE') and sys.argv[1].startswith(':' + os.enviro
         self.env['STUB_FAIL_MODULE'] = 'testing'
         self.run_command('publish', success=False)
         receipt = json.loads((self.root / 'publication-receipt.json').read_text())
-        self.assertEqual(receipt['published_modules'], ['core'])
-        self.assertEqual(receipt['attempting_module'], 'testing')
+        self.assertEqual(receipt['published_modules'], ['store6-core'])
+        self.assertEqual(receipt['attempting_module'], 'store6-testing')
         self.run_command('record', success=False)
         self.run_command('reserve', success=False)
         self.assertEqual(len((self.root / 'maven-calls.txt').read_text().splitlines()), 2)

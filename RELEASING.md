@@ -98,7 +98,10 @@ validation.
 
 The publication controller reads the shipping modules from
 [`.github/release-manifest.json`](./.github/release-manifest.json), which lists fifteen libraries
-plus the BOM at this revision. Immutable publication uses `publishAndReleaseToMavenCentral`;
+plus the BOM at this revision. Manifest entries are published artifact ids such as
+`store6-core`; the controller removes the manifest's `artifact_prefix` (`store6-`) to get the
+Gradle project path, so `store6-core` publishes through `:core`. Publication receipts record the
+artifact ids. Immutable publication uses `publishAndReleaseToMavenCentral`;
 snapshots use `publishToMavenCentral`. The rest of the publication metadata also comes from the
 root [`gradle.properties`](./gradle.properties): the group, the version, and the
 `mobilenativefoundation` / Mobile Native Foundation developer identity written into every

@@ -386,7 +386,6 @@ private fun openSchedulingEngine(
         baseReader = { key -> handle.read(key) },
         wallClock = clock,
         backoffRandom = Random(0),
-        clientId = SCHEDULING_CLIENT_ID,
     ).also { engine -> engine.bind(handle) }
 }
 

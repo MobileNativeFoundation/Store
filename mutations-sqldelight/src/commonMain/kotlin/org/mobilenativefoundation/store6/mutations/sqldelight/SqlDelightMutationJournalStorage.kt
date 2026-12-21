@@ -112,6 +112,25 @@ private class SqlDelightMutationJournalTransaction(
         }
     }
 
+    override fun clients(): List<MutationClientRecord> {
+        requireActive()
+        return queryList(
+            """SELECT record_version, client_id, last_allocated_sequence,
+                      retired_through_sequence, server_confirmed_retired_through_sequence,
+                      created_at
+               FROM store6_mutation_client ORDER BY client_id""",
+        ) { cursor ->
+            MutationClientRecord(
+                recordVersion = cursor.requiredInt(0, "client record version"),
+                clientId = cursor.requiredString(1),
+                lastAllocatedSequence = cursor.requiredLong(2),
+                retiredThroughSequence = cursor.requiredLong(3),
+                serverConfirmedRetiredThroughSequence = cursor.requiredLong(4),
+                createdAt = cursor.requiredLong(5),
+            )
+        }
+    }
+
     override fun intents(clientId: String): List<MutationIntentRecord> {
         requireActive()
         return queryList(

@@ -1,6 +1,6 @@
 # Room 3 (`room`)
 
-Sidecar schema + DAO wiring. Spellings below match Store `main` @ `6790606d`.
+Sidecar schema + DAO wiring. API spellings below match Store `main` @ `6790606d`; artifact ids use the later `store6-` prefix.
 
 Packages: `androidx.room3.*` (not `androidx.room`), `androidx.sqlite.SQLiteConnection`, `org.mobilenativefoundation.store6.room.*`. The builder is the top-level `store` function (`import org.mobilenativefoundation.store6.core.store`) — there is no `core.store` package.
 
@@ -27,8 +27,8 @@ kotlin {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:core:<version>")
-    implementation("org.mobilenativefoundation.store:room:<version>")
+    implementation("org.mobilenativefoundation.store:store6-core:<version>")
+    implementation("org.mobilenativefoundation.store:store6-room:<version>")
     ksp("androidx.room3:room3-compiler:3.0.0")
 }
 ```

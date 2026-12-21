@@ -188,6 +188,7 @@ internal class DrainFixture {
             valueCodecVersion = 1,
             valueCodec = DrainFixtureStringArgsCodec,
         ) {
+            clientId("client-0")
             fetcher { backend.load(it) }
             journalStorage(storage)
             wallClock(clock)

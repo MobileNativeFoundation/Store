@@ -36,7 +36,7 @@ repositories {
 
 ```kotlin
 dependencies {
-    implementation("org.mobilenativefoundation.store:opentelemetry:6.0.0-SNAPSHOT")
+    implementation("org.mobilenativefoundation.store:store6-opentelemetry:6.0.0-SNAPSHOT")
 }
 ```
 

@@ -43,8 +43,8 @@ kotlin {
                 "org.mobilenativefoundation.store6.core.ExperimentalStoreApi",
             )
             dependencies {
-                implementation("org.mobilenativefoundation.store:core:6.0.0-SNAPSHOT")
-                implementation("org.mobilenativefoundation.store:file:6.0.0-SNAPSHOT")
+                implementation("org.mobilenativefoundation.store:store6-core:6.0.0-SNAPSHOT")
+                implementation("org.mobilenativefoundation.store:store6-file:6.0.0-SNAPSHOT")
             }
         }
     }
@@ -170,7 +170,7 @@ The recipe needs kotlinx-serialization-json on the classpath.
 
 ## Testing your wiring
 
-Add `org.mobilenativefoundation.store:testing:6.0.0-SNAPSHOT` to the test source set. Extend
+Add `org.mobilenativefoundation.store:store6-testing:6.0.0-SNAPSHOT` to the test source set. Extend
 `SourceOfTruthContractKit<K, V>` for your `FileSourceOfTruth` fixture and `BookkeeperContractKit`
 for your `FileBookkeeper` fixture. Return a fresh directory-backed adapter from each factory
 method.

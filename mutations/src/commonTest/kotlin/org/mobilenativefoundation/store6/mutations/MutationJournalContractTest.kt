@@ -805,6 +805,7 @@ class MutationJournalContractTest {
                 valueCodecVersion = 1,
                 valueCodec = FixtureStringArgsCodec,
             ) {
+                clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
                 fetcher { "confirmed" }
                 journalStorage(storage)
                 wallClock(clock)
@@ -1055,7 +1056,6 @@ class MutationJournalContractTest {
                 keyResolver = resolver,
                 valueCodecVersion = 1,
                 valueCodec = FixtureStringArgsCodec,
-                clientId = "client-0",
             )
         engine.bind(handle)
 
@@ -1336,7 +1336,6 @@ private fun openMutableArgsEngine(
         keyResolver = RecordingRestartResolver(),
         valueCodecVersion = 1,
         valueCodec = FixtureStringArgsCodec,
-        clientId = "client-0",
     )
 
 private fun restartMutators(
@@ -1379,6 +1378,7 @@ private fun openRestartStore(
         valueCodecVersion = valueCodecVersion,
         valueCodec = valueCodec,
     ) {
+        clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
         fetcher { "confirmed" }
         journalStorage(storage)
         clock?.let { selected -> wallClock(selected) }
