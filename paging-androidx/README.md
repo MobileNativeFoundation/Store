@@ -1,10 +1,10 @@
 # paging-androidx
 
-AndroidX Paging 3 interop for Store v6. It turns any `Store` into an
-`InvalidatingPagingSourceFactory`, so Paging loads read through the store's freshness,
-persistence, and overlay seams, and it ships a `RemoteMediator` base class that drives store
+AndroidX Paging 3 interop for Store 6. This module turns any `Store` into an
+`InvalidatingPagingSourceFactory`, so that Paging loads read through the store's freshness,
+persistence, and overlay seams. It also ships a `RemoteMediator` base class that drives store
 freshness from Paging boundary signals. Everything here is `@ExperimentalStoreApi`, over a
-`core` API that is not frozen until the beta01 freeze candidate — see
+`core` API that is not frozen until the beta01 freeze candidate. See
 [STABILITY.md](../STABILITY.md).
 
 The module targets the `androidx.paging` 3.5.1 target set: every canonical Store 6 target
@@ -49,18 +49,18 @@ val articles =
     ).flow
 ```
 
-`pageKey`, `items`, and `nextKey` are required; the factory throws `IllegalStateException`
-when one is missing. A `null` pagination key identifies the initial page, and every page
-parameter that selects a page — cursor and load size included — must appear in the returned
-key's canonical ID. The optional doors are `prevKey` (forward-only by default), `freshness`
-per `LoadType` (`Freshness.CachedOrFetch` by default), `refreshKey`, `itemsBefore`, and
-`itemsAfter`.
+`pageKey`, `items`, and `nextKey` are required. The factory throws `IllegalStateException`
+when one is missing. A `null` pagination key identifies the initial page. Every parameter that
+selects a page, including the cursor and the load size, must appear in the canonical ID of the
+returned key. The optional settings are `prevKey` (paging is forward only by default),
+`freshness` for each `LoadType` (`Freshness.CachedOrFetch` by default), `refreshKey`,
+`itemsBefore`, and `itemsAfter`.
 
 Each load consumes one terminal outcome from `Store.stream` and then keeps that stream
-collection open as the generation's watcher. A later data frame or an absent-value loading
-transition invalidates the paging source, which is how `store.invalidate(key)`,
-`clear(key)`, and a namespace watermark reach the screen. Revalidation and error frames do
-not invalidate.
+collection open as the generation's watcher. A later data frame, or a transition to loading
+with an absent value, invalidates the paging source. That invalidation is how
+`store.invalidate(key)`, `clear(key)`, and a namespace watermark reach the screen. Revalidation
+and error frames do not invalidate.
 
 ## Refresh keys
 
@@ -69,12 +69,12 @@ The default `refreshKey` returns the previous key of the page closest to the anc
 page.
 
 The default never returns the closest page's next key. Paging can only append from the page
-a refresh loads, so a refresh keyed on the next key drops the anchored page: a forward-only
-source has no previous key to prepend it with. Restarting from the initial page costs one
+a refresh loads, so a refresh keyed on the next key drops the anchored page: a source that pages
+forward only has no previous key to prepend it with. Restarting from the initial page costs one
 load and keeps the anchored content reachable.
 
-If your pagination keys are invertible — a cursor you can turn into "the page containing
-this item" — supply a mapping that targets the anchored page itself:
+If your pagination keys are invertible, so that you can turn a cursor into "the page containing
+this item", supply a mapping that targets the anchored page itself:
 
 ```kotlin
 refreshKey { state ->
@@ -89,8 +89,8 @@ Store cannot derive that mapping. A pagination key is opaque to this module.
 ## Disposal
 
 A generation's watcher keeps its `Store.stream` collection open after the load that created
-it returns. That lifetime is separate from the presenter's: the watcher is released by
-invalidation, not by the screen that stops collecting the `PagingData` flow. An abandoned
+it returns. That lifetime is separate from the presenter's. Invalidation releases the watcher.
+A screen that stops collecting the `PagingData` flow does not release it. An abandoned
 screen must invalidate the factory it holds, or close the store when the store belongs to
 the screen.
 
@@ -131,5 +131,5 @@ stale.
 
 The headless JVM sample in [`paging-androidx/sample`](sample) asserts four scenes: a cold
 first page plus an append, a key invalidation that regenerates the first page, a namespace
-watermark that reaches a never-fetched page, and an optimistic mutation observed through the
+watermark that reaches a page that was never fetched, and an optimistic mutation observed through the
 pager as an `OVERLAY` frame and then as the adopted authoritative value.

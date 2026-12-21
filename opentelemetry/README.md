@@ -1,9 +1,9 @@
 # opentelemetry
 
 An OpenTelemetry sink for Store6 over the Store telemetry seam. The single public class,
-`OpenTelemetryStoreTelemetry`, records metrics for every telemetry hook and, opt-in,
-synthesizes one span per settled fetch. Every public entry point is `@ExperimentalStoreApi`.
-The seam is a freeze candidate, not frozen.
+`OpenTelemetryStoreTelemetry`, records metrics for every telemetry hook. If you opt in, it also
+synthesizes one span for each settled fetch. Every public entry point is `@ExperimentalStoreApi`.
+The seam is a freeze candidate and is not frozen.
 
 ## Install
 
@@ -43,31 +43,32 @@ To install it beside the devtools sinks, compose with `storeTelemetryOf` from th
 artifact: `telemetry(storeTelemetryOf(logger, monitor, otelSink))`. Neither artifact depends
 on the other.
 
-Construction reads the meter and tracer providers from the passed `OpenTelemetry` once:
-construct the sink after the app's SDK is built. `OpenTelemetry.noop()` is accepted and
-records nothing; there is no global lookup and no install-time detection of a missing SDK.
+Construction reads the meter and tracer providers once from the `OpenTelemetry` that you pass, so
+construct the sink after the app's SDK is built. The sink accepts `OpenTelemetry.noop()` and
+records nothing. There is no global lookup, and nothing detects a missing SDK at install time.
 
 ## Targets
 
-`androidTarget` (minSdk 24, the Store6 convention) and `jvm` only: the sink builds on
-`opentelemetry-java`, which publishes JVM bytecode. The other Store6 targets keep the
-telemetry seam and the devtools sinks; they gain an OpenTelemetry bridge when a multiplatform
+The targets are `androidTarget` (minSdk 24, the Store6 convention) and `jvm` only, because the
+sink builds on `opentelemetry-java`, which publishes JVM bytecode. The other Store6 targets keep
+the telemetry seam and the devtools sinks. They gain an OpenTelemetry bridge when a multiplatform
 OpenTelemetry API with stable metrics exists.
 
-Android consumers inherit opentelemetry-java's requirements: API level 23+ with core-library
-desugaring (opentelemetry-java `VERSIONING.md`). For `minSdk` below 26, opentelemetry-android's
-guidance additionally applies: enable `isCoreLibraryDesugaringEnabled`, depend on a current
-`desugar_jdk_libs`, use AGP 8.3.0+, and set
-`android.useFullClasspathForDexingTransform=true` in `gradle.properties`. This artifact is
-API-only and ships no R8 keep rules; the app's OpenTelemetry SDK carries its own.
+Android consumers inherit the requirements of `opentelemetry-java`: API level 23 or later with
+core library desugaring (see `VERSIONING.md` in `opentelemetry-java`). For `minSdk` below 26, the
+`opentelemetry-android` guidance also applies: enable `isCoreLibraryDesugaringEnabled`, depend on
+a current `desugar_jdk_libs`, use AGP 8.3.0 or later, and set
+`android.useFullClasspathForDexingTransform=true` in `gradle.properties`. This artifact uses
+the OpenTelemetry API, not the SDK, and ships no R8 keep rules. The app's OpenTelemetry SDK carries its
+own.
 
 `opentelemetry-api` (Apache-2.0, like Store) arrives at `api` scope together with its
-`opentelemetry-context` dependency. Apps using an OpenTelemetry BOM should align versions
-through the BOM; this artifact's pin is a floor, not a mandate.
+`opentelemetry-context` dependency. Apps that use an OpenTelemetry BOM should align versions
+through the BOM. This artifact's pin is a floor, not a mandate.
 
 ## Signals
 
-[SIGNALS.md](SIGNALS.md) defines the v0 vocabulary in full. Summary:
+[SIGNALS.md](SIGNALS.md) defines the v0 vocabulary in full. The following table summarizes it:
 
 | Signal | Name | Recorded on |
 | --- | --- | --- |
@@ -76,39 +77,38 @@ through the BOM; this artifact's pin is a floor, not a mandate.
 | Counter `{serve}` | `store6.serves` | every public serve (`store6.origin`) |
 | Counter `{invalidation}` | `store6.invalidations` | invalidation |
 | Counter `{clear}` | `store6.clears` | clear |
-| Span (opt-in) | `store6.fetch` | fetch success/failure |
+| Span (when you opt in) | `store6.fetch` | fetch success/failure |
 
-The histogram unit is seconds; the devtools v0 logger logs `fetch_ms` milliseconds — do not
+The histogram unit is seconds, and the devtools v0 logger logs `fetch_ms` in milliseconds. Do not
 mix them in one dashboard query.
 
-Fetch spans are standalone, synthesized after the fetch settles: they never join a caller
-trace and never parent the fetcher's own HTTP spans. Enable them with `emitSpans = true` for
-per-fetch inspection; add `keyAttributeOnSpans = true` to attach `store6.key`. Keys never
-appear on metrics.
+Fetch spans are standalone. The sink synthesizes them after the fetch settles, so they never join
+a caller trace and never become the parent of the fetcher's own HTTP spans. To inspect individual
+fetches, enable spans with `emitSpans = true`. To attach `store6.key`, add
+`keyAttributeOnSpans = true`. Keys never appear on metrics.
 
 ## Identity, values, and diagnostics
 
-Stored values never cross the telemetry seam. This sink additionally never emits
-`StoreError` messages or causes — failures carry only the variant name in `error.type` — and
-never records exceptions on spans. Namespaces and (opt-in) key canonical ids are the only
-identity that leaves the process; if namespaces or keys embed tenant or user identifiers,
-treat span export accordingly.
+Stored values never cross the telemetry seam. This sink also never emits `StoreError` messages or
+causes, and it never records exceptions on spans. Failures carry only the variant name in
+`error.type`. Namespaces and, when you opt in, key canonical ids are the only identity that
+leaves the process. If namespaces or keys embed tenant or user identifiers, treat span export
+accordingly.
 
-## Installed cost and zero-cost boundary
+## Installed cost and the zero cost boundary
 
-Each hook performs one concurrent-map read (after a namespace's first event), one instrument
-`add`/`record` into the app's SDK, and — for spans — one span build with two timestamps.
-Attribute sets are interned per namespace, bounded by `maxNamespaces` (default 512; beyond
-it, further namespaces coalesce into `store6.namespace = "overflow"`). After construction,
-hooks never throw; failures inside the OpenTelemetry implementation are discarded.
+Each hook performs one concurrent map read (after a namespace's first event), one instrument
+`add`/`record` into the app's SDK, and, for spans, one span build with two timestamps. The sink
+interns one attribute set for each namespace, bounded by `maxNamespaces` (default 512). Beyond
+that bound, further namespaces coalesce into `store6.namespace = "overflow"`. After construction,
+hooks never throw. The sink discards failures inside the OpenTelemetry implementation.
 
-Hooks stay non-blocking only if the SDK configuration is. Samplers run inside span start and
-span processors inside span end, synchronously on the calling thread — use batching span
-processors and prompt samplers; a synchronous exporter inside a span processor stalls Store
-engine threads. Metric recording writes synchronously into the SDK's aggregation storage
-(bounded work); metric collection and export run on the reader's own schedule. To silence one
-instrument (for example `store6.serves` on a hot store), register a view when building the
-meter provider:
+Hooks stay nonblocking only if the SDK configuration is nonblocking. Samplers run inside span
+start, and span processors run inside span end, synchronously on the calling thread. Use batching
+span processors and prompt samplers. A synchronous exporter inside a span processor stalls Store
+engine threads. Metric recording writes synchronously into the SDK's aggregation storage (bounded
+work). Metric collection and export run on the reader's own schedule. To silence one instrument
+(for example, `store6.serves` on a hot store), register a view when you build the meter provider:
 
 ```kotlin
 SdkMeterProvider.builder()

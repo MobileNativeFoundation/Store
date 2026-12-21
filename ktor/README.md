@@ -1,16 +1,16 @@
 # ktor
 
-Ktor HTTP fetcher kit for Store v6. It builds a Store fetcher from a caller-owned
-`HttpClient`, a per-key request configuration, and a response decoder. It maps HTTP
-validators onto Store's conditional-fetch seam and maps HTTP outcomes onto
+A Ktor HTTP fetcher kit for Store 6. It builds a Store fetcher from an `HttpClient` that the
+caller owns, a request configuration for each key, and a response decoder. It maps HTTP
+validators onto Store's conditional fetch seam and maps HTTP outcomes onto
 `FetcherResult`. Everything here is `@ExperimentalStoreApi`.
-The seam it consumes is a freeze candidate, not frozen — see [STABILITY.md](../STABILITY.md).
+The seam it consumes is a freeze candidate and is not frozen. See [STABILITY.md](../STABILITY.md).
 
 The kit does not create or close the client, install `ContentNegotiation`, or select a
-serialization format. Configure those concerns on the client and decode each adopted
-response in the supplied `decode` function.
+serialization format. Configure those concerns on the client, and decode each adopted
+response in the `decode` function that you supply.
 
-**Conditional revalidation is residence-scoped in alpha01.** A validator saves a round trip
+**In alpha01, conditional revalidation is scoped to residence.** A validator saves a round trip
 only while its value stays resident. A cold start issues one unconditional request per key
 even with durable persistence, because core does not restore the durable ETag into resident
 metadata on hydration. See [Validator lifetime](#validator-lifetime).
@@ -89,10 +89,10 @@ public fun <K : StoreKey, V : Any> StoreBuilder<K, V>.ktorFetcher(
   Return `KtorOutcome.Defer` to use the default table. `KtorOutcome.Fail`,
   `KtorOutcome.Delete`, and `KtorOutcome.NotModified` override it. No outcome adopts a
   body: only the default 2xx branch produces `Success`.
-- `KtorOutcome.NotModified` is accepted only when `exchange.conditional` is true. It
-  refreshes freshness metadata without the kit comparing a validator, so returning it for
-  an exchange that sent no `If-None-Match` or `If-Modified-Since` is rejected with
-  `Error(KtorFetchException)` rather than marking a stale value fresh.
+- The kit accepts `KtorOutcome.NotModified` only when `exchange.conditional` is true. The
+  outcome refreshes freshness metadata without the kit comparing a validator. If you return it
+  for an exchange that sent no `If-None-Match` or `If-Modified-Since`, the kit rejects it with
+  `Error(KtorFetchException)` and does not mark a stale value fresh.
 - `KtorExchange` exposes `status`, `method`, `url`, whether the kit sent a conditional
   header, and the live `response`. Read the response only during `map`.
 - `KtorFetchException(status, method, url, message, cause = null)` is the
@@ -105,20 +105,20 @@ This table applies when `KtorErrorMapper` returns `KtorOutcome.Defer`.
 
 | HTTP outcome | `FetcherResult` | Behavior |
 | --- | --- | --- |
-| 2xx other than 204, 205, and 206 with a body accepted by `decode` | `Success(value, validatorToken)` | `decode` runs. The validator selection is described below. |
-| `206 Partial Content` | `Error(KtorFetchException)` | A partial body is not adopted as a complete representation. |
+| 2xx other than 204, 205, and 206 with a body accepted by `decode` | `Success(value, validatorToken)` | `decode` runs. The Conditional requests section describes the validator selection. |
+| `206 Partial Content` | `Error(KtorFetchException)` | The kit does not adopt a partial body as a complete representation. |
 | `204 No Content` or `205 Reset Content` | `Error(KtorFetchException)` | Neither status carries a representation, so `decode` never runs. Handle them in a `KtorErrorMapper`. |
-| `304 Not Modified` after a conditional request | `NotModified(newEtagOrNull)` | Adopted only when the request actually carried exactly the validator the kit wrote: a response ETag then replaces the recorded token, and null keeps the previous token. Otherwise the kit refuses with `Error(KtorFetchException)` naming the validators it did not set. |
-| `304 Not Modified` without a conditional request | `Error(KtorFetchException)` | The status is treated as a protocol anomaly. |
+| `304 Not Modified` after a conditional request | `NotModified(newEtagOrNull)` | The kit adopts it only when the request carried exactly the validator that the kit wrote. A response ETag then replaces the recorded token, and null keeps the previous token. Otherwise, the kit refuses with an `Error(KtorFetchException)` that names the validators it did not set. |
+| `304 Not Modified` without a conditional request | `Error(KtorFetchException)` | The kit treats the status as a protocol anomaly. |
 | `KtorOutcome.NotModified` from a mapper without a conditional request | `Error(KtorFetchException)` | A mapper cannot refresh freshness for an exchange that sent no validator. |
-| 404 or 410 with `KtorNotFoundPolicy.Error` | `Error(KtorFetchException)` | This is the non-destructive default. |
-| 404 or 410 with `KtorNotFoundPolicy.Delete` | `Deleted` | This clears the resident value and its freshness metadata. |
+| 404 or 410 with `KtorNotFoundPolicy.Error` | `Error(KtorFetchException)` | This policy is the nondestructive default. |
+| 404 or 410 with `KtorNotFoundPolicy.Delete` | `Deleted` | This policy clears the resident value and its freshness metadata. |
 | Other 4xx or 5xx | `Error(KtorFetchException)` | The exception retains the HTTP status, method, and URL. |
 | Transport or I/O failure | `Error(originalException)` | `CancellationException` propagates instead. |
-| `decode` throws | `Error(originalException)` | The original decoder exception is retained. |
+| `decode` throws | `Error(originalException)` | The kit retains the original decoder exception. |
 
-The kit sets `expectSuccess = false` for its request so the default mapping receives raw
-statuses. A custom `HttpResponseValidator` can still throw, and that exception is returned
+The kit sets `expectSuccess = false` for its request so that the default mapping receives raw
+statuses. A custom `HttpResponseValidator` can still throw, and the kit returns that exception
 unchanged as `FetcherResult.Error`. If a 3xx other than 304 reaches the kit, it maps to
 `Error(KtorFetchException)`.
 
@@ -126,34 +126,34 @@ unchanged as `FetcherResult.Error`. If a 3xx other than 304 reaches the kit, it 
 
 For a GET or HEAD with a recorded validator, the kit sends one conditional header:
 
-- An ETag is stored and sent verbatim, including quotes and a weak `W/` marker. It becomes
-  `If-None-Match`.
-- When a successful 2xx has no ETag, `Last-Modified` is stored as `LM:<HTTP-date>` and
+- The kit stores and sends an ETag verbatim, including quotes and a weak `W/` marker. The ETag
+  becomes `If-None-Match`.
+- When a successful 2xx has no ETag, the kit stores `Last-Modified` as `LM:<HTTP-date>`, and it
   becomes `If-Modified-Since` on the next conditional request.
 - When both response headers are present, ETag wins.
-- Set `lastModifiedFallback = false` to ignore `Last-Modified`. A previously stored `LM:`
+- To ignore `Last-Modified`, set `lastModifiedFallback = false`. A previously stored `LM:`
   token also produces no conditional header while this option is false.
 
 Core treats the validator token as opaque, but a persistent source of truth stores it in
-its ETag field. A Last-Modified-backed value therefore has the `LM:` prefix visible in the
+its ETag field. A value backed by `Last-Modified` therefore has the `LM:` prefix visible in the
 durable ETag column and to custom freshness validation or telemetry. ETags must be
-well-formed HTTP entity tags. A bare value beginning with the reserved `LM:` prefix is
-interpreted as Last-Modified.
+well formed HTTP entity tags. The kit interprets a bare value that begins with the reserved
+`LM:` prefix as `Last-Modified`.
 
 On 304, the kit adopts a replacement token only when the response contains an ETag. A 304
 with only `Last-Modified` returns `NotModified(null)`, which keeps the previous token. This
-prevents an ETag-based request from switching to Last-Modified after revalidation.
+rule prevents a request based on an ETag from switching to `Last-Modified` after revalidation.
 
 ## Caveats
 
 ### Validator lifetime
 
-Validators are residence-scoped. The first fetch after idle eviction, process restart with
+Validators are scoped to residence. The first fetch after idle eviction, process restart with
 a durable source of truth, or any hydration of a nonresident value is unconditional
 because core does not restore the durable ETag into resident metadata. A successful
-response that supplies a validator re-establishes conditional revalidation for that
-residence lifetime. The integration suite pins both the unconditional post-eviction
-hydration request and resident revalidation after a validator-bearing fetch.
+response that supplies a validator establishes conditional revalidation again for that
+residence lifetime. The integration suite pins both the unconditional hydration request after
+eviction and resident revalidation after a fetch that returns a validator.
 
 ### `HttpCache`
 
@@ -162,15 +162,15 @@ conditional headers and replace a received 304 with a cached 2xx response, so St
 observe `Success` instead of `NotModified`. The factory detects an installed `HttpCache`
 and throws `IllegalArgumentException` by default.
 
-`allowHttpCache = true` disables that construction-time guard. It does not make the two
+`allowHttpCache = true` disables that guard, which runs at construction. It does not make the two
 mechanisms compatible. Use it only when the client's cache cannot affect these requests or
 when the changed 304 behavior is acceptable.
 
-If `HttpCache` does contribute a conditional header, the foreign-validator guard in
-[Methods and conditional headers](#methods-and-conditional-headers) refuses every 304 it
-produces — the request then carries `HttpCache`'s header beside the kit's own rather than
-exactly the one header the kit wrote — so `allowHttpCache = true` does not risk merely an
-occasional incorrect `Success`; it costs successful revalidation entirely.
+If `HttpCache` does contribute a conditional header, the request carries the `HttpCache` header
+beside the kit's own, instead of exactly the one header that the kit wrote. The foreign validator
+guard in [Methods and conditional headers](#methods-and-conditional-headers) then refuses every
+304 that results. The cost of `allowHttpCache = true` is therefore larger than an occasional
+incorrect `Success`: it costs successful revalidation entirely.
 
 ### Methods and conditional headers
 
@@ -181,53 +181,53 @@ client plugin. The kit removes both headers and then sets the one represented by
 recorded validator, or sets neither when no applicable validator exists.
 
 That removal is scoped to the request builder, so it reaches `configureRequest` and
-nothing later. A header contributed by `defaultRequest` or another plugin runs after the
-builder and survives. Both outcomes are pinned by the suite on Ktor 3.5.2:
+nothing later. A header that `defaultRequest` or another plugin contributes is added after the
+builder runs, and it survives. The suite pins both outcomes on Ktor 3.5.2:
 
 - With no recorded validator, the plugin's header reaches the server while the kit still
-  regards the request as unconditional, so a 304 is mapped to
-  `Error(KtorFetchException)` — "304 Not Modified was received without a conditional
-  request" — on every fetch.
+  regards the request as unconditional. On every fetch, the kit maps a 304 to
+  `Error(KtorFetchException)` with the message "304 Not Modified was received without a
+  conditional request".
 - With a recorded validator, the plugin's header survives beside the kit's: a second
   entity tag appended to `If-None-Match`, or the other conditional header added outright.
-  The kit refuses such a 304 rather than trusting it — even when the plugin's header is a
-  byte-for-byte duplicate of the kit's own value, because the guard requires the request to
-  carry exactly one conditional header, not merely one whose value matches. On every 304
-  for a request it made conditional, it compares the conditional headers the request
-  actually carried against the single header and value it wrote, and maps any difference to
-  `Error(KtorFetchException)` — "the conditional request carried validators the kit did
-  not set". It reads those headers from `HttpResponse.request`, the one place a plugin's
-  contribution is visible to the kit. That visibility ends at Ktor's own plugin pipeline:
-  the guard sees the request after Ktor's plugins ran and before the engine sends it, so a
-  header an engine-native interceptor injects there — an OkHttp interceptor, a Darwin
-  session header — is invisible to it and would still be trusted. Such interceptors must
-  not add conditional headers either.
+  The kit refuses such a 304 and does not trust it. It refuses even when the plugin's header
+  duplicates the kit's own value byte for byte, because the guard requires the request to
+  carry exactly one conditional header. A header whose value matches is not enough. On every
+  304 for a request that it made conditional, the kit compares the conditional headers that the
+  request carried against the single header and value that it wrote. It maps any difference to
+  `Error(KtorFetchException)` with the message "the conditional request carried validators the
+  kit did not set". It reads those headers from `HttpResponse.request`, the one place where a
+  plugin's contribution is visible to the kit. That visibility ends at Ktor's own plugin
+  pipeline. The guard sees the request after Ktor's plugins ran and before the engine sends it.
+  A header that an interceptor native to the engine injects there, such as an OkHttp
+  interceptor or a Darwin session header, is invisible to the guard, and the kit would still
+  trust it. Such interceptors must not add conditional headers either.
 
 The refusal is the only way the kit can tell a 304 that answers its own validator from
 one that answers a foreign one, so it runs before `KtorErrorMapper`: the exchange is
 uninterpretable, and no mapper can recover which validator the server compared. Requests
-the kit did not make conditional, and every response other than 304, are unaffected. The
-fix on the caller's side is to stop contributing conditional headers from a plugin, not
-to map the refusal away.
+that the kit did not make conditional, and every response other than 304, are unaffected. To
+fix the refusal, stop contributing conditional headers from a plugin. Do not map the refusal
+away.
 
 ### Representation identity
 
 The `StoreKey` identity must determine the selected representation. Fold every
-representation-selecting input into the key, including URL, `Accept`, `Accept-Language`,
+input that selects a representation into the key, including URL, `Accept`, `Accept-Language`,
 locale, authorization scope, and other `Vary` axes. Reusing one key across variants can
 send a validator for one representation while fetching another.
 
 ### Redirects
 
 Ktor redirect handling carries conditional headers across redirects. Disable redirects for
-these requests or ensure every redirect target selects the same representation as the
+these requests, or make sure that every redirect target selects the same representation as the
 original request.
 
 ### Retry
 
-The kit performs no retries. Compose Ktor's `HttpRequestRetry` plugin on the caller-owned
-client for transport-level retries, or compose the Store retry/backoff policy pack at the
-fetcher level.
+The kit performs no retries. For retries at the transport level, compose Ktor's
+`HttpRequestRetry` plugin on the client that the caller owns. For retries at the fetcher level,
+compose the Store retry/backoff policy pack.
 
 ## Sample
 
@@ -236,6 +236,6 @@ fetcher level.
 ```
 
 The headless JVM sample in [`ktor/sample`](sample) uses `MockEngine` to assert four scenes:
-an ETag-backed 200 followed by conditional 304 revalidation, a 500 surfaced through
-`KtorFetchException`, the 404 Error-versus-Delete policy, and a Last-Modified round trip
-through `If-Modified-Since`.
+a 200 with an ETag followed by conditional 304 revalidation, a 500 surfaced through
+`KtorFetchException`, the 404 policy choice between Error and Delete, and a `Last-Modified`
+round trip through `If-Modified-Since`.

@@ -6,11 +6,11 @@ reference describes the API as it stands on `store6`.
 
 ## Stability tier
 
-`core` is stable-track. Its API is not frozen until the beta01 freeze candidate.
+`core` is on the stable track. Its API is not frozen until the beta01 freeze candidate.
 
-The `org.mobilenativefoundation.store6.core.seam` package is a freeze candidate, not frozen. Its
-types are currently marked `@ExperimentalStoreApi`, so implementing a fetcher, source of truth,
-bookkeeper, clock, telemetry sink, or overlay is an explicit opt-in.
+The `org.mobilenativefoundation.store6.core.seam` package is a freeze candidate and is not frozen.
+Its types are currently marked `@ExperimentalStoreApi`, so you must explicitly opt in to implement
+a fetcher, source of truth, bookkeeper, clock, telemetry sink, or overlay.
 
 Return to [Docs home](https://store.mobilenativefoundation.org/docs), or use the
 [Store 6 overview](https://store.mobilenativefoundation.org/docs/store6/overview) for guides and

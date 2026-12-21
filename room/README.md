@@ -4,12 +4,12 @@
 source of truth for application values. The adapter adds two sidecar tables for
 freshness metadata and durable invalidation.
 
-The Store6 seam is a **freeze candidate, not frozen** — see [STABILITY.md](../STABILITY.md).
+The Store6 seam is a freeze candidate and is not frozen. See [STABILITY.md](../STABILITY.md).
 
-## 15-minute existing-database walkthrough
+## Add Store6 to an existing database in 15 minutes
 
-The runnable sample starts with a version-1 database that contains only a
-`users` table. It seeds a row and closes the database before Store6 is added.
+The runnable sample starts with a database at version 1 that contains only a
+`users` table. It seeds a row and closes the database before it adds Store6.
 
 ### 1. Add the dependencies (2 minutes)
 
@@ -41,18 +41,18 @@ dependencies {
 }
 ```
 
-The `androidx.room3` Gradle plugin registers its extension as `room3` (not Room 2's `room`),
-so a schema directory is declared with `room3 { schemaDirectory(...) }`. This release line also
-requires Kotlin ≥2.3 and, on Android, AGP ≥8.10.
+The `androidx.room3` Gradle plugin registers its extension as `room3` (Room 2 uses `room`),
+so you declare a schema directory with `room3 { schemaDirectory(...) }`. This release line also
+requires Kotlin 2.3 or later and, on Android, AGP 8.10 or later.
 
 Use the corresponding source set if your database is in a multiplatform
-module. This source-set opt-in also covers Room's generated DAO implementation;
-a file-level opt-in covers only the file that declares it.
+module. Opting in on the source set also covers Room's generated DAO implementation.
+Opting in at the file level covers only the file that declares it.
 
-The sample module uses project dependencies, so it is runnable directly from
+The sample module uses project dependencies, so you can run it directly from
 this checkout.
 
-### 2. Make the three-declaration database diff (3 minutes)
+### 2. Add three declarations to the database (3 minutes)
 
 Keep every existing entity and DAO. Add the two adapter entities and one DAO
 accessor:
@@ -72,9 +72,9 @@ abstract class AppDatabase : RoomDatabase() {
 }
 ```
 
-This is the precise schema claim: Store6 changes no columns or constraints in
-your tables. It adds two sidecar tables, which requires one database-version
-bump and one migration.
+The precise schema claim is that Store6 changes no columns or constraints in
+your tables. It adds two sidecar tables, which requires one bump of the database
+version and one migration.
 
 ### 3. Add the migration (2 minutes)
 
@@ -136,26 +136,26 @@ bookkeeper so their operations use the same database lifecycle.
 The program checks four observable behaviors and exits nonzero if any check
 fails:
 
-1. The legacy row is served from the source of truth with no fetch.
+1. The source of truth serves the legacy row with no fetch.
 2. A cold key emits `Loading`, then `Data` from the fetcher.
-3. A new Store and Room instance over the same file serves that row fresh and
-   non-refreshing from the source of truth, without another fetch, because its
-   metadata is durable.
+3. A new Store and Room instance over the same file serves that row from the
+   source of truth as fresh and not refreshing, without another fetch, because
+   its metadata is durable.
 4. Namespace invalidation survives another rebuild and forces a refetch.
 
 Durability lives in your Room rows plus the adapter sidecar tables, not in
-retained Store engines. Quiescent engine residency is bounded by `maxIdleKeys`
-(128 by default). `close()` is synchronous and idempotent, cancels active Store
+retained Store engines. `maxIdleKeys` (128 by default) bounds quiescent engine
+residency. `close()` is synchronous and idempotent, cancels active Store
 work, and releases engine residence. An operation started after close fails
 immediately with `IllegalStateException("Store is closed.")`.
 
-### Honest timing checklist
+### Timing checklist
 
-Run this against a real existing Room project before calling the 15-minute
-claim verified:
+Run this checklist against a real existing Room project before you call the
+15 minute claim verified:
 
 - [ ] Start a timer before editing.
-- [ ] By 2:00, add the five dependency lines and source-set opt-in.
+- [ ] By 2:00, add the five dependency lines and opt in on the source set.
 - [ ] By 5:00, add the two entities and DAO accessor.
 - [ ] By 7:00, add and register the migration.
 - [ ] By 12:00, map the existing DAO into `RoomSourceOfTruth` and add
@@ -170,19 +170,19 @@ claim verified:
 Add `org.mobilenativefoundation.store:store6-testing` (the BOM sets its version) to the test
 source set. Extend `SourceOfTruthContractKit<K, V>` for your
 `RoomSourceOfTruth` fixture and `BookkeeperContractKit` for your
-`RoomBookkeeper` fixture. Return a fresh database-backed adapter from each
+`RoomBookkeeper` fixture. Return a fresh adapter backed by a database from each
 factory method.
 
-The inherited suites cover 15 source-of-truth contracts and 6 bookkeeping
+The inherited suites cover 15 source of truth contracts and 6 bookkeeping
 contracts on every target where you execute them. Their close and lifecycle
 semantics are final.
 
 ## Compatibility statement
 
-room targets **androidx.room3 3.0.0** (Room's KMP-first line),
-pinned with Kotlin **2.3.20** and androidx.sqlite **2.7.0**. These versions are
-KLIB-ABI locked and Renovate-frozen; they move only with the repository's
-toolchain.
+`room` targets `androidx.room3` 3.0.0, the Room line that puts KMP first,
+pinned with Kotlin 2.3.20 and `androidx.sqlite` 2.7.0. These versions are
+locked by the KLIB ABI and frozen in Renovate. They move only with the
+repository's toolchain.
 
 Supported targets:
 
@@ -195,35 +195,36 @@ Supported targets:
 - tvosArm64
 - linuxX64
 
-**Gaps vs `core`'s 12 targets: js, wasmJs, mingwX64, and iosX64.**
-`androidx.room3` publishes no iosX64 variant. js and wasmJs *are* supported by that release line and are planned
-as a follow-up — they require a suspend schema API and async SQLite integration.
-Use `sqldelight` or a custom source of truth on those targets meanwhile.
+Compared with the 12 targets of `core`, the gaps are js, wasmJs, mingwX64, and iosX64.
+`androidx.room3` publishes no iosX64 variant. That release line does support js and wasmJs, and
+support for them in this artifact is planned as later work. They require a suspend schema API and
+async SQLite integration. Until then, use `sqldelight` or a custom source of truth on those
+targets.
 
-Android consumers need **compileSdk 34+** — the floor room3's AAR metadata
-declares — and **minSdk 24+**. This repository builds the AAR at compileSdk 36.
-An AAR built at minSdk 24 cannot be consumed by an application with a lower
-minimum.
+Android consumers need compileSdk 34 or later, which is the floor that the room3 AAR metadata
+declares, and minSdk 24 or later. This repository builds the AAR at compileSdk 36.
+An application with a lower minimum cannot consume an AAR built at minSdk 24.
 
-**Room 2.x is not supported by this artifact.** room launched on the `androidx.room3` line;
-it never shipped a Room 2 release. That line uses new coordinates, packages, and
-type identity, and its native KLIBs require Kotlin ≥2.3 with AGP ≥8.10 — it is
-gated on both a toolchain move and a migration, not one or the other. Room 2
+**This artifact does not support Room 2.x.** `room` launched on the `androidx.room3` line and
+never shipped a Room 2 release. That line uses new coordinates, packages, and
+type identity, and its native KLIBs require Kotlin 2.3 or later with AGP 8.10 or later. Adoption
+therefore requires both a toolchain move and a migration. Room 2
 applications should migrate the app database to `androidx.room3` (Google documents 2.x/3.x
 coexistence) or use `sqldelight`.
 
-Tests execute on jvm, linuxX64, iosSimulatorArm64, and macosArm64. Android,
-iosArm64, watchosArm64, and tvosArm64 are compile-only in this repository. CI
-also exercises cross-module Room code generation, where user databases reference
-adapter entities and DAO types from a dependency KLIB.
+Tests execute on jvm, linuxX64, iosSimulatorArm64, and macosArm64. This repository compiles but does not run tests for
+Android, iosArm64, watchosArm64, and tvosArm64. CI also exercises Room code generation across
+modules, where user databases reference adapter entities and DAO types from a dependency KLIB.
 
-Cancellation while suspended waiting for source-of-truth database admission aborts the operation.
-After admission, the root source transaction and its commit-critical notification or rollback
-settlement run under `NonCancellable`. An explicit cancellation exception thrown inside a source
-mutation rolls back and propagates. See `RoomSourceOfTruth` KDoc for notification and backpressure.
+Cancellation aborts an operation that is suspended while it waits for admission to the
+source of truth database. After admission, the root source transaction runs under `NonCancellable`,
+together with the notification that is critical to its commit or the settlement of its rollback. An explicit cancellation
+exception thrown inside a source mutation rolls back and propagates. See the `RoomSourceOfTruth`
+KDoc for notification and backpressure.
 
-Bookkeeping transactions reject an already-cancelled caller at entry and protect connection and
-transaction settlement after admission. Maintenance failures roll back and propagate. Operational
-`recordSuccess`, `recordFailure`, and `forget` retain the Bookkeeper contract's storage-failure
-containment; an internally thrown cancellation exception can be absorbed while the caller remains
-active. Status reads are fallible and remain cancellable.
+Bookkeeping transactions reject a caller that is already cancelled at entry, and they protect
+connection and transaction settlement after admission. Maintenance failures roll back and
+propagate. The operational calls `recordSuccess`, `recordFailure`, and `forget` retain the
+containment of storage failures that the Bookkeeper contract defines. They can absorb a
+cancellation exception thrown internally while the caller remains active. Status reads are
+fallible and remain cancellable.
