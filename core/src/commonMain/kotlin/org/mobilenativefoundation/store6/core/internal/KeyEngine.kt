@@ -161,7 +161,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /**
      * The fetch whose slot settled at commit and whose source-of-truth write and success
      * bookkeeping have not yet returned. Residence and durable status still read as stale during
-     * that tail, so fetch-requiring demand joins this ticket instead of launching another fetch.
+     * that tail, so fetch-requiring demand other than MustBeFresh joins this ticket instead of
+     * launching another fetch.
      * Read and written only while stateLock is held; cleared when the ticket settles.
      */
     private var committingFetch: FetchTicket? = null
@@ -1352,7 +1353,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
                     val committing = committingFetch
                     val committingState = committingFetchState
+                    // MustBeFresh shares a fetch only while its slot is in flight. A committing ticket
+                    // has settled its slot and its value can already be visible to readers, so
+                    // MustBeFresh reserves a new fetch.
                     if (
+                        freshness != Freshness.MustBeFresh &&
                         committing != null &&
                         committingState != null &&
                         snapshot.fetch is FetchSlot.Idle &&
