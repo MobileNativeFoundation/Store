@@ -6,11 +6,12 @@ sugar.
 
 ## Consuming
 
-The package manifest lives at the repository root. Until the first release, you build the binary
-target locally:
+The package manifest is `store6-swift/Package.swift`, not at the repository root, so you can't
+add this repository as a Swift package dependency. Until the first release, you build the binary
+target locally. From the repository root, run:
 
     ./gradlew :store6-swift:assembleStore6KotlinDebugXCFramework
-    swift test
+    swift test --package-path store6-swift
 
 Products:
 

@@ -732,7 +732,7 @@ jobs:
         run: ./gradlew :store6-swift:assembleStore6KotlinDebugXCFramework --stacktrace
 
       - name: Run Swift package tests
-        run: swift test
+        run: swift test --package-path store6-swift
 
       - name: Upload Swift facade diagnostics
         if: ${{ failure() }}
@@ -741,7 +741,7 @@ jobs:
           name: swift-facade-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             store6-swift/build/XCFrameworks/**/Info.plist
-            .build/**/*.xml
+            store6-swift/.build/**/*.xml
             store6-swift/build/test-results/**
           if-no-files-found: warn
           retention-days: 7
