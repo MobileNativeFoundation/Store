@@ -1,6 +1,6 @@
 # sqldelight
 
-Every spelling below is verified against Store `main` @ `6790606d`. Package `org.mobilenativefoundation.store6.sqldelight`. Both adapters are `@ExperimentalStoreApi` — callers need `@OptIn(ExperimentalStoreApi::class)`.
+Every spelling below is verified against Store `main` @ `6790606d`. Package `org.mobilenativefoundation.store6.sqldelight`. Both adapters are `@ExperimentalStoreApi`. Callers need `@OptIn(ExperimentalStoreApi::class)`.
 
 ## Construction
 
@@ -11,7 +11,7 @@ Every spelling below is verified against Store `main` @ `6790606d`. Package `org
 
 Optional on `SqlDelightSourceOfTruth` only: `wallClock: WallClock? = null`, `readContext: CoroutineContext = Dispatchers.Default`. Do not require them.
 
-Call-site may pass the generated database as the transacter: `SqlDelightBookkeeper(driver, db)`.
+A call site can pass the generated database as the transacter: `SqlDelightBookkeeper(driver, db)`.
 
 ```kotlin
 val sot = SqlDelightSourceOfTruth<UserKey, User>(
@@ -32,7 +32,7 @@ val store = store<UserKey, User> {
 
 ## Sidecar tables
 
-Adapter creates four tables. No `.sq` changes. `user_version` is never touched.
+The adapter creates four tables. No `.sq` changes. `user_version` is never touched.
 
 | Table |
 | --- |
@@ -47,7 +47,7 @@ Adapter creates four tables. No `.sq` changes. `user_version` is never touched.
 | --- | --- |
 | Round trip | After `writeRow(key, value)` returns, `readQuery(key)` must return the equivalent `value`. |
 | One `SqlDriver` | `driver`, `transacter`, every generated query, every mutation callback, and `SqlDelightBookkeeper` must use the same `SqlDriver`. |
-| `withTransaction` is synchronous | A block that genuinely suspends throws `IllegalStateException`, cancels its child job, and rolls the transaction back. |
+| `withTransaction` is synchronous | A block that actually suspends throws `IllegalStateException`, cancels its child job, and rolls the transaction back. |
 
 ## Instances
 
