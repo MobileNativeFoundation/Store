@@ -2855,6 +2855,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     plan = collectorPlan.plan
                 }
                 afterInitialPlanningSnapshotTestGate()
+                // A reader can re-observe the reserved row while the joined write is still in
+                // persistence. That observation advances the revision, and can re-envelope the
+                // row, without changing the value this collector reserved.
+                val reservedValueStillEligible = { current: CollectorFetchPlan<V> ->
+                    reservedCollectorEnvelope != null &&
+                        current.eligibleEnvelope != null &&
+                        current.eligibleEnvelope.value == reservedCollectorEnvelope.value
+                }
                 val pendingSettledTailAtRecapture =
                     effectiveTicket != null &&
                         !effectiveTicket.outcome.isCompleted &&
@@ -2863,7 +2871,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         !(
                             effectiveTicket === ticket &&
                                 effectiveTicket.disposition.value is FetchDisposition.Committing &&
-                                reservedCollectorRevision == snapshot.revision
+                                (
+                                    reservedCollectorRevision == snapshot.revision ||
+                                        reservedValueStillEligible(collectorPlan)
+                                )
                         )
                 val pendingExactRevalidation =
                     pendingSettledTailAtRecapture &&
@@ -3017,12 +3028,45 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             reservedCollectorEnvelope != null &&
                             reservedPlan.servesResident &&
                             collectorPlan.plan.servesResident &&
-                            collectorPlan.eligibleEnvelope == reservedCollectorEnvelope
+                            (
+                                collectorPlan.eligibleEnvelope == reservedCollectorEnvelope ||
+                                    (
+                                        disposition is FetchDisposition.Committing &&
+                                            reservedValueStillEligible(collectorPlan)
+                                    )
+                            )
                     if (disposition is FetchDisposition.Committing) {
                         if (originalServableBaseline) {
+                            // A projection is authorized only against the current residence, so
+                            // once a reader has re-observed the reserved value an overlay collector
+                            // delivers the re-observed row that carries it. A reserved row that is
+                            // still current stays the baseline even when eligibility falls back to
+                            // the startup memory row.
+                            val reservedIsCurrent =
+                                reservedCollectorEnvelope === snapshot.envelope &&
+                                    reservedCollectorRevision == snapshot.revision
+                            val reobservedBaseline =
+                                collectorPlan.eligibleEnvelope?.takeIf { eligible ->
+                                    overlay != null &&
+                                        !reservedIsCurrent &&
+                                        eligible === snapshot.envelope &&
+                                        collectorPlan.eligibleRevision == snapshot.revision
+                                }
                             deliverDataLocked(
-                                envelope = checkNotNull(reservedCollectorEnvelope),
-                                revision = reservedCollectorRevision,
+                                envelope =
+                                    reobservedBaseline ?: checkNotNull(reservedCollectorEnvelope),
+                                revision =
+                                    if (reobservedBaseline != null) {
+                                        collectorPlan.eligibleRevision
+                                    } else {
+                                        reservedCollectorRevision
+                                    },
+                                projectionBase =
+                                    if (reobservedBaseline != null) {
+                                        collectorPlan.eligibleProjectionBase
+                                    } else {
+                                        null
+                                    },
                                 originOverride =
                                     if (
                                         canRestampEngineMemoryOrigin(
