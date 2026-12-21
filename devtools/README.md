@@ -6,9 +6,9 @@ is `@ExperimentalStoreApi`. The seam is a freeze candidate, not frozen.
 
 ## Install
 
-`store6-devtools` is deferred from 6.0.0-alpha01 and is not on Maven Central (see
-[STABILITY.md](../STABILITY.md) §3). The coordinates below resolve only from a local publication
-of `store6`.
+`store6-devtools` is deferred from 6.0.0-alpha01 and is not on Maven Central. See the
+artifact table in [STABILITY.md](../STABILITY.md). The coordinates below resolve only from a
+local publication of `store6`.
 
 ```kotlin
 kotlin {

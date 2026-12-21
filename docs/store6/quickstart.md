@@ -66,8 +66,8 @@ kotlin {
 }
 ```
 
-The 6.0.0-alpha01 BOM covers these fifteen libraries. [STABILITY.md §3](../../STABILITY.md)
-gives the tier of each one.
+The 6.0.0-alpha01 BOM covers these fifteen libraries. The artifact table in
+[STABILITY.md](../../STABILITY.md) gives the tier of each one.
 
 | Artifact | What it is |
 |---|---|
