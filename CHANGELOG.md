@@ -82,7 +82,8 @@ These changes affect builds that depended on `6.0.0-SNAPSHOT` before this releas
   bookkeeping now joins that fetch. Snapshot builds could launch a second, redundant fetch in that
   window, and in `store6-paging-androidx` the failure of that fetch could become the refresh
   result. If a `clear` or `invalidate` runs during the same window, later demand starts a new fetch
-  and does not join the committing one.
+  and does not join the committing one. A request with `Freshness.MustBeFresh` never joins a
+  committing fetch, because readers can already see its value. It starts a new fetch.
 * The default paging refresh key is the previous key of the page closest to the anchor. A source
   that only pages forward restarts from the initial page. Snapshot builds resumed at the next
   page, which skipped the anchored content.
@@ -143,6 +144,9 @@ These changes affect builds that depended on `6.0.0-SNAPSHOT` before this releas
   distinct key for the lifetime of the store, and `maxIdleKeys` doesn't bound them. Install
   persistent implementations when key cardinality can grow without limit. Bounded defaults are
   tracked for the beta line.
+* A request with a `Freshness.MaxAge` bound can join a committing fetch even when the committed
+  value is already older than that bound. This happens only when the commit takes longer than the
+  bound.
 * A `clearNamespace` or `clearAll` call can race demand that starts during the sweep. That demand
   can commit into the cleared namespace after the call returns. A fix is tracked for beta01.
 * When a `stream(MaxAge)` collection starts against fresh data and stays open, nothing replans
