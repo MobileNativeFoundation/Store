@@ -1,7 +1,7 @@
 # Quickstart
 
 > Store 6 is in alpha. The latest release is **6.0.0-alpha01**, on Maven Central. This page
-> describes the API as it stands on `store6`; shapes can change before the beta01 freeze candidate.
+> describes the API as it stands on `store6`. Shapes can change before the beta01 freeze candidate.
 
 Store needs two things from you: a **key** that identifies what you want, and a **fetcher** that
 knows how to fetch it. Store shares in-flight requests, serves resident values, and tracks
@@ -11,8 +11,8 @@ implementations when key cardinality can grow without limit.
 
 ## Install
 
-Store 6 artifacts use the group `org.mobilenativefoundation.store` and are published to Maven
-Central. Add `store6-core`:
+Store 6 artifacts use the group `org.mobilenativefoundation.store` and are on Maven Central. Add
+`store6-core`:
 
 ```kotlin
 repositories {
@@ -80,23 +80,23 @@ gives the tier of each one.
 | `store6-realtime` | Bindings from server messages onto stores. |
 | `store6-mutations` | The write path: journal, optimistic overlays, and push. |
 | `store6-mutations-testing` | Contract kits for journal storage and mutator purity. |
-| `store6-mutations-sqldelight` | SQLDelight-backed durable mutation journal. |
+| `store6-mutations-sqldelight` | SQLDelight storage for the durable mutation journal. |
 | `store6-mutations-conflicts` | Canned conflict merge policies. |
 | `store6-paging-androidx` | AndroidX Paging 3 interop. |
 | `store6-opentelemetry` | OpenTelemetry telemetry sink (JVM and Android). |
 | `store6-ktor` | Ktor HTTP fetcher kit. |
 | `store6-file` | Filesystem source of truth and bookkeeper. |
 
-`store6-core` is stable-track, and its API is not frozen until the beta01 freeze candidate. Every
-other library is experimental: opt in to `@ExperimentalStoreApi` where you use one.
+`store6-core` is on the stable track, and its API is not frozen until the beta01 freeze candidate.
+Every other library is experimental. Opt in to `@ExperimentalStoreApi` where you use one.
 
-### Snapshots
+### Use snapshot builds
 
-Builds of `store6` between releases are published as `6.0.0-SNAPSHOT` to the Maven Central
-snapshot repository only when a maintainer dispatches the publishing workflow, so a current
-snapshot may not exist. A snapshot can change or disappear at any time, and it has no tag, GitHub
-Release, or changelog entry. To try one, add the repository and use `6.0.0-SNAPSHOT` as the
-version:
+Between releases, a maintainer can publish a build of `store6` as `6.0.0-SNAPSHOT` to the Maven
+Central snapshot repository by dispatching the publishing workflow. Nothing publishes snapshots
+automatically, so there may be no current snapshot. A snapshot can change or disappear at any time,
+and it has no tag, GitHub Release, or changelog entry. To try one, add the repository and use
+`6.0.0-SNAPSHOT` as the version:
 
 ```kotlin
 repositories {
@@ -105,7 +105,7 @@ repositories {
 }
 ```
 
-## The five-line store
+## Create a store in five lines
 
 Here is the whole idea in five lines.
 

@@ -25,7 +25,7 @@ dependencies {
 This module targets JVM and Android only.
 
 Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-opentelemetry:6.0.0-alpha01`.
-For `6.0.0-SNAPSHOT` builds, see [Snapshots](../docs/store6/quickstart.md#snapshots) in the quickstart.
+For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
 Opt in to `ExperimentalStoreApi`, construct the sink from the app's `OpenTelemetry`, and add
 one builder line:

@@ -11,7 +11,7 @@
 
 ## Start
 
-- [Quickstart](docs/store6/quickstart.md): Gradle and BOM install snippets, the artifact list, snapshot builds, the five-line store, the full runnable program that CI compiles and runs on every pull request, and the experimental write path.
+- [Quickstart](docs/store6/quickstart.md): Gradle and BOM install snippets, the artifact list, snapshot builds, a store in five lines, the full runnable program that CI compiles and runs on every pull request, and the experimental write path.
 - [Important Defaults](docs/store6/important-defaults.md): every zero-config behavior — freshness, retry, cache and memory, single-flighting, emission — each line traceable to a named conformance test.
 
 ## Use Store

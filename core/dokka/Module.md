@@ -1,6 +1,6 @@
 # Module core
 
-Store 6 is in alpha; 6.0.0-alpha01 is the first release on Maven Central. Install
+Store 6 is in alpha. Its first release on Maven Central is 6.0.0-alpha01. Install
 `org.mobilenativefoundation.store:store6-core` as the quickstart's Install section shows. This
 reference describes the API as it stands on `store6`.
 

@@ -167,7 +167,7 @@ claim verified:
 
 ## Testing your wiring
 
-Add `org.mobilenativefoundation.store:store6-testing` (versioned by the BOM) to the test
+Add `org.mobilenativefoundation.store:store6-testing` (the BOM sets its version) to the test
 source set. Extend `SourceOfTruthContractKit<K, V>` for your
 `RoomSourceOfTruth` fixture and `BookkeeperContractKit` for your
 `RoomBookkeeper` fixture. Return a fresh database-backed adapter from each

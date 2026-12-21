@@ -30,7 +30,7 @@ dependencies {
 
 Without the BOM, write the version on the adapter instead:
 `org.mobilenativefoundation.store:store6-sqldelight:6.0.0-alpha01`. For `6.0.0-SNAPSHOT`
-builds, see [Snapshots](../docs/store6/quickstart.md#snapshots) in the quickstart.
+builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
 ### 2. Keep your existing schema
 
@@ -128,4 +128,4 @@ The walkthrough was measured on July 22, 2026 from a nonexistent consumer direct
 | Second process and durable-meta zero-refetch check | 0.96 s |
 | **Total** | **62.72 s (1m 2.72s)** |
 
-This automated run is evidence that the walkthrough as it stood on that date fit comfortably inside 15 minutes on this machine. It predates Maven Central publication: it included a local publish step that the walkthrough no longer has, and it has not been re-measured against Central.
+This automated run is evidence that the walkthrough as it stood on that date fit comfortably inside 15 minutes on this machine. It predates Maven Central publication: it included a local publish step that the walkthrough no longer has, and nobody has measured it again against Central.
