@@ -4,3 +4,6 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 
 internal actual fun freshJournalHarness(): JournalHarness =
     JournalHarness(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY))
+
+@Suppress("DEPRECATION")
+internal actual fun currentTestThreadId(): Long = Thread.currentThread().id

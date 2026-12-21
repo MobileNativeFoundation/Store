@@ -6,6 +6,22 @@
 
 This release targets January 2027.
 
+**Behavior**
+
+* `SqlDelightMutationJournalStorage` runs journal transactions on `Dispatchers.IO` on JVM, Android,
+  and native targets. In alpha01, transactions ran on the caller's thread, so a `mutate` or `drain`
+  call from the main thread did disk I/O on that thread. The constructor still creates or validates
+  the journal tables on the calling thread, so construct the storage off the main thread.
+* To run journal transactions on a different dispatcher, pass `transactionDispatcher` to the
+  `SqlDelightMutationJournalStorage` constructor. If other code uses the same driver, pass the
+  single thread dispatcher that runs all of that code. Otherwise a journal transaction can overlap
+  a transaction in that code and roll back with it. The new parameter has a default value.
+  Recompile code that calls the constructor.
+* With `SqlDelightMutationJournalStorage`, `mutate` and `drain` now suspend while journal SQL runs.
+  Don't call them inside `runBlocking` on the main thread. That call can deadlock with another
+  pending call on the same store. The first call on a store also reads the journal. Until that
+  read finishes, this applies to `get`, `stream`, and `pending` too.
+
 ## [6.0.0-alpha01] (2026-12-21)
 
 This is the first Store 6 alpha. Store 6 is the next major line. It is a Kotlin Multiplatform

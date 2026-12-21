@@ -10,6 +10,7 @@ import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
 import app.cash.sqldelight.db.SqlSchema
+import kotlinx.coroutines.CoroutineDispatcher
 import org.mobilenativefoundation.store6.mutations.storage.MutationJournalStorage
 
 internal class JournalHarness(
@@ -19,6 +20,9 @@ internal class JournalHarness(
 
     fun storage(): MutationJournalStorage =
         SqlDelightMutationJournalStorage(driver, transacter)
+
+    fun storage(transactionDispatcher: CoroutineDispatcher): MutationJournalStorage =
+        SqlDelightMutationJournalStorage(driver, transacter, transactionDispatcher)
 
     fun tableNames(): Set<String> =
         queryList(
@@ -144,3 +148,6 @@ internal object JournalTestSchema : SqlSchema<QueryResult.Value<Unit>> {
 }
 
 internal expect fun freshJournalHarness(): JournalHarness
+
+/** Stable identity of the thread or worker that is running the test code. */
+internal expect fun currentTestThreadId(): Long
