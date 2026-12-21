@@ -130,6 +130,16 @@ class WorkflowContract(unittest.TestCase):
         self.assertNotIn('./gradlew', repair)
         self.assertNotIn('release_control.py publish', repair)
 
+    def test_record_repair_dry_run_cannot_change_the_release(self):
+        repair = (ROOT / '.github/workflows/store6-release-record.yml').read_text()
+        steps = [step for step in repair.split('\n      - ') if 'release_control.py record' in step]
+        self.assertEqual(len(steps), 2)
+        dry_run, real = steps
+        self.assertIn('if: ${{ inputs.dry_run }}', dry_run)
+        self.assertIn('PATH="${stub}:${PATH}" python3', dry_run)
+        self.assertNotIn('GH_TOKEN', dry_run)
+        self.assertIn('if: ${{ !inputs.dry_run }}', real)
+
     def test_every_validation_leaf_emits_checked_source_provenance(self):
         for workflow, names in [(self.ci, ['build-and-test', 'workflow-fixtures']),
                                 (self.matrix, self.manifest['matrix_jobs'])]:
