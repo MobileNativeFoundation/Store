@@ -116,6 +116,45 @@ class SqlDelightMutationRestartWalkingTest {
                 harness.driver.close()
             }
         }
+
+    @Test
+    fun mutateAndDrain_runJournalSqlOffTheCallerThread() =
+        runTest(timeout = 25.seconds) {
+            val driver = ThreadRecordingDriver(freshJournalHarness().driver)
+            val harness = JournalHarness(driver)
+            val key = RestartSqlKey("caller-thread")
+            val server = RestartSqlServer().apply { online = true }
+            lateinit var replace: MutatorRef<RestartSqlKey, String, String>
+            val registry =
+                mutatorRegistry<RestartSqlKey, String> {
+                    replace =
+                        upsert(
+                            id = "replace",
+                            version = 1,
+                            codec = RestartSqlStringCodec,
+                            stales = { _, _ -> StaleSet(emptySet(), emptySet()) },
+                        ) { _, value -> MutationPresence.Present(value) }
+                }
+
+            try {
+                val storage = harness.storage()
+                driver.takeThreadIds()
+                openRestartSqlStore(storage, RestartSqlSourceOfTruth(), registry, server).use { store ->
+                    store.mutate(key, replace, "mine")
+                    val mutateThreadIds = driver.takeThreadIds()
+                    assertTrue(mutateThreadIds.isNotEmpty())
+                    assertTrue(currentTestThreadId() !in mutateThreadIds)
+
+                    store.drain(key)
+                    val drainThreadIds = driver.takeThreadIds()
+                    assertTrue(drainThreadIds.isNotEmpty())
+                    assertTrue(currentTestThreadId() !in drainThreadIds)
+                    assertEquals(emptyList(), store.pending(key))
+                }
+            } finally {
+                driver.close()
+            }
+        }
 }
 
 private fun openRestartSqlStore(
