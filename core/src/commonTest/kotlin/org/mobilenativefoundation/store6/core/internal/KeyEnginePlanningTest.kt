@@ -1091,6 +1091,63 @@ class KeyEnginePlanningTest {
     }
 
     @Test
+    fun clearBeforeCommittedFetchSettles_cachedDemandLaunchesReplacementFetch() =
+        assertDemandAfterCommitTailRefetches(
+            name = "clear-before-settlement",
+            demand = Freshness.CachedOrFetch,
+        ) { it.clear() }
+
+    @Test
+    fun invalidateBeforeCommittedFetchSettles_freshDemandLaunchesReplacementFetch() =
+        assertDemandAfterCommitTailRefetches(
+            name = "invalidate-before-settlement",
+            demand = Freshness.MustBeFresh,
+        ) { it.invalidate() }
+
+    /**
+     * Holds the first fetch after its commit tail releases writeLock but before it settles, runs
+     * [mutate], and requires [demand] to launch a second fetch rather than join a ticket whose value
+     * predates the mutation.
+     */
+    private fun assertDemandAfterCommitTailRefetches(
+        name: String,
+        demand: Freshness,
+        mutate: suspend (KeyEngine<TestKey, String>) -> Unit,
+    ) = runTest {
+        val key = TestKey(name)
+        val settlementGate = InitialDeliveryGate()
+        var calls = 0
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher { FetcherResult.Success("v${++calls}") },
+                sot = InMemorySourceOfTruth(),
+                bookkeeper = InMemoryBookkeeper(),
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                beforeFetchSettlementTestGate = settlementGate::awaitIfArmed,
+            )
+
+        settlementGate.arm()
+        val first =
+            backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                engine.get(Freshness.CachedOrFetch)
+            }
+        try {
+            withTimeout(1_000) { settlementGate.entered.await() }
+            withTimeout(1_000) { mutate(engine) }
+
+            assertEquals("v2", withTimeout(1_000) { engine.get(demand) })
+            assertEquals(2, calls)
+        } finally {
+            settlementGate.release()
+        }
+        withTimeout(1_000) { first.await() }
+    }
+
+    @Test
     fun nonOwnerFailureHandoff_cannotLaunderAnotherTicketsRevalidation() = runTest {
         val key = TestKey("non-owner-304")
         val sourceOfTruth = StartupRaceSourceOfTruth()
