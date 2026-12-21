@@ -133,7 +133,7 @@ uses resident and fetched data.
 
 ## Write path (experimental)
 
-> **Experimental.** `mutations` is a separate artifact and every public symbol is
+> **Experimental.** `store6-mutations` is a separate artifact and every public symbol is
 > `@ExperimentalStoreApi`. It is in the 6.0.0-alpha01 roster; the artifact is not yet available from Maven Central.
 >
 > **The spelling below is the current API surface.** The module is still experimental — shapes

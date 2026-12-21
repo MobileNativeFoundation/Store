@@ -512,7 +512,6 @@ class MutationAliasFacadeTest {
                     valueCodecVersion = 1,
                     valueCodec = FixtureStringArgsCodec,
                     baseReader = { "base" },
-                    clientId = "retarget-seed-client",
                 )
             seedEngine.bind(seedHandle)
             val source = MutationsTestKey("temp-b")

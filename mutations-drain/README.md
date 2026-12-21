@@ -13,7 +13,7 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 implementation(
-                    "org.mobilenativefoundation.store:mutations-drain:6.0.0-SNAPSHOT",
+                    "org.mobilenativefoundation.store:store6-mutations-drain:6.0.0-SNAPSHOT",
                 )
             }
         }
@@ -90,5 +90,5 @@ period, then stop.
 
 ## OS-backed scheduling
 
-`mutations-drain-meeseeks` maps this artifact onto WorkManager, BGTaskScheduler, Quartz,
+`store6-mutations-drain-meeseeks` maps this artifact onto WorkManager, BGTaskScheduler, Quartz,
 and JS through Meeseeks. Use it when activations must outlive the process.

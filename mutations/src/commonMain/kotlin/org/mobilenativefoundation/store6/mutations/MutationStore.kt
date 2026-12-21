@@ -510,6 +510,7 @@ public fun <K : StoreKey, V : Any> mutationStore(
                 StorageBackedMutationJournal(
                     storage = configuration.journalStorage,
                     registrations = registry.registrations,
+                    clientId = configuration.clientId,
                     hydrateOnFirstUse = true,
                 ),
             keyResolver = keyResolver,

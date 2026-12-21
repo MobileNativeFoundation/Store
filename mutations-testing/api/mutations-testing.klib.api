@@ -114,6 +114,9 @@ abstract class org.mobilenativefoundation.store6.mutations.testing/MutationJourn
     final fun clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation() // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation|clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation(){}[0]
 
     // Targets: [native]
+    final fun clients_listsEveryClientRowInIdOrderAndSurvivesReopenAndRollback() // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.clients_listsEveryClientRowInIdOrderAndSurvivesReopenAndRollback|clients_listsEveryClientRowInIdOrderAndSurvivesReopenAndRollback(){}[0]
+
+    // Targets: [native]
     final fun effect_startsPendingAndAdvancesDispositionForwardOnly() // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.effect_startsPendingAndAdvancesDispositionForwardOnly|effect_startsPendingAndAdvancesDispositionForwardOnly(){}[0]
 
     // Targets: [native]
@@ -198,6 +201,9 @@ abstract class org.mobilenativefoundation.store6.mutations.testing/MutationJourn
     final fun clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation(): kotlin.js/Promise<kotlin/Unit> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation|clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation(){}[0]
 
     // Targets: [js]
+    final fun clients_listsEveryClientRowInIdOrderAndSurvivesReopenAndRollback(): kotlin.js/Promise<kotlin/Unit> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.clients_listsEveryClientRowInIdOrderAndSurvivesReopenAndRollback|clients_listsEveryClientRowInIdOrderAndSurvivesReopenAndRollback(){}[0]
+
+    // Targets: [js]
     final fun effect_startsPendingAndAdvancesDispositionForwardOnly(): kotlin.js/Promise<kotlin/Unit> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.effect_startsPendingAndAdvancesDispositionForwardOnly|effect_startsPendingAndAdvancesDispositionForwardOnly(){}[0]
 
     // Targets: [js]
@@ -280,6 +286,9 @@ abstract class org.mobilenativefoundation.store6.mutations.testing/MutationJourn
 
     // Targets: [wasmJs]
     final fun clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation|clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation(){}[0]
+
+    // Targets: [wasmJs]
+    final fun clients_listsEveryClientRowInIdOrderAndSurvivesReopenAndRollback(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.clients_listsEveryClientRowInIdOrderAndSurvivesReopenAndRollback|clients_listsEveryClientRowInIdOrderAndSurvivesReopenAndRollback(){}[0]
 
     // Targets: [wasmJs]
     final fun effect_startsPendingAndAdvancesDispositionForwardOnly(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.effect_startsPendingAndAdvancesDispositionForwardOnly|effect_startsPendingAndAdvancesDispositionForwardOnly(){}[0]

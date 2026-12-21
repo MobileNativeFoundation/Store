@@ -456,7 +456,6 @@ private fun openBackoffEngine(
         baseReader = baseReader,
         wallClock = wallClock,
         backoffRandom = random,
-        clientId = BACKOFF_CLIENT_ID,
     ).also { engine -> engine.bind(BackoffNoopHandle) }
 
 private data class BackoffState(

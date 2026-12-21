@@ -276,6 +276,7 @@ public final class org/mobilenativefoundation/store6/mutations/MutationStore : o
 
 public final class org/mobilenativefoundation/store6/mutations/MutationStoreBuilder {
 	public final fun bookkeeper (Lorg/mobilenativefoundation/store6/core/seam/Bookkeeper;)V
+	public final fun clientId (Ljava/lang/String;)V
 	public final fun conflicts (Lkotlin/jvm/functions/Function1;)V
 	public final fun fetcher (Lkotlin/jvm/functions/Function2;)V
 	public final fun fetcher (Lorg/mobilenativefoundation/store6/core/seam/Fetcher;)V
@@ -493,6 +494,7 @@ public abstract interface class org/mobilenativefoundation/store6/mutations/stor
 	public abstract fun appendFailure (Ljava/lang/String;JILorg/mobilenativefoundation/store6/mutations/MutationFailureKind;Ljava/lang/String;Ljava/lang/String;J)Lorg/mobilenativefoundation/store6/mutations/storage/MutationFailureRecord;
 	public abstract fun attempts (Ljava/lang/String;)Ljava/util/List;
 	public abstract fun client (Ljava/lang/String;)Lorg/mobilenativefoundation/store6/mutations/storage/MutationClientRecord;
+	public abstract fun clients ()Ljava/util/List;
 	public abstract fun confirmRetiredThrough (Ljava/lang/String;JJ)Lorg/mobilenativefoundation/store6/mutations/storage/MutationClientRecord;
 	public abstract fun effects (Ljava/lang/String;)Ljava/util/List;
 	public abstract fun executions (Ljava/lang/String;)Ljava/util/List;

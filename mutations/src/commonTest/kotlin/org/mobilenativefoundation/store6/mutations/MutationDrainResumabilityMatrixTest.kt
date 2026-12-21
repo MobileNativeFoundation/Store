@@ -1036,7 +1036,6 @@ private fun openMatrixEngine(
         baseReader = { key -> state.values[key.identity()] ?: "base" },
         wallClock = clock,
         backoffRandom = Random(MATRIX_MASTER_SEED),
-        clientId = MATRIX_CLIENT_ID,
         namespaceInvalidation = { namespace -> state.staleNamespaces += namespace },
     ).also { engine -> engine.bind(MatrixHandle(state)) }
 }
