@@ -7,6 +7,8 @@ docs/store6/invalidate-vs-clear.md
 docs/store6/key-design.md
 docs/store6/platforms.md
 docs/store6/quickstart.md
+graphql/README.md
 llms.txt
+realtime/README.md
 room/README.md
 sqldelight/README.md

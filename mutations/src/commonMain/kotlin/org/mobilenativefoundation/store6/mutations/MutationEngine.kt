@@ -1377,7 +1377,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
 
     private fun publicStateOf(mutationId: String): MutationPendingState =
         (phases[mutationId] ?: MutationExecutionPhase.UNPREPARED).toPendingStateOrNull()
-            // A journalled row can never be PARKED or RETIRED; PENDING is the total mapping's
+            // A journaled row can never be PARKED or RETIRED; PENDING is the total mapping's
             // only legal fallback for an unobserved phase.
             ?: MutationPendingState.PENDING
 

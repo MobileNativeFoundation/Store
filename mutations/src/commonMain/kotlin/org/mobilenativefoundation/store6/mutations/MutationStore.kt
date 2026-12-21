@@ -40,7 +40,7 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationEffectRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationKeyTombstoneRecord
 
 /**
- * Narrows a [Store] to journalled mutation writes while preserving Store reads and maintenance,
+ * Narrows a [Store] to journaled mutation writes while preserving Store reads and maintenance,
  * and routes every key-taking operation through the canonical alias table.
  *
  * This facade deliberately withholds the raw engine write handle. Calling `runtime()` on it
@@ -232,7 +232,7 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
     /**
      * Appends one typed intent to the journal and signals optimistic reprojection.
      *
-     * The terminal canonical identity is resolved BEFORE the append: the intent is journalled
+     * The terminal canonical identity is resolved BEFORE the append: the intent is journaled
      * at the effective identity so queued siblings merge by durable client sequence,
      * and a resolution failure throws the sanctioned `StoreResults.conversionError`-backed
      * [StoreException] without creating any intent.
