@@ -1808,6 +1808,60 @@ class KeyEnginePlanningTest {
     }
 
     @Test
+    fun joinedCommittingTicket_overlayReservedOwnerRowStillCurrent_emitsBaseline() = runTest {
+        val key = TestKey("joined-committing-reserved-owner-current")
+        val sourceOfTruth = HeldValueWriteSourceOfTruth(heldValue = "fresh")
+        val bookkeeper = PostDelegateStatusGateBookkeeper()
+        var calls = 0
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    when (++calls) {
+                        1 -> FetcherResult.Success("seed", etag = "e1")
+                        2 -> FetcherResult.NotModified(etag = "e1")
+                        3 -> FetcherResult.Success("fresh", etag = "e2")
+                        else -> error("unexpected fetch call $calls")
+                    }
+                },
+                sot = sourceOfTruth,
+                bookkeeper = bookkeeper,
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                overlay = PassThroughOverlay,
+            )
+
+        assertEquals("seed", engine.get(Freshness.MustBeFresh))
+        engine.invalidate()
+        app.cash.turbine.turbineScope {
+            // The collector captures the seed row in its startup memory and planning snapshots,
+            // then parks in its reservation's status read.
+            bookkeeper.gateStatusCall(number = 3)
+            val collector = engine.stream(Freshness.CachedOrFetch).testIn(backgroundScope)
+            bookkeeper.statusEntered.await()
+
+            // A 304 re-envelopes the row under its own ticket, and a later fetch then holds its
+            // write open, so the retried reservation joins that write on the owner row.
+            assertEquals("seed", engine.get(Freshness.MustBeFresh))
+            engine.invalidate()
+            val writer = async { engine.get(Freshness.MustBeFresh) }
+            sourceOfTruth.writeStarted.await()
+            bookkeeper.releaseStatus.complete(Unit)
+
+            assertEquals("seed", assertIs<StoreResult.Data<String>>(collector.awaitItem()).value)
+            collector.expectNoEvents()
+
+            sourceOfTruth.releaseWrite.complete(Unit)
+            assertEquals("fresh", writer.await())
+            assertEquals("fresh", assertIs<StoreResult.Data<String>>(collector.awaitItem()).value)
+            assertEquals(3, calls)
+            collector.cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun outerTicketRevalidatedAfterInitialOutcomeCheck_emitsBaselineThenFreshOwner() = runTest {
         val key = TestKey("outer-ticket-revalidated-baseline")
         val sourceOfTruth = StartupRaceSourceOfTruth()
@@ -4925,6 +4979,32 @@ class KeyEnginePlanningTest {
         ) {
             writeStarted.complete(Unit)
             releaseWrite.await()
+            rows.value = value
+        }
+
+        override suspend fun delete(key: TestKey) {
+            rows.value = null
+        }
+    }
+
+    /** Holds only the write of [heldValue] open; every other write lands at once. */
+    private class HeldValueWriteSourceOfTruth(
+        private val heldValue: String,
+    ) : SingleRowTestSourceOfTruth<String> {
+        private val rows = MutableStateFlow<String?>(null)
+        val writeStarted = CompletableDeferred<Unit>()
+        val releaseWrite = CompletableDeferred<Unit>()
+
+        override fun reader(key: TestKey): Flow<String?> = rows
+
+        override suspend fun write(
+            key: TestKey,
+            value: String,
+        ) {
+            if (value == heldValue) {
+                writeStarted.complete(Unit)
+                releaseWrite.await()
+            }
             rows.value = value
         }
 

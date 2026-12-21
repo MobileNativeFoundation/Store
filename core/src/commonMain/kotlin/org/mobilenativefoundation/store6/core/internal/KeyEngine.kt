@@ -3010,15 +3010,18 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         if (originalServableBaseline) {
                             // A projection is authorized only against the current residence, so
                             // once a reader has re-observed the reserved value an overlay collector
-                            // delivers the re-observed row that carries it.
+                            // delivers the re-observed row that carries it. A reserved row that is
+                            // still current stays the baseline even when eligibility falls back to
+                            // the startup memory row.
+                            val reservedIsCurrent =
+                                reservedCollectorEnvelope === snapshot.envelope &&
+                                    reservedCollectorRevision == snapshot.revision
                             val reobservedBaseline =
                                 collectorPlan.eligibleEnvelope?.takeIf { eligible ->
                                     overlay != null &&
-                                        (
-                                            eligible !== reservedCollectorEnvelope ||
-                                                collectorPlan.eligibleRevision !=
-                                                reservedCollectorRevision
-                                        )
+                                        !reservedIsCurrent &&
+                                        eligible === snapshot.envelope &&
+                                        collectorPlan.eligibleRevision == snapshot.revision
                                 }
                             deliverDataLocked(
                                 envelope =
