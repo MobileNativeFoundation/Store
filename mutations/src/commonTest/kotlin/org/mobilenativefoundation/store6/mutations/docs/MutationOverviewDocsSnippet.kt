@@ -34,7 +34,7 @@ private suspend fun overviewSnippet(
         fetcher { key -> api.load(key) }
     }
 
-    users.mutate(key, renameRef, Rename("new name"))   // journalled — the only write path
+    users.mutate(key, renameRef, Rename("new name"))   // journaled, the only write path
     users.drain(key)                                   // push pending intents and adopt each ack
     // docs:snippet:end
 

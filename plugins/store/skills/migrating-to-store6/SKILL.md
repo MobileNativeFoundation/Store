@@ -56,7 +56,7 @@ About to type `StoreBuilder`, `Fetcher.of`, `SourceOfTruth.of`, `StoreReadReques
 - [references/store5-to-store6.md](references/store5-to-store6.md): full translation tables and a worked before/after port
 - [references/component-map.md](references/component-map.md): all eight Store 5 components, row by row
 - [references/from-store4.md](references/from-store4.md): the Store 4 starting point and which rows to skip
-- [references/mutations.md](references/mutations.md): `MutableStore`/`Updater` to the journalled mutation path (experimental)
+- [references/mutations.md](references/mutations.md): `MutableStore`/`Updater` to the journaled mutation path (experimental)
 
 ---
 

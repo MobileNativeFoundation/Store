@@ -114,6 +114,33 @@ an attempted module before invoking Maven and appends each completed module to
 Actions artifact before the GitHub Release is made public. Existing release records block
 automatic publication of the same immutable version again.
 
+## Workflows on the default branch
+
+GitHub runs schedules only from the default branch, and it offers manual runs only for workflows
+that exist there. `main` is the default branch and holds Store 5. It has a small file for each of
+two Store 6 workflows. Each file starts the workflow of the same name on `store6`:
+
+| File on `main` | What it starts on `store6` |
+| --- | --- |
+| `store6-full-jvm.yml` | The full mutations suite, daily at 05:17 UTC or on request |
+| `store6-release-record.yml` | The release record repair, on request |
+
+The files on `main` don't check out code or read secrets. When you add, rename, or remove an input
+of the release record repair on `store6`, change the file on `main` too. When Store 6 moves to
+`main`, replace both files with the `store6` versions.
+
+A push to `main` publishes Store 5 at its current version. When you merge a change to these files,
+put `[skip ci]` in the merge commit message.
+
+The run on `main` succeeds as soon as it starts the workflow on `store6`. To see the result of the
+daily suite, open the run on `store6`.
+
+To publish a snapshot, `VERSION_NAME` on `store6` must end in `-SNAPSHOT`. Run:
+
+```shell
+gh workflow run ci.yml --repo MobileNativeFoundation/Store --ref store6
+```
+
 ## Partial publication and record repair
 
 Inspect the original run's receipt before taking another publication action. A failed command
@@ -123,10 +150,21 @@ Maven versions are immutable, and removing a GitHub record does not undo Maven p
 
 When the receipt records every shipping module as complete but the GitHub record failed, run
 [`Store6 release record repair`](./.github/workflows/store6-release-record.yml) with the release
-tag, original CI run ID, and original attempt. It checks the tag and source and downloads that
-attempt's preserved receipt. It only uploads the receipt and updates GitHub notes and release
-visibility. It never invokes Maven. Repeating this record repair is supported. Incomplete or
-missing receipts require reconciliation before repair and are rejected by this workflow.
+tag, original CI run ID, and original attempt. Start with a dry run:
+
+```shell
+gh workflow run store6-release-record.yml --repo MobileNativeFoundation/Store --ref store6 \
+  -f release_tag=v6.0.0-alpha01 -f source_run_id=RUN_ID -f source_run_attempt=1 -f dry_run=true
+```
+
+Replace `RUN_ID` with the ID of the CI run that published the tag. The dry run makes every check,
+downloads the receipt, and prints the `gh release` commands without running them. If it passes, run
+the command again with `-f dry_run=false`.
+
+The workflow checks the tag and source and downloads that attempt's preserved receipt. It only
+uploads the receipt and updates GitHub notes and release visibility. It never invokes Maven.
+Repeating this record repair is supported. Incomplete or missing receipts require reconciliation
+before repair and are rejected by this workflow.
 
 Full suite results and release provenance and receipt artifacts are retained for 90 days. Ordinary
 matrix and root build failure reports are retained for 7 days. Preserve those raw reports before

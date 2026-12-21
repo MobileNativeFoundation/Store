@@ -1,4 +1,4 @@
-# Module mutations
+# Module store6-mutations
 
 Store 6 is in alpha. Its first release on Maven Central is 6.0.0-alpha01. Install
 `org.mobilenativefoundation.store:store6-mutations` as the quickstart's Install section shows.
@@ -22,4 +22,4 @@ retirement, but it never calls `push` again for that generation.
 Return to [Docs home](https://store.mobilenativefoundation.org/docs), or use the
 [Store 6 overview](https://store.mobilenativefoundation.org/docs/store6/overview) for guides and
 examples. Read APIs are in the
-[core reference](https://store.mobilenativefoundation.org/reference/core/index.html).
+[core reference](https://store.mobilenativefoundation.org/reference/store6-core/index.html).
