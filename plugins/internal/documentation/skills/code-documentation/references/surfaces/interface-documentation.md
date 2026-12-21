@@ -1,4 +1,4 @@
-# Interface Documentation
+# Interface documentation
 
 ## Reader job
 
@@ -14,7 +14,7 @@ implementation merely does today.
 
 ## Include when warranted
 
-Document only caller-visible contracts:
+Document only contracts that callers can see:
 
 - Purpose beyond the obvious name.
 - Inputs and outputs, including units, defaults, and nullability.
@@ -32,10 +32,11 @@ Document only caller-visible contracts:
 - Signature narration that repeats names and types without adding use
   semantics.
 - Documenting every visible symbol without checking intended public status.
-- Any wording that blurs the caller-versus-implementation boundary.
+- Any wording that blurs the boundary between caller and implementation.
 
 ## Verification
 
 Compare the documentation with public declarations, tests, and examples.
-Exercise examples when tooling permits. Check every caller-visible guarantee
-against authoritative behavior, and label or omit anything not established.
+Exercise examples when tooling permits. Check every guarantee that callers can
+see against authoritative behavior, and label or omit anything not
+established.

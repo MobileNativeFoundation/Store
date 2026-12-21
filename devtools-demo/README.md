@@ -1,7 +1,7 @@
 # devtools-demo
 
-An unpublished reference-app seed for the Store6 devtools experience. It runs the same in-process
-inspector on desktop, Android, and iOS. The inspector uses no host tooling or transport: no sockets,
+An unpublished reference app for the Store6 devtools. It runs the same inspector,
+inside the app's process, on desktop, Android, and iOS. The inspector uses no host tooling or transport: no sockets,
 desktop host, or web panel.
 
 ## Desktop
@@ -26,7 +26,7 @@ or launching against the wrong connected device.
 
 ## iOS
 
-The Kotlin framework acceptance command is:
+Build the Kotlin framework:
 
 ```shell
 ./gradlew :devtools-demo:linkDebugFrameworkIosSimulatorArm64
@@ -35,7 +35,7 @@ The Kotlin framework acceptance command is:
 The committed Xcode host lives under `iosApp/`. Open `iosApp/iosApp.xcodeproj`, select an iOS
 simulator, and run scheme `iosApp`.
 
-To recreate the shell, use these exact settings:
+To recreate the Xcode project, use these settings:
 
 1. In `devtools-demo/iosApp`, create an iOS App project named `iosApp` with scheme `iosApp`.
 2. Set bundle identifier `org.mobilenativefoundation.store6.devtoolsdemo.iosApp` and deployment
@@ -55,16 +55,16 @@ To recreate the shell, use these exact settings:
 7. Keep the existing `iosApp/iosApp/iOSApp.swift` and
    `iosApp/iosApp/ContentView.swift` sources.
 
-From the repository root, run the exact Xcode acceptance command:
+To build the app from the command line, run these commands from the repository root:
 
 ```shell
 cd devtools-demo
 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -sdk iphonesimulator build
 ```
 
-## Android and iOS manual checklist
+## Using the inspector
 
-Run all six steps on **both** Android and iOS:
+The steps are the same on Android and iOS:
 
 1. Launch the app and open the inspector with the FAB.
 2. Confirm the key appears as `FRESH` with its age ticking.

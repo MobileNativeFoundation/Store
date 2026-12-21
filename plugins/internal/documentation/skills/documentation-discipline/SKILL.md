@@ -1,9 +1,9 @@
 ---
 name: documentation-discipline
-description: Use when the user wants to create, revise, or audit READMEs, interface or implementation documentation, docstrings, doc comments, or inline comments, or wants focused wording-only work inside an already selected technical-documentation scope.
+description: Use when the user wants to create, revise, or audit READMEs, interface or implementation documentation, docstrings, doc comments, or inline comments, or wants focused work limited to wording inside a technical documentation scope that is already selected.
 ---
 
-# Documentation Discipline
+# Documentation discipline
 
 ## Master test
 
@@ -18,7 +18,7 @@ reason about the documented system correctly.
    completely.
 3. Preserve exact contracts before changing prose.
 4. Make the smallest complete clarity change.
-5. Run the three-pass review.
+5. Run the review in three passes.
 
 ## Rules that never defer
 
@@ -27,7 +27,7 @@ reason about the documented system correctly.
 - State confirmed facts, label uncertainty, and omit unsupported claims.
 - Preserve identifiers, signatures, commands, paths, URLs, versions,
   measurements, schemas, errors, and behavioral guarantees.
-- Cut throat-clearing, hype, vague benefits, decorative language, obvious code
+- Cut throat clearing, hype, vague benefits, decorative language, obvious code
   narration, and invented precision.
 - Follow repository conventions before bundled defaults.
 
@@ -36,15 +36,16 @@ reason about the documented system correctly.
 A style pass cannot alter code blocks, commands, inline code, identifiers,
 signatures, paths, URLs, versions, numbers, units, schema fields, error names,
 compatibility statements, behavioral guarantees, evidence classifications,
-semantic directives, behavior-bearing comments, or tool/runtime configuration.
-Comment syntax does not make behavior-bearing content editable.
+semantic directives, comments that carry behavior, or tool or runtime
+configuration. Comment syntax does not make content that carries behavior
+editable.
 
 ## Standalone boundary
 
 When invoked alone, audit or revise wording only inside the already selected
-technical-documentation scope. Do not expand the artifact, invent missing
+technical documentation scope. Do not expand the artifact, invent missing
 sections, select a new documentation surface, or change executable code.
 
-## Three-pass review
+## Review in three passes
 
 Run separate passes for accuracy, warrant, and reader utility.
