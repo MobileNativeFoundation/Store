@@ -39,31 +39,31 @@ the whole point of stating the tier on the tin.
 
 ## 3. Artifacts and tiers, as of 6.0.0-alpha01
 
-Group coordinates are unchanged: `org.mobilenativefoundation.store`. Packages are
-`org.mobilenativefoundation.store6.*`.
+Group coordinates are unchanged: `org.mobilenativefoundation.store`. Every artifact id starts with
+`store6-`; Gradle project paths such as `:core` do not. Packages are `org.mobilenativefoundation.store6.*`.
 
 | Artifact | Tier | In 6.0.0-alpha01 |
 |---|---|---|
-| `core` | Stable-track. The API is **not frozen** until the beta01 freeze candidate. | alpha01 |
-| `testing` | Experimental (`@ExperimentalStoreApi`) — every public declaration in the artifact carries the marker today. | alpha01 |
-| `sqldelight` | Experimental adapter (`@ExperimentalStoreApi`). Graduates to stable at 6.0.0, having run the contract kit throughout the alpha line. | alpha01 |
-| `room` | Experimental adapter, same graduation. | alpha01 |
-| `compose` | Experimental adapter, same graduation. | alpha01 |
-| `graphql` | Experimental (`@ExperimentalStoreApi`). Fetcher integration for GraphQL operations. | alpha01 |
-| `realtime` | Experimental (`@ExperimentalStoreApi`). Server-message bindings onto stores. | alpha01 |
-| `mutations` | **Experimental, separate artifact — every public symbol is `@ExperimentalStoreApi`.** See [§8](#mutations). | alpha01 |
-| `mutations-sqldelight` | Experimental mutations-family artifact (`@ExperimentalStoreApi`). SQLDelight-backed durable journal storage. | alpha01 |
-| `mutations-testing` | Experimental mutations-family artifact (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic crash-test storage. | alpha01 |
-| `paging-androidx` | Experimental (`@ExperimentalStoreApi`). Paging 3 interop. The default refresh key restarts from the initial page unless the page closest to the anchor has a previous key. | alpha01 |
-| `opentelemetry` | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API; JVM and Android only. | alpha01 |
-| `ktor` | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit. A `304 Not Modified` is adopted only when the request carried exactly the validator the kit wrote; any other 304 is refused as an error. `204` and `205` responses are refused by default (previously they reached `decode`). | alpha01 |
-| `file` | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper. Malformed UTF-16 key components are rejected before any file or mirror change. | alpha01 |
-| `mutations-conflicts` | Experimental (`@ExperimentalStoreApi`). Canned conflict merge policies registered in the `conflicts { }` door of `mutationStore`. | alpha01 |
-| `bom` | Version alignment only; no API surface of its own. | alpha01 |
-| `devtools` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
-| `devtools-inspector` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
-| `mutations-drain` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
-| `mutations-drain-meeseeks` | Experimental (`@ExperimentalStoreApi`). Upstream JVM scheduling fixes and concurrent scheduling uniqueness verification remain required. | alpha02 (target) |
+| `store6-core` | Stable-track. The API is **not frozen** until the beta01 freeze candidate. | alpha01 |
+| `store6-testing` | Experimental (`@ExperimentalStoreApi`) — every public declaration in the artifact carries the marker today. | alpha01 |
+| `store6-sqldelight` | Experimental adapter (`@ExperimentalStoreApi`). Graduates to stable at 6.0.0, having run the contract kit throughout the alpha line. | alpha01 |
+| `store6-room` | Experimental adapter, same graduation. | alpha01 |
+| `store6-compose` | Experimental adapter, same graduation. | alpha01 |
+| `store6-graphql` | Experimental (`@ExperimentalStoreApi`). Fetcher integration for GraphQL operations. | alpha01 |
+| `store6-realtime` | Experimental (`@ExperimentalStoreApi`). Server-message bindings onto stores. | alpha01 |
+| `store6-mutations` | **Experimental, separate artifact — every public symbol is `@ExperimentalStoreApi`.** See [§8](#mutations). | alpha01 |
+| `store6-mutations-sqldelight` | Experimental mutations-family artifact (`@ExperimentalStoreApi`). SQLDelight-backed durable journal storage. | alpha01 |
+| `store6-mutations-testing` | Experimental mutations-family artifact (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic crash-test storage. | alpha01 |
+| `store6-paging-androidx` | Experimental (`@ExperimentalStoreApi`). Paging 3 interop. The default refresh key restarts from the initial page unless the page closest to the anchor has a previous key. | alpha01 |
+| `store6-opentelemetry` | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API; JVM and Android only. | alpha01 |
+| `store6-ktor` | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit. A `304 Not Modified` is adopted only when the request carried exactly the validator the kit wrote; any other 304 is refused as an error. `204` and `205` responses are refused by default (previously they reached `decode`). | alpha01 |
+| `store6-file` | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper. Malformed UTF-16 key components are rejected before any file or mirror change. | alpha01 |
+| `store6-mutations-conflicts` | Experimental (`@ExperimentalStoreApi`). Canned conflict merge policies registered in the `conflicts { }` door of `mutationStore`. | alpha01 |
+| `store6-bom` | Version alignment only; no API surface of its own. | alpha01 |
+| `store6-devtools` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
+| `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
+| `store6-mutations-drain` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
+| `store6-mutations-drain-meeseeks` | Experimental (`@ExperimentalStoreApi`). Upstream JVM scheduling fixes and concurrent scheduling uniqueness verification remain required. | alpha02 (target) |
 | `store6-swift` | Prerelease Swift facade and local XCFramework workflow. Undeclared Kotlin exceptions in maintenance and closed-store calls require bridge correction before distribution. | Deferred distribution; not an alpha01 Maven artifact. |
 
 Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package contains 15 files for
@@ -159,8 +159,8 @@ Every claim in this document is checkable from a released tag.
 
 <a id="mutations"></a>
 
-`mutations` is in the alpha01 floor, not the may-slip list: an app that writes should not
-have to wait for a later alpha. Three things about it are worth stating plainly.
+`store6-mutations` is in the alpha01 floor, not the may-slip list: an app that writes should not
+have to wait for a later alpha. The subsections below state what it guarantees.
 
 ### (a) The tier
 
@@ -214,6 +214,32 @@ The alpha exposes no discard or requeue API for parked work. Recovery that requi
 that intent needs an application-specific journal migration; normal drain retries do not
 provide it. An `ACKED` adoption failure is a different state: recovery resumes its stored
 acknowledgement without pushing that generation again.
+
+### (e) Installation identity
+
+Every push carries a client ID, `MutationPush.clientId`, and every idempotency key starts with it,
+followed by the intent's client sequence. Retirement checkpoints carry the same ID. Servers should
+scope deduplication and retirement watermarks to that ID.
+
+The journal owns the ID. On first use, a store adopts the single client row already in its journal
+storage. When the storage holds no client row, the store generates a random UUID and writes its
+client row in the same transaction, so every later store opened over that storage adopts it.
+
+A journal created by an earlier snapshot holds a row for the fixed ID `client-0` and keeps using
+it, so its queued work drains under the ID it was written with. Nothing removes a client row, so
+such a journal shares `client-0` with every other upgraded installation indefinitely. To leave it,
+either reset the journal storage, or drain it and then set `MutationStoreBuilder.clientId` to an
+app-supplied value that is unique per installation.
+
+`MutationStoreBuilder.clientId` fixes the ID instead of adopting one. It is required when the
+storage holds rows for more than one client ID (without it, the store's first read or write
+fails), and setting it over storage that already has a row
+for another ID creates that second row, so keep the setter in place from then on. Changing the ID
+over storage that still holds pending mutations for the previous ID leaves those mutations
+undrained.
+
+A store built on the default in-memory journal storage starts with no client row, so each such
+store instance generates a new ID.
 
 ## 9. Reading pending writes and staleness
 

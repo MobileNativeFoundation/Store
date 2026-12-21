@@ -98,6 +98,7 @@ class MutationOverlayReplayPropertyTest {
                     valueCodecVersion = 1,
                     valueCodec = FixtureStringArgsCodec,
                 ) {
+                    clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
                     fetcher { "v${++mutationFetches}" }
                     persistence(mutationSource)
                     journalStorage(InMemoryMutationJournalStorage())
@@ -404,7 +405,6 @@ private fun openReplayEngine(
         keyResolver = MutationsTestKeyResolver,
         valueCodecVersion = 1,
         valueCodec = FixtureStringArgsCodec,
-        clientId = REPLAY_CLIENT_ID,
     )
 
 private fun erroringReplayServer(): MutationServer<MutationsTestKey, String> =
@@ -564,6 +564,7 @@ private fun openFallbackStore(
         valueCodecVersion = 1,
         valueCodec = FixtureStringArgsCodec,
     ) {
+        clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
         fetcher { "v1" }
         persistence(source)
         journalStorage(storage)

@@ -152,11 +152,15 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     // An internal-only deterministic seam. The default preserves production behavior; the
     // focused backoff tests supply a seeded generator before eligibility policy is materialized.
     private val backoffRandom: Random = Random.Default,
-    // The stable installation identity: one fixed string per engine, persisted on the durable
-    // client row and stamped into every push, attempt, and failure.
-    internal val clientId: String = "client-0",
     private val namespaceInvalidation: suspend (StoreNamespace) -> Unit = {},
 ) {
+    // The stable installation identity: owned by [journal], persisted on the durable client row,
+    // and stamped into every push, attempt, and failure. A journal without a fixed ID resolves it
+    // during hydration. Every reader below either runs after hydration or compares it only
+    // against durable rows, which are empty until hydration completes.
+    internal val clientId: String
+        get() = journal.clientId
+
     private val mutations = Mutex()
     private val durableAckAdmission = Mutex()
     private val hydration = Mutex()
@@ -313,7 +317,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         val durable = durableJournal ?: return
         hydration.withLock {
             if (hydrated) return
-            val snapshot = durable.readDurableSnapshot()
+            val snapshot = durable.readDurableSnapshot(wallClock.nowEpochMillis())
             val hydratedAliases = snapshot.aliases.toAliasEdgesBySource()
             val activeTombstoneWatermarks =
                 snapshot.tombstones

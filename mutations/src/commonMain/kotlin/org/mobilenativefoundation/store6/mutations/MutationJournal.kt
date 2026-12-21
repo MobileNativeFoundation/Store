@@ -5,6 +5,8 @@
 
 package org.mobilenativefoundation.store6.mutations
 
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -20,6 +22,7 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationExecutionPhas
 import org.mobilenativefoundation.store6.mutations.storage.MutationExecutionRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationFailureRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationJournalStorage
+import org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction
 import org.mobilenativefoundation.store6.mutations.storage.MutationKeyAliasRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationKeyTombstoneRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationIntentRecord
@@ -205,10 +208,78 @@ internal class DurableJournalSnapshot(
 internal open class StorageBackedMutationJournal<V : Any>(
     internal val storage: MutationJournalStorage,
     private val registrations: Map<String, MutatorRegistration<*, V>> = emptyMap(),
-    private val clientId: String = "client-0",
+    // A fixed client ID, or null to adopt the identity persisted in [storage]. Direct internal
+    // construction defaults to a fixed ID so module tests can address durable rows by name; the
+    // public factory passes null unless the builder supplied an ID.
+    clientId: String? = DIRECT_CONSTRUCTION_CLIENT_ID,
     internal val hydrateOnFirstUse: Boolean = false,
 ) : MutationJournal<V> {
     internal val runtimeState = MutationRuntimeState<V>()
+
+    // Set once, after the transaction that resolved it commits; never changes afterwards.
+    private val resolvedClientId =
+        MutableStateFlow(clientId?.also(::requireValidMutationClientId))
+
+    /**
+     * The stable installation identity stamped into every durable row, push, and idempotency key.
+     *
+     * @throws IllegalStateException before the first durable read or append resolves an identity
+     * for a journal constructed without a fixed client ID
+     */
+    internal val clientId: String
+        get() =
+            checkNotNull(resolvedClientId.value) {
+                "The mutation client ID is resolved from journal storage on first use; " +
+                    "it was read before hydration."
+            }
+
+    /**
+     * Returns this journal's client ID, adopting the persisted identity inside [transaction] when
+     * no fixed ID was configured. The caller publishes the result only after [transaction]
+     * commits.
+     *
+     * An unconfigured journal adopts the single persisted client row. Over storage with no client
+     * row it generates a random ID and inserts its client row in the same [transaction], so a
+     * second journal opened over the same storage adopts that ID instead of generating its own.
+     * Storage that holds more than one client row is ambiguous and requires a fixed ID.
+     */
+    private fun resolveClientIdIn(
+        transaction: MutationJournalTransaction,
+        createdAtEpochMillis: Long,
+    ): String {
+        resolvedClientId.value?.let { return it }
+        val persisted = transaction.clients()
+        return when (persisted.size) {
+            0 ->
+                generateMutationClientId().also { generated ->
+                    transaction.insertClient(
+                        MutationClientRecord(
+                            recordVersion = 1,
+                            clientId = generated,
+                            lastAllocatedSequence = 0L,
+                            retiredThroughSequence = 0L,
+                            serverConfirmedRetiredThroughSequence = 0L,
+                            createdAt = createdAtEpochMillis,
+                        ),
+                    )
+                }
+            1 -> persisted.single().clientId
+            else ->
+                throw IllegalStateException(
+                    "Mutation journal storage holds ${persisted.size} client rows " +
+                        "(${persisted.joinToString { "'${it.clientId}'" }}); select one with " +
+                        "MutationStoreBuilder.clientId(...).",
+                )
+        }
+    }
+
+    private fun publishResolvedClientId(resolved: String) {
+        if (resolvedClientId.compareAndSet(null, resolved)) return
+        val previous = resolvedClientId.value
+        check(previous == resolved) {
+            "Mutation client ID changed from '$previous' to '$resolved' after resolution."
+        }
+    }
 
     override suspend fun append(
         key: KeyIdentity,
@@ -221,8 +292,12 @@ internal open class StorageBackedMutationJournal<V : Any>(
             // The durable bytes define the accepted intent. Decode that exact snapshot before
             // committing so the live cache never retains a caller-owned mutable args object.
             val acceptedArgs = registration?.decodeArgs(argsVersion, argsBlob) ?: entry.args
+            var appendClientId: String? = null
             val storedEntry: JournalEntry<V> =
                 storage.transaction { transaction ->
+                    val clientId =
+                        resolveClientIdIn(transaction, entry.createdAtEpochMillis)
+                            .also { appendClientId = it }
                     val currentClient =
                         transaction.client(clientId)
                             ?: MutationClientRecord(
@@ -291,6 +366,7 @@ internal open class StorageBackedMutationJournal<V : Any>(
                         durableClientSequence = sequence,
                     )
                 }
+            publishResolvedClientId(checkNotNull(appendClientId))
             runtimeState.snapshots.update { current ->
                 current.copy(
                     entries =
@@ -354,21 +430,33 @@ internal open class StorageBackedMutationJournal<V : Any>(
     /** One immutable cache capture for projection and inspection paths that must not split alias and entry reads. */
     internal fun runtimeSnapshot(): MutationRuntimeSnapshot<V> = runtimeState.snapshots.value
 
-    /** Reads all nine record groups in one storage transaction; no consumer code runs inside. */
-    internal suspend fun readDurableSnapshot(): DurableJournalSnapshot =
-        storage.transaction { transaction ->
-            DurableJournalSnapshot(
-                client = transaction.client(clientId),
-                intents = transaction.intents(clientId),
-                executions = transaction.executions(clientId),
-                attempts = transaction.attempts(clientId),
-                acks = transaction.acks(clientId),
-                failures = transaction.failures(clientId),
-                effects = transaction.effects(clientId),
-                aliases = transaction.aliases(),
-                tombstones = transaction.tombstones(),
-            )
-        }
+    /**
+     * Reads all nine record groups in one storage transaction; no consumer code runs inside.
+     *
+     * An unconfigured journal resolves its client ID in the same transaction; over storage with no
+     * client row that inserts a new row stamped with [nowEpochMillis].
+     */
+    internal suspend fun readDurableSnapshot(nowEpochMillis: Long = 0L): DurableJournalSnapshot {
+        var snapshotClientId: String? = null
+        val snapshot =
+            storage.transaction { transaction ->
+                val clientId =
+                    resolveClientIdIn(transaction, nowEpochMillis).also { snapshotClientId = it }
+                DurableJournalSnapshot(
+                    client = transaction.client(clientId),
+                    intents = transaction.intents(clientId),
+                    executions = transaction.executions(clientId),
+                    attempts = transaction.attempts(clientId),
+                    acks = transaction.acks(clientId),
+                    failures = transaction.failures(clientId),
+                    effects = transaction.effects(clientId),
+                    aliases = transaction.aliases(),
+                    tombstones = transaction.tombstones(),
+                )
+            }
+        publishResolvedClientId(checkNotNull(snapshotClientId))
+        return snapshot
+    }
 
     /** Atomically replaces projection membership and alias routing after successful hydration. */
     internal suspend fun installHydratedState(
@@ -426,6 +514,34 @@ internal open class StorageBackedMutationJournal<V : Any>(
         }
     }
 }
+
+/** The fixed client ID used by direct internal journal construction in module tests. */
+internal const val DIRECT_CONSTRUCTION_CLIENT_ID: String = "client-0"
+
+/** The longest client ID [requireValidMutationClientId] accepts, in UTF-16 code units. */
+internal const val MAX_MUTATION_CLIENT_ID_LENGTH: Int = 128
+
+/**
+ * Validates a caller-supplied client ID. IDs adopted from storage are not re-validated, so an
+ * existing journal keeps working.
+ *
+ * @throws IllegalArgumentException if [clientId] is empty, longer than
+ * [MAX_MUTATION_CLIENT_ID_LENGTH], or contains `:`, whitespace, or an ISO control character
+ */
+internal fun requireValidMutationClientId(clientId: String) {
+    require(clientId.isNotEmpty()) { "Mutation client ID must not be empty." }
+    require(clientId.length <= MAX_MUTATION_CLIENT_ID_LENGTH) {
+        "Mutation client ID must be at most $MAX_MUTATION_CLIENT_ID_LENGTH characters, " +
+            "was ${clientId.length}."
+    }
+    require(clientId.none { it == ':' || it.isWhitespace() || it.isISOControl() }) {
+        "Mutation client ID must not contain ':', whitespace, or control characters: '$clientId'."
+    }
+}
+
+/** Generates a random version-4 UUID string, unique per journal with overwhelming probability. */
+@OptIn(ExperimentalUuidApi::class)
+internal fun generateMutationClientId(): String = Uuid.random().toString()
 
 /** The default journal, implemented by the public in-memory storage seam. */
 internal class InMemoryMutationJournal<V : Any> :

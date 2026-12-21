@@ -31,6 +31,7 @@ import org.mobilenativefoundation.store6.core.internal.FetchDisposition
 import org.mobilenativefoundation.store6.core.internal.FetchOutcome
 import org.mobilenativefoundation.store6.core.internal.FetchSlot
 import org.mobilenativefoundation.store6.core.internal.InMemoryBookkeeper
+import org.mobilenativefoundation.store6.core.internal.InMemorySourceOfTruth
 import org.mobilenativefoundation.store6.core.internal.KeyEngine
 import org.mobilenativefoundation.store6.core.internal.KeyId
 import org.mobilenativefoundation.store6.core.internal.ResultFetcher
@@ -47,6 +48,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -864,15 +866,13 @@ class SourceOfTruthBindingConformanceTest {
     }
 
     @Test
-    fun newCollectorDuringSettleToWrite_canLaunchOneRedundantFetch() = runTest {
+    fun newCollectorDuringSettleToWrite_joinsCommittingFetch() = runTest {
         val sourceOfTruth = GatedWriteTailSourceOfTruth()
-        val secondFetchStarted = CompletableDeferred<Unit>()
         var fetchCalls = 0
         val store = store<TestKey, String> {
             persistence(sourceOfTruth)
             fetcher {
                 val call = ++fetchCalls
-                if (call == 2) secondFetchStarted.complete(Unit)
                 "fetched-$call"
             }
         }
@@ -888,15 +888,71 @@ class SourceOfTruthBindingConformanceTest {
 
                 val second = store.stream(key).testIn(backgroundScope)
                 assertEquals("seed", assertIs<StoreResult.Data<String>>(second.awaitItem()).value)
-                secondFetchStarted.await()
-                assertEquals(2, fetchCalls)
+                second.expectNoEvents()
 
                 sourceOfTruth.releaseWrite.complete(Unit)
+                first.awaitDataValue("fetched-1")
+                second.awaitDataValue("fetched-1")
+                assertEquals(1, fetchCalls)
                 first.cancelAndIgnoreRemainingEvents()
                 second.cancelAndIgnoreRemainingEvents()
             }
         } finally {
             sourceOfTruth.releaseWrite.complete(Unit)
+            store.close()
+        }
+    }
+
+    @Test
+    fun getDuringCommitBookkeeping_joinsCommittingFetch() = runTest {
+        val successEntered = CompletableDeferred<Unit>()
+        val releaseSuccess = CompletableDeferred<Unit>()
+        val durable = InMemoryBookkeeper()
+        var gateSuccess = false
+        val bookkeeper = object : Bookkeeper by durable {
+            override suspend fun recordSuccess(key: StoreKey, meta: StoreMeta) {
+                if (gateSuccess) {
+                    gateSuccess = false
+                    successEntered.complete(Unit)
+                    releaseSuccess.await()
+                }
+                durable.recordSuccess(key, meta)
+            }
+        }
+        var fetchCalls = 0
+        val store = store<TestKey, String> {
+            persistence(InMemorySourceOfTruth())
+            bookkeeper(bookkeeper)
+            fetcher {
+                val call = ++fetchCalls
+                "fetched-$call"
+            }
+        }
+        val freshness = Freshness.MaxAge(1.days)
+
+        try {
+            assertEquals("fetched-1", store.get(key, freshness))
+            store.invalidate(key)
+            gateSuccess = true
+
+            val committing =
+                backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                    store.get(key, freshness)
+                }
+            successEntered.await()
+            // The fetch has settled its slot and written its value, but durable status still
+            // reports the key stale until success bookkeeping returns.
+            val arriving =
+                backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                    store.get(key, freshness)
+                }
+            releaseSuccess.complete(Unit)
+
+            assertEquals("fetched-2", committing.await())
+            assertEquals("fetched-2", arriving.await())
+            assertEquals(2, fetchCalls)
+        } finally {
+            releaseSuccess.complete(Unit)
             store.close()
         }
     }

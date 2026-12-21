@@ -130,7 +130,7 @@ class ReleaseFixtures(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'publication-receipt.json'
             record = self.gate()
-            CONTROL.publish_modules(record, path, lambda task: calls.append(task))
+            CONTROL.publish_modules(record, path, lambda task: calls.append(task), self.manifest['artifact_prefix'])
             saved = json.loads(path.read_text())
             self.assertEqual(saved['publication_status'], 'complete')
             with self.assertRaisesRegex(RuntimeError, 'record unavailable'):
@@ -142,6 +142,25 @@ class ReleaseFixtures(unittest.TestCase):
             self.assertEqual(len(calls), len(self.manifest['artifacts']))
             self.assertEqual(updates[0], updates[1])
 
+    def test_publish_maps_prefixed_artifact_ids_to_gradle_project_paths(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'publication-receipt.json'
+            CONTROL.publish_modules(self.gate(), path, lambda task: calls.append(task), 'store6-')
+            prefix = self.manifest['artifact_prefix']
+            self.assertEqual(calls, [f':{artifact[len(prefix):]}:publishAndReleaseToMavenCentral'
+                                     for artifact in self.manifest['artifacts']])
+            self.assertEqual(json.loads(path.read_text())['published_modules'], self.manifest['artifacts'])
+        for prefix in ['', 'store7-']:
+            with self.subTest(prefix=prefix), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / 'publication-receipt.json'
+                with self.assertRaisesRegex(ValueError, 'artifact prefix'):
+                    CONTROL.publish_modules(self.gate(), path, lambda task: self.fail(task), prefix)
+                self.assertFalse(path.exists(), 'An unmappable roster must fail before any receipt is written')
+        self.assertEqual(CONTROL.gradle_project('store6-mutations-testing', 'store6-'), ':mutations-testing')
+        with self.assertRaisesRegex(ValueError, 'artifact prefix'):
+            CONTROL.gradle_project('store6-', 'store6-')
+
     def test_partial_publication_is_not_republished(self):
         calls = []
         def publish(task):
@@ -151,14 +170,14 @@ class ReleaseFixtures(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'receipt.json'
             with self.assertRaises(RuntimeError):
-                CONTROL.publish_modules(self.gate(), path, publish)
+                CONTROL.publish_modules(self.gate(), path, publish, self.manifest['artifact_prefix'])
             receipt = json.loads(path.read_text())
             self.assertEqual(receipt['publication_status'], 'partial')
-            self.assertEqual(receipt['published_modules'], ['core'])
+            self.assertEqual(receipt['published_modules'], ['store6-core'])
             with self.assertRaisesRegex(ValueError, 'incomplete'):
                 CONTROL.repair_record(receipt, lambda _: self.fail('No release for partial Maven deployment'))
             with self.assertRaisesRegex(ValueError, 'receipt already exists'):
-                CONTROL.publish_modules(self.gate(), path, publish)
+                CONTROL.publish_modules(self.gate(), path, publish, self.manifest['artifact_prefix'])
             self.assertEqual(len(calls), 2)
 
     def test_repeated_immutable_release_is_blocked_by_existing_record(self):
@@ -192,13 +211,42 @@ class ReleaseFixtures(unittest.TestCase):
                 (target / f'{module}-6.0.0-alpha01.module').write_text(json.dumps(dict(
                     component=dict(group='org.example', module=module, version='6.0.0-alpha01'), variants=[])))
             CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core', 'bom'], ['core', 'bom'],
-                                         expected_publications=['core', 'bom'])
+                                         expected_publications=['core', 'bom'], bom='bom')
             pom = repository / 'bom/6.0.0-alpha01/bom-6.0.0-alpha01.pom'
             pom.write_text(pom.read_text().replace('<version>6.0.0-alpha01</version></dependency>',
                                                  '<version>6.0.0-SNAPSHOT</version></dependency>'))
             with self.assertRaisesRegex(ValueError, 'version'):
                 CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core', 'bom'], ['core', 'bom'],
-                                             expected_publications=['core', 'bom'])
+                                             expected_publications=['core', 'bom'], bom='bom')
+
+    def test_prefixed_bom_roster_is_checked_against_the_allowlist(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repository = Path(directory)
+            for module in ['store6-core', 'store6-bom']:
+                target = repository / module / '6.0.0-alpha01'
+                target.mkdir(parents=True)
+                dependencies = ('<dependencyManagement><dependencies><dependency><groupId>org.example</groupId>'
+                                '<artifactId>core</artifactId><version>6.0.0-alpha01</version></dependency>'
+                                '</dependencies></dependencyManagement>') if module == 'store6-bom' else ''
+                (target / f'{module}-6.0.0-alpha01.pom').write_text(
+                    '<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>org.example</groupId>'
+                    f'<artifactId>{module}</artifactId><version>6.0.0-alpha01</version>{dependencies}</project>')
+                (target / f'{module}-6.0.0-alpha01.module').write_text(json.dumps(dict(
+                    component=dict(group='org.example', module=module, version='6.0.0-alpha01'), variants=[])))
+            arguments = (repository, '6.0.0-alpha01', 'org.example', ['store6-core', 'store6-bom'],
+                         ['store6-core', 'store6-bom'])
+            # A BOM that still constrains the unprefixed id names a publication outside the inventory.
+            with self.assertRaisesRegex(ValueError, 'outside the inventory'):
+                CONTROL.publication_versions(*arguments, expected_publications=['store6-core', 'store6-bom'],
+                                             bom='store6-bom')
+            pom = repository / 'store6-bom/6.0.0-alpha01/store6-bom-6.0.0-alpha01.pom'
+            pom.write_text(pom.read_text().replace('<artifactId>core</artifactId>', '<artifactId>store6-core</artifactId>'))
+            self.assertEqual(CONTROL.publication_versions(
+                *arguments, expected_publications=['store6-core', 'store6-bom'], bom='store6-bom'), 2)
+            # The prefixed BOM id is the one whose constraints are compared with the allowlist.
+            with self.assertRaisesRegex(ValueError, 'BOM inventory'):
+                CONTROL.publication_versions(*arguments[:4], ['store6-core', 'store6-testing', 'store6-bom'],
+                                             expected_publications=['store6-core', 'store6-bom'], bom='store6-bom')
 
     def test_full_suite_rejects_cached_up_to_date_and_missing_task(self):
         for task in [':mutations:jvmTest', ':mutations:lincheckTest']:
@@ -319,7 +367,7 @@ class ReleaseFixtures(unittest.TestCase):
             repository = Path(directory)
             self.write_publication(repository, 'core')
             with self.assertRaisesRegex(ValueError, 'inventory'):
-                CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core'], ['core'])
+                CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core'], ['core'], bom='bom')
 
     def test_expected_target_requires_its_own_pom_and_module_metadata(self):
         for extension in ['pom', 'module']:
@@ -331,7 +379,7 @@ class ReleaseFixtures(unittest.TestCase):
                 (target / f'core-jvm-6.0.0-alpha01.{extension}').unlink()
                 with self.assertRaisesRegex(ValueError, 'missing.*core-jvm'):
                     CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core'], ['core'],
-                                                 expected_publications=['core', 'core-jvm'])
+                                                 expected_publications=['core', 'core-jvm'], bom='bom')
 
     def test_complete_expected_publication_inventory_is_validated_once(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -341,7 +389,7 @@ class ReleaseFixtures(unittest.TestCase):
             expected = ['mutations', 'mutations-testing', 'mutations-jvm', 'mutations-testing-jvm']
             count = CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example',
                                                  ['mutations', 'mutations-testing'], ['mutations', 'mutations-testing'],
-                                                 expected_publications=expected)
+                                                 expected_publications=expected, bom='bom')
             self.assertEqual(count, len(expected))
 
     def test_unlisted_target_cannot_escape_publication_inventory(self):
@@ -351,14 +399,14 @@ class ReleaseFixtures(unittest.TestCase):
             self.write_publication(repository, 'core-jvm')
             with self.assertRaisesRegex(ValueError, 'unexpected.*core-jvm'):
                 CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core'], ['core'],
-                                             expected_publications=['core'])
+                                             expected_publications=['core'], bom='bom')
 
     def test_generated_kmp_targets_link_to_the_owning_root_component(self):
         with tempfile.TemporaryDirectory() as directory:
             repository = Path(directory)
             expected = self.write_kmp_publications(repository)
             count = CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example',
-                                                 ['core'], ['core'], expected_publications=expected)
+                                                 ['core'], ['core'], expected_publications=expected, bom='bom')
             self.assertEqual(count, 4)
 
     def test_kmp_component_owner_uses_the_longest_module_name(self):
@@ -369,14 +417,14 @@ class ReleaseFixtures(unittest.TestCase):
             modules = ['mutations', 'mutations-testing']
             self.assertEqual(CONTROL.publication_versions(
                 repository, '6.0.0-alpha01', 'org.example', modules, modules,
-                expected_publications=expected), 8)
+                expected_publications=expected, bom='bom'), 8)
             metadata = repository / 'mutations-testing-jvm/6.0.0-alpha01/mutations-testing-jvm-6.0.0-alpha01.module'
             data = json.loads(metadata.read_text())
             data['component'].update(module='mutations', url='../../mutations/6.0.0-alpha01/mutations-6.0.0-alpha01.module')
             metadata.write_text(json.dumps(data))
             with self.assertRaises(ValueError):
                 CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', modules, modules,
-                                             expected_publications=expected)
+                                             expected_publications=expected, bom='bom')
 
     def test_kmp_target_component_rejects_wrong_coordinates(self):
         for field, value in [('module', 'unrelated'), ('group', 'org.foreign'), ('version', '6.0.0-SNAPSHOT')]:
@@ -389,7 +437,7 @@ class ReleaseFixtures(unittest.TestCase):
                 metadata.write_text(json.dumps(data))
                 with self.assertRaises(ValueError):
                     CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core'], ['core'],
-                                                 expected_publications=expected)
+                                                 expected_publications=expected, bom='bom')
 
     def test_kmp_target_component_rejects_missing_or_forged_urls(self):
         urls = [None, '', 7, '../../core/6.0.0-alpha01/core-jvm-6.0.0-alpha01.module',
@@ -413,7 +461,7 @@ class ReleaseFixtures(unittest.TestCase):
                 metadata.write_text(json.dumps(data))
                 with self.assertRaises(ValueError):
                     CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core'], ['core'],
-                                                 expected_publications=expected)
+                                                 expected_publications=expected, bom='bom')
 
     def test_component_url_cannot_disguise_a_self_component(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -425,7 +473,7 @@ class ReleaseFixtures(unittest.TestCase):
             metadata.write_text(json.dumps(data))
             with self.assertRaises(ValueError):
                 CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core'], ['core'],
-                                             expected_publications=['core'])
+                                             expected_publications=['core'], bom='bom')
 
     def test_kmp_component_url_cannot_follow_a_symlink_outside_repository(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -438,7 +486,7 @@ class ReleaseFixtures(unittest.TestCase):
             metadata.symlink_to(outside)
             with self.assertRaises(ValueError):
                 CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core'], ['core'],
-                                             expected_publications=expected)
+                                             expected_publications=expected, bom='bom')
 
     def test_kmp_link_preserves_root_and_target_pom_and_metadata_requirements(self):
         for artifact in ['core', 'core-jvm']:
@@ -449,7 +497,7 @@ class ReleaseFixtures(unittest.TestCase):
                     (repository / artifact / '6.0.0-alpha01' / f'{artifact}-6.0.0-alpha01.{extension}').unlink()
                     with self.assertRaisesRegex(ValueError, 'missing'):
                         CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core'], ['core'],
-                                                     expected_publications=expected)
+                                                     expected_publications=expected, bom='bom')
 
     def test_kmp_link_preserves_internal_metadata_version_checks(self):
         for field in ['dependencies', 'dependencyConstraints', 'available-at']:
@@ -464,7 +512,29 @@ class ReleaseFixtures(unittest.TestCase):
                 metadata.write_text(json.dumps(data))
                 with self.assertRaisesRegex(ValueError, 'version'):
                     CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['core'], ['core'],
-                                                 expected_publications=expected)
+                                                 expected_publications=expected, bom='bom')
+
+    def test_internal_dependency_on_an_id_outside_the_inventory_is_rejected(self):
+        # A renamed publication that still points at an unprefixed sibling id must fail validation.
+        for field in ['dependencies', 'dependencyConstraints', 'available-at', 'pom']:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as directory:
+                repository = Path(directory)
+                expected = self.write_kmp_publications(repository, owner='store6-core')
+                if field == 'pom':
+                    pom = repository / 'store6-core-jvm/6.0.0-alpha01/store6-core-jvm-6.0.0-alpha01.pom'
+                    pom.write_text(pom.read_text().replace('</project>',
+                        '<dependencies><dependency><groupId>org.example</groupId><artifactId>core-jvm</artifactId>'
+                        '<version>6.0.0-alpha01</version></dependency></dependencies></project>'))
+                else:
+                    metadata = repository / 'store6-core-jvm/6.0.0-alpha01/store6-core-jvm-6.0.0-alpha01.module'
+                    data = json.loads(metadata.read_text())
+                    dependency = dict(group='org.example', module='core-jvm', version=dict(requires='6.0.0-alpha01'))
+                    data['variants'][0][field] = (dict(dependency, version='6.0.0-alpha01')
+                                                if field == 'available-at' else [dependency])
+                    metadata.write_text(json.dumps(data))
+                with self.assertRaisesRegex(ValueError, 'outside the inventory'):
+                    CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['store6-core'],
+                                                 ['store6-core'], expected_publications=expected, bom='store6-bom')
 
     def write_kmp_publications(self, repository, owner='core'):
         version = '6.0.0-alpha01'

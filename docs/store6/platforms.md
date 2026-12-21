@@ -89,7 +89,7 @@ does not lower the producer's SDK requirement or establish Android runtime cover
 
 | Independent consumer | Completed evidence | Boundary |
 | --- | --- | --- |
-| JVM with BOM | Resolved ten of the alpha01 libraries and ran using published local coordinates. | No repository project dependencies; not Central resolution. The five libraries added to the roster after this check are not in that graph. |
+| JVM with BOM | Resolved ten of the alpha01 libraries and ran using published local coordinates, under the unprefixed artifact ids used before the `store6-` rename. | No repository project dependencies; not Central resolution. The five libraries added to the roster after this check are not in that graph. |
 | Store 5 coexistence | Ran with Store6 core/BOM and `store5:5.1.0-alpha10`. | This checks that selected pair, not every Store 5 release. |
 | Android | Compiled with core, Room, and SQLDelight using the toolchain above. | No device execution. |
 | Room walkthrough | Generated database code with Room 3.0.0/KSP 2.3.10 and ran the JVM walkthrough. | Independent artifact consumer of the adapter and core. |

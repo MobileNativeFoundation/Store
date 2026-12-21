@@ -6,8 +6,9 @@
 
 ## Store 6
 
-Store 6 is the next major line, using `core`, `testing`, `mutations`, and the other Store 6
-artifacts in the `org.mobilenativefoundation.store` group, alongside Store 5 for the whole 6.x major. It is a Kotlin Multiplatform library for reading and writing data that lives in
+Store 6 is the next major line, using `store6-core`, `store6-testing`, `store6-mutations`, and the
+other Store 6 artifacts in the `org.mobilenativefoundation.store` group, alongside Store 5 for the
+whole 6.x major. It is a Kotlin Multiplatform library for reading and writing data that lives in
 more than one place: a network, a local database, and memory. You describe a key and a fetcher, and
 Store handles single-flighting concurrent demand, staleness, and invalidation, and it bounds engine
 residency with a `maxIdleKeys` LRU. Every zero-config behavior is named and covered by a conformance
@@ -19,7 +20,7 @@ from Maven Central.
 
 Two things about the first alpha, stated up front rather than discovered later:
 
-- **Mutations ship experimental.** `mutations` is a separate artifact and every public symbol
+- **Mutations ship experimental.** `store6-mutations` is a separate artifact and every public symbol
   is `@ExperimentalStoreApi`. The tier is on the artifact, never annotation-gated inside a stable
   one.
 - **Mutations ship the two-step durable ack posture.** The non-transactional acknowledgement path

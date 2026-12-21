@@ -38,6 +38,14 @@ public interface MutationJournalTransaction {
     /** Returns the client row, or null when this journal has not initialized [clientId]. */
     public fun client(clientId: String): MutationClientRecord?
 
+    /**
+     * Returns every client row ordered by client ID.
+     *
+     * A journal that is not given an explicit client ID reads this list to find its persisted
+     * identity on restart.
+     */
+    public fun clients(): List<MutationClientRecord>
+
     /** Returns retained intents ordered by client sequence. */
     public fun intents(clientId: String): List<MutationIntentRecord>
 

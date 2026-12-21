@@ -31,7 +31,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:ktor:6.0.0-SNAPSHOT")
+    implementation("org.mobilenativefoundation.store:store6-ktor:6.0.0-SNAPSHOT")
 }
 ```
 

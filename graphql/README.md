@@ -29,7 +29,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:graphql:6.0.0-SNAPSHOT")
+    implementation("org.mobilenativefoundation.store:store6-graphql:6.0.0-SNAPSHOT")
 }
 ```
 

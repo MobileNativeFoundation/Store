@@ -44,6 +44,7 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
     private var maxIdleKeys: Int? = null
     private var conflicts: MutationConflictRegistration<K, V>? = null
     private var journalStorage: MutationJournalStorage? = null
+    private var clientId: String? = null
     private var snapshot: MutationStoreConfiguration<K, V>? = null
 
     /**
@@ -171,6 +172,30 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
     }
 
     /**
+     * Fixes this store's mutation client ID: the installation identity sent as
+     * [MutationPush.clientId] and [MutationRetirement.clientId] and used as the prefix of every
+     * idempotency key.
+     *
+     * Leave this unset to let the journal own the identity. An unset store adopts the single
+     * client row already in its journal storage. Over storage with no client row it generates a
+     * random UUID and writes its client row on first use, in the same transaction, so every later
+     * store opened over that storage adopts it. A journal that holds rows for more than one client
+     * ID requires this door; without it, the store's first read or write fails.
+     *
+     * The ID must be unique per installation: a server that honors the idempotency contract
+     * treats two installations that share an ID as one client. Changing the ID over storage that
+     * still holds pending mutations for the previous ID leaves those mutations undrained.
+     *
+     * @param clientId 1 to 128 characters, none of them `:`, whitespace, or a control character
+     * @throws IllegalArgumentException if [clientId] violates those bounds
+     */
+    @ExperimentalStoreApi
+    public fun clientId(clientId: String) {
+        requireValidMutationClientId(clientId)
+        this.clientId = clientId
+    }
+
+    /**
      * Materializes the retained configuration exactly once.
      *
      * The first call creates the mutations-owned defaults for any unset seam; every later call
@@ -193,6 +218,7 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
             maxIdleKeys = maxIdleKeys,
             conflicts = conflicts,
             journalStorage = journalStorage ?: InMemoryMutationJournalStorage(),
+            clientId = clientId,
         ).also { snapshot = it }
     }
 }
@@ -301,6 +327,7 @@ internal class MutationStoreConfiguration<K : StoreKey, V : Any>(
     private val maxIdleKeys: Int?,
     internal val conflicts: MutationConflictRegistration<K, V>?,
     internal val journalStorage: MutationJournalStorage,
+    internal val clientId: String?,
 ) {
     internal fun applyCoreConfiguration(builder: StoreBuilder<K, V>) {
         builder.installFetcher()

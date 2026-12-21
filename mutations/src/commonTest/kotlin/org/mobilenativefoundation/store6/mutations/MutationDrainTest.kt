@@ -84,6 +84,7 @@ class MutationDrainTest {
                 valueCodecVersion = 1,
                 valueCodec = FixtureStringArgsCodec,
             ) {
+                clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
                 fetcher { backend.load(it) }
             }
 
@@ -125,6 +126,7 @@ class MutationDrainTest {
                 valueCodecVersion = 1,
                 valueCodec = FixtureStringArgsCodec,
             ) {
+                clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
                 fetcher { backend.load(it) }
             }
 
@@ -170,6 +172,7 @@ class MutationDrainTest {
                 valueCodecVersion = 1,
                 valueCodec = FixtureStringArgsCodec,
             ) {
+                clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
                 fetcher { backend.load(it) }
             }
 
@@ -395,6 +398,7 @@ class MutationDrainTest {
                 valueCodecVersion = 1,
                 valueCodec = FixtureStringArgsCodec,
             ) {
+                clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
                 fetcher { backend.load(it) }
                 journalStorage(storage)
             }
@@ -441,6 +445,7 @@ class MutationDrainTest {
                 valueCodecVersion = 1,
                 valueCodec = FixtureStringArgsCodec,
             ) {
+                clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
                 fetcher { backend.load(it) }
                 journalStorage(storage)
             }
@@ -623,7 +628,6 @@ private fun openDrainPhaseEngine(
         valueCodecVersion = 1,
         valueCodec = FixtureStringArgsCodec,
         baseReader = { "base" },
-        clientId = DRAIN_PHASE_CLIENT_ID,
     ).also { engine -> engine.bind(handle) }
 }
 

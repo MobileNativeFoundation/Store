@@ -98,6 +98,15 @@ class SqlDelightMutationRestartWalkingTest {
                         assertEquals("confirmed:base+mine", confirmed.value)
                         assertEquals(2, server.calls.count { call -> call == "push:1" })
                         assertEquals(emptyList(), reopened.pending(key))
+                        // The reopened adapter adopts the generated ID the first one persisted.
+                        assertEquals(1, server.clientIds.toSet().size)
+                        assertTrue(server.clientIds.first() != "client-0")
+                        assertEquals(
+                            server.clientIds.toSet(),
+                            harness.storage().transaction { transaction ->
+                                transaction.clients().map { client -> client.clientId }
+                            }.toSet(),
+                        )
                     } finally {
                         collection.cancelAndJoin()
                         emissions.cancel()
@@ -182,11 +191,13 @@ private class RestartSqlSourceOfTruth : SourceOfTruth<RestartSqlKey, String> {
 private class RestartSqlServer : MutationServer<RestartSqlKey, String> {
     var online: Boolean = false
     val calls: MutableList<String> = mutableListOf()
+    val clientIds: MutableList<String> = mutableListOf()
 
     override suspend fun push(
         request: MutationPush<RestartSqlKey, String>,
     ): MutationAck<RestartSqlKey, String> {
         calls += "push:${request.clientSequence}"
+        clientIds += request.clientId
         check(online) { "server is offline" }
         val mine = (request.mine as MutationPresence.Present).value
         return MutationPresentAck(
