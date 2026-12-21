@@ -324,6 +324,33 @@ class MutationBackoffTest {
     }
 
     @Test
+    fun globalDrainWithOverridePushesHeadsInsideTheBackoffWindow() = runTest {
+        val storage = InMemoryMutationJournalStorage()
+        val mutations = BackoffMutations()
+        val server =
+            BackoffServer(
+                failuresRemaining = 1,
+                retainRetiredRows = true,
+            )
+        val clock = SchedulerBackoffClock { testScheduler.currentTime }
+        val seed = seedWithPositiveFirstJitter(1_000L)
+        val key = MutationsTestKey("global-override")
+        val engine = openBackoffEngine(storage, mutations, server, clock, Random(seed))
+
+        engine.mutate(key, mutations.append, "+mine")
+        engine.drain(key)
+        server.failuresRemaining = 0
+        engine.clearLiveKeyCache()
+
+        engine.drain()
+        assertEquals(1, server.pushes.size)
+
+        engine.drain(overrideBackoff = true)
+        assertEquals(2, server.pushes.size)
+        assertEquals(StoredPhase.RETIRED, backoffState(storage).phase)
+    }
+
+    @Test
     fun keyedDrainOverridesBackoffEligibility() = runTest {
         val storage = InMemoryMutationJournalStorage()
         val mutations = BackoffMutations()

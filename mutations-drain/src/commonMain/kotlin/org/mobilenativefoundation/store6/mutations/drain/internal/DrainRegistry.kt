@@ -16,10 +16,14 @@ internal class DrainRegistration(
     val job: Job,
     val passMutex: Mutex,
     val trackedActivation: MutableStateFlow<Boolean>,
+    val reconnectPassQueued: MutableStateFlow<Boolean>,
     var derivationState: DerivationState,
 )
 
 internal class DrainRegistry {
+    /** Completes when [close] is called. */
+    val job: Job = Job()
+
     private class State(
         val registrations: Map<String, DrainRegistration>,
         val closed: Boolean,
@@ -60,6 +64,7 @@ internal class DrainRegistry {
                     job = Job(),
                     passMutex = Mutex(),
                     trackedActivation = MutableStateFlow(false),
+                    reconnectPassQueued = MutableStateFlow(false),
                     derivationState =
                         DerivationState(
                             previousFingerprint = null,
@@ -114,6 +119,7 @@ internal class DrainRegistry {
                 )
             if (state.compareAndSet(current, updated)) {
                 registrations.forEach { registration -> registration.job.cancel() }
+                job.cancel()
                 return registrations
             }
         }

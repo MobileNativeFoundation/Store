@@ -789,16 +789,20 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * retryable post-ack failure retains its owner and does not block another namespace in this
      * captured pass. Processing is deterministic by durable client sequence within an identity
      * and enumerates a captured identity snapshot in first-enqueue order; no cross-key order is
-     * promised.
+     * promised. [overrideBackoff] makes every retryable head eligible regardless of its backoff
+     * window, as the keyed pass does.
      */
-    internal suspend fun drain(ensureOpen: () -> Unit = {}) {
+    internal suspend fun drain(
+        overrideBackoff: Boolean = false,
+        ensureOpen: () -> Unit = {},
+    ) {
         ensureHydrated()
         globalDrainPass.withLock {
             val sequenceBound = mutations.withLock { nextMutationSequence }
             val identities = orderedGlobalDrainIdentities(journal.identities().toList())
             for (initialIdentity in identities) {
                 try {
-                    drainGlobalIdentity(initialIdentity, sequenceBound, ensureOpen)
+                    drainGlobalIdentity(initialIdentity, sequenceBound, overrideBackoff, ensureOpen)
                 } catch (failure: RetryablePostAckFailure) {
                     if (!retainsRetryablePostAckOwner(failure)) {
                         throw failure.exposed
@@ -1544,16 +1548,23 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     private suspend fun drainGlobalIdentity(
         initialIdentity: KeyIdentity,
         sequenceBound: Long,
+        overrideBackoff: Boolean,
         ensureOpen: () -> Unit,
     ) {
         withDurableNamespaceLease(initialIdentity) {
-            drainGlobalIdentityUnderLease(initialIdentity, sequenceBound, ensureOpen)
+            drainGlobalIdentityUnderLease(
+                initialIdentity = initialIdentity,
+                sequenceBound = sequenceBound,
+                overrideBackoff = overrideBackoff,
+                ensureOpen = ensureOpen,
+            )
         }
     }
 
     private suspend fun drainGlobalIdentityUnderLease(
         initialIdentity: KeyIdentity,
         sequenceBound: Long,
+        overrideBackoff: Boolean,
         ensureOpen: () -> Unit,
     ) {
         var lockIdentity = initialIdentity
@@ -1572,7 +1583,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 // before resolver work. The selected entry carries this pass's single jitter
                 // draw into the resolved path.
                 val head =
-                    nextEligibleHead(lockIdentity, sequenceBound, overrideBackoff = false)
+                    nextEligibleHead(lockIdentity, sequenceBound, overrideBackoff = overrideBackoff)
                         ?: return@withIdentity
                 val entry = head.entry
                 when (val resolution = resolveForDrain(lockIdentity)) {
@@ -1586,7 +1597,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                                 key = resolution.key,
                                 lockKey = resolution.key,
                                 sequenceBound = sequenceBound,
-                                overrideBackoff = false,
+                                overrideBackoff = overrideBackoff,
                                 initialEntry = entry,
                             )
                     }
@@ -1628,7 +1639,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             if (rehome != null) {
                 continueRehomedDrain(
                     initial = rehome,
-                    overrideBackoff = false,
+                    overrideBackoff = overrideBackoff,
                     ensureOpen = ensureOpen,
                 )
             }

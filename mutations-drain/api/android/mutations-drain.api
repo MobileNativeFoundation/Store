@@ -63,6 +63,9 @@ public final class org/mobilenativefoundation/store6/mutations/drain/DrainPassOu
 	public final fun getStoreName ()Ljava/lang/String;
 }
 
+public abstract class org/mobilenativefoundation/store6/mutations/drain/DrainPassProtection {
+}
+
 public final class org/mobilenativefoundation/store6/mutations/drain/DrainPolicy {
 	public fun <init> ()V
 	public fun <init> (Lorg/mobilenativefoundation/store6/mutations/drain/DrainConstraints;Lorg/mobilenativefoundation/store6/mutations/drain/DrainBackoff;Z)V
@@ -117,7 +120,7 @@ public final class org/mobilenativefoundation/store6/mutations/drain/MutationDra
 }
 
 public final class org/mobilenativefoundation/store6/mutations/drain/MutationDrainCoordinatorKt {
-	public static final fun mutationDrainCoordinator (Lorg/mobilenativefoundation/store6/mutations/drain/DrainScheduler;Lorg/mobilenativefoundation/store6/core/seam/WallClock;)Lorg/mobilenativefoundation/store6/mutations/drain/MutationDrainCoordinator;
-	public static synthetic fun mutationDrainCoordinator$default (Lorg/mobilenativefoundation/store6/mutations/drain/DrainScheduler;Lorg/mobilenativefoundation/store6/core/seam/WallClock;ILjava/lang/Object;)Lorg/mobilenativefoundation/store6/mutations/drain/MutationDrainCoordinator;
+	public static final fun mutationDrainCoordinator (Lorg/mobilenativefoundation/store6/mutations/drain/DrainScheduler;Lorg/mobilenativefoundation/store6/core/seam/WallClock;Lorg/mobilenativefoundation/store6/mutations/drain/DrainPassProtection;)Lorg/mobilenativefoundation/store6/mutations/drain/MutationDrainCoordinator;
+	public static synthetic fun mutationDrainCoordinator$default (Lorg/mobilenativefoundation/store6/mutations/drain/DrainScheduler;Lorg/mobilenativefoundation/store6/core/seam/WallClock;Lorg/mobilenativefoundation/store6/mutations/drain/DrainPassProtection;ILjava/lang/Object;)Lorg/mobilenativefoundation/store6/mutations/drain/MutationDrainCoordinator;
 }
 

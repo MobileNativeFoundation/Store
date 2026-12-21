@@ -4,9 +4,13 @@ package org.mobilenativefoundation.store6.mutations.drain
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -14,10 +18,13 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
@@ -25,9 +32,11 @@ import org.mobilenativefoundation.store6.core.seam.WallClock
 import org.mobilenativefoundation.store6.mutations.MutationCheckpointFailed
 import org.mobilenativefoundation.store6.mutations.MutationEnqueued
 import org.mobilenativefoundation.store6.mutations.MutationStore
+import org.mobilenativefoundation.store6.mutations.drain.internal.DrainPassLease
 import org.mobilenativefoundation.store6.mutations.drain.internal.DrainRegistration
 import org.mobilenativefoundation.store6.mutations.drain.internal.DrainRegistry
 import org.mobilenativefoundation.store6.mutations.drain.internal.deriveFollowUp
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.coroutineContext
 import kotlin.time.Duration
 
@@ -40,6 +49,7 @@ import kotlin.time.Duration
 public class MutationDrainCoordinator internal constructor(
     private val scheduler: DrainScheduler,
     private val wallClock: WallClock,
+    private val passProtection: DrainPassProtection? = null,
 ) {
     private val registry = DrainRegistry()
     private val eventSink =
@@ -182,7 +192,8 @@ public class MutationDrainCoordinator internal constructor(
     }
 
     /**
-     * Closes the coordinator and completes active [watch] calls with [CancellationException]. Later
+     * Closes the coordinator and completes active [watch] calls, and active foreground reconnect
+     * watches on iOS, with [CancellationException]. Later
      * calls to [register], [unregister], [reconcile], and [watch] throw [IllegalStateException],
      * while [runActivation] returns [DrainPassOutcome.Unavailable]. Pending scheduler activations
      * are deliberately not cancelled because they may outlive the current process. Registered
@@ -213,14 +224,106 @@ public class MutationDrainCoordinator internal constructor(
         }
     }
 
+    /**
+     * Runs one pass for each registered store each time the app becomes both online and in the
+     * foreground. Both signals start as false, so the first pass runs as soon as both are true.
+     * A pass ignores the retry backoff left by earlier failures, because those attempts can have
+     * failed only for lack of a network.
+     */
+    internal suspend fun watchReconnects(
+        online: Flow<Boolean>,
+        foreground: Flow<Boolean>,
+    ): Nothing {
+        check(!registry.isClosed) { "Drain coordinator is closed." }
+        coroutineScope {
+            val watchJob = coroutineContext.job
+            val handle = registry.job.invokeOnCompletion { watchJob.cancel() }
+            try {
+                var signals = ReconnectSignals(online = false, foreground = false)
+                // merge delivers every value. A conflating operator could hide a short outage.
+                merge(
+                    online.map { value -> ReconnectSignals::withOnline to value },
+                    foreground.map { value -> ReconnectSignals::withForeground to value },
+                ).collect { (update, value) ->
+                    val previous = signals
+                    signals = update(previous, value)
+                    if (signals.canDrain && !previous.canDrain) {
+                        registry.snapshot().forEach { registration ->
+                            launch { runReconnectPass(registration) }
+                        }
+                    }
+                }
+                awaitCancellation()
+            } finally {
+                handle.dispose()
+            }
+        }
+    }
+
+    /**
+     * Runs one pass after any pass in progress. The pass in progress can already have failed a
+     * push, so a reconnect must not be dropped because of it. At most one reconnect pass waits for
+     * each registration. A waiting pass starts after every signal that found it waiting.
+     */
+    private suspend fun runReconnectPass(registration: DrainRegistration) {
+        if (!registration.reconnectPassQueued.compareAndSet(expect = false, update = true)) return
+        var queued = true
+        try {
+            registration.passMutex.withLock {
+                registration.reconnectPassQueued.value = false
+                queued = false
+                if (!registration.isCurrent()) return
+                persistSafetyActivation(registration)
+                runPassLocked(registration, overrideBackoff = true)
+            }
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Throwable) {
+            // One store's journal failure must not stop reconnect passes for the others.
+            emitPassFailed(registration.name, failure.messageOrString())
+        } finally {
+            if (queued) registration.reconnectPassQueued.value = false
+        }
+    }
+
     internal suspend fun runPassLocked(
         registration: DrainRegistration,
+        overrideBackoff: Boolean = false,
+    ): DrainPassOutcome {
+        val protection =
+            passProtection ?: return drainAndScheduleFollowUp(registration, overrideBackoff, null)
+        // Swift can start a suspend function through the Objective-C bridge with no Job.
+        val expiration = Job(coroutineContext[Job])
+        val lease = DrainPassLease()
+        try {
+            val release =
+                protection.acquire(registration.name) {
+                    // The process can be suspended as soon as the lease is released. A pass that
+                    // an enqueue started has no safety activation yet, so persist one first.
+                    if (!registration.trackedActivation.value && registration.isCurrent()) {
+                        persistSafetyActivation(registration)
+                    }
+                    expiration.cancel()
+                    lease.release()
+                }
+            if (release != null) lease.hold(release)
+            return drainAndScheduleFollowUp(registration, overrideBackoff, expiration)
+        } finally {
+            lease.release()
+            expiration.cancel()
+        }
+    }
+
+    private suspend fun drainAndScheduleFollowUp(
+        registration: DrainRegistration,
+        overrideBackoff: Boolean,
+        expiration: Job?,
     ): DrainPassOutcome {
         emitActivationStarted(registration.name)
 
         val checkpointFailures = MutableStateFlow(false)
         try {
-            coroutineScope {
+            withContext(expiration ?: EmptyCoroutineContext) {
                 val observer =
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         registration.store.events
@@ -228,14 +331,19 @@ public class MutationDrainCoordinator internal constructor(
                             .collect { checkpointFailures.value = true }
                     }
                 try {
-                    registration.store.drain()
+                    registration.store.drain(overrideBackoff = overrideBackoff)
                 } finally {
                     yield() // best-effort post-pass barrier for an already-buffered emission
                     observer.cancelAndJoin()
                 }
             }
         } catch (failure: CancellationException) {
-            throw failure
+            coroutineContext.ensureActive()
+            if (expiration?.isCancelled != true) throw failure
+            // Expiration can interrupt the retirement call after the last write is acknowledged.
+            // Pending writes can't show that work, so report it like a failed retirement.
+            checkpointFailures.value = true
+            emitPassFailed(registration.name, "background time expired")
         } catch (failure: Throwable) {
             emitPassFailed(registration.name, failure.messageOrString())
         }
@@ -278,8 +386,7 @@ public class MutationDrainCoordinator internal constructor(
             return DrainPassOutcome.Cleared()
         }
 
-        val current = registry.get(registration.name)
-        if (current?.epoch != registration.epoch) {
+        if (!registration.isCurrent()) {
             emitPassCompleted(
                 storeName = registration.name,
                 pendingIntents = derived.pendingIntents,
@@ -329,6 +436,8 @@ public class MutationDrainCoordinator internal constructor(
             scheduledDelay = delay,
         )
     }
+
+    private fun DrainRegistration.isCurrent(): Boolean = registry.get(name)?.epoch == epoch
 
     private fun persistSafetyActivation(registration: DrainRegistration) {
         try {
@@ -435,16 +544,34 @@ public class MutationDrainCoordinator internal constructor(
     }
 }
 
+private data class ReconnectSignals(
+    val online: Boolean,
+    val foreground: Boolean,
+) {
+    val canDrain: Boolean get() = online && foreground
+
+    fun withOnline(value: Boolean): ReconnectSignals = copy(online = value)
+
+    fun withForeground(value: Boolean): ReconnectSignals = copy(foreground = value)
+}
+
 /**
  * Creates a coordinator, attaches it to [scheduler], and uses [wallClock] to timestamp advisory
- * events. The default clock reads system time.
+ * events. The default clock reads system time. [passProtection] asks the platform to keep the
+ * process running during each pass. With the default `null`, no request is made.
  */
 @ExperimentalStoreApi
 public fun mutationDrainCoordinator(
     scheduler: DrainScheduler,
     wallClock: WallClock = DrainSystemWallClock,
+    passProtection: DrainPassProtection? = null,
 ): MutationDrainCoordinator {
-    val coordinator = MutationDrainCoordinator(scheduler = scheduler, wallClock = wallClock)
+    val coordinator =
+        MutationDrainCoordinator(
+            scheduler = scheduler,
+            wallClock = wallClock,
+            passProtection = passProtection,
+        )
     scheduler.attach(coordinator)
     return coordinator
 }

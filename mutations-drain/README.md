@@ -1,7 +1,8 @@
 # mutations-drain
 
 This artifact maps OS scheduler activations onto `MutationStore.drain()` passes. It owns no
-transport and no connectivity monitor.
+transport. On iOS, it also has two optional helpers: one drains when the network returns while the
+app is in the foreground, and one keeps a pass running when the app moves to the background.
 
 Every public entry point is `@ExperimentalStoreApi`.
 
@@ -33,7 +34,8 @@ The module uses the full Store6 convention of 12 targets: Android, JVM, `iosArm6
 
 - `mutationDrainCoordinator(scheduler)`: creates a coordinator and attaches it to
   `scheduler`. An optional `wallClock` timestamps advisory events. The default clock reads
-  system time.
+  system time. An optional `passProtection` asks the platform to keep the process running during
+  each pass. See [Drain on iOS](#drain-on-ios).
 - `MutationDrainCoordinator.register(name, store, policy)`: registers one
   `MutationStore` under `name`. Names must match `[A-Za-z0-9._-]{1,64}`.
 - `watch(name)`: collects enqueue events for one registration. Collection starts before
@@ -43,16 +45,21 @@ The module uses the full Store6 convention of 12 targets: Android, JVM, `iosArm6
 - `runActivation(storeName)`: runs one activation pass. This function is the manual trigger,
   and it is the host hook for a reachability signal or a signal that the app is active. Do not
   call it from a `MutationServer`, mutator, conflict policy, or `SourceOfTruth` implementation,
-  or from a watch event handler. Those call sites sit on the drain stack and deadlock.
+  or from a watch event handler. Those call sites sit on the drain stack and deadlock. The pass
+  skips a write whose retry backoff is still open.
 - `reconcile()`: runs one unconditional pass for each registered store, and skips a store that
   is already in the middle of a pass. It is safe to call repeatedly or concurrently with
   activation passes.
 - `InProcessDrainScheduler(scope)`: a scheduler based on delays, for hosts without an OS
   scheduler and for tests. It does not evaluate constraints. Activations fire after their
   requested delay.
+- `watchForegroundReconnects()` (iOS): runs one pass for each registered store when the network
+  becomes available in the foreground. See [Drain on iOS](#drain-on-ios).
+- `backgroundTaskPassProtection()` (iOS): returns the `passProtection` that holds a
+  `UIApplication` background task during each pass. See [Drain on iOS](#drain-on-ios).
 
-Closing the coordinator completes active `watch` calls with `CancellationException` and
-does not close registered stores. It does not cancel pending scheduler activations.
+Closing the coordinator completes active `watch` and `watchForegroundReconnects` calls with
+`CancellationException` and does not close registered stores. It does not cancel pending scheduler activations.
 
 ## Minimal example
 
@@ -66,6 +73,58 @@ does not close registered stores. It does not cancel pending scheduler activatio
 
 `users` is a `MutationStore`. `scope` is the `CoroutineScope` that runs the activation
 delays inside the process. To stop collection, cancel `watch` or close the coordinator.
+
+## Drain on iOS
+
+Both helpers are optional, and you call them from an iOS source set. They use `UIApplication`, so
+don't use them in an app extension.
+
+```kotlin
+val coordinator =
+    mutationDrainCoordinator(
+        scheduler = drainScheduler,
+        passProtection = backgroundTaskPassProtection(),
+    )
+coordinator.register("com.example.users", users)
+scope.launch { coordinator.watch("com.example.users") }
+scope.launch { coordinator.watchForegroundReconnects() }
+```
+
+### Drain when the network returns
+
+iOS does not run BGTaskScheduler work while the app is in the foreground.
+`watchForegroundReconnects()` monitors the network path and the app state. It runs one pass for each
+registered store when both of these conditions become true:
+
+- The system reports a usable network path.
+- The app is in the foreground.
+
+The pass also attempts writes whose retry backoff is still open, because their earlier attempts can
+have failed only for lack of a network. Passes for one store never overlap. Network changes during a
+pass cause at most one further pass.
+
+If a pass fails while the network stays available, the helper does not repeat it. The helper runs
+another pass the next time the network returns or the app enters the foreground. A new write also
+starts a pass, but that pass skips a write whose retry backoff is still open.
+
+### Keep a pass running in the background
+
+`backgroundTaskPassProtection()` holds a `UIApplication` background task for each pass that starts
+in the foreground. The background task ends when the pass succeeds, fails, is cancelled, or runs out
+of time.
+
+iOS limits the extra time and does not guarantee any amount. When the time runs out:
+
+1. The coordinator schedules an activation if none is pending, stops the pass, and ends the
+   background task.
+2. The remaining writes stay in the journal, and a later pass sends them. If a push was interrupted,
+   the later pass can send the same write again with the same idempotency key.
+
+A pass that starts in the background gets no background task. It runs in the time that iOS gave the
+launch that started it.
+
+Each pass reads the app state on the main thread before it drains. Do not block the main thread
+while you wait for a pass, because the pass then cannot start.
 
 ## Registration names
 
@@ -84,9 +143,9 @@ period, and then it stops.
   `journalStorage` (`mutations-sqldelight`).
 - On iOS, a force quit suppresses background launches until the user opens the app again. The
   first foreground `watch` or `reconcile()` recovers pending work.
-- OS scheduling does not cover an iOS foreground reconnect without a new write. Call
-  `runActivation(storeName)` on the signal that the app is active. That call is the host hook.
-  The next background grant, enqueue, or launch pass also drains.
+- OS scheduling does not cover an iOS foreground reconnect without a new write. Launch
+  `watchForegroundReconnects()` to cover it. The next background grant, enqueue, or launch pass
+  also drains.
 - Android Doze and App Standby can defer work whose constraints are met for hours on idle
   devices. When the journal is durable, that delay is latency and not loss.
 - Access to one journal from more than one process is unsupported. Use one process per journal.

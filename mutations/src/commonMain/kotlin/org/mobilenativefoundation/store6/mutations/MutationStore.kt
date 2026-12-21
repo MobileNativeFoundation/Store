@@ -290,6 +290,22 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
     }
 
     /**
+     * Runs the same global pass as [drain] and optionally ignores the retry backoff that earlier
+     * failed attempts left behind.
+     *
+     * With [overrideBackoff] `false`, this function is equivalent to [drain]. An intent whose
+     * backoff window is still open is skipped without transport. With [overrideBackoff] `true`,
+     * the pass attempts every retryable intent that [drain] would skip for that reason alone. Use
+     * `true` when the cause of the earlier failures is known to be gone, for example when the
+     * network returns. Calling it in a loop during an outage defeats the backoff.
+     */
+    @ExperimentalStoreApi
+    public suspend fun drain(overrideBackoff: Boolean) {
+        checkOpen()
+        engine.drain(overrideBackoff = overrideBackoff) { checkOpen() }
+    }
+
+    /**
      * Returns the current pending intents for the terminal canonical identity of [key] in
      * durable client-sequence FIFO order.
      *

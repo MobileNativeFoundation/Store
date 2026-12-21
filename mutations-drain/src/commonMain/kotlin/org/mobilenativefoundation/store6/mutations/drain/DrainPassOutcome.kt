@@ -7,8 +7,8 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 @ExperimentalStoreApi
 public sealed interface DrainPassOutcome {
     /**
-     * No nonterminal intents remain and no retirement-checkpoint failure was observed during the
-     * pass. Dead letters may exist because they are terminal.
+     * No nonterminal intents remain, and the pass observed no retirement-checkpoint failure and was
+     * not stopped by an expired [DrainPassProtection]. Dead letters may exist because they are terminal.
      */
     @ExperimentalStoreApi
     public class Cleared : DrainPassOutcome

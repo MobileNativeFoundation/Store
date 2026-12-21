@@ -288,6 +288,7 @@ final class <#A: org.mobilenativefoundation.store6.core/StoreKey, #B: kotlin/Any
     final suspend fun deadLetters(): kotlin.collections/List<org.mobilenativefoundation.store6.mutations/DeadLetter> // org.mobilenativefoundation.store6.mutations/MutationStore.deadLetters|deadLetters(){}[0]
     final suspend fun drain(#A) // org.mobilenativefoundation.store6.mutations/MutationStore.drain|drain(1:0){}[0]
     final suspend fun drain() // org.mobilenativefoundation.store6.mutations/MutationStore.drain|drain(){}[0]
+    final suspend fun drain(kotlin/Boolean) // org.mobilenativefoundation.store6.mutations/MutationStore.drain|drain(kotlin.Boolean){}[0]
     final suspend fun get(#A, org.mobilenativefoundation.store6.core/Freshness): #B // org.mobilenativefoundation.store6.mutations/MutationStore.get|get(1:0;org.mobilenativefoundation.store6.core.Freshness){}[0]
     final suspend fun invalidate(#A) // org.mobilenativefoundation.store6.mutations/MutationStore.invalidate|invalidate(1:0){}[0]
     final suspend fun invalidateAll() // org.mobilenativefoundation.store6.mutations/MutationStore.invalidateAll|invalidateAll(){}[0]

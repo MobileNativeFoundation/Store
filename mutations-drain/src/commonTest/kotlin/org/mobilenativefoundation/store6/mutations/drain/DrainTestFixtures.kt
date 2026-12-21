@@ -45,6 +45,7 @@ import org.mobilenativefoundation.store6.mutations.StaleSet
 import org.mobilenativefoundation.store6.mutations.mutationStore
 import org.mobilenativefoundation.store6.mutations.mutatorRegistry
 import org.mobilenativefoundation.store6.mutations.storage.InMemoryMutationJournalStorage
+import org.mobilenativefoundation.store6.mutations.storage.MutationJournalStorage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -80,6 +81,8 @@ internal class DrainFixtureBackend : MutationServer<DrainTestKey, String> {
     private var requestedRetirementSequence = 0L
 
     internal var offline: Boolean = false
+    internal var failuresRemaining: Int = 0
+    internal val idempotencyKeys: MutableList<String> = mutableListOf()
     internal val receivedPushes: MutableList<String> = mutableListOf()
     internal var pushGate: CompletableDeferred<Unit>? = null
     internal val pushEntered: CompletableDeferred<Unit> = CompletableDeferred()
@@ -97,10 +100,15 @@ internal class DrainFixtureBackend : MutationServer<DrainTestKey, String> {
     ): MutationAck<DrainTestKey, String> {
         concurrentPushes += 1
         maxConcurrentPushes = maxOf(maxConcurrentPushes, concurrentPushes)
+        idempotencyKeys += request.idempotencyKey
         pushEntered.complete(Unit)
         try {
             pushGate?.await()
             check(!offline) { "backend is offline" }
+            if (failuresRemaining > 0) {
+                failuresRemaining -= 1
+                error("backend rejected the push")
+            }
             val value =
                 when (val mine = request.mine) {
                     is MutationPresence.Present -> mine.value
@@ -180,6 +188,7 @@ internal class DrainFixture {
 
     internal fun openStore(
         sourceOfTruth: SourceOfTruth<DrainTestKey, String>? = null,
+        journal: MutationJournalStorage = storage,
     ): MutationStore<DrainTestKey, String> =
         mutationStore(
             registry = registry,
@@ -190,7 +199,7 @@ internal class DrainFixture {
         ) {
             clientId("client-0")
             fetcher { backend.load(it) }
-            journalStorage(storage)
+            journalStorage(journal)
             wallClock(clock)
             sourceOfTruth?.let(::persistence)
         }

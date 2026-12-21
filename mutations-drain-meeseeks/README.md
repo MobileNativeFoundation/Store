@@ -136,9 +136,14 @@ bgTaskManager =
             StoreDrainWorker(workerContext, drainScheduler)
         }
     }
-val coordinator = mutationDrainCoordinator(drainScheduler)
+val coordinator =
+    mutationDrainCoordinator(
+        scheduler = drainScheduler,
+        passProtection = backgroundTaskPassProtection(),
+    )
 coordinator.register("com.example.users", users)
 scope.launch { coordinator.watch("com.example.users") }
+scope.launch { coordinator.watchForegroundReconnects() }
 ```
 
 List the two Meeseeks identifiers under `BGTaskSchedulerPermittedIdentifiers`. This artifact
@@ -152,13 +157,11 @@ adds none of its own.
 </array>
 ```
 
-BGTask activations do not run while the app is in the foreground. For a foreground reconnect
-without a new write, call `runActivation` on the reachability signal or on the signal that the
-app is active:
-
-```kotlin
-scope.launch { coordinator.runActivation("com.example.users") }
-```
+BGTask activations do not run while the app is in the foreground. `watchForegroundReconnects()`
+drains when the network returns in the foreground. `backgroundTaskPassProtection()` keeps a pass
+running for a limited time after the app moves to the background. Both are optional. For their
+behavior and limits, see
+[Drain on iOS](../mutations-drain/README.md#drain-on-ios).
 
 ## Platform behavior
 
