@@ -222,6 +222,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private var destructiveMutationBarrier: CompletableDeferred<Unit>? = null
 
     /**
+     * True from a store-scoped clear's supersede sweep until that clear ends. The sweep advances
+     * the reader generation before the bulk source-of-truth delete; a reader session opened in
+     * that window would observe the row the delete is about to remove and reinstall it as an
+     * external row.
+     */
+    private val storeScopedClearReaderHold = MutableStateFlow(false)
+
+    /**
      * One retrying adapter pipeline shared by every active collector for this key.
      *
      * Adapter invocation and collection failures are converted before engine mapping. A mapping
@@ -235,6 +243,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             .flatMapLatest { readerGen ->
                 var failureReportedForEpisode = false
                 flow {
+                    storeScopedClearReaderHold.first { held -> !held }
                     val readerSession = beginRawReaderSession(readerGen)
                     try {
                         emitAll(sot.reader(key))
@@ -2282,6 +2291,21 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
             }
         }
+    }
+
+    /**
+     * Supersede-sweep form of [clearResident]: the restarted reader session stays unopened until
+     * [releaseStoreScopedClearReaderHold], so it first observes the source of truth after the
+     * bulk delete instead of rehydrating the row that delete removes.
+     */
+    internal suspend fun clearResidentHoldingReader() {
+        storeScopedClearReaderHold.value = true
+        clearResident()
+    }
+
+    /** Lets the reader session parked by [clearResidentHoldingReader] open; safe to repeat. */
+    internal fun releaseStoreScopedClearReaderHold() {
+        storeScopedClearReaderHold.value = false
     }
 
     /** Reports one completed store-scoped clear after its maintenance fence has been released. */
