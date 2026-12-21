@@ -2,6 +2,10 @@
 
 ### Thank you to all our wonderful contributors and users
 
+## [6.0.0-alpha02] (unreleased)
+
+This release targets January 2027.
+
 ## [6.0.0-alpha01] (2026-12-21)
 
 This is the first Store 6 alpha. Store 6 is the next major line. It is a Kotlin Multiplatform
