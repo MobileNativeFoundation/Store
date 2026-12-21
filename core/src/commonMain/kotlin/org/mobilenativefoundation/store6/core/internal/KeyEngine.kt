@@ -2826,6 +2826,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     plan = collectorPlan.plan
                 }
                 afterInitialPlanningSnapshotTestGate()
+                // A reader can re-observe the reserved row while the joined write is still in
+                // persistence. That observation advances the revision, and can re-envelope the
+                // row, without changing the value this collector reserved.
+                val reservedValueStillEligible = { current: CollectorFetchPlan<V> ->
+                    reservedCollectorEnvelope != null &&
+                        current.eligibleEnvelope != null &&
+                        current.eligibleEnvelope.value == reservedCollectorEnvelope.value
+                }
                 val pendingSettledTailAtRecapture =
                     effectiveTicket != null &&
                         !effectiveTicket.outcome.isCompleted &&
@@ -2834,7 +2842,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         !(
                             effectiveTicket === ticket &&
                                 effectiveTicket.disposition.value is FetchDisposition.Committing &&
-                                reservedCollectorRevision == snapshot.revision
+                                (
+                                    reservedCollectorRevision == snapshot.revision ||
+                                        reservedValueStillEligible(collectorPlan)
+                                )
                         )
                 val pendingExactRevalidation =
                     pendingSettledTailAtRecapture &&
@@ -2988,7 +2999,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             reservedCollectorEnvelope != null &&
                             reservedPlan.servesResident &&
                             collectorPlan.plan.servesResident &&
-                            collectorPlan.eligibleEnvelope == reservedCollectorEnvelope
+                            (
+                                collectorPlan.eligibleEnvelope == reservedCollectorEnvelope ||
+                                    (
+                                        disposition is FetchDisposition.Committing &&
+                                            reservedValueStillEligible(collectorPlan)
+                                    )
+                            )
                     if (disposition is FetchDisposition.Committing) {
                         if (originalServableBaseline) {
                             deliverDataLocked(
