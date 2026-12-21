@@ -193,11 +193,10 @@ public class MutationDrainCoordinator internal constructor(
 
     /**
      * Closes the coordinator and completes active [watch] calls, and active foreground reconnect
-     * watches on iOS, with [CancellationException]. Later
-     * calls to [register], [unregister], [reconcile], and [watch] throw [IllegalStateException],
-     * while [runActivation] returns [DrainPassOutcome.Unavailable]. Pending scheduler activations
-     * are deliberately not cancelled because they may outlive the current process. Registered
-     * stores are not closed.
+     * watches on iOS, with [CancellationException]. Later calls to [register], [unregister],
+     * [reconcile], and [watch] throw [IllegalStateException], while [runActivation] returns
+     * [DrainPassOutcome.Unavailable]. Pending scheduler activations are deliberately not cancelled
+     * because they may outlive the current process. Registered stores are not closed.
      */
     @ExperimentalStoreApi
     public fun close(): Unit {

@@ -19,10 +19,10 @@ public abstract class DrainPassProtection internal constructor() {
      * null when the pass runs without protection.
      *
      * The platform can call [onExpiration] on any thread, including before this function returns.
-     * If this function has already returned, the protection has been released when [onExpiration]
-     * returns. Otherwise the coordinator calls the release function as soon as it receives it. An
-     * implementation must not suspend after it acquires the protection, because cancellation would then lose the release
-     * function.
+     * If the coordinator already holds the release function, [onExpiration] calls it before it
+     * returns, unless a pass that is ending is already calling it on another thread. Otherwise the
+     * coordinator calls it as soon as it receives it. An implementation must not suspend after it
+     * acquires the protection, because cancellation would then lose the release function.
      */
     internal abstract suspend fun acquire(
         passName: String,

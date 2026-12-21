@@ -6,12 +6,14 @@
 
 package org.mobilenativefoundation.store6.mutations.drain
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.completeWith
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
@@ -22,6 +24,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -105,6 +108,10 @@ class DrainPassProtectionTest {
     fun expirationDuringAPush_stopsThePassAndALaterPassResumesTheSameWrite() = runTest {
         val harness = ProtectedHarness()
         harness.fixture.backend.pushGate = CompletableDeferred()
+        val failures = mutableListOf<DrainPassFailed>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            harness.coordinator.events.filterIsInstance<DrainPassFailed>().collect(failures::add)
+        }
         try {
             harness.store.mutate(DrainTestKey("expire"), harness.fixture.appendRef, "+expire")
             val pass = async { harness.coordinator.runActivation(STORE_NAME) }
@@ -118,12 +125,30 @@ class DrainPassProtectionTest {
             assertEquals(Duration.ZERO, outcome.scheduledDelay)
             assertEquals(1, harness.protection.releases)
             assertEquals(emptyList(), harness.fixture.backend.receivedPushes)
+            waitUntilCurrent { failures.isNotEmpty() }
+            assertEquals(listOf("background time expired"), failures.map(DrainPassFailed::message))
 
             harness.fixture.backend.pushGate = null
             assertIs<DrainPassOutcome.Cleared>(harness.coordinator.runActivation(STORE_NAME))
             assertEquals(listOf("+expire"), harness.fixture.backend.receivedPushes)
             assertEquals(2, harness.fixture.backend.idempotencyKeys.size)
             assertEquals(1, harness.fixture.backend.idempotencyKeys.distinct().size)
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test
+    fun cancellationThrownByTheServer_isNotReportedAsExpiration() = runTest {
+        val harness = ProtectedHarness()
+        harness.fixture.backend.retireBehavior = { throw CancellationException("server cancelled") }
+        try {
+            harness.store.mutate(DrainTestKey("server"), harness.fixture.appendRef, "+server")
+
+            assertFailsWith<CancellationException> {
+                harness.coordinator.runActivation(STORE_NAME)
+            }
+            assertEquals(1, harness.protection.releases)
         } finally {
             harness.close()
         }

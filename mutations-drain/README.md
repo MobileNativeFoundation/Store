@@ -59,7 +59,8 @@ The module uses the full Store6 convention of 12 targets: Android, JVM, `iosArm6
   `UIApplication` background task during each pass. See [Drain on iOS](#drain-on-ios).
 
 Closing the coordinator completes active `watch` and `watchForegroundReconnects` calls with
-`CancellationException` and does not close registered stores. It does not cancel pending scheduler activations.
+`CancellationException` and does not close registered stores. It does not cancel pending scheduler
+activations.
 
 ## Minimal example
 
@@ -90,6 +91,9 @@ scope.launch { coordinator.watch("com.example.users") }
 scope.launch { coordinator.watchForegroundReconnects() }
 ```
 
+`drainScheduler` is the `DrainScheduler` that your app uses, such as `MeeseeksDrainScheduler`.
+Keep at most one `watchForegroundReconnects()` call active for each coordinator.
+
 ### Drain when the network returns
 
 iOS does not run BGTaskScheduler work while the app is in the foreground.
@@ -104,8 +108,12 @@ have failed only for lack of a network. Passes for one store never overlap. Netw
 pass cause at most one further pass.
 
 If a pass fails while the network stays available, the helper does not repeat it. The helper runs
-another pass the next time the network returns or the app enters the foreground. A new write also
-starts a pass, but that pass skips a write whose retry backoff is still open.
+another pass the next time the network returns or the app enters the foreground. While `watch`
+runs with `drainOnEnqueue = true`, a new write also starts a pass, but that pass skips a write
+whose retry backoff is still open.
+
+The helper does not evaluate `DrainPolicy.constraints`. A store that requires charging also drains
+on battery when the network returns.
 
 ### Keep a pass running in the background
 
@@ -144,8 +152,8 @@ period, and then it stops.
 - On iOS, a force quit suppresses background launches until the user opens the app again. The
   first foreground `watch` or `reconcile()` recovers pending work.
 - OS scheduling does not cover an iOS foreground reconnect without a new write. Launch
-  `watchForegroundReconnects()` to cover it. The next background grant, enqueue, or launch pass
-  also drains.
+  `watchForegroundReconnects()` to cover it. The next background grant or launch pass also
+  drains.
 - Android Doze and App Standby can defer work whose constraints are met for hours on idle
   devices. When the journal is durable, that delay is latency and not loss.
 - Access to one journal from more than one process is unsupported. Use one process per journal.

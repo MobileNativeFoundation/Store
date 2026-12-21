@@ -11,7 +11,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class NetworkAvailabilityTest {
     @Test
-    fun pathMonitor_reportsTheCurrentStateToEachCollector() = runTest {
+    fun pathMonitor_emitsAValueToEachCollector() = runTest {
         // Default uses real time. The path monitor doesn't observe the test scheduler.
         withContext(Dispatchers.Default) {
             repeat(2) {

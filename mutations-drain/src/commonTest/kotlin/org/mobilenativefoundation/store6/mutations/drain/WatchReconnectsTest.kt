@@ -62,8 +62,13 @@ class WatchReconnectsTest {
             assertEquals(0, harness.passes())
 
             harness.foreground(true)
-            waitUntilCurrent { harness.store.pendingWrites().isEmpty() }
+            waitUntilCurrent { harness.completedPasses() == 1 }
+            assertEquals(emptyList(), harness.store.pendingWrites())
             assertEquals(1, harness.passes())
+            assertEquals(
+                listOf("schedule(first, 1h)", "cancel(first)"),
+                harness.scheduler.log.filterNot { entry -> entry.startsWith("validate") },
+            )
         } finally {
             harness.close()
         }
@@ -281,7 +286,8 @@ private class ReconnectHarness(
 ) {
     val fixture = DrainFixture()
     val store = fixture.openStore()
-    val coordinator = mutationDrainCoordinator(RecordingDrainScheduler(), fixture.clock)
+    val scheduler = RecordingDrainScheduler()
+    val coordinator = mutationDrainCoordinator(scheduler, fixture.clock)
     private val onlineSignal = MutableSharedFlow<Boolean>(extraBufferCapacity = 64)
     private val foregroundSignal = MutableSharedFlow<Boolean>(extraBufferCapacity = 64)
     private val events = mutableListOf<DrainSchedulerEvent>()
