@@ -155,18 +155,18 @@ internal class RealStore<K : StoreKey, V : Any>(
         ensureOpen()
         val cleared =
             maintenanceCoordinator.withNamespaceMaintenance(namespace.value) {
-                val firstSweep =
-                    registry.snapshotAndForEachResident(namespace.value) { engine ->
-                        engine.clearResident()
+                holdingSupersededReaders { supersede ->
+                    val firstSweep =
+                        registry.snapshotAndForEachResident(namespace.value, supersede)
+                    durably("clearNamespace", "namespace '${namespace.value}'") {
+                        sot.deleteNamespace(namespace)
                     }
-                durably("clearNamespace", "namespace '${namespace.value}'") {
-                    sot.deleteNamespace(namespace)
+                    durably("clearNamespace", "namespace '${namespace.value}'") {
+                        bookkeeper.forgetNamespace(namespace)
+                    }
+                    registry.forEachResident(namespace.value) { engine -> engine.clearResident() }
+                    firstSweep
                 }
-                durably("clearNamespace", "namespace '${namespace.value}'") {
-                    bookkeeper.forgetNamespace(namespace)
-                }
-                registry.forEachResident(namespace.value) { engine -> engine.clearResident() }
-                firstSweep
             }
         cleared.forEach { engine -> engine.notifyBulkClearCompleted() }
     }
@@ -175,16 +175,36 @@ internal class RealStore<K : StoreKey, V : Any>(
         ensureOpen()
         val cleared =
             maintenanceCoordinator.withGlobalMaintenance {
-                val firstSweep =
-                    registry.snapshotAndForEachResident(namespace = null) { engine ->
-                        engine.clearResident()
-                    }
-                durably("clearAll", "all namespaces") { sot.deleteAll() }
-                durably("clearAll", "all namespaces") { bookkeeper.forgetAll() }
-                registry.forEachResident(namespace = null) { engine -> engine.clearResident() }
-                firstSweep
+                holdingSupersededReaders { supersede ->
+                    val firstSweep =
+                        registry.snapshotAndForEachResident(namespace = null, supersede)
+                    durably("clearAll", "all namespaces") { sot.deleteAll() }
+                    durably("clearAll", "all namespaces") { bookkeeper.forgetAll() }
+                    registry.forEachResident(namespace = null) { engine -> engine.clearResident() }
+                    firstSweep
+                }
             }
         cleared.forEach { engine -> engine.notifyBulkClearCompleted() }
+    }
+
+    /**
+     * Runs a store-scoped clear whose supersede sweep parks each swept key's reader session, and
+     * releases those sessions on every exit. Without the hold, a session restarted by the sweep
+     * reads the row the pending bulk delete removes, and an active collector receives that
+     * pre-clear value again as a stale external row.
+     */
+    private suspend fun <R> holdingSupersededReaders(
+        clear: suspend (supersede: suspend (KeyEngine<K, V>) -> Unit) -> R,
+    ): R {
+        val held = mutableListOf<KeyEngine<K, V>>()
+        try {
+            return clear { engine ->
+                held += engine
+                engine.clearResidentHoldingReader()
+            }
+        } finally {
+            held.forEach { engine -> engine.releaseStoreScopedClearReaderHold() }
+        }
     }
 
     internal suspend fun <R> withEngine(

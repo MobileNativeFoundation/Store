@@ -4,7 +4,7 @@ Every spelling below is verified against Store `main` @ `6790606d`. Package `org
 
 ## Entry points
 
-All four are `@ExperimentalStoreApi` + `@Composable`, compiled in `commonMain`.
+All four are `@ExperimentalStoreApi` and `@Composable`, compiled in `commonMain`.
 
 | Receiver | Signature | Returns |
 | --- | --- | --- |
@@ -20,15 +20,15 @@ val result by store.collectAsState(key)
 val result by store.collectAsStateWithLifecycle(key)
 ```
 
-## Four-kind UI
+## UI for the four kinds
 
 Never merge kinds. Handle every `StoreResult` kind. `Success`, `Failure`, and `ReadResult` do not exist.
 
 | Kind | Fields | UI |
 | --- | --- | --- |
-| `Loading` | — | no servable value yet |
+| `Loading` | none | no servable value yet |
 | `Data` | `value`, `origin`, `age`, `isStale`, `refreshing` | render the value |
-| `Revalidated` | `age` | lifecycle signal: value confirmed fresh; nothing new to render |
+| `Revalidated` | `age` | lifecycle signal: value confirmed fresh, nothing new to render |
 | `Error` | `error`, `servedStale` | error UI |
 
 ```kotlin
@@ -40,20 +40,20 @@ when (result) {
 }
 ```
 
-## Skip-equal-`Data`
+## Skipping equal `Data`
 
 `StoreResult` types have identity equality (no `equals` override). These two `@ExperimentalStoreApi` helpers apply the same structural rule:
 
 | API | Role |
 | --- | --- |
-| `Flow<StoreResult<V>>.skipEqualData(valueEquivalence = { a, b -> a == b })` | drops only consecutive structurally-equal `Data` frames |
+| `Flow<StoreResult<V>>.skipEqualData(valueEquivalence = { a, b -> a == b })` | drops only consecutive `Data` frames that are structurally equal |
 | `storeResultMutationPolicy(valueEquivalence = { a, b -> a == b })` | the same rule for Compose `State` (`SnapshotMutationPolicy<StoreResult<V>>`) |
 
-Structural compare on `Data`: `origin`, `isStale`, `refreshing`, `value` — **`age` excluded**. `Loading` / `Revalidated` / `Error` always pass.
+The structural comparison on `Data` covers `origin`, `isStale`, `refreshing`, and `value`. It excludes `age`. `Loading` / `Revalidated` / `Error` always pass.
 
 ## Stability conf
 
-Copy the shipped snippet (`compose/stability/store6-stability.conf`) into the **app** module as `store6-stability.conf`:
+Copy the shipped snippet (`compose/stability/store6-stability.conf`) into the app module as `store6-stability.conf`:
 
 ```
 org.mobilenativefoundation.store6.core.*
@@ -72,7 +72,7 @@ What it changes: those packages compare as stable values (equal content, not equ
 
 ## Flow vs State
 
-A `State` is a conflated container and can drop events. Event-shaped `Revalidated` / `Error` must collect the `Flow` (optionally with `skipEqualData`):
+A `State` is a conflated container and can drop events. Code that handles `Revalidated` / `Error` as events must collect the `Flow` (optionally with `skipEqualData`):
 
 ```kotlin
 store.stream(key)

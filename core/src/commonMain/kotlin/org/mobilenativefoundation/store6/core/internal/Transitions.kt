@@ -121,9 +121,11 @@ internal data class KeyTransition(
  *
  * Ticket comparisons are identity checks so an older fetch can never commit into or settle a
  * newer fetch's slot. A successful commit settles the slot before its ordered source-of-truth
- * tail; another demand may reserve the next ticket, while the engine's write lock serializes both
- * mutations and the settled ticket's disposition preserves exact attribution until its outcome is
- * published. Epoch fields are monotone and are never reset by any event.
+ * tail; the reducer permits another demand to reserve the next ticket, while the engine's write
+ * lock serializes both mutations and the settled ticket's disposition preserves exact attribution
+ * until its outcome is published. The engine joins fetch-requiring demand other than MustBeFresh
+ * to the committing ticket during that tail rather than reserving a new one. Epoch fields are
+ * monotone and are never reset by any event.
  */
 @OptIn(ExperimentalStoreApi::class)
 internal fun transition(

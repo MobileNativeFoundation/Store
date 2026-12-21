@@ -54,7 +54,7 @@ Meeseeks dependency.
 
 6.0.0-alpha01 does not include the [Swift facade](../../store6-swift/README.md). Its local
 XCFramework declares `iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`. The
-[Swift package](../../Package.swift) supports iOS 15 and macOS 12 or later. It declares no watchOS
+[Swift package](../../store6-swift/Package.swift) supports iOS 15 and macOS 12 or later. It declares no watchOS
 or tvOS product.
 
 Some raw Kotlin maintenance failures, acknowledgement/status failures, and failures on a closed

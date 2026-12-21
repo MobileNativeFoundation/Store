@@ -4,7 +4,7 @@ Spellings from committed dumps `core/api/swift/skie/Store6CoreSkie.swift` and `c
 
 ## `onEnum(of:)` case sets
 
-SKIE `@frozen __Sealed` enums. Switch with `onEnum(of:)`. An unknown sealed subtype hits `fatalError` inside `onEnum` — a `default` branch is not a safety net.
+SKIE `@frozen __Sealed` enums. Switch with `onEnum(of:)`. An unknown sealed subtype hits `fatalError` inside `onEnum`. A `default` branch is not a safety net.
 
 | Type | Cases |
 | --- | --- |
@@ -29,10 +29,10 @@ case .revalidated(let frame): /* frame.age */
 | `get(key:freshness:)` | `async throws -> Any` | `get(key:freshness:completionHandler:)` |
 | `invalidate(key:)` / `invalidateNamespace(namespace:)` / `invalidateAll()` | `async throws` | matching `…(completionHandler:)` |
 | `clear(key:)` / `clearNamespace(namespace:)` / `clearAll()` | `async throws` | matching `…(completionHandler:)` |
-| `close()` | synchronous — no async wrapper | `close()` — no completion handler |
-| `stream(key:freshness:)` | returns `Kotlinx_coroutines_coreFlow` | same; not a completion-handler op |
+| `close()` | synchronous, with no async wrapper | `close()`, with no completion handler |
+| `stream(key:freshness:)` | returns `Kotlinx_coroutines_coreFlow` | same, and not a completion handler op |
 
-`stream` itself is **not** `AsyncSequence`. Wrap the returned `Kotlinx_coroutines_coreFlow` in `SkieSwiftFlow` (`SkieSwiftFlowProtocol` : `AsyncSequence`; public convenience init takes `SkieKotlinFlow<T>`). Iteration is task-scoped; cancellation is wired through the SKIE iterator. Flow elements are erased (`Any` / `AnyObject`) — do not invent a typed `StoreResult` generic if the dump does not give you one.
+`stream` itself is not `AsyncSequence`. Wrap the returned `Kotlinx_coroutines_coreFlow` in `SkieSwiftFlow` (`SkieSwiftFlowProtocol` : `AsyncSequence`, and the public convenience init takes `SkieKotlinFlow<T>`). Iteration is scoped to the task, and cancellation is wired through the SKIE iterator. Flow elements are erased (`Any` / `AnyObject`). Do not invent a typed `StoreResult` generic if the dump does not give you one.
 
 ```swift
 let flow = store.stream(key: key, freshness: freshness) // Kotlinx_coroutines_coreFlow
@@ -41,7 +41,7 @@ for await result in SkieSwiftFlow(SkieKotlinFlow(flow)) {
 }
 ```
 
-## `int64_t` trap — `Duration` raw vs epoch millis
+## `int64_t` trap: `Duration` raw versus epoch millis
 
 ObjC export flattens both Kotlin `Duration` and `Long` to `int64_t`. They are not the same unit. Do not pass a bare integer like `5000` as if it were seconds or millis for a `Duration` field.
 
@@ -54,7 +54,7 @@ ObjC export flattens both Kotlin `Duration` and `Long` to `int64_t`. They are no
 | `Bookkeeper.recordFailure` `atEpochMillis` | Unix epoch **milliseconds** |
 | `WallClock.nowEpochMillis` | Unix epoch **milliseconds** |
 
-Construct `Duration` in Kotlin. Read epoch-millis fields as Unix milliseconds.
+Construct `Duration` in Kotlin. Read epoch millis fields as Unix milliseconds.
 
 ## Exception boundary
 
