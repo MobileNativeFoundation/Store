@@ -158,6 +158,53 @@ public abstract class MutationJournalStorageContractKit : JournalStorageKillPoin
         }
 
     @Test
+    public fun clients_listsEveryClientRowInIdOrderAndSurvivesReopenAndRollback(): TestResult =
+        runTest {
+            val storage = createStorage()
+            assertEquals(emptyList(), storage.transaction { it.clients() })
+
+            storage.transaction { transaction ->
+                transaction.insertClient(client())
+                transaction.insertClient(
+                    MutationClientRecord(
+                        recordVersion = 1,
+                        clientId = OLDER_CLIENT_ID,
+                        lastAllocatedSequence = 0L,
+                        retiredThroughSequence = 0L,
+                        serverConfirmedRetiredThroughSequence = 0L,
+                        createdAt = 2L,
+                    ),
+                )
+                transaction.advanceClient(client(lastAllocated = 2L, retiredThrough = 1L))
+            }
+            assertFailsWith<IllegalStateException> {
+                storage.transaction { transaction ->
+                    transaction.insertClient(
+                        MutationClientRecord(
+                            recordVersion = 1,
+                            clientId = "rolled-back-client",
+                            lastAllocatedSequence = 0L,
+                            retiredThroughSequence = 0L,
+                            serverConfirmedRetiredThroughSequence = 0L,
+                            createdAt = 3L,
+                        ),
+                    )
+                    throw IllegalStateException("roll back the client insert")
+                }
+            }
+
+            val reopened = reopenStorage(storage)
+            val listed = reopened.transaction { it.clients() }
+            assertEquals(listOf(CLIENT_ID, OLDER_CLIENT_ID), listed.map { it.clientId })
+            val current = listed.first()
+            assertEquals(2L, current.lastAllocatedSequence)
+            assertEquals(1L, current.retiredThroughSequence)
+            assertEquals(0L, current.serverConfirmedRetiredThroughSequence)
+            assertEquals(1L, current.createdAt)
+            assertEquals(2L, listed.last().createdAt)
+        }
+
+    @Test
     public fun intent_isImmutableUniqueAndOrderedByClientSequence(): TestResult = runTest {
         val storage = createStorage()
         storage.transaction { transaction ->

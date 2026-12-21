@@ -66,8 +66,8 @@ class MutationApiSurfaceTest {
                     (byte.toInt() and 0xff).toString(radix = 16).padStart(length = 2, padChar = '0')
                 }
         assertTrue(
-            dumpSha256 == "da41e93f200ca0dc66c7e7890a80ff4cfd8617f073e7bc89a00ab0c4fa38c286",
-            "Committed KLib dump differs from the da72d908 T0.3 baseline: $dumpSha256",
+            dumpSha256 == "56dbf3374cf9da85ff1b68b76c29b73315536a39cb217ee17e17947134e94abf",
+            "Committed KLib dump differs from the reviewed baseline: $dumpSha256",
         )
     }
 }

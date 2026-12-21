@@ -272,6 +272,7 @@ class MutationAckOrchestrationTest {
                 valueCodecVersion = 1,
                 valueCodec = FixtureStringArgsCodec,
             ) {
+                clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
                 fetcher { backend.load(it) }
                 journalStorage(storage)
             }
@@ -736,7 +737,6 @@ private fun openAckEngine(
         valueCodec = valueCodec,
         baseReader = { "base" },
         absentAdoption = { key -> handle.recordClear(key) },
-        clientId = ACK_CLIENT_ID,
     ).also { it.bind(handle) }
 }
 

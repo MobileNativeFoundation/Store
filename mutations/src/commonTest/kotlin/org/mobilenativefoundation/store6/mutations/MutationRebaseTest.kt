@@ -184,6 +184,7 @@ class MutationRebaseTest {
             valueCodecVersion = 1,
             valueCodec = FixtureStringArgsCodec,
         ) {
+            clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
             fetcher { error("LocalOnly replay must not fetch") }
             persistence(sourceOfTruth)
             journalStorage(storage)

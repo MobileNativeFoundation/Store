@@ -361,7 +361,6 @@ private class OwnershipFixture {
             valueCodec = valueCodec,
             conflicts = conflicts,
             baseReader = { "base" },
-            clientId = OWNERSHIP_CLIENT_ID,
             wallClock = TestWallClock(100L),
         ).also { it.bind(handle) }
 }
