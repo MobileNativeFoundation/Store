@@ -4,6 +4,9 @@ name: Store6 full mutations JVM suite
 # runner: :mutations:jvmTest carries every test class except the Lincheck model-checking one,
 # which runs alone in :mutations:lincheckTest over a quarter of its deterministic scenario plan.
 # validation-evidence proves no lane and no scenario was lost.
+#
+# GitHub runs schedules only from the default branch, which holds Store 5. Until this file is
+# there, the file with this name on main holds the same schedule and starts this one on store6.
 
 on:
   schedule:
