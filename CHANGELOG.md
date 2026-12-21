@@ -6,6 +6,15 @@
 
 This release targets January 2027.
 
+**New features**
+
+* `store6-mutations-drain` has two optional iOS helpers. `watchForegroundReconnects()` runs a drain
+  pass for each registered store when the network returns while the app is in the foreground.
+  `backgroundTaskPassProtection()` holds a background task for each pass that starts in the
+  foreground, so the pass can continue when the app moves to the background. iOS limits that time.
+* `MutationStore.drain(overrideBackoff = true)` also attempts writes whose retry backoff is still
+  open. `drain()` is unchanged.
+
 ## [6.0.0-alpha01] (2026-12-21)
 
 This is the first Store 6 alpha. Store 6 is the next major line. It is a Kotlin Multiplatform
