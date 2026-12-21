@@ -107,6 +107,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private val beforeTicketOutcomeDeliveryTestGate: suspend () -> Unit = {},
     /** Optional deterministic gate before first classification of a replacement disposition. */
     private val beforeReplacementDispositionClassificationTestGate: suspend () -> Unit = {},
+    /** Optional deterministic gate used only by direct engine tests before fetch settlement. */
+    private val beforeFetchSettlementTestGate: suspend () -> Unit = {},
     /** Store-local fence shared by RealStore; direct tests receive an isolated coordinator. */
     private val maintenanceCoordinator: MaintenanceCoordinator = MaintenanceCoordinator(),
     /** Serializes acknowledgements with watermarks without draining ordinary fetch commits. */
@@ -163,6 +165,19 @@ internal class KeyEngine<K : StoreKey, V : Any>(
      * Read and written only while stateLock is held; cleared when the ticket settles.
      */
     private var committingFetch: FetchTicket? = null
+
+    /**
+     * The key state the committing ticket's value was stamped against. A clear or invalidate that
+     * runs after the tail releases writeLock, but before the ticket settles, advances an epoch the
+     * committed value does not reflect, so demand stops joining it. Read and written only while
+     * stateLock is held.
+     */
+    private var committingFetchState: KeyState? = null
+
+    private fun clearCommittingFetchLocked() {
+        committingFetch = null
+        committingFetchState = null
+    }
 
     /** Exists only for configured engines and immediately obsoletes revision-bound waiters. */
     private val projectionResidence: MutableStateFlow<ProjectionResidence<V>>? =
@@ -1327,9 +1342,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         return@withLock null
                     }
                     val committing = committingFetch
+                    val committingState = committingFetchState
                     if (
                         committing != null &&
+                        committingState != null &&
                         snapshot.fetch is FetchSlot.Idle &&
+                        snapshot.clearEpoch == committingState.clearEpoch &&
+                        snapshot.staleEpoch == committingState.staleEpoch &&
                         !committing.outcome.isCompleted
                     ) {
                         return@withLock PlannedFetchEffect(
@@ -1478,6 +1497,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             val committedAttribution = checkNotNull(attribution)
                             mutableState.value = result.state
                             committingFetch = ticket
+                            committingFetchState = result.state
                             ticket.disposition.value =
                                 FetchDisposition.Committing(
                                     attribution = committedAttribution,
@@ -1875,7 +1895,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             disposition === FetchDisposition.Failed ||
                 disposition === FetchDisposition.Cancelled,
         )
-        if (committingFetch === ticket) committingFetch = null
+        if (committingFetch === ticket) clearCommittingFetchLocked()
         val revoked = transition(mutableState.value, KeyEvent.RevokeAttribution)
         mutableState.value = revoked.state
         syncObservedAttributionLocked(revoked.state)
@@ -2035,7 +2055,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private suspend fun settleFetch(ticket: FetchTicket) {
         withContext(NonCancellable) {
             stateLock.withLock {
-                if (committingFetch === ticket) committingFetch = null
+                if (committingFetch === ticket) clearCommittingFetchLocked()
                 val result = transition(mutableState.value, KeyEvent.SettleFetch(ticket))
                 mutableState.value = result.state
             }
@@ -2062,6 +2082,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     if (outcome is FetchOutcome.Failed) {
                         outcome
                     } else {
+                        beforeFetchSettlementTestGate()
                         stateLock.withLock { classifySettledOutcome(ticket, outcome) }
                     }
                 notifyFetchTerminal(classified, mark)
@@ -2127,7 +2148,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         ticket: FetchTicket,
         outcome: FetchOutcome,
     ): FetchOutcome {
-        if (committingFetch === ticket) committingFetch = null
+        if (committingFetch === ticket) clearCommittingFetchLocked()
         val result = transition(mutableState.value, KeyEvent.SettleFetch(ticket))
         val classified = when (result.effect) {
             KeyEffect.Superseded -> FetchOutcome.Superseded
