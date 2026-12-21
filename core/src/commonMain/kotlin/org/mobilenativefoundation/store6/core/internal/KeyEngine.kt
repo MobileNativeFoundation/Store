@@ -175,6 +175,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
      */
     private var committingFetchState: KeyState? = null
 
+    /**
+     * Namespace and global freshness versions current when the latest recorded success became
+     * visible. A watermark can advance after a fetched value reaches collectors but before its
+     * success sequence is assigned; durable status then reads fresh even though the watermark
+     * followed the visible value. Read and written only while stateLock is held; null after a
+     * clear.
+     */
+    private var successVisibility: Pair<Any?, Any>? = null
+
     private fun clearCommittingFetchLocked() {
         committingFetch = null
         committingFetchState = null
@@ -1493,6 +1502,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     ): FetchOutcome =
         maintenanceCoordinator.withCommit(keyId.namespace) {
             writeLock.withLock {
+                val successVisibility = currentFreshnessVersions()
                 val meta = EngineStoreMeta(wallClock.nowEpochMillis(), etag)
                 var attribution: AttributionTag? = null
                 val effect =
@@ -1595,7 +1605,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 )
                             committed.successfulWriteSequence
                         }
-                    recordSuccess(meta)
+                    recordSuccess(meta, successVisibility)
                     sequence
                 }
                 val disposition =
@@ -1632,6 +1642,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val ticket = FetchTicket(CompletableDeferred())
         maintenanceCoordinator.withCommit(keyId.namespace) {
             writeLock.withLock {
+                val successVisibility = currentFreshnessVersions()
                 val confirmsFresh =
                     acknowledge && stateLock.withLock { freshnessEvidenceIsCurrent(freshnessEvidence) }
                 if (acknowledge && !confirmsFresh) {
@@ -1729,7 +1740,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     committed.authoritativeRawSequence,
                             )
                     }
-                    if (confirmsFresh) recordSuccess(meta)
+                    if (confirmsFresh) recordSuccess(meta, successVisibility)
                 }
             }
         }
@@ -1779,6 +1790,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val meta = EngineStoreMeta(wallClock.nowEpochMillis(), etag)
         maintenanceCoordinator.withCommit(keyId.namespace) {
             writeLock.withLock {
+                val successVisibility = currentFreshnessVersions()
                 var replaced = false
                 stateLock.withLock state@{
                     val current = residence.value ?: return@state
@@ -1796,7 +1808,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     replaced = true
                 }
                 if (replaced) {
-                    withContext(NonCancellable) { recordSuccess(meta) }
+                    withContext(NonCancellable) { recordSuccess(meta, successVisibility) }
                 }
             }
         }
@@ -1933,6 +1945,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     ): FetchOutcome =
         maintenanceCoordinator.withCommit(keyId.namespace) {
             writeLock.withLock {
+                val successVisibility = currentFreshnessVersions()
                 val now = wallClock.nowEpochMillis()
                 val baseline = ticket.residenceRevisionAtLaunch
                 var refreshedMeta: StoreMeta? = null
@@ -1987,7 +2000,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         classified
                     }
                 refreshedMeta?.let { meta ->
-                    withContext(NonCancellable) { recordSuccess(meta) }
+                    withContext(NonCancellable) { recordSuccess(meta, successVisibility) }
                 }
                 outcome
             }
@@ -2228,7 +2241,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         events.tryEmit(KeyEvents.Invalidated(key))
     }
 
-    /** Signals resident demand only while the previously advanced watermark still covers it. */
+    /**
+     * Signals resident demand while the advanced watermark covers the durable status, or when the
+     * latest success covers a value that became visible before the watermark advanced.
+     */
     internal suspend fun invalidateResident() {
         var invalidated = false
         maintenanceCoordinator.withCommit(keyId.namespace) {
@@ -2239,8 +2255,25 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     } catch (failure: StatusReadFailure) {
                         throw failure.exception
                     }
+                val visibleBeforeWatermark =
+                    status != null &&
+                        stateLock.withLock { successVisibility }
+                            ?.let { visibility -> visibility != currentFreshnessVersions() } == true
                 if (status?.durablyStale == true) {
                     applyEvent(KeyEvent.Invalidate)
+                    invalidated = true
+                } else if (visibleBeforeWatermark) {
+                    // The success sequence postdates the watermark, but the value it covers was
+                    // already visible when the watermark advanced. Restore durable staleness so
+                    // status and resident demand agree that a refetch is due.
+                    try {
+                        bookkeeper.markStale(key)
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (failure: Throwable) {
+                        throw maintenancePersistenceException("invalidate", failure)
+                    }
+                    withContext(NonCancellable) { applyEvent(KeyEvent.Invalidate) }
                     invalidated = true
                 }
             }
@@ -2323,6 +2356,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private fun applyClearTransitionLocked() {
         val result = transition(mutableState.value, KeyEvent.Clear)
         mutableState.value = result.state
+        successVisibility = null
         syncObservedAttributionLocked(result.state)
         check(result.effect == KeyEffect.ClearResidence) {
             "Clear transition produced an invalid effect: ${result.effect}"
@@ -5110,17 +5144,29 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         return status
     }
 
-    private suspend fun recordSuccess(meta: StoreMeta) {
+    /**
+     * Records durable success for a value that became visible while [visibility] was current. The
+     * versions let a later resident invalidation recognize a watermark that advanced after the
+     * value was visible but before its success sequence was assigned.
+     */
+    private suspend fun recordSuccess(
+        meta: StoreMeta,
+        visibility: Pair<Any?, Any>,
+    ) {
         val coveredEpoch = stateLock.withLock {
             residence.value?.takeIf { it.meta === meta }?.staleEpochAtCommit
         }
         bookkeeper.recordSuccess(key, meta)
         stateLock.withLock {
+            successVisibility = visibility
             if (coveredEpoch != null && mutableState.value.staleEpoch == coveredEpoch) {
                 statusRecoveryRequired.value = false
             }
         }
     }
+
+    private fun currentFreshnessVersions(): Pair<Any?, Any> =
+        acknowledgementCoordinator.freshnessVersions(keyId.namespace)
 
     private class StatusReadFailure(
         val exception: StoreException,
