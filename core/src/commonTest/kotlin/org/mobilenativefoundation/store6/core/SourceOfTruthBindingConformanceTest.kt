@@ -958,6 +958,64 @@ class SourceOfTruthBindingConformanceTest {
     }
 
     @Test
+    fun namespaceWatermarkDuringCommitBookkeeping_stillRefetches() = runTest {
+        val successEntered = CompletableDeferred<Unit>()
+        val releaseSuccess = CompletableDeferred<Unit>()
+        val watermarkAdvanced = CompletableDeferred<Unit>()
+        val durable = InMemoryBookkeeper()
+        var gateSuccess = true
+        val bookkeeper = object : Bookkeeper by durable {
+            override suspend fun recordSuccess(key: StoreKey, meta: StoreMeta) {
+                if (gateSuccess) {
+                    gateSuccess = false
+                    successEntered.complete(Unit)
+                    releaseSuccess.await()
+                }
+                durable.recordSuccess(key, meta)
+            }
+
+            override suspend fun advanceStaleWatermark(namespace: StoreNamespace) {
+                durable.advanceStaleWatermark(namespace)
+                watermarkAdvanced.complete(Unit)
+            }
+        }
+        var fetchCalls = 0
+        val store = store<TestKey, String> {
+            persistence(InMemorySourceOfTruth())
+            bookkeeper(bookkeeper)
+            fetcher {
+                val call = ++fetchCalls
+                "fetched-$call"
+            }
+        }
+        val freshness = Freshness.MaxAge(1.days)
+
+        try {
+            val committing =
+                backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                    store.get(key, freshness)
+                }
+            successEntered.await()
+            // The fetched value is written, but its success sequence is not yet assigned, so the
+            // watermark gets the lower sequence and durable status alone would read fresh.
+            val invalidating =
+                backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                    store.invalidateNamespace(key.namespace)
+                }
+            watermarkAdvanced.await()
+            releaseSuccess.complete(Unit)
+            assertEquals("fetched-1", committing.await())
+            invalidating.await()
+
+            assertEquals("fetched-2", store.get(key, freshness))
+            assertEquals(2, fetchCalls)
+        } finally {
+            releaseSuccess.complete(Unit)
+            store.close()
+        }
+    }
+
+    @Test
     fun mustBeFreshDuringCommitBookkeeping_launchesNewFetch() = runTest {
         val successEntered = CompletableDeferred<Unit>()
         val releaseSuccess = CompletableDeferred<Unit>()
