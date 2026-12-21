@@ -4,13 +4,13 @@
 
 The Store6 seam is a freeze candidate and is not frozen. See [STABILITY.md](../STABILITY.md).
 
-## Add Store6 to an existing schema in 15 minutes
+## Add Store6 to an existing schema
 
 ### 0. Prerequisites
 
 Use Kotlin 2.3, SQLDelight 2.1.0, a JDK supported by your build, and a synchronous SQLDelight driver. This repository's executable sample uses JDK 11 bytecode and the JDBC SQLite driver.
 
-On Linux, native executables also require the SQLite development package and `pkg-config`. The module resolves SQLite's host library directory through `pkg-config` when it links its native driver tests.
+On Linux, native executables also require the SQLite development package and `pkg-config`.
 
 ### 1. Add the adapter
 
@@ -114,18 +114,6 @@ Call `close()` when the Store is no longer needed. It is synchronous and idempot
 | JVM desktop/server | `app.cash.sqldelight:sqlite-driver:2.1.0` | `JdbcSqliteDriver` | Supported |
 | JS and Wasm | `app.cash.sqldelight:web-worker-driver:2.1.0` | web worker driver | Not yet supported. This adapter currently requires synchronous drivers. |
 
-The published KMP artifact covers the canonical Store6 targets, but execution against a driver is limited to targets for which SQLDelight provides a synchronous driver. On JS and Wasm, this adapter compiles but does not run today. Each write to the source of truth stamps the sidecar's write time and clears its stored ETag. If Store later needs to fetch, the conditional request therefore carries no ETag until a later successful fetch records one.
+The published KMP artifact covers the canonical Store6 targets, but it runs only on targets for which SQLDelight provides a synchronous driver. On JS and Wasm, this adapter compiles but does not run.
 
-## Timing
-
-The walkthrough was measured on July 22, 2026 from a nonexistent consumer directory at `/private/tmp/sqldelight-consumer-20260722-t7`. The consumer referenced only Maven Local coordinates, not repository projects. Commands used `/usr/bin/time -p`. The edit interval used epoch seconds immediately before and after creating the clean Gradle files, unchanged `User.sq`, and wiring. Machine: macOS 26.2 arm64, OpenJDK 17.0.18, Gradle 8.11.1. The shared Gradle dependency cache was warm, while the consumer had no `.gradle`, `build`, or database state.
-
-| Step | Measured wall time |
-| --- | ---: |
-| Publish `core` and `sqldelight` snapshots to Maven Local | 11.80 s |
-| Create the clean consumer and add dependency, existing schema, and wiring | 40.00 s |
-| First clean build and `run --args=--reset` | 9.96 s |
-| Second process and the check that durable metadata caused zero refetches | 0.96 s |
-| **Total** | **62.72 s (1m 2.72s)** |
-
-This automated run is evidence that the walkthrough as it stood on that date fit inside 15 minutes on this machine. It predates Maven Central publication: it included a local publish step that the walkthrough no longer has, and nobody has measured it again against Central.
+Each write to the source of truth stamps the sidecar's write time and clears its stored ETag. If Store later needs to fetch, the conditional request therefore carries no ETag until a later successful fetch records one.

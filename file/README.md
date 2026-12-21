@@ -110,9 +110,7 @@ not detect that overflow.
 
 Components must also be well formed UTF-16. A component that holds an unpaired surrogate throws an
 `IllegalArgumentException` before any file or mirror change. The exception names the offending
-part and the index of that surrogate. UTF-8 encoding replaces an unpaired surrogate with U+FFFD,
-so distinct malformed strings would otherwise map to one name on disk while staying distinct Store
-identities.
+part and the index of that surrogate.
 
 **Cold bookkeeping recovery.** `status` reads storage only during the recovery that its first
 operation runs. A failed recovery propagates as a typed persistence failure, never as `null` or as
@@ -164,7 +162,7 @@ for your `FileBookkeeper` fixture. Return a fresh adapter backed by a directory 
 method.
 
 The inherited suites cover 15 source of truth contracts and 6 bookkeeping contracts on every
-target where you execute them. Their close and lifecycle semantics are final.
+target where you execute them.
 
 ## Sample
 

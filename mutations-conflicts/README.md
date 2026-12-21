@@ -99,8 +99,7 @@ the server wins otherwise.
 > newer to win, so the policy silently degrades and the server wins every conflict.
 
 The following projector shows what to avoid. It copies the base's stamp through the routine
-`copy(title = ...)` shape, so its stamps never exceed the server's, and the server wins every
-conflict:
+`copy(title = ...)` shape:
 
 ```kotlin
 update(

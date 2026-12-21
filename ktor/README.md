@@ -10,11 +10,6 @@ The kit does not create or close the client, install `ContentNegotiation`, or se
 serialization format. Configure those concerns on the client, and decode each adopted
 response in the `decode` function that you supply.
 
-**In alpha01, conditional revalidation is scoped to residence.** A validator saves a round trip
-only while its value stays resident. A cold start issues one unconditional request per key
-even with durable persistence, because core does not restore the durable ETag into resident
-metadata on hydration. See [Validator lifetime](#validator-lifetime).
-
 ## Install
 
 `store6-ktor` is on Maven Central. Import the BOM to keep it on the same version as
@@ -152,8 +147,7 @@ Validators are scoped to residence. The first fetch after idle eviction, process
 a durable source of truth, or any hydration of a nonresident value is unconditional
 because core does not restore the durable ETag into resident metadata. A successful
 response that supplies a validator establishes conditional revalidation again for that
-residence lifetime. The integration suite pins both the unconditional hydration request after
-eviction and resident revalidation after a fetch that returns a validator.
+residence lifetime.
 
 ### `HttpCache`
 
@@ -167,10 +161,9 @@ mechanisms compatible. Use it only when the client's cache cannot affect these r
 when the changed 304 behavior is acceptable.
 
 If `HttpCache` does contribute a conditional header, the request carries the `HttpCache` header
-beside the kit's own, instead of exactly the one header that the kit wrote. The foreign validator
-guard in [Methods and conditional headers](#methods-and-conditional-headers) then refuses every
-304 that results. The cost of `allowHttpCache = true` is therefore larger than an occasional
-incorrect `Success`: it costs successful revalidation entirely.
+beside the kit's own. The foreign validator guard in
+[Methods and conditional headers](#methods-and-conditional-headers) then refuses every 304 that
+results, so revalidation never succeeds.
 
 ### Methods and conditional headers
 
@@ -182,7 +175,7 @@ recorded validator, or sets neither when no applicable validator exists.
 
 That removal is scoped to the request builder, so it reaches `configureRequest` and
 nothing later. A header that `defaultRequest` or another plugin contributes is added after the
-builder runs, and it survives. The suite pins both outcomes on Ktor 3.5.2:
+builder runs, and it survives. With Ktor 3.5.2, the outcomes are:
 
 - With no recorded validator, the plugin's header reaches the server while the kit still
   regards the request as unconditional. On every fetch, the kit maps a 304 to
@@ -190,25 +183,20 @@ builder runs, and it survives. The suite pins both outcomes on Ktor 3.5.2:
   conditional request".
 - With a recorded validator, the plugin's header survives beside the kit's: a second
   entity tag appended to `If-None-Match`, or the other conditional header added outright.
-  The kit refuses such a 304 and does not trust it. It refuses even when the plugin's header
-  duplicates the kit's own value byte for byte, because the guard requires the request to
-  carry exactly one conditional header. A header whose value matches is not enough. On every
-  304 for a request that it made conditional, the kit compares the conditional headers that the
-  request carried against the single header and value that it wrote. It maps any difference to
-  `Error(KtorFetchException)` with the message "the conditional request carried validators the
-  kit did not set". It reads those headers from `HttpResponse.request`, the one place where a
-  plugin's contribution is visible to the kit. That visibility ends at Ktor's own plugin
-  pipeline. The guard sees the request after Ktor's plugins ran and before the engine sends it.
-  A header that an interceptor native to the engine injects there, such as an OkHttp
-  interceptor or a Darwin session header, is invisible to the guard, and the kit would still
-  trust it. Such interceptors must not add conditional headers either.
+  On every 304 for a request that it made conditional, the kit compares the conditional headers
+  that the request carried against the single header and value that it wrote. It maps any
+  difference to `Error(KtorFetchException)` with the message "the conditional request carried
+  validators the kit did not set". The kit refuses even when the plugin's header duplicates its
+  own value byte for byte.
 
-The refusal is the only way the kit can tell a 304 that answers its own validator from
-one that answers a foreign one, so it runs before `KtorErrorMapper`: the exchange is
-uninterpretable, and no mapper can recover which validator the server compared. Requests
-that the kit did not make conditional, and every response other than 304, are unaffected. To
-fix the refusal, stop contributing conditional headers from a plugin. Do not map the refusal
-away.
+The kit reads those headers from `HttpResponse.request`, which shows the request as it was after
+Ktor's plugins ran. A header that an interceptor native to the engine adds later, such as an OkHttp
+interceptor or a Darwin session header, is invisible to the guard, and the kit would still trust
+the 304. Such interceptors must not add conditional headers either.
+
+The refusal runs before `KtorErrorMapper`, so no mapper can override it. Requests that the kit did
+not make conditional, and every response other than 304, are unaffected. To fix the refusal, stop
+contributing conditional headers from a plugin.
 
 ### Representation identity
 

@@ -1,6 +1,6 @@
 # devtools
 
-Development telemetry for Store6, with no UI. This published artifact provides a structured logger,
+Development telemetry for Store6, with no UI. This artifact provides a structured logger,
 a monitor that keeps its state in memory, and a composite sink over the Store telemetry seam. Every
 public entry point is `@ExperimentalStoreApi`. The seam is a freeze candidate and is not frozen.
 
@@ -82,25 +82,8 @@ to 500. Overflow drops the oldest retained event and increments `droppedEvents`.
 allocates one formatted line and invokes its emitter synchronously. Installed telemetry therefore
 has nonzero cost. Leaving telemetry unset preserves the core engine's unchanged null fast path.
 
-`benchmarks` `TelemetryOverheadBenchmark` reports these JMH timings in µs/op
-(score ± 99.9% score error):
-
-| Path | Unset | Configured sink that does nothing |
-| --- | ---: | ---: |
-| `fetchGet` | 9.85882 ± 0.95009 | 8.76580 ± 0.09741 |
-| `residentServe` | 0.206781 ± 0.002764 | 0.199851 ± 0.002588 |
-| `streamEmissions` | 84.6412 ± 3.4787 | 82.2187 ± 1.4784 |
-
-The benchmark resolved no positive timing overhead for a configured sink that does nothing. The
-negative point estimates do not prove that such a sink is faster. The structure of the code
-establishes the unset fast path, which a null check guards, but these comparisons do not prove
-literal zero cost. Separate optional evidence from the GC profiler, run directly through JMH on
-JDK 17, found resident allocations indistinguishable and fetch/stream allocation deltas within
-uncertainty.
-
 ## Event vocabulary
 
 [EVENTS.md](EVENTS.md) defines the v0 logger fields, event kinds, escaping, and rules for derived
-state. Those fields and their order are fixed for a given published artifact version. Because v0 is
-experimental, a later alpha can revise v0, and that change is recorded. Parser compatibility across
-alphas is not guaranteed. v0 is not the Store 6.1 wire format. That decision remains open.
+state. Those fields and their order are fixed for a given artifact version. v0 is experimental, so
+a later alpha can revise it. Parser compatibility across alphas is not guaranteed.

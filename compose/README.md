@@ -16,15 +16,11 @@ The seam it consumes is a freeze candidate and is not frozen. See [STABILITY.md]
 
 ## Recomposition discipline
 
-`StoreResult` types deliberately have identity equality. This module skips recomposition by
-comparing the value/origin/isStale/refreshing of `Data` structurally. It excludes `age`, which
-advances every emission. It never merges results across kinds. That mirrors the engine's
-`conflateLatestData` rule, where the latest result of a kind wins and results never merge across
-kinds. `Revalidated` is a lifecycle signal: `conflateLatestData` never conflates it away in
-favor of another kind. For a blocked collector, a newer `Revalidated` supersedes an older queued
-one, so the kind itself is never lost. This module is stricter. `Loading`, `Revalidated`, and
-`Error` always pass, and the module drops only consecutive `Data` frames that are structurally equal.
-To consume `Revalidated` or `Error` as events, collect the Flow, not a State.
+`StoreResult` types have identity equality. This module skips recomposition by comparing the
+value/origin/isStale/refreshing of `Data` structurally. It excludes `age`, which advances every
+emission. `Loading`, `Revalidated`, and `Error` always pass, and the module drops only consecutive
+`Data` frames that are structurally equal. To consume `Revalidated` or `Error` as events, collect
+the Flow, not a State.
 
 ## Stability configuration for consumers
 
@@ -44,16 +40,14 @@ on equal *content* instead of equal *instance*, add the shipped snippet
     org.mobilenativefoundation.store6.core.*
     org.mobilenativefoundation.store6.core.seam.*
 
-CI verifies this exact snippet against a tiered probe of core public types on every PR. With the
-snippet applied, every probed core type resolves as stable. That includes the types declared as
-interfaces (`StoreResult`, `Freshness`, `StoreKey`, `StoreMeta`, `StoreError`) and the generic
-`StoreResult.Data<V>`. Without the snippet, they resolve as `unstable` and the CI gate fails.
+With the snippet applied, `StoreResult`, `Freshness`, `StoreKey`, `StoreMeta`, `StoreError`, and
+the generic `StoreResult.Data<V>` resolve as stable. Without the snippet, they resolve as
+`unstable`.
 
 The Compose compiler plugin does not register `composeCompiler.stabilityConfigurationFiles` as a
-Gradle task input, and the stability reports it emits are an undeclared output. This module's build
-scripts compensate with `inputs.file(...)` and by opting the demo compilations out of the build
-cache, so that editing the conf always emits a matching report again. If you rely on your own
-checks that read the reports, do the same.
+Gradle task input, and the stability reports it emits are an undeclared output. If your own checks
+read those reports, declare the file with `inputs.file(...)` and opt the compilation out of the
+build cache, so that editing the file always emits a matching report again.
 
 ## Demo
 

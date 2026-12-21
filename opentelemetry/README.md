@@ -41,7 +41,7 @@ val users = store<UserKey, User> {
 
 To install it beside the devtools sinks, compose with `storeTelemetryOf` from the `devtools`
 artifact: `telemetry(storeTelemetryOf(logger, monitor, otelSink))`. Neither artifact depends
-on the other.
+on the other. The `devtools` artifact is not in 6.0.0-alpha01.
 
 Construction reads the meter and tracer providers once from the `OpenTelemetry` that you pass, so
 construct the sink after the app's SDK is built. The sink accepts `OpenTelemetry.noop()` and
@@ -51,8 +51,7 @@ records nothing. There is no global lookup, and nothing detects a missing SDK at
 
 The targets are `androidTarget` (minSdk 24, the Store6 convention) and `jvm` only, because the
 sink builds on `opentelemetry-java`, which publishes JVM bytecode. The other Store6 targets keep
-the telemetry seam and the devtools sinks. They gain an OpenTelemetry bridge when a multiplatform
-OpenTelemetry API with stable metrics exists.
+the telemetry seam and the devtools sinks.
 
 Android consumers inherit the requirements of `opentelemetry-java`: API level 23 or later with
 core library desugaring (see `VERSIONING.md` in `opentelemetry-java`). For `minSdk` below 26, the
@@ -62,9 +61,9 @@ a current `desugar_jdk_libs`, use AGP 8.3.0 or later, and set
 the OpenTelemetry API, not the SDK, and ships no R8 keep rules. The app's OpenTelemetry SDK carries its
 own.
 
-`opentelemetry-api` (Apache-2.0, like Store) arrives at `api` scope together with its
-`opentelemetry-context` dependency. Apps that use an OpenTelemetry BOM should align versions
-through the BOM. This artifact's pin is a floor, not a mandate.
+`opentelemetry-api` arrives at `api` scope together with its `opentelemetry-context` dependency.
+Apps that use an OpenTelemetry BOM should align versions through the BOM. This artifact's
+`opentelemetry-api` version is a minimum.
 
 ## Signals
 

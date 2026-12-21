@@ -11,15 +11,14 @@ place: a network, a local database, and memory. You describe a key and a fetcher
 fetch among concurrent requests for the same key, tracks staleness, handles invalidation, and bounds
 engine residency with a `maxIdleKeys` LRU.
 
-Every default behavior has a name and a conformance test that you can read. The default persistence
-keeps its records in memory and is unbounded by design. Install a persistent source of truth and
-bookkeeper when key cardinality can grow without limit.
+The default persistence keeps its records in memory and is unbounded. Install a persistent source
+of truth and bookkeeper when key cardinality can grow without limit.
 
-Store 6 is the next major line. It uses `store6-core`, `store6-testing`, `store6-mutations`, and the
-other Store 6 artifacts in the `org.mobilenativefoundation.store` group, and you can use it alongside
-Store 5 for the whole 6.x major.
+Store 6 uses `store6-core`, `store6-testing`, `store6-mutations`, and the other Store 6 artifacts
+in the `org.mobilenativefoundation.store` group. You can use it alongside Store 5 for the whole
+6.x major.
 
-**Status: 6.0.0-alpha01, the first alpha.** The Store 6 artifacts are on Maven Central.
+**Status: 6.0.0-alpha01.** The Store 6 artifacts are on Maven Central.
 
 ### Install
 
@@ -51,26 +50,19 @@ The [quickstart](./docs/store6/quickstart.md#install) shows the same snippets fo
 Multiplatform `commonMain` source set, lists every artifact in the BOM, and explains how to use
 `6.0.0-SNAPSHOT` builds.
 
-Before you adopt the first alpha, note two things about mutations:
+Before you adopt the alpha, note two things about mutations:
 
 - **Mutations are experimental.** `store6-mutations` is a separate artifact, and every public symbol
-  is `@ExperimentalStoreApi`. The experimental tier applies to the whole artifact. Mutation APIs
-  never sit inside a stable artifact behind an annotation.
-- **Mutations acknowledge in two durable steps.** The acknowledgement path is not transactional. It
-  records `ACKED` durably before it adopts the server echo, and it retires the journal row last.
-  Recovery after process death requires durable journal storage, and the default journal is in
-  memory. Recovery from durable `ACKED` resumes adoption and effects without another push. If a
-  crash happens before that receipt is durable, Store can send the push again with the same
-  idempotency key, so endpoints must treat it as the same request. Atomic acknowledgement across
-  the journal and the source is beta01 work.
+  is `@ExperimentalStoreApi`.
+- **Push endpoints must be idempotent.** Store records `ACKED` durably before it adopts the server
+  echo. If a crash happens before that record is durable, Store can send the push again with the
+  same idempotency key, so endpoints must treat it as the same request. Recovery after process
+  death requires durable journal storage, and the default journal is in memory.
 
-[STABILITY.md](./STABILITY.md) has the full policy: API tiers, the deprecation cycle, the cadence
-commitment, and how you can verify all of it from a released tag. The public roadmap is in
-[ROADMAP.md](./ROADMAP.md), and the quickstart is in
-[docs/store6/quickstart.md](./docs/store6/quickstart.md).
-The [platform matrix](docs/store6/platforms.md) lists declared targets and the scope of completed
-verification.
-This alpha defers the Swift Package Manager facade. For local development instructions, see
+For API tiers, see [STABILITY.md](./STABILITY.md). For planned work, see [ROADMAP.md](./ROADMAP.md).
+The [platform matrix](docs/store6/platforms.md) lists the targets of each artifact.
+
+6.0.0-alpha01 does not include the Swift Package Manager facade. To build it locally, see
 [store6-swift/README.md](./store6-swift/README.md).
 
 ---
@@ -91,7 +83,7 @@ Ask questions in the [#store](https://kotlinlang.slack.com/archives/C06007Z01HU)
 
 #### Contribute
 
-Store has a community of contributors, and contributions of all kinds are welcome. To get involved, see the [Contributing Guidelines](CONTRIBUTING.md).
+To contribute, see the [Contributing Guidelines](CONTRIBUTING.md).
 
 #### Backed by
 

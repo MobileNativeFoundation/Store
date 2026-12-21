@@ -1,7 +1,7 @@
 # devtools-inspector
 
 A Compose Multiplatform inspector for a `StoreDevtoolsMonitor` that runs inside your app's process.
-The published artifact is `@ExperimentalStoreApi`. It reads the monitor's `StateFlow`, which the
+The artifact is `@ExperimentalStoreApi`. It reads the monitor's `StateFlow`, which the
 monitor derives from events, and it does not inspect Store internals.
 
 ## Dependency
@@ -54,14 +54,13 @@ another sink through `storeTelemetryOf(...)`. `StoreInspector` renders the inspe
 `StoreInspectorOverlay` wraps application content with a floating toggle and an inspector panel
 that covers the lower half. The two examples are alternative hosts.
 
-The final target subset is Android, JVM, `iosArm64`, `iosSimulatorArm64`, `iosX64`,
-`macosArm64`, JS, and WasmJS. JS uses Node. WasmJS uses a browser test/runtime because the Compose
-UI dependency graph supports only the browser on this toolchain. This artifact publishes no other
-Store6 targets.
+The targets are Android, JVM, `iosArm64`, `iosSimulatorArm64`, `iosX64`, `macosArm64`, JS, and
+WasmJS. JS uses Node. WasmJS uses a browser because the Compose UI dependency graph supports only
+the browser on this toolchain.
 
 ## What it shows
 
-The current tabs are:
+The inspector has three tabs:
 
 - **Keys:** namespace, canonical key, derived state, last served origin, and age since the last
   observed success.
@@ -73,6 +72,5 @@ The current tabs are:
 - **Events:** the retained event log, newest first, with a count of dropped events.
 
 The timeline is a table of rows derived from telemetry. It is not a freshness chart, and it cannot
-infer policy staleness or events that were never observed. The tab model leaves room for a future
-Outbox view, which is not implemented here. Everything stays in process: there are no sockets,
-host tools, or web panel.
+infer policy staleness or events that were never observed. Everything stays in process: there are
+no sockets, host tools, or web panel.

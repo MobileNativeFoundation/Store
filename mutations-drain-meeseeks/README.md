@@ -49,11 +49,6 @@ unconditional launch pass.
 An app that already initializes Meeseeks adds one `register<StoreDrainPayload>` line to
 that existing block and shares the manager.
 
-The JVM block is copied from the compiled snippet
-`src/jvmTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/meeseeks/docs/MeeseeksWiringDocsSnippet.kt`
-(`wireJvmHost`). That function is not a test, and you must not invoke it. See
-[JVM initialization](#jvm-initialization).
-
 ### JVM
 
 Default `DrainConstraints` set `requiresNetwork = true`. Meeseeks rejects that setting on the
@@ -89,7 +84,7 @@ Desktop hosts that do not already run Meeseeks should use `InProcessDrainSchedul
 
 ### Android
 
-This block is adapted from the compiled JVM snippet and the Meeseeks
+This block is adapted from the Meeseeks
 [Android guide](https://github.com/matt-ramotar/meeseeks/blob/main/docs/platforms/android.md).
 On Android, the Meeseeks `AppContext` is `Context`. Android supports network and charging
 constraints, so the default `DrainPolicy` is valid.
@@ -127,7 +122,7 @@ class App : Application(), Configuration.Provider {
 
 ### iOS
 
-This block is adapted from the compiled JVM snippet and the Meeseeks
+This block is adapted from the Meeseeks
 [iOS guide](https://github.com/matt-ramotar/meeseeks/blob/main/docs/platforms/ios.md).
 Supply the host `AppContext` as that guide specifies. iOS supports network and charging
 constraints.
@@ -197,40 +192,23 @@ classpath cannot switch to a store that does not use JDBC, because the Meeseeks 
 payload type that the current process has not registered, so the adapter's recovery scan
 cannot survive foreign rows.
 
-This artifact's JVM execution and recovery suites (`MeeseeksExecutionIntegrationTest`,
-`MeeseeksRecoveryIntegrationTest`) fail on those behaviors and gate release of this
-artifact until upstream fixes ship. Default `jvmTest` excludes those two classes. To run them,
-pass `-Pstore6.meeseeksJvmIntegration`. Unit suites that use a scripted fake
-manager, and every compile target, pass.
-
-Track the upstream items in [Meeseeks](https://github.com/matt-ramotar/meeseeks). The
-`wireJvmHost` snippet remains certified by compilation only.
+Track the upstream items in [Meeseeks](https://github.com/matt-ramotar/meeseeks).
 
 ## Delivery and platform gaps
 
 Each activation is delivered at least once. Passes are idempotent. Replays and overlapping
 activations are safe.
 
-These seam caveats apply to this adapter. The full list is in
-[`mutations-drain`](../mutations-drain/README.md#process-death-and-platform-gaps).
-
-- Durable draining needs durable `journalStorage` (`mutations-sqldelight`). The default
-  journal is in memory and is empty after process death.
-- On iOS, a force quit suppresses background launches until the user opens the app. The first
-  foreground `watch` or `reconcile()` recovers pending work.
-- OS scheduling does not cover an iOS foreground reconnect without a new write. Call
-  `runActivation` on the signal that the app is active.
-- Android Doze and App Standby can defer work whose constraints are met for hours on idle
-  devices. When the journal is durable, that delay is latency and not loss.
-- Access to one journal from more than one process is unsupported.
+The caveats in
+[`mutations-drain`](../mutations-drain/README.md#process-death-and-platform-gaps) also apply to
+this adapter.
 
 ## Manual platform verification
 
-CI does not gate WorkManager and BGTask execution from end to end. Run these recipes in a host
-app that wires this adapter. This repository does not ship a sample backed by an OS scheduler.
-This is where CI coverage ends and real platform behavior begins.
+To check OS scheduled draining, run these recipes in a host app that wires this adapter. This
+repository does not ship a sample backed by an OS scheduler.
 
-### Android (not gated by CI)
+### Android
 
 1. Install a host app that wires `MeeseeksDrainScheduler` as in [Host wiring](#host-wiring).
 2. Enqueue a mutation that should drain when network is available.
@@ -246,7 +224,7 @@ This is where CI coverage ends and real platform behavior begins.
 4. Observe the drain that the constraint gates through `coordinator.events`
    (`DrainActivationStarted`, `DrainPassCompleted`) or through backend logs.
 
-### iOS (not gated by CI)
+### iOS
 
 1. Run the host app in Xcode.
 2. Pause execution.

@@ -13,7 +13,5 @@ In a Kotlin Multiplatform `commonMain` source set, wrap the coordinate in
 `project.dependencies.platform(...)`. The [quickstart](../docs/store6/quickstart.md#install) has
 both forms and the list of artifacts the BOM covers.
 
-The BOM has no API surface and declares no dependencies. It constrains only the versions of the
-artifacts that ship in the corresponding release. The artifact table in
-[STABILITY.md](../STABILITY.md) lists those artifacts. An artifact joins the BOM in the release
-that first ships it.
+The BOM has no API and declares no dependencies. It constrains only the versions of the Store 6
+artifacts in the same release.

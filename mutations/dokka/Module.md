@@ -1,15 +1,12 @@
 # Module mutations
 
 Store 6 is in alpha. Its first release on Maven Central is 6.0.0-alpha01. Install
-`org.mobilenativefoundation.store:store6-mutations` as the quickstart's Install section shows. This
-reference describes the API as it stands on `store6`.
+`org.mobilenativefoundation.store:store6-mutations` as the quickstart's Install section shows.
 
 ## Experimental tier
 
-`store6-mutations` is an experimental, separate artifact. Every public symbol is marked
-`@ExperimentalStoreApi`, its shapes can change in any release, and no mutations signature is
-frozen. The first graduation review is at 6.1 with a target window of roughly 6.3. Graduation
-depends on meeting the criteria and has no fixed date.
+`store6-mutations` is a separate, experimental artifact. Every public symbol is marked
+`@ExperimentalStoreApi`, and its API can change in any release.
 
 ## Durable acknowledgement
 

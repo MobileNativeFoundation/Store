@@ -81,9 +81,8 @@ explicit `null` variable is a different identity than an absent one. Two keys wi
 variables are one cache entry regardless of insertion order.
 
 `FloatValue` renders through the runtime's `Double.toString`, which differs across Kotlin
-targets (JS drops the trailing `.0` of whole numbers). Prefer int or string variables when
-canonical ids must match across runtimes, for example in a shared persistent source of
-truth.
+targets. Prefer int or string variables when canonical ids must match across runtimes, for
+example in a shared persistent source of truth.
 
 The default namespace is `graphql:<operationName>`, so
 `store.invalidateNamespace(key.namespace)` marks every cached variable set of that one
@@ -126,7 +125,7 @@ recorded ETags.
 
 ## Persisted numeric keys
 
-GraphQL floats must be finite. `NaN` and infinities now throw `IllegalArgumentException` at
+GraphQL floats must be finite. `NaN` and infinities throw `IllegalArgumentException` at
 construction. Signed zero normalizes to positive zero, and floats with whole number values retain
 a decimal point or exponent so that their canonical identity differs from an integer with the same
 magnitude.
@@ -136,5 +135,4 @@ were previously rendered without a decimal point or exponent. Rotate the persist
 namespace or discard affected records before reuse. Rebuild keys only from the original typed
 variables: legacy JavaScript keys for an integer and for a float with a whole number value can be
 identical, so textual renaming cannot recover their types. Marking records stale alone does not
-remove those aliases. Float rendering remains subject to runtime number formatting. This change
-does not establish portable float keys across runtimes.
+remove those aliases.

@@ -6,12 +6,12 @@ freshness metadata and durable invalidation.
 
 The Store6 seam is a freeze candidate and is not frozen. See [STABILITY.md](../STABILITY.md).
 
-## Add Store6 to an existing database in 15 minutes
+## Add Store6 to an existing database
 
 The runnable sample starts with a database at version 1 that contains only a
 `users` table. It seeds a row and closes the database before it adds Store6.
 
-### 1. Add the dependencies (2 minutes)
+### 1. Add the dependencies
 
 Store6 is on Maven Central. Import the BOM so `core`, `room`, and `testing` stay on one
 version:
@@ -52,7 +52,7 @@ Opting in at the file level covers only the file that declares it.
 The sample module uses project dependencies, so you can run it directly from
 this checkout.
 
-### 2. Add three declarations to the database (3 minutes)
+### 2. Add three declarations to the database
 
 Keep every existing entity and DAO. Add the two adapter entities and one DAO
 accessor:
@@ -72,11 +72,10 @@ abstract class AppDatabase : RoomDatabase() {
 }
 ```
 
-The precise schema claim is that Store6 changes no columns or constraints in
-your tables. It adds two sidecar tables, which requires one bump of the database
-version and one migration.
+Store6 changes no columns or constraints in your tables. It adds two sidecar
+tables, which requires one bump of the database version and one migration.
 
-### 3. Add the migration (2 minutes)
+### 3. Add the migration
 
 ```kotlin
 val addStore6Tables =
@@ -94,7 +93,7 @@ Room.databaseBuilder<AppDatabase>(name = databasePath)
 `Store6RoomSchema.createTables` creates `store6_bookkeeping` and
 `store6_watermarks`. It does not alter `users`.
 
-### 4. Wire Store6 to your DAO (5 minutes)
+### 4. Wire Store6 to your DAO
 
 ```kotlin
 @file:OptIn(ExperimentalStoreApi::class)
@@ -127,7 +126,7 @@ val users =
 The adapter needs the same `RoomDatabase` for the source of truth and
 bookkeeper so their operations use the same database lifecycle.
 
-### 5. Run and inspect the walkthrough (3 minutes)
+### 5. Run and inspect the walkthrough
 
 ```shell
 ./gradlew :room-sample:run
@@ -149,22 +148,6 @@ residency. `close()` is synchronous and idempotent, cancels active Store
 work, and releases engine residence. An operation started after close fails
 immediately with `IllegalStateException("Store is closed.")`.
 
-### Timing checklist
-
-Run this checklist against a real existing Room project before you call the
-15 minute claim verified:
-
-- [ ] Start a timer before editing.
-- [ ] By 2:00, add the five dependency lines and opt in on the source set.
-- [ ] By 5:00, add the two entities and DAO accessor.
-- [ ] By 7:00, add and register the migration.
-- [ ] By 12:00, map the existing DAO into `RoomSourceOfTruth` and add
-      `RoomBookkeeper`.
-- [ ] By 15:00, run one legacy read, one cold fetch, one rebuild, and one
-      invalidation/rebuild.
-- [ ] Record the date, machine, starting project, elapsed time, and any
-      corrections: `________________________________________`.
-
 ## Testing your wiring
 
 Add `org.mobilenativefoundation.store:store6-testing` (the BOM sets its version) to the test
@@ -174,15 +157,11 @@ source set. Extend `SourceOfTruthContractKit<K, V>` for your
 factory method.
 
 The inherited suites cover 15 source of truth contracts and 6 bookkeeping
-contracts on every target where you execute them. Their close and lifecycle
-semantics are final.
+contracts on every target where you execute them.
 
-## Compatibility statement
+## Compatibility
 
-`room` targets `androidx.room3` 3.0.0, the Room line that puts KMP first,
-pinned with Kotlin 2.3.20 and `androidx.sqlite` 2.7.0. These versions are
-locked by the KLIB ABI and frozen in Renovate. They move only with the
-repository's toolchain.
+`room` targets `androidx.room3` 3.0.0 with Kotlin 2.3.20 and `androidx.sqlite` 2.7.0.
 
 Supported targets:
 
@@ -196,25 +175,16 @@ Supported targets:
 - linuxX64
 
 Compared with the 12 targets of `core`, the gaps are js, wasmJs, mingwX64, and iosX64.
-`androidx.room3` publishes no iosX64 variant. That release line does support js and wasmJs, and
-support for them in this artifact is planned as later work. They require a suspend schema API and
-async SQLite integration. Until then, use `sqldelight` or a custom source of truth on those
-targets.
+`androidx.room3` publishes no iosX64 variant. `androidx.room3` supports js and wasmJs, but this
+artifact does not support them yet. On those targets, use `sqldelight` or a custom source of
+truth.
 
 Android consumers need compileSdk 34 or later, which is the floor that the room3 AAR metadata
-declares, and minSdk 24 or later. This repository builds the AAR at compileSdk 36.
-An application with a lower minimum cannot consume an AAR built at minSdk 24.
+declares, and minSdk 24 or later.
 
-**This artifact does not support Room 2.x.** `room` launched on the `androidx.room3` line and
-never shipped a Room 2 release. That line uses new coordinates, packages, and
-type identity, and its native KLIBs require Kotlin 2.3 or later with AGP 8.10 or later. Adoption
-therefore requires both a toolchain move and a migration. Room 2
-applications should migrate the app database to `androidx.room3` (Google documents 2.x/3.x
-coexistence) or use `sqldelight`.
-
-Tests execute on jvm, linuxX64, iosSimulatorArm64, and macosArm64. This repository compiles but does not run tests for
-Android, iosArm64, watchosArm64, and tvosArm64. CI also exercises Room code generation across
-modules, where user databases reference adapter entities and DAO types from a dependency KLIB.
+**This artifact does not support Room 2.x.** `androidx.room3` uses new coordinates, packages, and
+type identity, and its native KLIBs require Kotlin 2.3 or later with AGP 8.10 or later. Migrate
+the app database to `androidx.room3` (Google documents 2.x/3.x coexistence) or use `sqldelight`.
 
 Cancellation aborts an operation that is suspended while it waits for admission to the
 source of truth database. After admission, the root source transaction runs under `NonCancellable`,

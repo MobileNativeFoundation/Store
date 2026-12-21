@@ -1,7 +1,7 @@
 # Quickstart
 
-> Store 6 is in alpha. The latest release is **6.0.0-alpha01**, on Maven Central. This page
-> describes the API as it stands on `store6`. Shapes can change before the beta01 freeze candidate.
+> Store 6 is in alpha. The latest release is **6.0.0-alpha01**, on Maven Central. APIs can change
+> before the beta01 freeze candidate.
 
 Store needs two things from you: a key that identifies what you want, and a fetcher that knows how
 to fetch it. Store shares requests that are in flight, serves resident values, and tracks
@@ -92,10 +92,9 @@ Every other library is experimental. Opt in to `@ExperimentalStoreApi` where you
 
 ### Use snapshot builds
 
-Between releases, a maintainer can publish a build of `store6` as `6.0.0-SNAPSHOT` to the Maven
-Central snapshot repository by dispatching the publishing workflow. Nothing publishes snapshots
-automatically, so there might be no current snapshot. A snapshot can change or disappear at any time,
-and it has no tag, GitHub Release, or changelog entry. To try one, add the repository and use
+Between releases, maintainers can publish a `6.0.0-SNAPSHOT` build to the Maven Central snapshot
+repository. Snapshots are not published automatically, so a current snapshot might not exist. A
+snapshot can change or disappear at any time. To try one, add the repository and use
 `6.0.0-SNAPSHOT` as the version:
 
 ```kotlin
@@ -120,16 +119,13 @@ users.stream(UserKey("1")).collect { result -> render(result) }
 val user = users.get(UserKey("2"))
 ```
 
-The `store { }` block is copied verbatim from a module that this repository compiles and runs in
-CI. The last two lines use their simplest form to show the shape of the calls. The next section
-shows the exact program that CI runs, with the real `stream` and `get` call sites.
+The last two lines show the calls in their simplest form. The next section has a complete program
+with the full `stream` and `get` call sites.
 
 ## The whole program
 
-This exact program compiles and runs on every pull request. It is the `quickstart` module, and the
-`./gradlew :quickstart:run` step in
-[`.github/workflows/store6.yml`](../../.github/workflows/store6.yml) runs it. If the program
-breaks, the pull request fails.
+This program is the `quickstart` module of the repository. To run it from a checkout, use
+`./gradlew :quickstart:run`.
 
 The supporting declarations are the key, the model, and a fake service:
 
@@ -179,8 +175,7 @@ private object FakeApi {
 
 A `StoreKey` gives Store two things: a `namespace`, which groups related records so you can
 invalidate or clear them together, and a `canonicalId()`, which distinguishes one record from
-another inside that namespace. Key design is the one skill Store asks you to learn, and it has its
-own guide: [Keys and Namespaces](key-design.md).
+another inside that namespace. For key design, see [Keys and Namespaces](key-design.md).
 
 The `main` function builds the store, collects two results, and reads one value:
 
@@ -212,9 +207,8 @@ public fun main(): Unit =
 you handle every case:
 
 - `Loading`: Store has registered demand, and no value is available yet.
-- `Data`: a value. It tells you where the value came from through its `origin` (`FETCHER`, `SOT`,
-  `MEMORY`, or `OVERLAY`), and whether the value is stale or refreshing. The example prints the
-  origin because accurate attribution is part of the contract.
+- `Data`: a value. Its `origin` (`FETCHER`, `SOT`, `MEMORY`, or `OVERLAY`) tells you where the
+  value came from. `Data` also tells you whether the value is stale or refreshing.
 - `Revalidated`: the server reported that nothing changed. Store emits this result with the age of
   the resident value instead of a redundant `Data` frame.
 - `Error`: a fetch or persistence operation failed. The read policy and the available freshness
@@ -235,8 +229,7 @@ uses resident and fetched data.
 > `@ExperimentalStoreApi`. Add `org.mobilenativefoundation.store:store6-mutations`, on its own or
 > through the BOM in [Install](#install).
 >
-> The following snippet uses the current API surface and matches the implementation. The module is
-> still experimental, so shapes can change in any release.
+> The API of this module can change in any release.
 
 Optimistic writes go through a journal, and Store can queue them while the device is offline. The
 default journal is in memory. Recovery after process death requires durable journal storage, such
@@ -278,18 +271,17 @@ A write moves through four stages:
    lost after a restart, an eviction, or a change of canonical key, can still cause the read policy
    to refresh.
 
-Two properties of a mutation store are deliberate design decisions:
+Two properties of a mutation store affect how you use it:
 
-- **`runtime()` returns `null` on a mutation store.** The `null` withholds the raw write handle,
-  which is the way the library lets you write around the journal. Every consumer write stays
-  journalled, and no second path can commit a value that the journal never saw.
+- **`runtime()` returns `null` on a mutation store.** A mutation store withholds the raw write
+  handle, so every write goes through the journal.
 - **A pending write has `origin == OVERLAY`, and `isStale` is not set.** Store never sets `isStale`
-  on an overlay frame, because an optimistic value is new. Drive a "saving…" indicator from the
-  origin, and narrate the change from `OVERLAY` to `SOT`. For the full consumer guidance, see
+  on an overlay frame. Drive a "saving…" indicator from the origin, and watch for the change from
+  `OVERLAY` to `SOT`. See
   [the stability policy](../../STABILITY.md#9-reading-pending-writes-and-staleness). Also,
   `get` is unprojected: overlays apply only to `stream`.
 
-The alpha records `ACKED` durably before it adopts the server echo, and then it retires the journal
+Store records `ACKED` durably before it adopts the server echo, and then it retires the journal
 row after adoption and effects. Recovery from durable `ACKED` resumes those steps without another
 push. If a crash happens before the acknowledgement receipt is durable, Store can send the same
 idempotency key again. This recovery after process death requires durable journal storage. See
@@ -297,4 +289,4 @@ idempotency key again. This recovery after process death requires durable journa
 
 ---
 
-The runnable examples live in this checkout's `quickstart` and `mutations-quickstart` modules.
+The runnable examples are in the `quickstart` and `mutations-quickstart` modules of the repository.
