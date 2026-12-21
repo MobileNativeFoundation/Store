@@ -1,8 +1,8 @@
 # Room 3 (`room`)
 
-Sidecar schema + DAO wiring. API spellings below match Store `main` @ `6790606d`; artifact ids use the later `store6-` prefix.
+Sidecar schema and DAO wiring. API spellings below match Store `main` @ `6790606d`. Artifact ids use the later `store6-` prefix.
 
-Packages: `androidx.room3.*` (not `androidx.room`), `androidx.sqlite.SQLiteConnection`, `org.mobilenativefoundation.store6.room.*`. The builder is the top-level `store` function (`import org.mobilenativefoundation.store6.core.store`) — there is no `core.store` package.
+Packages: `androidx.room3.*` (not `androidx.room`), `androidx.sqlite.SQLiteConnection`, `org.mobilenativefoundation.store6.room.*`. The builder is the `store` function declared at the top level (`import org.mobilenativefoundation.store6.core.store`). There is no `core.store` package.
 
 ## Dependencies / plugin
 
@@ -36,9 +36,9 @@ dependencies {
 | Caveat | |
 | --- | --- |
 | Plugin | `androidx.room3`. Room 2's `room` / `room { }` is a different type identity. |
-| Extension | `room3 { schemaDirectory(...) }` — not `room { }`. |
+| Extension | `room3 { schemaDirectory(...) }`, not `room { }`. |
 | Toolchain | Kotlin ≥ 2.3. Android: AGP ≥ 8.10. |
-| Opt-in | Source-set `languageSettings.optIn("org.mobilenativefoundation.store6.core.ExperimentalStoreApi")` also covers generated DAO code. File-level `@OptIn` / `@file:OptIn` does not. |
+| Opting in | `languageSettings.optIn("org.mobilenativefoundation.store6.core.ExperimentalStoreApi")` on the source set also covers generated DAO code. `@OptIn` / `@file:OptIn` at the file level does not. |
 
 ## Database diff (v1 → v2)
 
@@ -61,7 +61,7 @@ abstract class AppDatabase : RoomDatabase() {
 
 ## Migration
 
-Room 3 `Migration.migrate` is suspend; `Store6RoomSchema.createTables` is not (`androidx.sqlite` 2.7.0 `execSQL` is synchronous).
+Room 3 `Migration.migrate` is a suspend function. `Store6RoomSchema.createTables` is not (`androidx.sqlite` 2.7.0 `execSQL` is synchronous).
 
 ```kotlin
 val addStore6Tables = object : Migration(1, 2) {
@@ -81,7 +81,7 @@ Sidecars only. User tables are untouched. Do not add `isStale` / `updatedAt` col
 | --- | --- |
 | `store6_bookkeeping` | `Store6BookkeepingEntity` |
 | `store6_watermarks` | `Store6WatermarkEntity` |
-| user tables (e.g. `users`) | unchanged — no Store columns or constraints |
+| user tables (for example `users`) | unchanged, with no Store columns or constraints |
 
 `createTables` runs two `CREATE TABLE IF NOT EXISTS` statements. No `ALTER TABLE` on user schemas.
 
@@ -117,8 +117,8 @@ store<UserKey, User> {
 
 | App | Pattern |
 | --- | --- |
-| KMP | Common `@Database` + `@ConstructedBy` + `expect object : RoomDatabaseConstructor<T>` (`@Suppress("NO_ACTUAL_FOR_EXPECT")`; KSP writes the `actual`). Platform code builds the instance and injects it into common `store { }`. |
-| JVM-only | Call `Room.databaseBuilder` in the same module. No `@ConstructedBy`. |
+| KMP | Common `@Database` + `@ConstructedBy` + `expect object : RoomDatabaseConstructor<T>` (`@Suppress("NO_ACTUAL_FOR_EXPECT")`, and KSP writes the `actual`). Platform code builds the instance and injects it into common `store { }`. |
+| JVM only | Call `Room.databaseBuilder` in the same module. No `@ConstructedBy`. |
 
 ```kotlin
 @Database(entities = [UserEntity::class, Store6BookkeepingEntity::class, Store6WatermarkEntity::class], version = 2)
