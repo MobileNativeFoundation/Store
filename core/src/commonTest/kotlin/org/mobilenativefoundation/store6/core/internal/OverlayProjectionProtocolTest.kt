@@ -46,6 +46,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -164,8 +165,16 @@ class OverlayProjectionProtocolTest {
                 val latestCall = overlay.awaitCall()
                 assertSame(value, latestCall)
                 val acceptedTag = completedProjections.receive().tag
+                val acceptedNumber = assertNotNull(projectionNumberOf(acceptedTag))
                 readerGate.release()
-                val latest = awaitDataTag(acceptedTag)
+                // After the held reader record is released, the engine can project the same row
+                // once more, and that later projection can replace the accepted one before it
+                // renders. Any projection from the accepted one onward is current. The rejected one
+                // never is.
+                val latest =
+                    awaitDataTagMatching { tag ->
+                        projectionNumberOf(tag)?.let { it >= acceptedNumber } == true
+                    }
                 assertEquals(Origin.OVERLAY, latest.origin)
                 assertFalse(seenDataTags.contains(rejectedTag))
                 cancelAndIgnoreRemainingEvents()
@@ -1708,6 +1717,20 @@ class OverlayProjectionProtocolTest {
             }
         }
     }
+
+    private suspend fun ReceiveTurbine<StoreResult<RefValue>>.awaitDataTagMatching(
+        matches: (String) -> Boolean,
+    ): StoreResult.Data<RefValue> {
+        while (true) {
+            val item = awaitItem()
+            if (item is StoreResult.Data<RefValue>) {
+                seenDataTags += item.value.tag
+                if (matches(item.value.tag)) return item
+            }
+        }
+    }
+
+    private fun projectionNumberOf(tag: String): Int? = tag.removePrefix("projection-").toIntOrNull()
 
     private suspend fun ReceiveTurbine<StoreResult<RefValue>>.awaitRefData(): StoreResult.Data<RefValue> {
         while (true) {
