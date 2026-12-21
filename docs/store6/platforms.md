@@ -10,30 +10,31 @@ The **full set** contains 12 Kotlin targets: `android`, `jvm`, `iosX64`, `iosArm
 `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `tvosArm64`, `linuxX64`, `mingwX64`,
 `js`, and `wasmJs`. Five libraries declare smaller sets.
 
-| Library | 6.0.0-alpha01 | Targets |
+| Library | First release | Targets |
 | --- | --- | --- |
-| [core](../../core/build.gradle.kts) | Included | Full set |
-| [testing](../../testing/build.gradle.kts) | Included | Full set |
-| [sqldelight](../../sqldelight/build.gradle.kts) | Included | Full set |
-| [room](../../room/build.gradle.kts) | Included | `android`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `tvosArm64`, `linuxX64` |
-| [compose](../../compose/build.gradle.kts) | Included | Full set |
-| [graphql](../../graphql/build.gradle.kts) | Included | Full set |
-| [realtime](../../realtime/build.gradle.kts) | Included | Full set |
-| [mutations](../../mutations/build.gradle.kts) | Included | Full set |
-| [mutations-testing](../../mutations-testing/build.gradle.kts) | Included | Full set |
-| [mutations-sqldelight](../../mutations-sqldelight/build.gradle.kts) | Included | Full set |
-| [devtools](../../devtools/build.gradle.kts) | Deferred | Full set |
-| [devtools-inspector](../../devtools-inspector/build.gradle.kts) | Deferred | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `js` (Node), `wasmJs` (browser) |
-| [mutations-drain](../../mutations-drain/build.gradle.kts) | Deferred | Full set |
-| [mutations-drain-meeseeks](../../mutations-drain-meeseeks/build.gradle.kts) | Deferred | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `js` (Node) |
-| [mutations-conflicts](../../mutations-conflicts/build.gradle.kts) | Included | Full set |
-| [paging-androidx](../../paging-androidx/build.gradle.kts) | Included | Full set except `iosX64` |
-| [file](../../file/build.gradle.kts) | Included | Full set |
-| [ktor](../../ktor/build.gradle.kts) | Included | Full set |
-| [opentelemetry](../../opentelemetry/build.gradle.kts) | Included | `android`, `jvm` |
+| [core](../../core/build.gradle.kts) | alpha01 | Full set |
+| [testing](../../testing/build.gradle.kts) | alpha01 | Full set |
+| [sqldelight](../../sqldelight/build.gradle.kts) | alpha01 | Full set |
+| [room](../../room/build.gradle.kts) | alpha01 | `android`, `jvm`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `tvosArm64`, `linuxX64` |
+| [compose](../../compose/build.gradle.kts) | alpha01 | Full set |
+| [graphql](../../graphql/build.gradle.kts) | alpha01 | Full set |
+| [realtime](../../realtime/build.gradle.kts) | alpha01 | Full set |
+| [mutations](../../mutations/build.gradle.kts) | alpha01 | Full set |
+| [mutations-testing](../../mutations-testing/build.gradle.kts) | alpha01 | Full set |
+| [mutations-sqldelight](../../mutations-sqldelight/build.gradle.kts) | alpha01 | Full set |
+| [devtools](../../devtools/build.gradle.kts) | alpha02 | Full set |
+| [devtools-inspector](../../devtools-inspector/build.gradle.kts) | alpha02 | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `js` (Node), `wasmJs` (browser) |
+| [mutations-drain](../../mutations-drain/build.gradle.kts) | Not released | Full set |
+| [mutations-drain-meeseeks](../../mutations-drain-meeseeks/build.gradle.kts) | Not released | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `js` (Node) |
+| [mutations-conflicts](../../mutations-conflicts/build.gradle.kts) | alpha01 | Full set |
+| [paging-androidx](../../paging-androidx/build.gradle.kts) | alpha01 | Full set except `iosX64` |
+| [file](../../file/build.gradle.kts) | alpha01 | Full set |
+| [ktor](../../ktor/build.gradle.kts) | alpha01 | Full set |
+| [opentelemetry](../../opentelemetry/build.gradle.kts) | alpha01 | `android`, `jvm` |
 
-The [BOM](../../bom/build.gradle.kts) constrains the 15 included libraries and has no target of its
-own. The four deferred libraries are not on Maven Central.
+Starting with 6.0.0-alpha02, the [BOM](../../bom/build.gradle.kts) constrains the 17 libraries that
+have a first release in this table. The BOM has no target of its own. `mutations-drain` and
+`mutations-drain-meeseeks` are not on Maven Central.
 
 ## Limitations
 

@@ -6,23 +6,29 @@ monitor derives from events, and it does not inspect Store internals.
 
 ## Dependency
 
-`store6-devtools-inspector` is deferred from 6.0.0-alpha01 and is not on Maven Central. See the
-artifact table in [STABILITY.md](../STABILITY.md). The following coordinates resolve only from a
-local publication of `store6`.
+`store6-devtools-inspector` is on Maven Central starting with 6.0.0-alpha02. Import the BOM
+to keep it on the same version as `store6-core`:
+
+```kotlin
+repositories {
+    mavenCentral()
+    google()
+}
+```
 
 ```kotlin
 kotlin {
     sourceSets {
-        val commonMain by getting {
-            dependencies {
-                implementation(
-                    "org.mobilenativefoundation.store:store6-devtools-inspector:6.0.0-SNAPSHOT",
-                )
-            }
+        commonMain.dependencies {
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
+            implementation("org.mobilenativefoundation.store:store6-devtools-inspector")
         }
     }
 }
 ```
+
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-devtools-inspector:6.0.0-alpha02`.
+For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
 ## Entry points
 

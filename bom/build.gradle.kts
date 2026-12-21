@@ -31,6 +31,8 @@ dependencies {
         api("$group:store6-ktor:$version")
         api("$group:store6-file:$version")
         api("$group:store6-mutations-conflicts:$version")
+        api("$group:store6-devtools:$version")
+        api("$group:store6-devtools-inspector:$version")
     }
 }
 

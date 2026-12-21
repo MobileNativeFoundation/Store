@@ -6,23 +6,29 @@ public entry point is `@ExperimentalStoreApi`. The seam is a freeze candidate an
 
 ## Install
 
-`store6-devtools` is deferred from 6.0.0-alpha01 and is not on Maven Central. See the
-artifact table in [STABILITY.md](../STABILITY.md). The following coordinates resolve only from a
-local publication of `store6`.
+`store6-devtools` is on Maven Central starting with 6.0.0-alpha02. Import the BOM to keep it on the
+same version as `store6-core`:
+
+```kotlin
+repositories {
+    mavenCentral()
+    google()
+}
+```
 
 ```kotlin
 kotlin {
     sourceSets {
-        val commonMain by getting {
-            dependencies {
-                implementation(
-                    "org.mobilenativefoundation.store:store6-devtools:6.0.0-SNAPSHOT",
-                )
-            }
+        commonMain.dependencies {
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
+            implementation("org.mobilenativefoundation.store:store6-devtools")
         }
     }
 }
 ```
+
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-devtools:6.0.0-alpha02`.
+For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
 Opt in to `ExperimentalStoreApi`, import
 `org.mobilenativefoundation.store6.devtools.StoreTelemetryLogger`, and add this one builder line:
