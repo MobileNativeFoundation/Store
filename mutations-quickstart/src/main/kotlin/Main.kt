@@ -122,8 +122,8 @@ public fun main(): Unit =
 
             users.drain(key)
 
-            // Open a new stream after acknowledgement; an already-active collector is not promised
-            // to converge across that boundary yet.
+            // A new stream after acknowledgement reads the committed echo. An active collector that
+            // observes proven source adoption also stops applying the acknowledged optimistic head.
             val confirmed =
                 users.stream(key)
                     .filterIsInstance<StoreResult.Data<User>>()

@@ -1,4 +1,4 @@
-# Module core
+# Module store6-core
 
 Store 6 is in alpha. Its first release on Maven Central is 6.0.0-alpha01. Install
 `org.mobilenativefoundation.store:store6-core` as the quickstart's Install section shows.
@@ -14,4 +14,4 @@ telemetry sink, or overlay.
 Return to [Docs home](https://store.mobilenativefoundation.org/docs), or use the
 [Store 6 overview](https://store.mobilenativefoundation.org/docs/store6/overview) for guides and
 examples. Writing APIs are in the
-[mutations reference](https://store.mobilenativefoundation.org/reference/mutations/index.html).
+[mutations reference](https://store.mobilenativefoundation.org/reference/store6-mutations/index.html).

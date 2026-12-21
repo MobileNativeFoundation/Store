@@ -27,6 +27,8 @@ fun Project.configureDokka() {
     val moduleDocumentation = layout.projectDirectory.file("dokka/Module.md")
 
     extensions.configure<DokkaExtension> {
+        // Match the published artifact id, which the docs site uses as the reference route.
+        moduleName.set("store6-${project.name}")
         dokkaPublications.named("html") {
             outputDirectory.set(layout.buildDirectory.dir("dokka/html"))
         }
@@ -40,12 +42,12 @@ fun Project.configureDokka() {
             }
             if (project.name == "mutations") {
                 externalDocumentationLinks.register("core") {
-                    url("https://store.mobilenativefoundation.org/reference/core/")
+                    url("https://store.mobilenativefoundation.org/reference/store6-core/")
                     packageListUrl.set(
                         rootProject
                             .project(":core")
                             .layout.buildDirectory
-                            .file("dokka/html/core/package-list")
+                            .file("dokka/html/store6-core/package-list")
                             .map { it.asFile.toURI() },
                     )
                 }
