@@ -1,0 +1,56 @@
+name: iOS drain check
+
+on:
+  push:
+    branches: [ mattramotar/ios-drain-check ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-drain-check
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build for the simulator
+        working-directory: mutations-drain/ios-check/iosApp
+        run: |
+          xcodebuild build -project iosApp.xcodeproj -scheme iosApp \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
+
+      - name: Build for an iPhone
+        working-directory: mutations-drain/ios-check/iosApp
+        run: |
+          xcodebuild build -project iosApp.xcodeproj -scheme iosApp \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO
+
+      - name: Run the background checks in the simulator
+        run: |
+          udid="$(xcrun simctl list devices available -j |
+            jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | first | .udid')"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+          mutations-drain/ios-check/simulator.sh \
+            "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/iosApp.app"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-drain-check-screenshots
+          path: ${{ runner.temp }}/*.png
+          if-no-files-found: ignore

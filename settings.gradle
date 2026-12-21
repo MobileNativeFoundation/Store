@@ -69,3 +69,5 @@ include ':mutations-drain-meeseeks'
 include ':mutations-conflicts'
 include ':bom'
 include ':coverage'
+include ':mutations-drain-ios-check'
+project(':mutations-drain-ios-check').projectDir = file('mutations-drain/ios-check')
