@@ -105,8 +105,8 @@ dependency graph.
 
 The [Swift facade](../../store6-swift/README.md) remains separate from the Maven library roster.
 Its local XCFramework declares `iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`;
-the [Swift package](../../Package.swift) supports iOS 15 and macOS 12 or later. It declares no
-watchOS or tvOS product.
+the [Swift package](../../store6-swift/Package.swift) supports iOS 15 and macOS 12 or later.
+It declares no watchOS or tvOS product.
 
 Two complete generations produced identical hashes for eight API files across five surfaces:
 core Objective-C, core SKIE, mutations Objective-C, mutations SKIE, and the facade's SKIE export.
