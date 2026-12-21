@@ -26,13 +26,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalStoreApi::class)
 class StoreScopedMaintenanceRaceTest {
     @Test
-    fun invalidateNamespace_watermarkThenLaterSuccessSuppressesResidentSignal() = runTest {
+    fun invalidateNamespace_watermarkDuringSuccessBookkeepingStillRefetches() = runTest {
         val successEntered = CompletableDeferred<Unit>()
         val releaseSuccess = CompletableDeferred<Unit>()
         val durableBookkeeper = RecordingBookkeeper()
@@ -68,8 +69,8 @@ class StoreScopedMaintenanceRaceTest {
                 statusAfterWatermark > watermarkIndex,
                 "resident signaling must reload status after the namespace watermark",
             )
-            assertEquals("v2", store.get(key))
-            assertEquals(2, calls, "later success must satisfy the earlier watermark")
+            assertEquals("v3", store.get(key, Freshness.MaxAge(1.days)))
+            assertEquals(3, calls, "a value written before the watermark must be refetched")
         } finally {
             releaseSuccess.complete(Unit)
         }
@@ -77,7 +78,7 @@ class StoreScopedMaintenanceRaceTest {
     }
 
     @Test
-    fun invalidateAll_globalWatermarkThenLaterSuccessSuppressesResidentSignal() = runTest {
+    fun invalidateAll_globalWatermarkDuringSuccessBookkeepingStillRefetches() = runTest {
         val successEntered = CompletableDeferred<Unit>()
         val releaseSuccess = CompletableDeferred<Unit>()
         val durableBookkeeper = RecordingBookkeeper()
@@ -110,8 +111,8 @@ class StoreScopedMaintenanceRaceTest {
                 statusAfterWatermark > watermarkIndex,
                 "resident signaling must reload status after the global watermark",
             )
-            assertEquals("v2", store.get(key))
-            assertEquals(2, calls)
+            assertEquals("v3", store.get(key, Freshness.MaxAge(1.days)))
+            assertEquals(3, calls, "a value written before the watermark must be refetched")
         } finally {
             releaseSuccess.complete(Unit)
         }
