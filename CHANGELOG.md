@@ -2,29 +2,44 @@
 
 ### Thank you to all our wonderful contributors and users
 
-## [6.0.0-alpha01] (unreleased; date pending)
+## [6.0.0-alpha01] (2026-12-21)
 
 The first Store 6 alpha. Store 6 is the next major line, a Kotlin Multiplatform library for reading
 and writing data that lives in more than one place: a network, a local database, and memory. The
 stability policy is in [STABILITY.md](./STABILITY.md); each artifact's tier is stated there.
 
+The next alpha, 6.0.0-alpha02, targets January 2027, one month after this release per the monthly
+cadence in [STABILITY.md](STABILITY.md#cadence).
+
+**Installation**
+
+Store 6 artifacts publish to Maven Central in the `org.mobilenativefoundation.store` group. Every
+artifact id starts with `store6-`:
+
+```kotlin
+dependencies {
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation("org.mobilenativefoundation.store:store6-core")
+}
+```
+
+`store6-bom` pins the fifteen libraries in the alpha roster below to `6.0.0-alpha01`. In a Kotlin
+Multiplatform build, declare these in `commonMain.dependencies` and wrap the BOM coordinate in
+`project.dependencies.platform(...)`. Without the BOM, state the version
+on each artifact, for example `org.mobilenativefoundation.store:store6-core:6.0.0-alpha01`. Store 5
+artifacts keep their existing ids and can be used in the same build.
+
 **New Features**
 
-* Every Store 6 artifact id now starts with `store6-` in the `org.mobilenativefoundation.store`
-  group, for example `org.mobilenativefoundation.store:store6-core`. `6.0.0-SNAPSHOT` builds
-  published before this change used unprefixed ids such as `core`, `paging-androidx`, and `room`;
-  those ids receive no further snapshots, so update dependencies to the `store6-` ids.
 * The alpha roster contains stable-track `store6-core`, experimental `store6-testing`,
   `store6-mutations`, `store6-mutations-sqldelight`, `store6-mutations-testing`,
   `store6-mutations-conflicts`, `store6-sqldelight`, `store6-room`, `store6-compose`,
   `store6-graphql`, `store6-realtime`, `store6-file`, `store6-ktor`, `store6-opentelemetry`, and
-  `store6-paging-androidx`, plus `store6-bom` for version alignment. Other modules remain deferred
-  as listed in [STABILITY.md](STABILITY.md); a passing build does not change release eligibility.
+  `store6-paging-androidx`, plus `store6-bom` for version alignment.
 * `KtorExchange`'s constructor is public, so a `KtorErrorMapper` can be unit-tested without
   driving a fetch.
-* The OpenTelemetry instrumentation-scope version is generated from the build version; a
-  hardcoded constant would otherwise have reported `6.0.0-SNAPSHOT` regardless of the version
-  actually published.
+* The OpenTelemetry instrumentation-scope version is generated from the build version, so it
+  reports the version that was published.
 * With durable journal storage, recovery from a committed `ACKED` receipt resumes source adoption,
   effects, and retirement without another push. A crash before that receipt commits can resend
   the same generation. Endpoints must treat a repeated idempotency key as the same request;
@@ -33,64 +48,90 @@ stability policy is in [STABILITY.md](./STABILITY.md); each artifact's tier is s
   test, including single-flight, freshness policy, overlay projection, invalidation, and engine
   eviction.
 
-**Bug Fixes**
+**Not in this release**
 
-* Give each mutation journal its own client ID instead of the shared `client-0`. Two installations
-  previously sent the same idempotency keys, so a server honoring the idempotency contract could
-  drop one installation's writes as duplicates. A store now adopts the single client row in its
-  journal storage, or generates a random UUID and persists its client row when there is none.
-  `MutationStoreBuilder.clientId` sets the ID explicitly and is required when the storage holds
-  rows for more than one ID. A journal that already holds a `client-0` row keeps using `client-0`
-  so its pending work still drains; it keeps sharing that ID with other upgraded installations
-  until the app resets the journal, or drains it and sets a per-installation `clientId`, which
-  must then stay set. `MutationJournalTransaction` gains `clients()`, which custom journal storages
-  must implement.
-* Settle admitted SQLDelight mutations and their reader notifications before returning when the
-  caller is cancelled. Explicit failures before commit still roll back.
-* Park value-codec failures during initial mutation preparation and precondition copies without
-  counting a push attempt, and release completed execution caches after safe retirement.
-* Cancel suspended `Store.get` work when the Store closes.
-* Report bookkeeping read failures through Store's typed persistence errors and keep freshness
-  conservative until successful revalidation. SQLDelight and Room status reads preserve storage
-  failures instead of treating them as fresh metadata.
-* Settle admitted Room bookkeeping transactions across caller cancellation.
-* Bind acknowledgement content and metadata to the same writer, preserve invalidations after
-  the first push, and retain conservative freshness when earlier evidence is unavailable.
-* Exclude an acknowledged optimistic prefix only after proven source adoption; queued suffixes
-  and durable recovery records remain available.
-* Keep a committed fetch behind its causal source-reader observation when a suspended absence
-  replan resumes during the bookkeeping tail.
-* Preserve a captured writer's source origin when a later writer changes reader resolution.
-* Reject nonfinite GraphQL floats, normalize signed zero, and preserve distinct integer and float
-  canonical identities. See the [persisted-key migration note](graphql/README.md#persisted-numeric-keys).
-* Fix `Store.get` surfacing a joined-fetch failure when a concurrent write already committed a
-  fresher value; the resident value is served instead.
-* Fix invalidation telemetry and key events firing for invalidations that were superseded before
-  signaling.
-* Fix a silent wedge when a mutation `stales` function throws: the intent now parks durably with a
-  dead-letter row instead of blocking its key's queue invisibly.
-* Fix cross-namespace canonical acknowledgements looping forever: alias rejection is terminal and
-  the accepted generation is never re-pushed after parking.
-* Make post-acknowledgement codec blocks visible through the event stream while the execution stays
-  `ACKED` without re-pushing.
-* Fix nested writes across different Room databases silently deadlocking on opposite stripe order;
-  admission now fails fast with an exception naming both databases.
-* Stop adapter bookkeepers from swallowing `OutOfMemoryError` and other VM failures as "stale".
-* Replace quadratic UTF-8 truncation in the in-memory journal storage with a single pass.
-* Refuse `204 No Content` and `205 Reset Content` in the Ktor kit's default mapping instead of
-  adopting them; neither carries a representation, so an empty body never replaces a resident
-  value. Handle those statuses in a `KtorErrorMapper`.
-* Refuse a `KtorOutcome.NotModified` returned by a mapper for an exchange that sent no validator:
-  freshness cannot be refreshed from an unconditional request.
-* Refuse a `304 Not Modified` whose request carried a validator header the Ktor kit did not set.
-  The kit cannot tell which validator the server compared, so it fails closed rather than
-  trusting the response.
-* Default the paging refresh key to the previous key of the page closest to the anchor, so a
+* The Swift package (`store6-swift`) is not distributed in alpha01. Its Swift facade and local
+  XCFramework workflow remain prerelease; see [STABILITY.md](STABILITY.md).
+* `store5-interop` targets 6.0.0 and is not in alpha01.
+* `store6-devtools`, `store6-devtools-inspector`, `store6-mutations-drain`, and
+  `store6-mutations-drain-meeseeks` target alpha02. A passing build does not change a module's
+  release eligibility; [STABILITY.md](STABILITY.md) lists each artifact's status.
+
+**Changes for `6.0.0-SNAPSHOT` users**
+
+These changes affect builds that depended on `6.0.0-SNAPSHOT` before this release.
+
+* Artifact ids are prefixed with `store6-`, for example
+  `org.mobilenativefoundation.store:store6-core`. Snapshot builds published before this change used
+  unprefixed ids such as `core`, `paging-androidx`, and `room`; those ids receive no further
+  snapshots, so update dependencies to the `store6-` ids. Gradle project paths and the
+  `org.mobilenativefoundation.store6.*` packages are unchanged.
+* Each mutation journal has its own client ID. Snapshot builds sent every push under the shared
+  `client-0`, so two installations sent the same idempotency keys and a server honoring the
+  idempotency contract could drop one installation's writes as duplicates. A store now adopts the
+  single client row in its journal storage, or generates a random UUID and persists its client row
+  when there is none. `MutationStoreBuilder.clientId` sets the ID explicitly and is required when
+  the storage holds rows for more than one ID. A journal that already holds a `client-0` row keeps
+  using `client-0` so its pending work still drains; it keeps sharing that ID with other upgraded
+  installations until the app resets the journal, or drains it and sets a per-installation
+  `clientId`, which must then stay set. `MutationJournalTransaction` gains `clients()`, which
+  custom journal storages must implement.
+* A `get` or a new collector that arrives while a successful fetch is still writing its value and
+  bookkeeping joins that fetch instead of launching a second one. Snapshot builds could start a
+  redundant fetch in that window, and in `store6-paging-androidx` that fetch's failure could
+  become the refresh result. A `clear` or `invalidate` that runs during the same window makes
+  later demand start a new fetch rather than join the committing one.
+* The paging refresh key defaults to the previous key of the page closest to the anchor, so a
   forward-only source restarts from the initial page instead of resuming at the next page and
   skipping the anchored content.
-* Reject a `file` namespace or canonical id holding an unpaired surrogate before any file or
-  mirror change. UTF-8 encoding replaces an unpaired surrogate with U+FFFD, so distinct malformed
-  keys would otherwise map onto one on-disk name.
+
+**Behavior**
+
+* Admitted SQLDelight mutations and their reader notifications settle before returning when the
+  caller is cancelled. Explicit failures before commit still roll back.
+* Value-codec failures during initial mutation preparation and precondition copies park without
+  counting a push attempt, and completed execution caches are released after safe retirement.
+* Closing a Store cancels suspended `Store.get` work.
+* Bookkeeping read failures are reported through Store's typed persistence errors, and freshness
+  stays conservative until successful revalidation. SQLDelight and Room status reads preserve
+  storage failures instead of treating them as fresh metadata.
+* Admitted Room bookkeeping transactions settle across caller cancellation.
+* Acknowledgement content and metadata are bound to the same writer, invalidations after the first
+  push are preserved, and freshness stays conservative when earlier evidence is unavailable.
+* An acknowledged optimistic prefix is excluded only after proven source adoption; queued suffixes
+  and durable recovery records remain available.
+* A committed fetch stays behind its causal source-reader observation when a suspended absence
+  replan resumes during the bookkeeping tail.
+* A captured writer keeps its source origin when a later writer changes reader resolution.
+* `store6-graphql` rejects nonfinite GraphQL floats, normalizes signed zero, and keeps distinct integer and float
+  canonical identities. See the [persisted-key migration note](graphql/README.md#persisted-numeric-keys).
+* When a joined fetch fails after a concurrent write already committed a fresher value, `Store.get`
+  serves the resident value instead of the failure.
+* Invalidation telemetry and key events fire only for invalidations that signal; an invalidation
+  superseded before signaling emits neither.
+* When a mutation `stales` function throws, the intent parks durably with a dead-letter row instead
+  of blocking its key's queue.
+* Alias rejection of a cross-namespace canonical acknowledgement is terminal, and the accepted
+  generation is never re-pushed after parking.
+* Post-acknowledgement codec blocks are visible through the event stream while the execution stays
+  `ACKED`, without re-pushing.
+* Nested writes across different Room databases fail fast at admission with an exception naming
+  both databases. Opposite-order nesting could otherwise invert stripe acquisition and deadlock
+  writers on both databases.
+* Adapter bookkeepers propagate `OutOfMemoryError` and other VM failures instead of treating them
+  as "stale".
+* The in-memory journal storage truncates UTF-8 in a single pass.
+* The Ktor kit's default mapping refuses `204 No Content` and `205 Reset Content`; neither carries
+  a representation, so an empty body never replaces a resident value. Handle those statuses in a
+  `KtorErrorMapper`.
+* The Ktor kit refuses a `KtorOutcome.NotModified` returned by a mapper for an exchange that sent no
+  validator: freshness cannot be refreshed from an unconditional request.
+* The Ktor kit refuses a `304 Not Modified` whose request carried a validator header the kit did
+  not set. The kit cannot tell which validator the server compared, so it fails closed rather than
+  trusting the response.
+* `store6-file` rejects a namespace or canonical id holding an unpaired surrogate before any file
+  or mirror change. UTF-8 encoding replaces an unpaired surrogate with U+FFFD, so distinct
+  malformed keys would otherwise map onto one on-disk name.
 
 **Known limitations**
 
@@ -134,11 +175,6 @@ stability policy is in [STABILITY.md](./STABILITY.md); each artifact's tier is s
   this alpha — `store6-mutations`, `store6-mutations-sqldelight`, and `store6-mutations-testing` —
   described in
   [STABILITY.md](STABILITY.md#mutations).
-
-The release date and the next-alpha target month await the release owner; the target month is
-stated as one month after the cut date, per the monthly cadence in
-[STABILITY.md](STABILITY.md#cadence). Posting and closing the issues above is a release-owner
-action. These notes are a draft and do not establish artifact availability.
 
 ## [5.1.0-alpha10] (2026-07-13)
 
