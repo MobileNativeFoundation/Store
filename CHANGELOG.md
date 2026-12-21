@@ -35,6 +35,16 @@ stability policy is in [STABILITY.md](./STABILITY.md); each artifact's tier is s
 
 **Bug Fixes**
 
+* Give each mutation journal its own client ID instead of the shared `client-0`. Two installations
+  previously sent the same idempotency keys, so a server honoring the idempotency contract could
+  drop one installation's writes as duplicates. A store now adopts the single client row in its
+  journal storage, or generates a random UUID and persists its client row when there is none.
+  `MutationStoreBuilder.clientId` sets the ID explicitly and is required when the storage holds
+  rows for more than one ID. A journal that already holds a `client-0` row keeps using `client-0`
+  so its pending work still drains; it keeps sharing that ID with other upgraded installations
+  until the app resets the journal, or drains it and sets a per-installation `clientId`, which
+  must then stay set. `MutationJournalTransaction` gains `clients()`, which custom journal storages
+  must implement.
 * Settle admitted SQLDelight mutations and their reader notifications before returning when the
   caller is cancelled. Explicit failures before commit still roll back.
 * Park value-codec failures during initial mutation preparation and precondition copies without

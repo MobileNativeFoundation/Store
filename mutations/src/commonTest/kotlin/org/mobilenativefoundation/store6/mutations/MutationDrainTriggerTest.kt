@@ -177,6 +177,7 @@ private fun openTriggerStore(
         valueCodecVersion = 1,
         valueCodec = FixtureStringArgsCodec,
     ) {
+        clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
         fetcher { backend.load(it) }
         journalStorage(storage)
         wallClock(wallClock)

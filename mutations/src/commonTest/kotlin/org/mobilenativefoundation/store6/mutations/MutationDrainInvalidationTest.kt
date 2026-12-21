@@ -579,7 +579,6 @@ private fun openInvalidationEngine(
         valueCodec = FixtureStringArgsCodec,
         conflicts = conflicts,
         baseReader = { "base" },
-        clientId = INVALIDATION_CLIENT_ID,
     ).also { it.bind(handle) }
 }
 
@@ -595,6 +594,7 @@ private fun openInvalidationStore(
         valueCodecVersion = 1,
         valueCodec = FixtureStringArgsCodec,
     ) {
+        clientId(DIRECT_CONSTRUCTION_CLIENT_ID)
         fetcherOfResult { backend.loadResult(it) }
         journalStorage(storage)
     }
