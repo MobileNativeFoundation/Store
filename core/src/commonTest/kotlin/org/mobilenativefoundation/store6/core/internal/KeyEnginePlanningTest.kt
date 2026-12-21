@@ -1734,12 +1734,27 @@ class KeyEnginePlanningTest {
     fun joinedCommittingTicket_readerReobservesSeedAfterPlanningSnapshot_emitsBaseline() =
         assertJoinedCommittingTicketServesReobservedBaseline(gateAfterPlanningSnapshot = true)
 
+    @Test
+    fun joinedCommittingTicket_overlayReaderReobservesSeedBeforeInitialDelivery_emitsBaseline() =
+        assertJoinedCommittingTicketServesReobservedBaseline(
+            gateAfterPlanningSnapshot = false,
+            overlay = PassThroughOverlay,
+        )
+
+    @Test
+    fun joinedCommittingTicket_overlayReaderReobservesSeedAfterPlanningSnapshot_emitsBaseline() =
+        assertJoinedCommittingTicketServesReobservedBaseline(
+            gateAfterPlanningSnapshot = true,
+            overlay = PassThroughOverlay,
+        )
+
     /**
      * Holds a collector that joined a committing fetch at [gateAfterPlanningSnapshot]'s point of
      * its initial delivery while the live reader re-observes the resident row under the open write.
      */
     private fun assertJoinedCommittingTicketServesReobservedBaseline(
         gateAfterPlanningSnapshot: Boolean,
+        overlay: Overlay<TestKey, String>? = null,
     ) = runTest {
         val key = TestKey("joined-committing-reobserved-$gateAfterPlanningSnapshot")
         val sourceOfTruth = HeldLiveSeedSourceOfTruth()
@@ -1758,6 +1773,7 @@ class KeyEnginePlanningTest {
                 validator = DefaultFreshnessValidator,
                 wallClock = FakeWallClock(now = 0L),
                 engineScope = backgroundScope,
+                overlay = overlay,
                 beforeInitialDeliveryTestGate =
                     if (gateAfterPlanningSnapshot) ({}) else joinGate::awaitIfArmed,
                 afterInitialPlanningSnapshotTestGate =

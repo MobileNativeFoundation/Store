@@ -3008,9 +3008,33 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             )
                     if (disposition is FetchDisposition.Committing) {
                         if (originalServableBaseline) {
+                            // A projection is authorized only against the current residence, so
+                            // once a reader has re-observed the reserved value an overlay collector
+                            // delivers the re-observed row that carries it.
+                            val reobservedBaseline =
+                                collectorPlan.eligibleEnvelope?.takeIf { eligible ->
+                                    overlay != null &&
+                                        (
+                                            eligible !== reservedCollectorEnvelope ||
+                                                collectorPlan.eligibleRevision !=
+                                                reservedCollectorRevision
+                                        )
+                                }
                             deliverDataLocked(
-                                envelope = checkNotNull(reservedCollectorEnvelope),
-                                revision = reservedCollectorRevision,
+                                envelope =
+                                    reobservedBaseline ?: checkNotNull(reservedCollectorEnvelope),
+                                revision =
+                                    if (reobservedBaseline != null) {
+                                        collectorPlan.eligibleRevision
+                                    } else {
+                                        reservedCollectorRevision
+                                    },
+                                projectionBase =
+                                    if (reobservedBaseline != null) {
+                                        collectorPlan.eligibleProjectionBase
+                                    } else {
+                                        null
+                                    },
                                 originOverride =
                                     if (
                                         canRestampEngineMemoryOrigin(
