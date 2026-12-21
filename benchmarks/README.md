@@ -1,10 +1,10 @@
 # benchmarks
 
-`benchmarks` is an unpublished JVM harness for Store v6. It measures
-end-to-end collector attachment plus write-to-final-observation under
-a controlled schedule against the raw Source of Truth flow, and records
-structural-plus-measured evidence for telemetry unset versus configured-noop
-overhead. It is neither a published artifact nor a public API.
+`benchmarks` is an unpublished JVM harness for Store v6. It measures collector
+attachment plus the time from write to final observation, end to end, under
+a controlled schedule against the raw Source of Truth flow. It also records
+evidence, both structural and measured, for the overhead of configured `noop`
+telemetry compared with unset telemetry. It is not a published artifact and not a public API.
 
 ## Run
 
@@ -16,17 +16,17 @@ From the repository root:
 ./gradlew :benchmarks:calibrateBenchmark
 ```
 
-`benchmark` is the default local profile. `smokeBenchmark` is the short,
-report-only CI shape. `calibrateBenchmark` uses three forks and is the only
-profile whose results may support a performance-target proposal when run on a
-documented, quiet, plugged-in machine.
+`benchmark` is the default local profile. `smokeBenchmark` is the short CI
+shape, which only reports. `calibrateBenchmark` uses three forks and is the only
+profile whose results can support a proposal for a performance target, and only
+when you run it on a documented, quiet machine that is plugged in.
 
 Result JSON is discovered recursively beneath
 `benchmarks/build/reports/benchmarks/`. The timestamped layout observed
-with `kotlinx-benchmark` 0.4.17 is evidence, not a stable path contract.
+with `kotlinx-benchmark` 0.4.17 is not a stable path contract.
 
 Start from a clean report directory. From the repository root, this snippet
-requires exactly one non-empty, structurally valid JSON result before
+requires exactly one JSON result that is not empty and is structurally valid before
 summarizing it. It sorts parameter names before rendering them.
 
 ```shell
@@ -63,54 +63,54 @@ jq -r '
 ' "$report"
 ```
 
-Treat a clean invocation as valid only when it produces one non-empty JSON
-array with the expected benchmark inventory and numeric primary metrics.
+Treat a clean invocation as valid only when it produces one JSON array that is
+not empty, with the expected benchmark inventory and numeric primary metrics.
 
 ## What the numbers mean
 
 1. **The measured ratio.** The metric is the `storeStream` / `rawSotFlow`
-   average-time ratio for an end-to-end timed invocation. Within each invocation, W=1000
+   ratio of average times for a timed invocation measured end to end. Within each invocation, W=1000
    begins only after every collector receives a public result and observes one
-   epoch-unique readiness-marker write. That precondition is outside W but
+   readiness marker write that is unique to the epoch. That precondition is outside W but
    inside the timed operation. The score includes collector launch, attachment,
-   readiness, the W schedule, and final observation. It is not pure W-only
-   latency or per-emission cost. Both sides may conflate intermediate writes.
-   `paced=true` cooperatively yields the writer; it is not an acknowledgement or
+   readiness, the W schedule, and final observation. It is not pure latency for W
+   alone or cost per emission. Both sides can conflate intermediate writes.
+   `paced=true` cooperatively yields the writer. It is not an acknowledgement or
    a guarantee that all writes are observed. `paced=false` is
    burst/conflation.
-2. **Headline and topology boundary.** `collectors=1` is the engine-overhead
-   headline because both sides use `FakeSourceOfTruth` with matching reader
-   multiplicity and common write cost. `collectors=8` is fan-out/topology data:
+2. **Headline and topology boundary.** `collectors=1` is the headline for engine
+   overhead because both sides use `FakeSourceOfTruth` with matching reader
+   multiplicity and common write cost. `collectors=8` is fanout/topology data:
    raw opens eight reader chains while Store shares one upstream and fans out.
    It does not isolate engine overhead.
 3. **Dispatch hops count.** Store's `Dispatchers.Default` engine hops are part
    of Store cost. The raw side cooperates on `runBlocking`.
-4. **The telemetry-off zero-overhead claim is structural plus measured.**
+4. **The claim of zero overhead with telemetry off is structural plus measured.**
    Structural tests and code establish that unset telemetry remains null and
    allocates no fetch mark.
-   `none`-vs-`noop` estimates incremental configured-noop overhead relative to
-   unset: non-null branches, the mark, and virtual no-op calls. It does not prove
-   literal zero cost or bound total machinery against a telemetry-free engine.
-   The ABBA allocation probe covers only the caller-thread resident path; a
-   local JMH GC profiler, when available, covers cross-thread allocations.
-5. **Hosted CI is smoke-grade.** No hosted number may support a performance
-   target. Only a local quiet-machine `calibrate` result may support a target
+   The comparison of `none` with `noop` estimates the incremental overhead of configured `noop` telemetry relative to
+   unset: the branches taken when telemetry is not null, the mark, and virtual calls that do nothing. It does not prove
+   literal zero cost or bound total machinery against an engine without telemetry.
+   The ABBA allocation probe covers only the resident path on the caller thread. A
+   local JMH GC profiler, when available, covers allocations across threads.
+5. **Hosted CI is smoke grade.** Hosted numbers must not support a performance
+   target. Only a local `calibrate` result from a quiet machine can support a target
    proposal.
 6. **No numeric CI gate exists.** Until a numeric performance target is
    adopted, workflows validate execution and schema only. They contain no
    performance threshold.
-7. **Invocation isolation.** Every multi-write stream invocation uses
-   epoch-unique readiness and sentinel values. Stores close per thread-scoped
-   trial; cold stores close per invocation.
+7. **Invocation isolation.** Every stream invocation with multiple writes uses
+   readiness and sentinel values that are unique to the epoch. Stores close per trial,
+   and each trial is scoped to a thread. Cold stores close per invocation.
 
 ## CI boundary
 
 The blocking `:benchmarks:build` step in
 `.github/workflows/store6.yml` compiles the harness and executes every benchmark
-body once through smoke tests. It is a rot guard, not a performance gate.
+body once through smoke tests. It guards against rot and is not a performance gate.
 
 `.github/workflows/benchmarks.yml` runs `smokeBenchmark`, validates the
-result shape, and uploads the JSON in a non-blocking, report-only measurement
-lane. It remains outside the exact-head-green release gate. No workflow may
+result shape, and uploads the JSON in a measurement lane that does not block and only
+reports. It remains outside the release gate, which requires green results at the exact head commit. Workflows must not
 assert a timing or allocation threshold until a numeric performance target is
 adopted.

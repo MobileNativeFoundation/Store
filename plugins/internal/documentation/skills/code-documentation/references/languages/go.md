@@ -2,17 +2,17 @@
 
 ## Repository precedence
 
-Use repository-local format, tooling, generators, and coherent repository
-conventions first. When coherent repository conventions conflict with this
-adapter, the repository wins. Preserve package comments, exported declaration
-comments, and the local lint convention. Treat this adapter as a fallback, not
-a house style.
+Use the repository's own format, tooling, generators, and coherent conventions
+first. When coherent repository conventions conflict with this adapter, the
+repository wins. Preserve package comments, exported declaration comments, and
+the local lint convention. Treat this adapter as a fallback, not a house
+style.
 
 ## Public surface
 
 Document only intended public declarations and exported names that form the
 supported API. Cover parameters, return values, result types, ownership, and
-caller-visible contracts without repeating the declaration.
+contracts that callers can see without repeating the declaration.
 
 ## Native format
 
@@ -32,11 +32,11 @@ Use runnable `Example...` conventions when the repository uses example tests.
 Verify examples with `go test` and keep setup focused on the documented
 behavior.
 
-## Links and cross-references
+## Links and cross references
 
-Use repository-supported links and cross-references for packages, declarations,
-and guides. Resolve every target in `go doc` or the configured documentation
-renderer.
+Use links and cross references that the repository supports for packages,
+declarations, and guides. Resolve every target in `go doc` or the configured
+documentation renderer.
 
 ## Generated documentation
 
@@ -52,8 +52,8 @@ directives, cgo preambles, cgo `//export` directives, lint directives, the
 exact `Deprecated:` doc marker, and runnable Example function bodies. Line
 directives alter source positions, `//export` alters cgo exports, and
 `Deprecated:` changes tooling deprecation behavior. They are not ordinary
-wording edits. Struct tags are runtime-visible metadata, not documentation-only;
-treat unknown metadata as protected.
+wording edits. Struct tags are metadata visible at runtime, so editing them is
+not a change limited to documentation. Treat unknown metadata as protected.
 
 ## Fixture cases
 
@@ -63,9 +63,10 @@ treat unknown metadata as protected.
   cgo `//export`, exact `Deprecated:` marker, struct tag, or runnable Example
   body as documentation.
 
-## Documentation-only verification
+## Verification limited to documentation
 
 Run configured documentation lint, `go doc`, `go test`, focused tests, and
 `go vet` when the repository uses those commands. Inspect every changed hunk.
-If the repository lacks a mechanical token/AST/trivia-equivalence proof,
-report the boundary as `not mechanically proven` even if checks pass.
+If the repository lacks a mechanical proof of token, AST, or trivia
+equivalence, report the boundary as `not mechanically proven` even if checks
+pass.
