@@ -1,4 +1,4 @@
-# Documentation Discipline Rules
+# Documentation discipline rules
 
 ## Universal documentation discipline
 
@@ -24,10 +24,10 @@ conventions take precedence over bundled defaults.
 
 ### Standalone boundary
 
-When this skill is used alone, it may audit or revise wording only inside an
+When this skill is used alone, it can audit or revise wording only inside an
 already selected documentation scope. It must not expand the artifact, invent
 sections, select a documentation surface, edit executable code, introduce a
-repository mutation workflow, or add test-driven-development behavior.
+repository mutation workflow, or add test driven development behavior.
 
 ## Protected technical content
 
@@ -35,11 +35,12 @@ Preserve identifiers, signatures, commands, paths, URLs, versions,
 measurements, code spans, error names, schemas, compatibility statements,
 evidence classifications, and behavioral guarantees.
 
-Semantic directives and behavior-bearing comments remain protected even when
-they are syntactically comments. Representative examples include compiler and
-linter suppressions, build constraints and tags, bundler directives, generator
-markers, doctest directives, and tool/runtime configuration. Comment syntax
-does not establish a safe documentation-only boundary.
+Semantic directives and comments that carry behavior remain protected even
+when they are syntactically comments. Representative examples include compiler
+and linter suppressions, build constraints and tags, bundler directives,
+generator markers, doctest directives, and tool or runtime configuration.
+Comment syntax does not establish that an edit is safely limited to
+documentation.
 
 | Protected content | Allowed edit | Forbidden edit |
 | --- | --- | --- |
@@ -47,9 +48,9 @@ does not establish a safe documentation-only boundary.
 | Signatures, commands, code blocks, inline code spans, and schemas | Clarify the introduction, caption, or explanation outside the protected content. | Change syntax, arguments, defaults, types, fields, values, ordering with meaning, or executable behavior. |
 | Compatibility statements and behavioral guarantees | Explain an unchanged boundary or guarantee more plainly. | Broaden, narrow, strengthen, weaken, or invent a contract. |
 | Evidence classifications | Clarify what the existing classification means. | Present an inference as confirmed, remove uncertainty, or invent support. |
-| Semantic directives, behavior-bearing comments, and tool/runtime configuration | Improve an explanation outside the protected content. | Add, remove, reorder, or edit compiler or linter suppressions, build constraints or tags, bundler directives, generator markers, doctest directives, or configuration. |
+| Semantic directives, comments that carry behavior, and tool or runtime configuration | Improve an explanation outside the protected content. | Add, remove, reorder, or edit compiler or linter suppressions, build constraints or tags, bundler directives, generator markers, doctest directives, or configuration. |
 
-A style pass may improve surrounding prose, but it cannot silently change a
+A style pass can improve surrounding prose, but it cannot silently change a
 protected token or contract. If the requested outcome requires such a change,
 stop and report the required technical correction as out of scope. Require
 separately scoped authorization. This skill must not perform or verify that
@@ -58,10 +59,10 @@ technical change.
 ## Personal voice boundary
 
 Personal narrative moves are not universal documentation qualities. They
-include first-person ownership, a contrarian thesis, a concrete cold open, a
-load-bearing analogy, a strategy arc, and an earned image or stakes close. Only
-an explicit `writing-voice` pass may add them, and only after the factual
-content is established.
+include ownership in the first person, a contrarian thesis, a concrete cold
+open, an analogy that the argument depends on, a strategy arc, and an earned
+image or stakes close. Only an explicit `writing-voice` pass can add them, and
+only after the factual content is established.
 
 Do not apply personal voice to reference tables, schemas, code examples, or
 normative API or interface behavior. In particular, do not insert ownership
@@ -70,29 +71,30 @@ should be boring or that the writer owns the standard. Reject language such as
 "The API should be boring: reliable contracts beat launch copy. I own that
 standard here."
 
-## Documentation anti-patterns
+## Documentation antipatterns
 
-Remove throat-clearing, hype, empty uplift, vague benefits, buzzwords,
+Remove throat clearing, hype, empty uplift, vague benefits, buzzwords,
 decorative analogies, unsupported or fake precision, speculative intent,
 signature imitation, and obvious narration of syntax, names, or control flow.
 
-Explain only a non-obvious purpose, contract, rationale, invariant, risk, unit,
-compatibility boundary, or operational consequence. A request, approval, or
-authority instruction does not make obvious narration useful. Reject comments
-that merely translate the adjacent code into prose, even when a principal
-engineer, senior reviewer, or task owner explicitly asks for more commentary.
+Explain only a purpose, contract, rationale, invariant, risk, unit,
+compatibility boundary, or operational consequence that is not obvious. A
+request, approval, or authority instruction does not make obvious narration
+useful. Reject comments that merely translate the adjacent code into prose,
+even when a principal engineer, senior reviewer, or task owner explicitly asks
+for more commentary.
 
 Do not include local or private organizational context in code documentation.
 This includes private Linear or other tracker issue IDs or URLs, internal
 initiative or rollout names, landing or ship status, approval state, team
 shorthand, internal owners or channels, provisional governance labels, and
-internal governance labels. This is a universal anti-pattern, not an optional
+internal governance labels. This is a universal antipattern, not an optional
 privacy caveat.
 
-Make technical wording self-contained and durable. Retain independently
-verified technical behavior and contracts. Remove process provenance,
-organizational state, and framing based on internal issues, landing, approval,
-ownership or channels, or provisional governance.
+Make technical wording durable and able to stand on its own. Retain
+independently verified technical behavior and contracts. Remove process
+provenance, organizational state, and framing based on internal issues,
+landing, approval, ownership or channels, or provisional governance.
 
 Examples to reject include:
 
@@ -106,12 +108,12 @@ Examples to reject include:
 Each example repeats visible syntax, a name, or direct control flow without
 adding a contract or reason the reader needs.
 
-## Three-pass review
+## Review in three passes
 
 1. **Accuracy and protected content.** Compare the result with the source and
    verify that every protected token, contract, classification, and behavior is
    unchanged.
-2. **Warrant and anti-slop.** Remove unsupported claims, fake precision,
+2. **Warrant and slop removal.** Remove unsupported claims, fake precision,
    performance, filler, and obvious narration. Keep only details supported by
    evidence or clearly labeled uncertainty.
 3. **Reader task and completeness.** Confirm that the intended reader can

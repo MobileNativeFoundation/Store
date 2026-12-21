@@ -11,7 +11,7 @@ Inspect the existing README before writing. Check package metadata, release
 metadata, authoritative build metadata, shipped artifacts, supported runtimes,
 public exports, tests, examples, configuration, failure behavior, migrations,
 and generated documentation ownership. Preserve it unchanged when it is
-already sufficient for the reader job; revise only an evidenced gap.
+already sufficient for the reader job. Revise only an evidenced gap.
 
 ## Include when warranted
 
@@ -22,13 +22,13 @@ already sufficient for the reader job; revise only an evidenced gap.
 - Public entry points and the path to deeper interface documentation.
 - Configuration and failure behavior that callers must handle.
 - Migration links for supported upgrade paths.
-- A link back to repository-level contribution material rather than duplicate
-  it.
+- A link back to contribution material at the repository level, in place of a
+  duplicate of it.
 
 ## Exclude
 
-- Repository-wide contribution material owned by the repository README or
-  contributor guide.
+- Contribution material for the whole repository that the repository README
+  or contributor guide owns.
 - Irrelevant internals that do not affect package users.
 - An invented support matrix or compatibility inferred from convention.
 - Copied generated API reference that will drift from its authority.
