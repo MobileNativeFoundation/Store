@@ -1,22 +1,33 @@
 package org.mobilenativefoundation.store6.core
 
+import app.cash.turbine.turbineScope
+import app.cash.turbine.withTurbineTimeout
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest as coroutineRunTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.mobilenativefoundation.store6.core.internal.InMemorySourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.FetcherResult
+import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalStoreApi::class)
@@ -216,6 +227,87 @@ class StoreScopedMaintenanceRaceTest {
         store.close()
     }
 
+    @Test
+    fun clearNamespace_activeCollectorNeverRehydratesRowPendingBulkDelete() = runTest {
+        assertNoRehydrationWhileBulkDeletePending(NamespacedTestKey("a", "1")) {
+            clearNamespace(StoreNamespace("a"))
+        }
+    }
+
+    @Test
+    fun clearAll_activeCollectorNeverRehydratesRowPendingBulkDelete() = runTest {
+        assertNoRehydrationWhileBulkDeletePending(TestKey("1")) { clearAll() }
+    }
+
+    /**
+     * Holds the bulk delete after the supersede sweep, while the source of truth still has the
+     * row. The active collector's reader must not reopen against that row: it would be reinstalled
+     * as an external row and replayed as stale Data around the Loading/Missing transition.
+     */
+    private suspend fun <K : StoreKey> TestScope.assertNoRehydrationWhileBulkDeletePending(
+        key: K,
+        clear: suspend Store<K, String>.() -> Unit,
+    ) {
+        val gated = PreDeleteGateSourceOfTruth(InMemorySourceOfTruth<K, String>())
+        var calls = 0
+        val store = store<K, String> {
+            fetcher { "v${++calls}" }
+            persistence(gated)
+        }
+        assertEquals("v1", store.get(key))
+
+        try {
+            withTurbineTimeout(TURBINE_DEADLINE) {
+                turbineScope {
+                    val opensBeforeStream = gated.readerOpens.value
+                    val collector = store.stream(key, Freshness.LocalOnly).testIn(backgroundScope)
+                    val resident = assertIs<StoreResult.Data<String>>(collector.awaitItem())
+                    assertEquals("v1", resident.value)
+                    assertFalse(resident.isStale)
+                    // The shared reader opens after the resident frame; count reopens from here.
+                    awaitFromDefault { gated.readerOpens.first { it > opensBeforeStream } }
+                    val opensBeforeClear = gated.readerOpens.value
+
+                    val clearing = backgroundScope.async { store.clear() }
+                    testScheduler.runCurrent()
+                    awaitFromDefault { gated.deleteEntered.await() }
+                    // Absence of a reopen has no completion signal, so this is a bounded
+                    // real-time observation window on the engine's Default dispatcher.
+                    val reopened =
+                        awaitFromDefault {
+                            withTimeoutOrNull(REOPEN_OBSERVATION_WINDOW) {
+                                gated.readerOpens.first { it > opensBeforeClear }
+                            }
+                        }
+                    assertNull(reopened, "reader reopened on the row pending bulk delete")
+                    gated.releaseDelete.complete(Unit)
+                    awaitFromDefault { clearing.await() }
+
+                    // One duplicate queued before the clear may precede Loading; it is the
+                    // already-visible fresh frame, never a rehydrated stale one.
+                    var frame = collector.awaitItem()
+                    if (frame !is StoreResult.Loading) {
+                        val replay = assertIs<StoreResult.Data<String>>(frame)
+                        assertEquals("v1", replay.value)
+                        assertFalse(replay.isStale)
+                        frame = collector.awaitItem()
+                    }
+                    assertIs<StoreResult.Loading>(frame)
+                    val missing = assertIs<StoreResult.Error>(collector.awaitItem())
+                    assertIs<StoreError.Missing>(missing.error)
+                    assertFalse(missing.servedStale)
+                    assertLocalOnlyMissing(store, key)
+                    collector.expectNoEvents()
+                    assertEquals(1, calls)
+                    collector.cancelAndIgnoreRemainingEvents()
+                }
+            }
+        } finally {
+            gated.releaseDelete.complete(Unit)
+            store.close()
+        }
+    }
+
     private fun assertMissingResult(result: Result<String>) {
         val failure = assertIs<StoreException>(result.exceptionOrNull())
         assertIs<StoreError.Missing>(failure.error)
@@ -239,3 +331,35 @@ class StoreScopedMaintenanceRaceTest {
 
 private fun runTest(testBody: suspend TestScope.() -> Unit): TestResult =
     coroutineRunTest(timeout = 25.seconds, testBody = testBody)
+
+// Strictly above the 25s runTest bound so runTest stays the only effective timeout.
+private val TURBINE_DEADLINE = 30.seconds
+private val REOPEN_OBSERVATION_WINDOW = 300.milliseconds
+
+/** Holds a bulk delete before it reaches the delegate and counts reader collections. */
+@OptIn(DelicateStoreApi::class, ExperimentalStoreApi::class)
+private class PreDeleteGateSourceOfTruth<K : StoreKey, V : Any>(
+    private val delegate: SourceOfTruth<K, V>,
+) : SourceOfTruth<K, V> by delegate {
+    val deleteEntered = CompletableDeferred<Unit>()
+    val releaseDelete = CompletableDeferred<Unit>()
+    val readerOpens = MutableStateFlow(0)
+
+    override fun reader(key: K): Flow<V?> =
+        flow {
+            readerOpens.update { it + 1 }
+            emitAll(delegate.reader(key))
+        }
+
+    override suspend fun deleteNamespace(namespace: StoreNamespace) {
+        deleteEntered.complete(Unit)
+        releaseDelete.await()
+        delegate.deleteNamespace(namespace)
+    }
+
+    override suspend fun deleteAll() {
+        deleteEntered.complete(Unit)
+        releaseDelete.await()
+        delegate.deleteAll()
+    }
+}

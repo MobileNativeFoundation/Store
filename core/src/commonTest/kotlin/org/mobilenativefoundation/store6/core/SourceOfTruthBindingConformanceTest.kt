@@ -1016,6 +1016,53 @@ class SourceOfTruthBindingConformanceTest {
     }
 
     @Test
+    fun mustBeFreshDuringCommitBookkeeping_launchesNewFetch() = runTest {
+        val successEntered = CompletableDeferred<Unit>()
+        val releaseSuccess = CompletableDeferred<Unit>()
+        val durable = InMemoryBookkeeper()
+        var gateSuccess = true
+        val bookkeeper = object : Bookkeeper by durable {
+            override suspend fun recordSuccess(key: StoreKey, meta: StoreMeta) {
+                if (gateSuccess) {
+                    gateSuccess = false
+                    successEntered.complete(Unit)
+                    releaseSuccess.await()
+                }
+                durable.recordSuccess(key, meta)
+            }
+        }
+        var fetchCalls = 0
+        val store = store<TestKey, String> {
+            persistence(InMemorySourceOfTruth())
+            bookkeeper(bookkeeper)
+            fetcher {
+                val call = ++fetchCalls
+                "fetched-$call"
+            }
+        }
+
+        try {
+            val committing =
+                backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                    store.get(key, Freshness.CachedOrFetch)
+                }
+            successEntered.await()
+            val fresh =
+                backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                    store.get(key, Freshness.MustBeFresh)
+                }
+            releaseSuccess.complete(Unit)
+
+            assertEquals("fetched-1", committing.await())
+            assertEquals("fetched-2", fresh.await())
+            assertEquals(2, fetchCalls)
+        } finally {
+            releaseSuccess.complete(Unit)
+            store.close()
+        }
+    }
+
+    @Test
     fun preSubscribedCollectors_waitThroughQueuedAbsentThenDeliverWriterCurrentEcho() = runTest {
         val sourceOfTruth = QueuedAbsentWriteSourceOfTruth()
         val firstFetchStarted = CompletableDeferred<Unit>()
