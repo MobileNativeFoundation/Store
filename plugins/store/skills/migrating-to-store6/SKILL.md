@@ -7,7 +7,7 @@ description: Use when migrating Kotlin code from Store 4 or Store 5 (org.mobilen
 
 ## Overview
 
-Store 6 is a redesigned API, not a renamed Store 5. **The Store 5 builder, request, and response vocabulary does not exist in Store 6.** A package-rename port cannot compile. Migrate by translating with the tables in [references/store5-to-store6.md](references/store5-to-store6.md), one complete screen at a time.
+Store 6 is a redesigned API, not a renamed Store 5. **The Store 5 builder, request, and response vocabulary does not exist in Store 6.** A port that only renames packages cannot compile. Migrate by translating with the tables in [references/store5-to-store6.md](references/store5-to-store6.md), one complete screen at a time.
 
 **Never invent a Store 6 API.** If a spelling is not in this skill, its references, or the Store 6 sources you can verify against, assume it does not exist and say so instead of guessing. "Store 6 is mostly a rename" is false regardless of who says it.
 
@@ -19,9 +19,9 @@ Store 6 is a redesigned API, not a renamed Store 5. **The Store 5 builder, reque
 - **Keys:** every key implements `StoreKey` (`namespace: StoreNamespace`, `canonicalId(): String`). A key type that does not implement `StoreKey`, such as a plain `String`, does not satisfy the `K : StoreKey` bound.
 - **Reads:** freshness is per call: `stream(key, freshness)` and suspending `get(key, freshness)`, default `Freshness.CachedOrFetch`. `StoreReadRequest` does not exist. Exactly five policies: `CachedOrFetch`, `MaxAge(notOlderThan)`, `MustBeFresh`, `StaleIfError`, `LocalOnly`.
 - **Results:** `StoreResult` has exactly four kinds: `Loading`, `Data(value, origin, age, isStale, refreshing)`, `Revalidated(age)`, `Error(error, servedStale)`. `StoreReadResponse`, `Initial`, `NoNewData`, `requireData()`, and `dataOrNull()` do not exist. One failure channel: `stream` emits errors and never throws retrieval failures. `get` returns a value or throws `StoreException`.
-- **Persistence:** the seam `SourceOfTruth<K, V>` is installed via `persistence(...)`. Both are `@ExperimentalStoreApi`, and implementing the interface additionally requires opt-in to `DelicateStoreApi`. Prefer the `room` or `sqldelight` adapters. Validate custom implementations with the `testing` contract kit.
+- **Persistence:** the seam `SourceOfTruth<K, V>` is installed through `persistence(...)`. Both are `@ExperimentalStoreApi`, and implementing the interface additionally requires that you opt in to `DelicateStoreApi`. Prefer the `room` or `sqldelight` adapters. Validate custom implementations with the `testing` contract kit.
 - **Maintenance:** `invalidate`/`invalidateNamespace`/`invalidateAll` mark data stale and keep it. `clear`/`clearNamespace`/`clearAll` destructively remove it. Decision test: clear when the value is wrong to show, invalidate when it is merely old. Lifecycle is explicit: release a store with `close()`.
-- **Engine behavior you no longer build:** per-key single-flight fetch deduplication, stale-while-revalidate, durable invalidation across restarts, and a quiescent idle-key bound (`maxIdleKeys`, default 128). Store performs no retries and no fallback chain. That policy belongs inside your fetcher.
+- **Engine behavior you no longer build:** single flight fetch deduplication per key, stale while revalidate, durable invalidation across restarts, and a bound on quiescent idle keys (`maxIdleKeys`, default 128). Store performs no retries and no fallback chain. That policy belongs inside your fetcher.
 
 ## Workflow: one screen at a time
 
@@ -30,8 +30,8 @@ Store 6 is a redesigned API, not a renamed Store 5. **The Store 5 builder, reque
 3. Port the fetcher. Move retry, backoff, and fallback policy inside it.
 4. Wire persistence through an adapter or the seam.
 5. Translate read sites and result handling with [references/store5-to-store6.md](references/store5-to-store6.md).
-6. Translate maintenance calls (invalidate vs clear) and give the store an owner that calls `close()`.
-7. Delete that screen's Store 5 store, then repeat. Until a Store 5 interop artifact ships, the two versions do not share cache state. Move whole screens, never one screen's fetch/persist/read sites split across versions.
+6. Translate maintenance calls (invalidate versus clear) and give the store an owner that calls `close()`.
+7. Delete that screen's Store 5 store, then repeat. Until a Store 5 interop artifact ships, the two versions do not share cache state. Move whole screens. Never split one screen's fetch, persist, and read sites across versions.
 
 ## Common mistakes
 
@@ -42,14 +42,14 @@ Store 6 is a redesigned API, not a renamed Store 5. **The Store 5 builder, reque
 | Treating `StoreReadRequest.cached(key, refresh = true)` as one call | No single equivalent: collect the default `stream(key)` and call `invalidate(key)` when the caller asks to refresh |
 | `when` over only Loading/Data/Error | `Revalidated` is a fourth kind: the value was confirmed fresh, there is nothing new to render |
 | Passing a `String` key | Implement `StoreKey` |
-| Carrying `Validator` over | Per-call `Freshness` (usually `MaxAge`) plus durable invalidation |
-| Assuming no opt-ins | Persistence, seams, and all of mutations require `@OptIn(ExperimentalStoreApi::class)` |
-| Translating `NoNewData` | No analog: a Store 6 fetcher has no empty-flow outcome |
+| Carrying `Validator` over | `Freshness` on each call (usually `MaxAge`) plus durable invalidation |
+| Assuming that you never need to opt in | Persistence, seams, and all of mutations require `@OptIn(ExperimentalStoreApi::class)` |
+| Translating `NoNewData` | No analog: a Store 6 fetcher has no outcome for an empty flow |
 | Adding TTL cache config or retry wrappers around the store | No cache policy knob exists (`maxIdleKeys` bounds idle engines, not data lifetime). Retries live inside the fetcher |
 
 ## Red flags: stop and open the tables
 
-About to type `StoreBuilder`, `Fetcher.of`, `SourceOfTruth.of`, `StoreReadRequest`, `StoreReadResponse`, `Validator`, `store.fresh(`, or a bare-`String` key against Store 6? Those are Store 5 spellings. Open [references/store5-to-store6.md](references/store5-to-store6.md) before writing the line.
+About to type `StoreBuilder`, `Fetcher.of`, `SourceOfTruth.of`, `StoreReadRequest`, `StoreReadResponse`, `Validator`, `store.fresh(`, or a bare `String` key against Store 6? Those are Store 5 spellings. Open [references/store5-to-store6.md](references/store5-to-store6.md) before writing the line.
 
 ## References
 
@@ -60,4 +60,4 @@ About to type `StoreBuilder`, `Fetcher.of`, `SourceOfTruth.of`, `StoreReadReques
 
 ---
 
-Last verified against Store `main` @ `c67a94ed` (pre-`6.0.0-alpha01`). Re-verify spellings against the release you target.
+Last verified against Store `main` @ `c67a94ed` (before `6.0.0-alpha01`). Verify spellings again against the release you target.

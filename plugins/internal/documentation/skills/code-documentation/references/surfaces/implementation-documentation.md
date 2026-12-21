@@ -1,4 +1,4 @@
-# Implementation Documentation
+# Implementation documentation
 
 ## Reader job
 
@@ -8,8 +8,9 @@ context to predict consequences.
 ## Inspect
 
 Inspect source, tests, configuration, operational entry points, generated
-ownership, and repository-public design records. Identify the actual component
-boundary and the evidence available for the artifact's publication boundary.
+ownership, and design records that are public in the repository. Identify the
+actual component boundary and the evidence available for the artifact's
+publication boundary.
 
 ## Include when warranted
 
@@ -35,6 +36,7 @@ boundary and the evidence available for the artifact's publication boundary.
 ## Verification
 
 Trace flow, invariants, failure behavior, and rationale to source, tests,
-configuration, or publication-safe operational evidence. Exercise relevant
-checks or entry points when authorized. Distinguish mechanically verified
-behavior from review-backed explanation and unresolved uncertainty.
+configuration, or operational evidence that is safe to publish. Exercise
+relevant checks or entry points when authorized. Distinguish mechanically
+verified behavior from explanation backed by review and from unresolved
+uncertainty.

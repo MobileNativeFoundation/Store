@@ -29,15 +29,15 @@ val store = store<UserKey, User> {
 
 | Store 5 builder setting | Store 6 |
 | --- | --- |
-| `Fetcher.of { }` | `fetcher { key -> value }` (success-or-throw sugar) |
+| `Fetcher.of { }` | `fetcher { key -> value }` (sugar that returns the value or throws) |
 | `Fetcher.ofResult { }` | `fetcherOfResult { key -> FetcherResult }` with the full result vocabulary: `Success(value, etag)`, `Error(cause)`, `NotModified(etag)` (emits `Revalidated`), `Deleted` (clears without refetch) |
 | Fallback fetcher chains | No engine support. Store performs zero retries and no fallback chain. Compose them inside your fetcher. |
-| `sourceOfTruth = SourceOfTruth.of(reader, writer, delete, deleteAll)` | `persistence(sot)` where `sot` implements the seam interface `SourceOfTruth<K, V>` (`reader(key): Flow<V?>`, `write(key, value)`, `delete(key)`, `deleteNamespace(namespace)`, `deleteAll()`). `persistence` and the interface are `@ExperimentalStoreApi`, and implementing the interface additionally requires `DelicateStoreApi` opt-in. Prefer the `room`/`sqldelight` adapters. |
-| `validator(Validator.by { ... })` | No per-item validity hook. Use per-call `Freshness` (usually `MaxAge`) plus `invalidate*`. The experimental `FreshnessValidator` seam is a read planner, not a validity check. |
+| `sourceOfTruth = SourceOfTruth.of(reader, writer, delete, deleteAll)` | `persistence(sot)` where `sot` implements the seam interface `SourceOfTruth<K, V>` (`reader(key): Flow<V?>`, `write(key, value)`, `delete(key)`, `deleteNamespace(namespace)`, `deleteAll()`). `persistence` and the interface are `@ExperimentalStoreApi`, and implementing the interface additionally requires that you opt in to `DelicateStoreApi`. Prefer the `room`/`sqldelight` adapters. |
+| `validator(Validator.by { ... })` | No validity hook for each item. Use `Freshness` on each call (usually `MaxAge`) plus `invalidate*`. The experimental `FreshnessValidator` seam is a read planner, not a validity check. |
 | `scope(...)` | No counterpart. The store owns its lifecycle. Release it with `close()`. After close, operations fail with `IllegalStateException("Store is closed.")`. |
-| `cachePolicy(...)` / `disableCache()` | No TTL cache policy. `maxIdleKeys(count)` (default 128) bounds quiescent per-key engine residency, and `0` destroys each engine at quiescence. Eviction discards derived state only. Durable rows, stale marks, and watermarks survive. |
+| `cachePolicy(...)` / `disableCache()` | No TTL cache policy. `maxIdleKeys(count)` (default 128) bounds quiescent engine residency for each key, and `0` destroys each engine at quiescence. Eviction discards derived state only. Durable rows, stale marks, and watermarks survive. |
 
-Keys change shape. Store 5 accepts any non-null key. A Store 6 key implements `StoreKey` and supplies `namespace` and `canonicalId()`, which together form the durable identity.
+Keys change shape. Store 5 accepts any key that is not null. A Store 6 key implements `StoreKey` and supplies `namespace` and `canonicalId()`, which together form the durable identity.
 
 ```kotlin
 class UserKey(val id: String) : StoreKey {
@@ -48,16 +48,16 @@ class UserKey(val id: String) : StoreKey {
 
 ## Read requests → Freshness
 
-Store 5 puts cache and fetch choices in `StoreReadRequest`. Store 6 puts a `Freshness` policy on each call. Calls with different policies still share one in-flight fetch per key.
+Store 5 puts cache and fetch choices in `StoreReadRequest`. Store 6 puts a `Freshness` policy on each call. Calls with different policies still share one fetch in flight per key.
 
 | Store 5 request | Store 6 translation |
 | --- | --- |
-| `StoreReadRequest.cached(key, refresh = false)` | Nearest translation: `stream(key)` or `get(key)` with default `Freshness.CachedOrFetch`. Still fetches when nothing is local, but may also serve-and-background-revalidate invalidated or metadata-less local residence. |
-| `StoreReadRequest.fresh(key)` | Nearest translation: `Freshness.MustBeFresh`, which withholds residence and blocks for a fresh fetch. Store 5 could emit `NoNewData` on an empty fetcher flow. Store 6 has no empty-flow outcome: a failed `MustBeFresh` read emits one `StoreResult.Error` and completes the flow (`stream`) or throws `StoreException` (`get`). |
+| `StoreReadRequest.cached(key, refresh = false)` | Nearest translation: `stream(key)` or `get(key)` with default `Freshness.CachedOrFetch`. Still fetches when nothing is local, but can also serve local residence that is invalidated or has no metadata and revalidate it in the background. |
+| `StoreReadRequest.fresh(key)` | Nearest translation: `Freshness.MustBeFresh`, which withholds residence and blocks for a fresh fetch. Store 5 could emit `NoNewData` on an empty fetcher flow. Store 6 has no outcome for an empty flow: a failed `MustBeFresh` read emits one `StoreResult.Error` and completes the flow (`stream`) or throws `StoreException` (`get`). |
 | `StoreReadRequest.localOnly(key)` | `Freshness.LocalOnly`: never invokes the fetcher, probes persistence once on a memory miss, reports `StoreError.Missing` when nothing is local. |
 | `StoreReadRequest.fresh(key, fallBackToSourceOfTruth = true)` | Nearest policy: `Freshness.StaleIfError`, which prefers fresh and falls back to the stale local value when the fetch fails. Not an exact equivalence. |
-| `StoreReadRequest.cached(key, refresh = true)` | No single policy. For caller-initiated refresh, call `invalidate(key)` and keep collecting the default stale-while-revalidate stream. |
-| `StoreReadRequest.skipMemory(key, refresh)` | No equivalent. Store 6 does not expose per-call skipping of storage layers. |
+| `StoreReadRequest.cached(key, refresh = true)` | No single policy. For a refresh that the caller initiates, call `invalidate(key)` and keep collecting the default stream, which serves stale data while it revalidates. |
+| `StoreReadRequest.skipMemory(key, refresh)` | No equivalent. Store 6 does not expose skipping of storage layers on a single call. |
 
 ## Read responses → StoreResult
 
@@ -66,8 +66,8 @@ Store 5 puts cache and fetch choices in `StoreReadRequest`. Store 6 puts a `Fres
 | `Initial` / `Loading` | `Loading`: emitted when demand exists and no value is servable. No separate `Initial` kind. |
 | `Data(value, origin)` | `Data(value, origin, age, isStale, refreshing)` |
 | `NoNewData` | No analog (it meant a Store 5 fetcher flow completed without data). |
-| `Error.Exception` / `Error.Message` / `Error.Custom` | `Error(error: StoreError, servedStale)`. `StoreError` has six variants: `Fetch`, `Persistence`, `Conversion`, `FreshnessUnsatisfiable`, `Conflict`, `Missing`. Each variant carries a `message`, the sealed base does not, so match exhaustively. `servedStale` is true when a stale resident was served and its refresh then failed under a stale-tolerant policy. |
-| No analog | `Revalidated(age)`: the not-modified result of a conditional fetch. Clears staleness without emitting redundant `Data`. Handle it in every exhaustive `when`. |
+| `Error.Exception` / `Error.Message` / `Error.Custom` | `Error(error: StoreError, servedStale)`. `StoreError` has six variants: `Fetch`, `Persistence`, `Conversion`, `FreshnessUnsatisfiable`, `Conflict`, `Missing`. Each variant carries a `message` and the sealed base does not, so match exhaustively. `servedStale` is true when a stale resident was served and its refresh then failed under a policy that tolerates stale data. |
+| No analog | `Revalidated(age)`: the result of a conditional fetch that reports not modified. Clears staleness without emitting redundant `Data`. Handle it in every exhaustive `when`. |
 
 Origins:
 
@@ -79,7 +79,7 @@ Origins:
 | `Initial` | No analog. Store 6 has no `Initial` response kind, and `Loading` carries no origin. |
 | No analog | `OVERLAY`: an optimistic projection above committed data, visible on `stream` only. The mutation engine installs one, and core's experimental `overlay(...)` builder seam can too. |
 
-Helpers `requireData()`, `dataOrNull()`, and `throwIfError()` do not carry over. The two doors replace them. `get` returns a value or throws `StoreException`. `stream` emits results and never throws retrieval failures: a `Freshness.MustBeFresh` initial-cycle failure emits one error and completes the flow, and every other failure leaves the flow live.
+Helpers `requireData()`, `dataOrNull()`, and `throwIfError()` do not carry over. The two doors replace them. `get` returns a value or throws `StoreException`. `stream` emits results and never throws retrieval failures: a `Freshness.MustBeFresh` failure in the initial cycle emits one error and completes the flow, and every other failure leaves the flow live.
 
 `StoreException` exposes the structured failure as `error: StoreError` and the underlying failure through the standard exception `cause` (nullable). Store 5 callers that caught the fetcher's own exception type (for example `IOException`) from `fresh` must catch `StoreException` and inspect `error` or `cause` instead.
 
@@ -87,8 +87,8 @@ Helpers `requireData()`, `dataOrNull()`, and `throwIfError()` do not carry over.
 
 | Store 5 | Store 6 |
 | --- | --- |
-| `clear(key)` used to force a refresh | `invalidate(key)`: marks stale, keeps the value visible, triggers exactly one refresh for live streams. Also `invalidateNamespace(namespace)`, `invalidateAll()`. Stale marks are durable across restarts and do not require a resident value: a key is durably stale when its mark or a namespace/global watermark is newer than its last successful fetch, so invalidating a not-yet-fetched key is valid and applies to future reads. |
-| `clear(key)` / `clearAll()` used to remove data | `clear(key)`, `clearNamespace(namespace)`, `clearAll()`: destructively remove values and their per-key freshness records. A post-clear stream never replays pre-clear data. |
+| `clear(key)` used to force a refresh | `invalidate(key)`: marks stale, keeps the value visible, triggers exactly one refresh for live streams. Also `invalidateNamespace(namespace)`, `invalidateAll()`. Stale marks are durable across restarts and do not require a resident value: a key is durably stale when its mark or a namespace or global watermark is newer than its last successful fetch, so invalidating a key that has not been fetched yet is valid and applies to future reads. |
+| `clear(key)` / `clearAll()` used to remove data | `clear(key)`, `clearNamespace(namespace)`, `clearAll()`: destructively remove values and the freshness records for each key. A stream that starts after the clear never replays data from before the clear. |
 | (no counterpart) | `close()`: releases the store. Subsequent operations throw `IllegalStateException`. |
 
 All `invalidate*` and `clear*` operations are suspending and can throw `StoreException` when persisting the mark or performing durable deletion fails. `close()` is a plain function.
@@ -97,7 +97,7 @@ Decision test: if the value is wrong to show, clear it. If it is merely imperfec
 
 ## Worked port
 
-The Store 5 file below is a common screen shape: builder with source of truth, a 5-minute `Validator`, `cached(refresh = true)` for the screen subscription, `fresh` for pull-to-refresh, `clearAll` on sign-out.
+The Store 5 file below is a common screen shape: builder with source of truth, a `Validator` set to 5 minutes, `cached(refresh = true)` for the screen subscription, `fresh` for pull to refresh, and `clearAll` on sign out.
 
 ```kotlin
 // Store 5 (before)
@@ -130,7 +130,7 @@ suspend fun refreshUser(id: String): User = store.fresh(id)
 suspend fun onSignOut() = store.clearAll()
 ```
 
-The Store 6 port. It translates intent and is not row-for-row behaviorally identical. Differences are noted inline:
+The Store 6 port. It translates intent and is not behaviorally identical row for row. Differences are noted inline:
 
 ```kotlin
 // Store 6 (after)
@@ -213,4 +213,4 @@ private fun StoreError.describe(): String = when (this) {
 }
 ```
 
-If the screen must refetch on every subscription regardless of age (exact `cached(refresh = true)` behavior), keep the default `stream(key)` and have the refresh action call `invalidate(key)`. There is no single-policy equivalent.
+If the screen must refetch on every subscription regardless of age (exact `cached(refresh = true)` behavior), keep the default `stream(key)` and have the refresh action call `invalidate(key)`. No single policy is equivalent.
