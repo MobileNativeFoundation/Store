@@ -5,6 +5,7 @@ package org.mobilenativefoundation.store6.room
 import androidx.room3.RoomDatabase
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
@@ -12,6 +13,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -184,15 +187,25 @@ private class RoomEchoTransactionFrame(
  * Every mutation through this instance allocates a monotonic per-key generation before its
  * transaction commits, then publishes either a generation-stamped echo after commit or a silent
  * settlement after rollback. Generations are never reused. Each collection captures a settlement
- * baseline when its echo subscription is established, always permits its first database snapshot,
- * drops later database re-emissions while an allocated generation is unconsumed, equality-
- * suppresses database signals otherwise, and emits every committed echo newer than its baseline.
+ * baseline when its echo subscription is established and starts [rowReader] only after that. If it
+ * has not emitted yet, it emits the first database snapshot even while a mutation is in flight. It
+ * emits every committed echo newer than its baseline. It holds the latest database signal while an
+ * allocated generation is unconsumed, and it drops a database signal that equals the last emission.
+ *
+ * A database signal can carry a query result that is older than a mutation whose echo the collection
+ * already emitted. The collection therefore never emits a differing signal directly. It reads the
+ * row again through a new [rowReader] collection and emits that result, so a late query result
+ * cannot bring back a deleted or replaced value. If a mutation begins during that read, the
+ * collection discards the result and checks again after the mutation settles. Every collection of
+ * the flow that [rowReader] returns must first emit the current row.
  *
  * This makes equal-value rewrites through this instance re-emit exactly once and prevents writes
  * to another row in the same table from re-emitting an unchanged value. Equality is structural on
  * [V]; identity-equality values can therefore surface duplicate unchanged-row emissions after
  * same-table writes. Those duplicates are safe for the engine's conflation but noisier, so value
- * types are preferred. Echo publication uses a bounded suspending buffer: a starved collector
+ * types are preferred. Each differing signal also costs a second query, so with identity-equality
+ * values a write to the table can cost up to two queries for each active reader. Echo publication
+ * uses a bounded suspending buffer: a starved collector
  * backpressures writers instead of dropping a mutation or leaving the generation gate open. Once
  * database admission is acquired, the root transaction and its commit-critical echo or rollback
  * settlement run under [NonCancellable]. Caller cancellation before admission remains cancellable;
@@ -201,11 +214,7 @@ private class RoomEchoTransactionFrame(
  *
  * External changes through other database handles surface from the Room query while collected
  * and in every new collection's first emission. An external change racing a mutation through this
- * instance on the same key can be coalesced into that mutation's echo or the next re-query. One
- * theoretical stall window remains: a query can snapshot before a mutation, then delay delivery
- * until after that mutation's echo is consumed, surfacing one stale emission before the mutation's
- * own invalidation re-query self-heals it. If observed, the escalation is a per-key version stamp
- * written in the transaction and joined into the reader query.
+ * instance on the same key can be coalesced into that mutation's echo or emitted after it.
  *
  * Top-level mutations and [withTransaction] acquire database-scoped mutation admission before a
  * Room writer. A bounded global hash stripe coordinates distinct adapter instances without
@@ -288,11 +297,19 @@ public class RoomSourceOfTruth<K : StoreKey, V : Any>(
                 var lastEmitted: V? = null
                 // -1 means the echo subscription has not established its baseline yet.
                 var lastSeenGeneration = -1L
+                var uncheckedSignal: Signal.FromDatabase<V>? = null
+                val echoSubscribed = CompletableDeferred<Unit>()
                 merge(
                     registration.mutationEchoes.onSubscription {
                         emit(Signal.Baseline(registration.settledGeneration.value))
+                        echoSubscribed.complete(Unit)
                     },
-                    rowReader(key).map { value -> Signal.FromDatabase(value) },
+                    // A query that started before the subscription could predate a mutation whose
+                    // echo this collection never receives.
+                    flow {
+                        echoSubscribed.await()
+                        emitAll(rowReader(key).map { value -> Signal.FromDatabase(value) })
+                    },
                 ).collect { signal ->
                     when (signal) {
                         is Signal.Baseline ->
@@ -311,15 +328,32 @@ public class RoomSourceOfTruth<K : StoreKey, V : Any>(
                                 lastSeenGeneration = signal.generation
                             }
                         is Signal.FromDatabase -> {
-                            val echoInFlight =
-                                registration.allocatedGeneration.value > lastSeenGeneration
-                            if (!emittedAny || (!echoInFlight && signal.value != lastEmitted)) {
+                            uncheckedSignal = signal
+                            if (!emittedAny) {
                                 emittedAny = true
                                 lastEmitted = signal.value
                                 emit(signal.value)
                             }
                         }
                     }
+
+                    val unchecked = uncheckedSignal ?: return@collect
+                    if (registration.allocatedGeneration.value > lastSeenGeneration) {
+                        return@collect
+                    }
+                    if (unchecked.value != lastEmitted) {
+                        val current = rowReader(key).first()
+                        // A mutation that began during the read can make the result stale. Its echo
+                        // or settlement runs this check again.
+                        if (registration.allocatedGeneration.value > lastSeenGeneration) {
+                            return@collect
+                        }
+                        if (current != lastEmitted) {
+                            lastEmitted = current
+                            emit(current)
+                        }
+                    }
+                    uncheckedSignal = null
                 }
             } finally {
                 withContext(NonCancellable) { unregister(id) }
