@@ -55,6 +55,7 @@ import platform.Foundation.NSURLSessionConfiguration
 import platform.Foundation.dataTaskWithURL
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeIntervalSince1970
+import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIPasteboard
@@ -87,6 +88,10 @@ private val check: DrainCheck by lazy {
         },
         sendRequest = ::sendRequest,
         protection = if (protectionOff) null else backgroundTaskPassProtection(),
+        describeBackground = {
+            val remaining = UIApplication.sharedApplication.backgroundTimeRemaining
+            "background, ${if (remaining > 1_000) "no limit" else "${remaining.toInt()} s left"}"
+        },
     ).also { check ->
         observe(UIApplicationDidEnterBackgroundNotification) { check.onEnterBackground() }
         observe(UIApplicationWillEnterForegroundNotification) { check.onEnterForeground() }

@@ -36,7 +36,7 @@ import org.mobilenativefoundation.store6.mutations.mutationStore
 import org.mobilenativefoundation.store6.mutations.mutatorRegistry
 import org.mobilenativefoundation.store6.mutations.storage.InMemoryMutationJournalStorage
 
-/** One check. [pushTicks] is how long its first push takes before it sends the network request. */
+/** One check. Its first push waits for [pushTicks] ticks of clock time, then sends its request. */
 enum class CheckKind(
     val title: String,
     val steps: String,
@@ -98,6 +98,7 @@ class DrainCheck(
     private val formatTime: (Long) -> String,
     private val sendRequest: suspend () -> Unit,
     protection: DrainPassProtection?,
+    private val describeBackground: () -> String = { "background" },
     private val tickMillis: Long = 1_000,
 ) {
     private val mutableState = MutableStateFlow(CheckState())
@@ -164,9 +165,12 @@ class DrainCheck(
         log("Push $attempt started")
         try {
             if (attempt == 1) {
-                repeat(kind.pushTicks) { index ->
+                val end = now() + kind.pushTicks * tickMillis
+                var step = 0
+                while (now() < end) {
                     delay(tickMillis)
-                    recordTick(index + 1)
+                    step += 1
+                    recordTick(step)
                 }
             }
             if (attempt == 1) sendRequest() else sendRequestWithRetries()
@@ -198,12 +202,13 @@ class DrainCheck(
 
     private fun recordTick(tick: Int) {
         val time = now()
+        val gap = time - (run.value?.lastTickAt ?: time)
         run.update {
             it?.copy(lastTickAt = time, longestTickGap = maxOf(it.longestTickGap, time - it.lastTickAt))
         }
-        if (tick % 5 == 0) {
-            val place = if (backgroundSince.value == null) "foreground" else "background"
-            log("Push still running after $tick s ($place)")
+        if (tick % 5 == 0 || gap > 2 * tickMillis) {
+            val place = if (backgroundSince.value == null) "foreground" else describeBackground()
+            log("Push at step $tick, $gap ms after the last step ($place)")
         }
     }
 
@@ -230,7 +235,7 @@ class DrainCheck(
                         run.attempts > 1 -> "The first push did not finish."
                         !run.leftForeground -> "The app stayed on the screen."
                         run.longestTickGap > 3 * tickMillis ->
-                            "iOS paused the push for ${run.longestTickGap / 1_000} s."
+                            "The push stalled for ${run.longestTickGap / 1_000} s."
                         inBackgroundFor < 10 * tickMillis ->
                             "The app was in the background for less than 10 s of the push."
                         else -> null

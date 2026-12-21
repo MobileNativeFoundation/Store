@@ -32,25 +32,23 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/derived" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
 
-      - name: Build for an iPhone
-        working-directory: mutations-drain/ios-check/iosApp
-        run: |
-          xcodebuild build -project iosApp.xcodeproj -scheme iosApp \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO
-
       - name: Run the background checks in the simulator
         run: |
           udid="$(xcrun simctl list devices available -j |
             jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | first | .udid')"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid"
+          # Build daemons and a fresh simulator slow down background apps, so let both finish.
+          ./gradlew --stop
+          sleep 120
           mutations-drain/ios-check/simulator.sh \
             "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/iosApp.app"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-drain-check-screenshots
-          path: ${{ runner.temp }}/*.png
+          name: ios-drain-check
+          path: |
+            ${{ runner.temp }}/*.png
+            ${{ runner.temp }}/*.log
           if-no-files-found: ignore
