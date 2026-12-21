@@ -1,5 +1,8 @@
 name: Store6 release record repair
 
+# GitHub offers manual runs only for workflows on the default branch, which holds Store 5.
+# The file with this name on main starts this one on store6. RELEASING.md has the command.
+
 on:
   workflow_dispatch:
     inputs:
@@ -15,6 +18,11 @@ on:
         description: Attempt that saved the completed publication receipt
         required: true
         type: string
+      dry_run:
+        description: Run every check and print the GitHub Release commands without running them
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -62,7 +70,26 @@ jobs:
           github-token: ${{ github.token }}
           path: publication-record
 
+      - name: Confirm that the GitHub Release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json tagName,isDraft,isPrerelease,assets
+
+      # The script comes from the release tag, so a flag added to it now would not exist in
+      # earlier releases. A substitute gh works for every tag. This step gets no token.
+      - name: Print the repair without changing the GitHub Release
+        if: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          stub="${RUNNER_TEMP}/dry-run-bin"
+          mkdir -p "${stub}"
+          printf '#!/bin/sh\necho "DRY RUN: gh $*"\n' > "${stub}/gh"
+          chmod +x "${stub}/gh"
+          PATH="${stub}:${PATH}" python3 .github/scripts/release_control.py record --receipt publication-record/publication-receipt.json
+
       - name: Repair the GitHub Release without Maven publication
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/release_control.py record --receipt publication-record/publication-receipt.json

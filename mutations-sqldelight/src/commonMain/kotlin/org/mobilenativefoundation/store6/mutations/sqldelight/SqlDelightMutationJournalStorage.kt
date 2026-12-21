@@ -10,13 +10,16 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.mutations.MutationFailureKind
 import org.mobilenativefoundation.store6.mutations.MutationPresenceState
 import org.mobilenativefoundation.store6.mutations.sqldelight.internal.MutationJournalSidecar
+import org.mobilenativefoundation.store6.mutations.sqldelight.internal.defaultTransactionDispatcher
 import org.mobilenativefoundation.store6.mutations.storage.MutationAckRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationAliasState
 import org.mobilenativefoundation.store6.mutations.storage.MutationAttemptRecord
@@ -44,12 +47,29 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationTombstoneStat
  * adapter before exposing the driver concurrently, and either dedicate the driver to mutation
  * journal adapters or externally serialize all other driver access. The adapter cannot coordinate
  * arbitrary SQL or adapter families outside this module.
+ *
+ * Each [transaction] runs its callback and SQL on [transactionDispatcher]. The default is
+ * `Dispatchers.IO` on JVM, Android, and native targets. Calling the adapter from one thread
+ * therefore does not serialize it with other code that uses the driver on that thread. If other
+ * code shares the driver, pass the single thread dispatcher that runs all of that code. Keep
+ * [transactionDispatcher] open while the storage is in use. After it is closed, [transaction] can
+ * throw `CancellationException` or `IllegalStateException` without committing, or can run on a
+ * different thread.
+ *
+ * If the caller is cancelled while it waits for another journal transaction, its own transaction
+ * does not start. After that wait, caller cancellation does not stop the transaction, even if
+ * [transactionDispatcher] has not run it yet. [transaction] then returns the committed result or
+ * throws the original failure.
+ *
+ * The constructor creates or validates the journal tables synchronously on the calling thread. If
+ * that thread must not perform disk I/O, construct the adapter on another thread.
  */
 @ExperimentalStoreApi
 @OptIn(DelicateStoreApi::class)
 public class SqlDelightMutationJournalStorage(
     private val driver: SqlDriver,
     private val transacter: Transacter,
+    private val transactionDispatcher: CoroutineDispatcher = defaultTransactionDispatcher,
 ) : MutationJournalStorage {
     @Suppress("unused")
     private val sidecar: MutationJournalSidecar = MutationJournalSidecar(driver, transacter)
@@ -57,17 +77,43 @@ public class SqlDelightMutationJournalStorage(
 
     public override suspend fun <R> transaction(
         block: (MutationJournalTransaction) -> R,
-    ): R =
-        gate.withLock {
-            transacter.transactionWithResult {
-                val transaction = SqlDelightMutationJournalTransaction(driver)
-                try {
-                    val result = block(transaction)
-                    transaction.validateFinalState()
-                    result
-                } finally {
-                    transaction.close()
+    ): R {
+        gate.lock()
+        var gateHeld = true
+        // The outer NonCancellable frame keeps the return dispatch from replacing a committed
+        // result with CancellationException, which would leave the engine behind its journal.
+        // Result carries a failure across the dispatch because coroutine stack trace recovery
+        // can otherwise rethrow a copy, and the storage contract requires the same instance.
+        val outcome =
+            try {
+                withContext(NonCancellable) {
+                    withContext(transactionDispatcher) {
+                        try {
+                            runCatching { runTransaction(block) }
+                        } finally {
+                            // Release before the return dispatch. Otherwise a busy or blocked
+                            // caller thread stalls every driver that shares this gate.
+                            gateHeld = false
+                            gate.unlock()
+                        }
+                    }
                 }
+            } finally {
+                // A dispatcher that rejects the task never runs the block above.
+                if (gateHeld) gate.unlock()
+            }
+        return outcome.getOrThrow()
+    }
+
+    private fun <R> runTransaction(block: (MutationJournalTransaction) -> R): R =
+        transacter.transactionWithResult {
+            val transaction = SqlDelightMutationJournalTransaction(driver)
+            try {
+                val result = block(transaction)
+                transaction.validateFinalState()
+                result
+            } finally {
+                transaction.close()
             }
         }
 }

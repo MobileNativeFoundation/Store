@@ -1,4 +1,4 @@
-# MutableStore and Updater → the journalled mutation path
+# MutableStore and Updater → the journaled mutation path
 
 `store6-mutations` is a separate experimental artifact: every public symbol carries `@ExperimentalStoreApi`, so shapes might change or be removed in any release. Confirm the consuming team has accepted that before porting writes. Reads can migrate to core first.
 
@@ -6,7 +6,7 @@
 
 ## The write vocabulary
 
-Store 5's `MutableStore.write(...)` and `Updater.post(...)` move into one journalled path:
+Store 5's `MutableStore.write(...)` and `Updater.post(...)` move into one journaled path:
 
 1. Register named, typed write shapes once in a `MutatorRegistry` (`mutator`, `update`, `create`, `delete`, or `upsert`). No closure at a call site becomes a durable intent. `update` declines when the confirmed base is absent, `delete` always applies absence, and `upsert` cannot decline.
 2. Enqueue with `mutate(key, ref, args)`. It returns an opaque mutation id and does not push.
@@ -28,7 +28,7 @@ val users = mutationStore(
     fetcher { key -> api.load(key) }
 }
 
-users.mutate(key, renameRef, Rename("new name"))   // journalled — the only write path
+users.mutate(key, renameRef, Rename("new name"))   // journaled, the only write path
 users.drain(key)                                   // push pending intents and adopt each ack
 ```
 
