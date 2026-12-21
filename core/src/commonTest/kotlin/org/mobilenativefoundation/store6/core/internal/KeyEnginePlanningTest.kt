@@ -1727,6 +1727,141 @@ class KeyEnginePlanningTest {
     }
 
     @Test
+    fun joinedCommittingTicket_readerReobservesSeedBeforeInitialDelivery_emitsBaseline() =
+        assertJoinedCommittingTicketServesReobservedBaseline(gateAfterPlanningSnapshot = false)
+
+    @Test
+    fun joinedCommittingTicket_readerReobservesSeedAfterPlanningSnapshot_emitsBaseline() =
+        assertJoinedCommittingTicketServesReobservedBaseline(gateAfterPlanningSnapshot = true)
+
+    @Test
+    fun joinedCommittingTicket_overlayReaderReobservesSeedBeforeInitialDelivery_emitsBaseline() =
+        assertJoinedCommittingTicketServesReobservedBaseline(
+            gateAfterPlanningSnapshot = false,
+            overlay = PassThroughOverlay,
+        )
+
+    @Test
+    fun joinedCommittingTicket_overlayReaderReobservesSeedAfterPlanningSnapshot_emitsBaseline() =
+        assertJoinedCommittingTicketServesReobservedBaseline(
+            gateAfterPlanningSnapshot = true,
+            overlay = PassThroughOverlay,
+        )
+
+    /**
+     * Holds a collector that joined a committing fetch at [gateAfterPlanningSnapshot]'s point of
+     * its initial delivery while the live reader re-observes the resident row under the open write.
+     */
+    private fun assertJoinedCommittingTicketServesReobservedBaseline(
+        gateAfterPlanningSnapshot: Boolean,
+        overlay: Overlay<TestKey, String>? = null,
+    ) = runTest {
+        val key = TestKey("joined-committing-reobserved-$gateAfterPlanningSnapshot")
+        val sourceOfTruth = HeldLiveSeedSourceOfTruth()
+        val joinGate = InitialDeliveryGate()
+        var calls = 0
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    calls += 1
+                    FetcherResult.Success("fresh")
+                },
+                sot = sourceOfTruth,
+                bookkeeper = InMemoryBookkeeper(),
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                overlay = overlay,
+                beforeInitialDeliveryTestGate =
+                    if (gateAfterPlanningSnapshot) ({}) else joinGate::awaitIfArmed,
+                afterInitialPlanningSnapshotTestGate =
+                    if (gateAfterPlanningSnapshot) joinGate::awaitIfArmed else ({}),
+            )
+
+        assertEquals("seed", engine.get(Freshness.LocalOnly))
+        engine.invalidate()
+        app.cash.turbine.turbineScope {
+            val first = engine.stream(Freshness.CachedOrFetch).testIn(backgroundScope)
+            assertEquals("seed", assertIs<StoreResult.Data<String>>(first.awaitItem()).value)
+            sourceOfTruth.writeStarted.await()
+
+            joinGate.arm()
+            val second = engine.stream(Freshness.CachedOrFetch).testIn(backgroundScope)
+            joinGate.entered.await()
+            sourceOfTruth.releaseLiveSeed.complete(Unit)
+            sourceOfTruth.liveSeedEmitted.await()
+            testScheduler.runCurrent()
+            joinGate.release()
+
+            assertEquals("seed", assertIs<StoreResult.Data<String>>(second.awaitItem()).value)
+            second.expectNoEvents()
+
+            sourceOfTruth.releaseWrite.complete(Unit)
+            assertEquals("fresh", assertIs<StoreResult.Data<String>>(first.awaitItem()).value)
+            assertEquals("fresh", assertIs<StoreResult.Data<String>>(second.awaitItem()).value)
+            assertEquals(1, calls)
+            first.cancelAndIgnoreRemainingEvents()
+            second.cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun joinedCommittingTicket_overlayReservedOwnerRowStillCurrent_emitsBaseline() = runTest {
+        val key = TestKey("joined-committing-reserved-owner-current")
+        val sourceOfTruth = HeldValueWriteSourceOfTruth(heldValue = "fresh")
+        val bookkeeper = PostDelegateStatusGateBookkeeper()
+        var calls = 0
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    when (++calls) {
+                        1 -> FetcherResult.Success("seed", etag = "e1")
+                        2 -> FetcherResult.NotModified(etag = "e1")
+                        3 -> FetcherResult.Success("fresh", etag = "e2")
+                        else -> error("unexpected fetch call $calls")
+                    }
+                },
+                sot = sourceOfTruth,
+                bookkeeper = bookkeeper,
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                overlay = PassThroughOverlay,
+            )
+
+        assertEquals("seed", engine.get(Freshness.MustBeFresh))
+        engine.invalidate()
+        app.cash.turbine.turbineScope {
+            // The collector captures the seed row in its startup memory and planning snapshots,
+            // then parks in its reservation's status read.
+            bookkeeper.gateStatusCall(number = 3)
+            val collector = engine.stream(Freshness.CachedOrFetch).testIn(backgroundScope)
+            bookkeeper.statusEntered.await()
+
+            // A 304 re-envelopes the row under its own ticket, and a later fetch then holds its
+            // write open, so the retried reservation joins that write on the owner row.
+            assertEquals("seed", engine.get(Freshness.MustBeFresh))
+            engine.invalidate()
+            val writer = async { engine.get(Freshness.MustBeFresh) }
+            sourceOfTruth.writeStarted.await()
+            bookkeeper.releaseStatus.complete(Unit)
+
+            assertEquals("seed", assertIs<StoreResult.Data<String>>(collector.awaitItem()).value)
+            collector.expectNoEvents()
+
+            sourceOfTruth.releaseWrite.complete(Unit)
+            assertEquals("fresh", writer.await())
+            assertEquals("fresh", assertIs<StoreResult.Data<String>>(collector.awaitItem()).value)
+            assertEquals(3, calls)
+            collector.cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun outerTicketRevalidatedAfterInitialOutcomeCheck_emitsBaselineThenFreshOwner() = runTest {
         val key = TestKey("outer-ticket-revalidated-baseline")
         val sourceOfTruth = StartupRaceSourceOfTruth()
@@ -4810,6 +4945,66 @@ class KeyEnginePlanningTest {
         ) {
             writeStarted.complete(Unit)
             releaseWrite.await()
+            rows.value = value
+        }
+
+        override suspend fun delete(key: TestKey) {
+            rows.value = null
+        }
+    }
+
+    private class HeldLiveSeedSourceOfTruth : SingleRowTestSourceOfTruth<String> {
+        private val rows = MutableStateFlow<String?>("seed")
+        private var readerCalls = 0
+        val writeStarted = CompletableDeferred<Unit>()
+        val releaseWrite = CompletableDeferred<Unit>()
+        val releaseLiveSeed = CompletableDeferred<Unit>()
+        val liveSeedEmitted = CompletableDeferred<Unit>()
+
+        override fun reader(key: TestKey): Flow<String?> {
+            readerCalls += 1
+            if (readerCalls == 1) return rows
+            return flow {
+                releaseLiveSeed.await()
+                rows.collect { value ->
+                    emit(value)
+                    liveSeedEmitted.complete(Unit)
+                }
+            }
+        }
+
+        override suspend fun write(
+            key: TestKey,
+            value: String,
+        ) {
+            writeStarted.complete(Unit)
+            releaseWrite.await()
+            rows.value = value
+        }
+
+        override suspend fun delete(key: TestKey) {
+            rows.value = null
+        }
+    }
+
+    /** Holds only the write of [heldValue] open; every other write lands at once. */
+    private class HeldValueWriteSourceOfTruth(
+        private val heldValue: String,
+    ) : SingleRowTestSourceOfTruth<String> {
+        private val rows = MutableStateFlow<String?>(null)
+        val writeStarted = CompletableDeferred<Unit>()
+        val releaseWrite = CompletableDeferred<Unit>()
+
+        override fun reader(key: TestKey): Flow<String?> = rows
+
+        override suspend fun write(
+            key: TestKey,
+            value: String,
+        ) {
+            if (value == heldValue) {
+                writeStarted.complete(Unit)
+                releaseWrite.await()
+            }
             rows.value = value
         }
 
