@@ -8,7 +8,7 @@ import org.mobilenativefoundation.store6.core.StoreKey
 /**
  * Projects confirmed stream residence through one engine-owned writer per key.
  *
- * [apply] receives the latest confirmed value, or `null` for confirmed absence. Returning that
+ * [apply] receives the latest confirmed value, or `null` when there is none. Returning that
  * same value by equality preserves its envelope, origin, age, staleness, and refresh state.
  * Returning a different non-null value emits it from the overlay with zero age and without
  * staleness; its `refreshing` flag always reflects the live fetch slot. Returning `null` exposes
@@ -24,12 +24,22 @@ import org.mobilenativefoundation.store6.core.StoreKey
  * | `null` | non-null value | overlay data (optimistic create) |
  * | `null` | `null` | confirmed absence |
  *
- * The engine invokes [apply] exactly once for each residence revision or matching [changes]
- * emission actually accepted by the key's single writer, independent of collector count. [apply]
- * must be pure, non-blocking, and no-throw, and must not call back into the Store. It runs outside
- * Store locks. [changes] is filtered by canonical key identity; it may complete normally, but it
- * must not fail. The mutations extension is the intended producer of change signals after its
- * confirmed-commit-then-retire ordering.
+ * The key's single writer invokes [apply] once for each trigger it handles, independent of
+ * collector count. The writer starts when the Store creates its state for the key, which happens
+ * again after an idle key is evicted. It handles a trigger when it starts, when the engine accepts
+ * a confirmed value, a confirmed absence, or a metadata refresh, and when [changes] emits a
+ * matching key. An accepted value or absence is a trigger even when it equals the current one.
+ * Confirmed changes that arrive close together can share one trigger.
+ *
+ * Each call receives the confirmed value that is current when the writer handles the trigger, so
+ * [apply] can receive the same value more than once and can miss a value that was replaced. The
+ * call at the start can receive `null` before the Store has read the source, so `null` does not
+ * always mean confirmed absence.
+ *
+ * [apply] must be pure, non-blocking, and no-throw, and must not call back into the Store. It runs
+ * outside Store locks. [changes] is filtered by canonical key identity; it may complete normally,
+ * but it must not fail. The mutations extension is the intended producer of change signals after
+ * its confirmed-commit-then-retire ordering.
  *
  * A defensive violation by [apply] or [changes], including a self-originated cancellation while
  * the engine remains active, terminalizes projection for that key. Every current or future
