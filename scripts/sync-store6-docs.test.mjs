@@ -21,19 +21,22 @@ test("agent index maps only known Store6 pages and preserves canonical fragments
   ].join("\n"));
 });
 
-test("links to the site origin publish the same output as links relative to the site root", () => {
+test("links to either site origin publish the same output as links relative to the site root", () => {
   const relativeLinks = [
     "[Freshness](/docs/store6/concepts/freshness)",
     '[Retry](/docs/store6/important-defaults#retry "Retry")',
   ].join("\n");
-  const absoluteLinks = relativeLinks.replaceAll("](/", "](https://store.mattramotar.dev/");
   const rewrite = (source) => rewriteMarkdownLinks(source, "/store/llms.txt", "/store", new Map());
 
-  assert.equal(rewrite(absoluteLinks), relativeLinks);
-  assert.equal(rewriteAgentIndex(rewrite(absoluteLinks)), rewriteAgentIndex(relativeLinks));
+  for (const origin of ["https://store.mobilenativefoundation.org", "https://store.mattramotar.dev"]) {
+    const absoluteLinks = relativeLinks.replaceAll("](/", `](${origin}/`);
+    assert.equal(rewrite(absoluteLinks), relativeLinks);
+    assert.equal(rewriteAgentIndex(rewrite(absoluteLinks)), rewriteAgentIndex(relativeLinks));
+  }
 
   const otherOrigins = [
-    "[Store 5](https://store.mobilenativefoundation.org/docs/quickstart)",
+    "[Foundation](https://www.mobilenativefoundation.org/docs)",
+    "[Lookalike](https://store.mobilenativefoundation.org.example.org/docs)",
     "[Lookalike](https://store.mattramotar.dev.example.org/docs)",
   ].join("\n");
   assert.equal(rewrite(otherOrigins), otherOrigins);
