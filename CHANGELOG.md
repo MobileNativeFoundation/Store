@@ -54,6 +54,14 @@ This release targets January 2027.
   query result arrives after a later write or delete.
 * `RoomSourceOfTruth` readers no longer miss a database change made outside the adapter
   when it arrives while a write or delete for the same key is in progress.
+* `MutationStore.drain()` now continues with other namespaces when it can't refresh a write that is
+  in conflict. In alpha01, the exception ended the pass before it reached the remaining keys. The
+  write stays pending for a later pass, and the store emits `MutationFailed` with the kind
+  `TRANSPORT`. `drain(key)` still throws the exception.
+* A `MutationKeyResolver` can now call `drain` on the same store. In alpha01, that call could
+  deadlock when a drain pass invoked the resolver.
+* If the store can't decode a value that the server acknowledged, the failure kind is now `CODEC`.
+  In alpha01, the kind was `ADOPTION` unless the store found the problem while it loaded the journal.
 
 **Community issues**
 
