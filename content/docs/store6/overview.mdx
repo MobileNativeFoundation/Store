@@ -1,0 +1,82 @@
+---
+title: Introduction
+description: Typed Kotlin Multiplatform reads with explicit origins, freshness, and failure states.
+---
+
+<div className="mb-12 space-y-6">
+  <div className="flex flex-wrap gap-3">
+    <Link
+      className="rounded-3xl bg-accent px-4 py-2 text-sm font-medium text-accent-foreground no-underline hover:bg-accent-hover hover:no-underline"
+      href="/docs/store6/quickstart"
+    >
+      {"Build your first store"}
+      <Link.Icon />
+    </Link>
+    <Link
+      className="rounded-3xl bg-default px-4 py-2 text-sm font-medium text-default-foreground no-underline hover:bg-default-hover hover:no-underline"
+      href="/docs/store6/important-defaults"
+    >
+      {"Review Important Defaults"}
+      <Link.Icon />
+    </Link>
+  </div>
+
+  <p className="text-base leading-7">
+    {"Store 6 coordinates network, persistence, and memory through one read contract. Start with a fetcher, then add only the persistence and projections your application needs."}
+  </p>
+
+  <CodeSlab
+    code={`val users = store<UserKey, User> {
+    fetcher { key -> FakeApi.getUser(key.id) }
+}`}
+    lang="kotlin"
+    title="Store with a fetcher"
+  />
+
+</div>
+
+## Why Store 6?
+
+Data that lives in a network, a local database, and memory needs coordination. Your app has to
+know which copy is fresh, which boundary failed, and what a screen renders while a fetch is in
+flight. Store 6 puts that coordination behind one typed read contract, so you don't rebuild it for
+every endpoint.
+
+You describe a key and a fetcher. Store shares one fetch among concurrent requests for the same
+key, tracks staleness, handles invalidation, and bounds idle engines. The `store6-*` artifacts can sit
+next to Store 5 for the whole 6.x major, so you can migrate one screen at a time.
+
+Store 6 has these primary areas:
+
+- **Core reads** (`store6-core`): the `stream` and `get` read contract, with explicit
+  [origins, freshness, and failure states](/docs/store6/concepts/read-contract).
+- **Mutations** (`store6-mutations`, experimental): the
+  [journaled write path](/docs/store6/mutations) with optimistic overlays and acknowledgements.
+- **Integrations**: [Room](/docs/store6/room) and [SQLDelight](/docs/store6/sqldelight)
+  persistence adapters, and the [Compose](/docs/store6/compose) extensions.
+- **Migration**: [move from Store 5 one screen at a time](/docs/store6/migration/from-store5)
+  while both versions coexist.
+
+## Start here
+
+Choose the guide for what you need to add next.
+
+<StartHereList />
+
+## Modules and targets
+
+API tier and target coverage are separate. An experimental module can publish many targets. An
+adapter runs only where its database runtime is available.
+
+<SupportMatrix />
+
+## Community
+
+- [Community resources](/docs/community/overview): talks and interviews about Store.
+- [GitHub](https://github.com/MobileNativeFoundation/Store): issues and discussions.
+
+## llms.txt
+
+[/llms.txt](/llms.txt) indexes the Store 6 documentation. Each page also has a Markdown version,
+and [/llms-full.txt](/llms-full.txt) holds every guide in one file. To choose context or install
+the Store 6 skill, see [Agents and LLMs](/docs/store6/agents/overview).

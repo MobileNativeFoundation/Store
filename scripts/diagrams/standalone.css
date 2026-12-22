@@ -1,0 +1,32 @@
+/* Both themes repeat the docs tokens in app/globals.css. */
+:root {
+  color-scheme: light;
+  --background: #F5F5F5;
+  --surface: #FFFFFF;
+  --surface-secondary: #EFEFF0;
+  --foreground: #18181B;
+  --muted: #696972;
+  --border: #DEDEE0;
+  --accent: #A3573A;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: #060607;
+    --surface: #18181B;
+    --surface-secondary: #232325;
+    --foreground: #FCFCFC;
+    --muted: #A1A1AA;
+    --border: #28282C;
+    --accent: #DDA68E;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+main { max-width: 1120px; margin: auto; padding: 32px; }
+.eyebrow { color: var(--muted); font: 12px var(--font-mono); letter-spacing: .12em; }
+h1 { font-size: 28px; line-height: 1.2; font-weight: 600; }
+@media (max-width: 600px) { main { padding: 16px; } }
+@media print { :root { --background: white; --surface: white; --surface-secondary: #EFEFF0; --foreground: #18181B; --muted: #3F3F46; --border: #C4C4C8; --accent: #A3573A; } }
