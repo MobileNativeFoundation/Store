@@ -415,6 +415,54 @@ class MutationConflictTest {
     }
 
     @Test
+    fun globalDrain_publishesBarrierFailureAndContinuesWithLaterNamespaces() = runTest {
+        assertRefreshFailureIsContained(
+            stage = RefreshStage.BARRIER,
+            expectedDetail = "conflict-refresh-failed",
+        )
+    }
+
+    @Test
+    fun globalDrain_publishesRecaptureFailureAndContinuesWithLaterNamespaces() = runTest {
+        assertRefreshFailureIsContained(
+            stage = RefreshStage.RECAPTURE,
+            expectedDetail = "conflict-recapture-failed",
+        )
+    }
+
+    @Test
+    fun globalDrain_propagatesRefreshCancellationWithoutPublishingFailure() = runTest {
+        for (stage in RefreshStage.entries) {
+            val fixture = refreshFailureFixture(stage)
+            val before = fixture.storage.conflictState(fixture.conflictedId).fingerprint()
+            fixture.refreshFailure = CancellationException("refresh cancelled")
+
+            val exposed = assertFailsWith<CancellationException> { fixture.engine.drain() }
+
+            assertEquals("refresh cancelled", exposed.message)
+            assertEquals(before, fixture.storage.conflictState(fixture.conflictedId).fingerprint())
+            assertEquals(emptyList(), fixture.engine.drainFailuresForInspection())
+            testScheduler.runCurrent()
+            assertEquals(emptyList(), fixture.failedEvents)
+        }
+    }
+
+    @Test
+    fun keyedDrain_publishesRefreshFailureAndThrowsIt() = runTest {
+        val fixture = refreshFailureFixture(RefreshStage.BARRIER)
+        val before = fixture.storage.conflictState(fixture.conflictedId).fingerprint()
+        val offline = IllegalStateException("refresh offline")
+        fixture.refreshFailure = offline
+
+        val exposed =
+            assertFailsWith<IllegalStateException> { fixture.engine.drain(fixture.conflictedKey) }
+
+        assertSame(offline, exposed)
+        assertEquals(before, fixture.storage.conflictState(fixture.conflictedId).fingerprint())
+        assertRefreshFailurePublished(fixture, "conflict-refresh-failed")
+    }
+
+    @Test
     fun retryPersistsGenerationPlusOneBeforeTransmission() = runTest {
         val storage = InMemoryMutationJournalStorage()
         val mutations = ConflictMutations()
@@ -945,6 +993,123 @@ private fun openConflictEngine(
         freshnessBarrier = freshnessBarrier,
         wallClock = wallClock,
     ).also { it.bind(handle) }
+}
+
+private enum class RefreshStage {
+    BARRIER,
+    RECAPTURE,
+}
+
+/** One intent held in REFRESH_REQUIRED, followed by one new intent in another namespace. */
+private class RefreshFailureFixture(
+    val storage: MutationJournalStorage,
+    val backend: FakeBackend,
+    val conflictedKey: MutationsTestKey,
+) {
+    lateinit var engine: MutationEngine<MutationsTestKey, String>
+    lateinit var conflictedId: String
+    lateinit var laterId: String
+    val failedEvents = mutableListOf<MutationFailed>()
+    var refreshFailure: Throwable? = null
+}
+
+private suspend fun TestScope.refreshFailureFixture(stage: RefreshStage): RefreshFailureFixture {
+    val mutations = ConflictMutations()
+    val clock = TestWallClock(100L)
+    val fixture =
+        RefreshFailureFixture(
+            storage = InMemoryMutationJournalStorage(),
+            backend = retainingConflictBackend(),
+            conflictedKey = MutationsTestKey("conflicted"),
+        )
+    val conflictedIdentity = fixture.conflictedKey.identity()
+    fixture.engine =
+        openConflictEngine(
+            storage = fixture.storage,
+            mutations = mutations,
+            backend = fixture.backend,
+            policy = null,
+            wallClock = clock,
+            baseReader = { key ->
+                if (stage == RefreshStage.RECAPTURE && key.identity() == conflictedIdentity) {
+                    fixture.refreshFailure?.let { throw it }
+                }
+                "base"
+            },
+            freshnessBarrier = {
+                if (stage == RefreshStage.BARRIER) fixture.refreshFailure?.let { throw it }
+            },
+        )
+    fixture.backend.pushBehavior = { key, value ->
+        if (key.identity() == conflictedIdentity) throw conflict(ConflictTestMeta(1L, "conflict"))
+        MutationPresentAck(value, "acked", null)
+    }
+    fixture.conflictedId = fixture.engine.mutate(fixture.conflictedKey, mutations.set, "mine")
+    fixture.engine.drain(fixture.conflictedKey)
+    assertEquals(
+        StoredPhase.REFRESH_REQUIRED,
+        fixture.storage.conflictState(fixture.conflictedId).execution.phase,
+    )
+    clock.advanceBy(2.seconds)
+    fixture.laterId =
+        fixture.engine.mutate(
+            MutationsTestKey("later", StoreNamespace("other")),
+            mutations.set,
+            "later",
+        )
+    backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        fixture.engine.eventBus.events.collect { event ->
+            if (event is MutationFailed) fixture.failedEvents += event
+        }
+    }
+    return fixture
+}
+
+private fun TestScope.assertRefreshFailurePublished(
+    fixture: RefreshFailureFixture,
+    expectedDetail: String,
+) {
+    testScheduler.runCurrent()
+    val event = fixture.failedEvents.single()
+    assertEquals(fixture.conflictedId, event.mutationId)
+    assertEquals("conflicted", event.identity.canonicalId)
+    assertEquals(MutationPendingState.REFRESHING, event.state)
+    assertEquals(1, event.generation)
+    assertEquals(MutationFailureKind.TRANSPORT, event.failure.kind)
+    assertEquals(expectedDetail, event.failure.detail)
+    assertEquals("refresh offline", event.failure.message)
+    val inspected = fixture.engine.drainFailuresForInspection().single()
+    assertEquals(expectedDetail, inspected.detail)
+}
+
+private suspend fun TestScope.assertRefreshFailureIsContained(
+    stage: RefreshStage,
+    expectedDetail: String,
+) {
+    val fixture = refreshFailureFixture(stage)
+    val before = fixture.storage.conflictState(fixture.conflictedId).fingerprint()
+    fixture.refreshFailure = IllegalStateException("refresh offline")
+
+    fixture.engine.drain()
+
+    assertRefreshFailurePublished(fixture, expectedDetail)
+    val held = fixture.storage.conflictState(fixture.conflictedId)
+    assertEquals(
+        StoredPhase.RETIRED,
+        fixture.storage.conflictState(fixture.laterId).execution.phase,
+    )
+    assertEquals(before, held.fingerprint())
+    assertTrue(fixture.engine.deadLetters().isEmpty())
+    assertEquals(2, fixture.backend.receivedPushes.size)
+
+    fixture.refreshFailure = null
+    fixture.engine.drain()
+
+    assertEquals(
+        StoredPhase.RETIRED,
+        fixture.storage.conflictState(fixture.conflictedId).execution.phase,
+    )
+    assertEquals(2, fixture.backend.receivedPushes.size)
 }
 
 private object ConflictNoopHandle : StoreWriteHandle<MutationsTestKey, String> {

@@ -77,6 +77,12 @@ internal const val DRAIN_FAILURE_DETAIL_PROJECTION_THROW: String = "projection-t
 /** Stable machine detail for a mutator stales function that threw before transport. */
 internal const val DRAIN_FAILURE_DETAIL_STALES_THROW: String = "stales-throw"
 
+/** Stable machine detail for a failed freshness read of a conflicted key. */
+internal const val DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH: String = "conflict-refresh-failed"
+
+/** Stable machine detail for a conflicted key that could not be read back after its refresh. */
+internal const val DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE: String = "conflict-recapture-failed"
+
 /** Stable machine detail for a keyed drain whose aliased terminal key failed to resolve. */
 internal const val DRAIN_FAILURE_DETAIL_KEYED_TERMINAL_UNRESOLVED: String =
     "keyed-terminal-unresolved"
@@ -766,15 +772,18 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         key: K,
         ensureOpen: () -> Unit = {},
     ) {
-        var retainedFailure: RetryablePostAckFailure? = null
+        var retainedFailure: RetainedOwnerFailure? = null
         try {
             ensureHydrated()
-            drainIdentity(
-                key = key,
+            drainFromStep(
+                requestedIdentity = key.identity(),
+                start = DrainCursor(processingKey = key, lockKey = key),
+                capturedSequenceBound = null,
                 overrideBackoff = true,
                 ensureOpen = ensureOpen,
+                resolveKey = ::resolveForDrain,
             )
-        } catch (failure: RetryablePostAckFailure) {
+        } catch (failure: RetainedOwnerFailure) {
             retainedFailure = failure
         }
         flushRetirementCheckpoint()
@@ -786,10 +795,10 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * reconstructs each `K` through the retained resolver with exact-pair validation, and
      * continues past identities that fail to resolve after parking exactly one owned durable
      * pre-ack head (or retaining the precursor carrier when no such head exists). A sanctioned
-     * retryable post-ack failure retains its owner and does not block another namespace in this
-     * captured pass. Processing is deterministic by durable client sequence within an identity
-     * and enumerates a captured identity snapshot in first-enqueue order; no cross-key order is
-     * promised. [overrideBackoff] makes every retryable head eligible regardless of its backoff
+     * retryable post-ack failure or a failed conflict refresh retains its owner and does not block
+     * another namespace in this captured pass. Processing is deterministic by durable client
+     * sequence within an identity and enumerates a captured identity snapshot in first-enqueue
+     * order; no cross-key order is promised. [overrideBackoff] makes every retryable head eligible regardless of its backoff
      * window, as the keyed pass does.
      */
     internal suspend fun drain(
@@ -797,18 +806,40 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         ensureOpen: () -> Unit = {},
     ) {
         ensureHydrated()
-        globalDrainPass.withLock {
+        globalDrainPass.lock()
+        var ownsGlobalPass = true
+        // The resolver can start another global drain, so the pass lock is released while it runs.
+        // No lease is held at that point, so two passes still never contend for a lease.
+        val resolveKey: suspend (KeyIdentity) -> TerminalKeyResolution<K> = { identity ->
+            globalDrainPass.unlock()
+            ownsGlobalPass = false
+            val resolution = resolveForDrain(identity)
+            globalDrainPass.lock()
+            ownsGlobalPass = true
+            resolution
+        }
+        try {
             val sequenceBound = mutations.withLock { nextMutationSequence }
             val identities = orderedGlobalDrainIdentities(journal.identities().toList())
             for (initialIdentity in identities) {
                 try {
-                    drainGlobalIdentity(initialIdentity, sequenceBound, overrideBackoff, ensureOpen)
+                    drainGlobalIdentity(
+                        initialIdentity = initialIdentity,
+                        sequenceBound = sequenceBound,
+                        overrideBackoff = overrideBackoff,
+                        ensureOpen = ensureOpen,
+                        resolveKey = resolveKey,
+                    )
                 } catch (failure: RetryablePostAckFailure) {
                     if (!retainsRetryablePostAckOwner(failure)) {
                         throw failure.exposed
                     }
+                } catch (_: RetryableConflictRefreshFailure) {
+                    // Already published. The intent is retryable, or another pass has advanced it.
                 }
             }
+        } finally {
+            if (ownsGlobalPass) globalDrainPass.unlock()
         }
         flushRetirementCheckpoint()
     }
@@ -1186,99 +1217,128 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         key: K,
         ensureOpen: () -> Unit = {},
     ) {
-        var retainedFailure: RetryablePostAckFailure? = null
+        var retainedFailure: RetainedOwnerFailure? = null
         try {
             ensureHydrated()
-            withDurableNamespaceLease(key.identity()) {
-                drainKeyResolvedOrRecordUnderLease(key, ensureOpen)
-            }
-        } catch (failure: RetryablePostAckFailure) {
+            drainTerminalKey(key, ensureOpen)
+        } catch (failure: RetainedOwnerFailure) {
             retainedFailure = failure
         }
         flushRetirementCheckpoint()
         retainedFailure?.let { failure -> throw failure.exposed }
     }
 
-    private suspend fun drainKeyResolvedOrRecordUnderLease(
+    /**
+     * Selects the terminal identity under its leases and drains it. An aliased terminal without a
+     * live key needs the resolver, so the pass releases every lease, resolves once, and selects
+     * again.
+     */
+    private suspend fun drainTerminalKey(
         key: K,
         ensureOpen: () -> Unit,
     ) {
-        val sequenceBound = mutations.withLock { nextMutationSequence }
-        var lockIdentity = key.identity()
+        val requestedIdentity = key.identity()
+        var sequenceBound: Long? = null
+        var lockIdentity = requestedIdentity
+        var attempted: TerminalKeyResolution<K>? = null
+        var resuming = false
         while (true) {
             var activeTerminal: KeyIdentity? = null
-            var passRehome: DrainRehome<K, V>? = null
-            var completed = false
-            drainScheduler.withIdentity(lockIdentity) {
-                ensureOpen()
-                val terminal = aliasRouter.terminalOf(lockIdentity)
-                if (terminal != lockIdentity) {
-                    activeTerminal = terminal
-                    return@withIdentity
-                }
-
-                val resolution = resolveTerminalKey(key)
-                if (resolution.identity != lockIdentity) {
-                    activeTerminal = resolution.identity
-                    return@withIdentity
-                }
-                bumpResolutionPulse(resolution.identity)
-                when (resolution) {
-                    is TerminalKeyResolution.Resolved -> {
-                        passRehome =
-                            drainIdentityLocked(
-                                key = resolution.key,
-                                lockKey = resolution.key,
-                                sequenceBound = sequenceBound,
-                                overrideBackoff = true,
-                                initialEntry = null,
-                            )
+            var needsResolution = false
+            var nextStep: DrainStep<K, V>? = null
+            withDurableNamespaceLease(requestedIdentity, resuming) {
+                val passBound =
+                    sequenceBound
+                        ?: mutations.withLock { nextMutationSequence }.also { sequenceBound = it }
+                drainScheduler.withIdentity(lockIdentity) {
+                    ensureOpen()
+                    val terminal = aliasRouter.terminalOf(lockIdentity)
+                    if (terminal != lockIdentity) {
+                        activeTerminal = terminal
+                        return@withIdentity
                     }
-                    is TerminalKeyResolution.Failed -> {
-                        val head =
-                            nextEligibleHead(
-                                identity = resolution.identity,
-                                sequenceBound = sequenceBound,
-                                overrideBackoff = true,
-                            )
-                        val entry = head?.entry
-                        val phase = head?.phase
-                        if (
-                            durableJournal != null &&
-                            entry != null &&
-                            (phase ?: MutationExecutionPhase.UNPREPARED)
-                                .permitsPreAckParking(MutationFailureKind.IDENTITY)
-                        ) {
-                            parkDurablePreAck(
-                                identity = resolution.identity,
-                                entry = entry,
-                                kind = MutationFailureKind.IDENTITY,
-                                detail = resolution.detail,
-                                message = resolution.message,
-                            )
-                        } else {
-                            // Keep the no-head/later-owned posture. Only an affected executable
-                            // pre-ack row may create a durable terminal failure.
-                            recordNormalizedFailure(
-                                kind = MutationFailureKind.IDENTITY,
-                                detail = DRAIN_FAILURE_DETAIL_KEYED_TERMINAL_UNRESOLVED,
-                                message = resolution.message,
-                            )
+
+                    val liveKey =
+                        if (lockIdentity == requestedIdentity) key else cachedLiveKey(lockIdentity)
+                    val resolution = liveResolution(liveKey, lockIdentity) ?: attempted
+                    if (resolution == null) {
+                        needsResolution = true
+                        return@withIdentity
+                    }
+                    if (resolution !== attempted) bumpResolutionPulse(lockIdentity)
+                    when (resolution) {
+                        is TerminalKeyResolution.Resolved -> {
+                            nextStep =
+                                drainIdentityLocked(
+                                    cursor =
+                                        DrainCursor(
+                                            processingKey = resolution.key,
+                                            lockKey = resolution.key,
+                                        ),
+                                    sequenceBound = passBound,
+                                    overrideBackoff = true,
+                                )
+                        }
+                        is TerminalKeyResolution.Failed -> {
+                            val head =
+                                nextEligibleHead(
+                                    identity = resolution.identity,
+                                    sequenceBound = passBound,
+                                    overrideBackoff = true,
+                                )
+                            val entry = head?.entry
+                            val phase = head?.phase
+                            if (
+                                durableJournal != null &&
+                                entry != null &&
+                                (phase ?: MutationExecutionPhase.UNPREPARED)
+                                    .permitsPreAckParking(MutationFailureKind.IDENTITY)
+                            ) {
+                                parkDurablePreAck(
+                                    identity = resolution.identity,
+                                    entry = entry,
+                                    kind = MutationFailureKind.IDENTITY,
+                                    detail = resolution.detail,
+                                    message = resolution.message,
+                                )
+                            } else {
+                                // Keep the no-head/later-owned posture. Only an affected executable
+                                // pre-ack row may create a durable terminal failure.
+                                recordNormalizedFailure(
+                                    kind = MutationFailureKind.IDENTITY,
+                                    detail = DRAIN_FAILURE_DETAIL_KEYED_TERMINAL_UNRESOLVED,
+                                    message = resolution.message,
+                                )
+                            }
                         }
                     }
                 }
-                completed = true
             }
+            resuming = true
             val terminal = activeTerminal
             if (terminal != null) {
                 lockIdentity = terminal
+                attempted = null
                 continue
             }
-            val rehome = passRehome
-            if (rehome != null) {
-                continueRehomedDrain(rehome, overrideBackoff = true, ensureOpen = ensureOpen)
+            if (needsResolution) {
+                val resolution = resolveTerminalKey(key)
+                bumpResolutionPulse(resolution.identity)
+                lockIdentity = resolution.identity
+                attempted = resolution
+                continue
             }
-            if (completed) return
+            nextStep?.let { next ->
+                drainFromStep(
+                    requestedIdentity = requestedIdentity,
+                    start = next,
+                    capturedSequenceBound = sequenceBound,
+                    overrideBackoff = true,
+                    ensureOpen = ensureOpen,
+                    resolveKey = ::resolveForDrain,
+                )
+            }
+            return
         }
     }
 
@@ -1386,6 +1446,17 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             ?: MutationPendingState.PENDING
 
     /**
+     * Wraps [liveKey] behind the interface type. Keep this in a function. If a caller creates the
+     * resolved value inline and falls back to a captured variable, a debug build with
+     * Kotlin/Native 2.3.20 takes a failed value in that variable for a resolved one.
+     */
+    private fun liveResolution(
+        liveKey: K?,
+        identity: KeyIdentity,
+    ): TerminalKeyResolution<K>? =
+        liveKey?.let { live -> TerminalKeyResolution.Resolved(live, identity) }
+
+    /**
      * The exact-pair resolution for global drain. Cache hits are revalidated verbatim before
      * reuse; non-cancellation failures return a structured normalized carrier so the caller can
      * park an owned durable pre-ack head or preserve the in-memory precursor. The original
@@ -1465,11 +1536,14 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     /**
      * Runs one durable namespace pass when its process lease is unowned or belongs to the same
      * effective identity. Same-effective contenders reserve and wait; distinct contenders return
-     * without resolving consumer code or beginning transport. Durable ownership is rechecked
-     * after the lease is acquired.
+     * without resolving consumer code or beginning transport. A pass that released the lease to
+     * resolve a key sets [resuming] and waits for any holder, so that a contender which ran in
+     * between cannot make it drop its remaining work. Durable ownership is rechecked after the
+     * lease is acquired.
      */
     private suspend fun withDurableNamespaceLease(
         requestedIdentity: KeyIdentity,
+        resuming: Boolean,
         block: suspend () -> Unit,
     ) {
         val durable = durableJournal
@@ -1479,6 +1553,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         }
         namespaceDrainScheduler.tryWithNamespace(
             requestedIdentity = requestedIdentity,
+            waitForAnyHolder = resuming,
             sameEffectiveIdentity = { leasedIdentity, contenderIdentity ->
                 val aliases = durable.runtimeState.aliasesSnapshot()
                 terminalIdentity(leasedIdentity, aliases) ==
@@ -1541,237 +1616,313 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * when it started, selecting the lowest pending sequence at the CURRENT effective identity
      * each step. When a Present acknowledgement's redirect activates mid-pass, the pass re-homes
      * to the canonical key and continues the sequence-merged siblings there. An acknowledgement
-     * that fails alias-protocol validation records one normalized `PROTOCOL` carrier, returns
-     * the intent to `READY` with a completed-attempt fact, performs no adoption, and halts this
-     * key's pass.
+     * that fails alias-protocol validation performs no adoption. A durable engine parks the intent
+     * with one normalized `PROTOCOL` failure. An engine without a value codec returns it
+     * to `READY`, counts the attempt, and halts this key's pass.
      */
     private suspend fun drainGlobalIdentity(
         initialIdentity: KeyIdentity,
         sequenceBound: Long,
         overrideBackoff: Boolean,
         ensureOpen: () -> Unit,
-    ) {
-        withDurableNamespaceLease(initialIdentity) {
-            drainGlobalIdentityUnderLease(
-                initialIdentity = initialIdentity,
-                sequenceBound = sequenceBound,
-                overrideBackoff = overrideBackoff,
-                ensureOpen = ensureOpen,
-            )
-        }
-    }
-
-    private suspend fun drainGlobalIdentityUnderLease(
-        initialIdentity: KeyIdentity,
-        sequenceBound: Long,
-        overrideBackoff: Boolean,
-        ensureOpen: () -> Unit,
+        resolveKey: suspend (KeyIdentity) -> TerminalKeyResolution<K>,
     ) {
         var lockIdentity = initialIdentity
+        var selectedEntry: JournalEntry<V>? = null
+        var selectedExecution: MutationExecutionRecord? = null
+        var attempted: TerminalKeyResolution<K>? = null
+        var resuming = false
         while (true) {
             var activeTerminal: KeyIdentity? = null
-            var passRehome: DrainRehome<K, V>? = null
-            drainScheduler.withIdentity(lockIdentity) {
-                ensureOpen()
-                val terminal = aliasRouter.terminalOf(lockIdentity)
-                if (terminal != lockIdentity) {
-                    activeTerminal = terminal
-                    return@withIdentity
-                }
-
-                // Eligibility is checked while holding the effective-identity lease and
-                // before resolver work. The selected entry carries this pass's single jitter
-                // draw into the resolved path.
-                val head =
-                    nextEligibleHead(lockIdentity, sequenceBound, overrideBackoff = overrideBackoff)
-                        ?: return@withIdentity
-                val entry = head.entry
-                when (val resolution = resolveForDrain(lockIdentity)) {
-                    is TerminalKeyResolution.Resolved -> {
-                        if (resolution.identity != lockIdentity) {
-                            activeTerminal = resolution.identity
-                            return@withIdentity
-                        }
-                        passRehome =
-                            drainIdentityLocked(
-                                key = resolution.key,
-                                lockKey = resolution.key,
-                                sequenceBound = sequenceBound,
-                                overrideBackoff = overrideBackoff,
-                                initialEntry = entry,
-                            )
+            var needsResolution = false
+            var nextStep: DrainStep<K, V>? = null
+            withDurableNamespaceLease(initialIdentity, resuming) {
+                drainScheduler.withIdentity(lockIdentity) {
+                    ensureOpen()
+                    val terminal = aliasRouter.terminalOf(lockIdentity)
+                    if (terminal != lockIdentity) {
+                        activeTerminal = terminal
+                        return@withIdentity
                     }
-                    is TerminalKeyResolution.Failed -> {
-                        if (resolution.identity != lockIdentity) {
-                            activeTerminal = resolution.identity
-                            return@withIdentity
+
+                    // Eligibility is checked while holding the effective-identity lease and
+                    // before resolver work. The selected entry carries this pass's single jitter
+                    // draw into the resolved path, unless another pass changed its execution while
+                    // the resolver ran.
+                    val head =
+                        nextEligibleHead(
+                            identity = lockIdentity,
+                            sequenceBound = sequenceBound,
+                            overrideBackoff = overrideBackoff,
+                            initialEntry =
+                                selectedEntry?.takeIf { selected ->
+                                    durableExecutions[selected.mutationId] === selectedExecution
+                                },
+                        ) ?: return@withIdentity
+                    val entry = head.entry
+                    val resolution =
+                        liveResolution(cachedLiveKey(lockIdentity), lockIdentity) ?: attempted
+                    when (resolution) {
+                        null -> {
+                            selectedEntry = entry
+                            selectedExecution = durableExecutions[entry.mutationId]
+                            needsResolution = true
                         }
-                        val phase = head.phase
-                        if (
-                            durableJournal != null &&
-                                phase.permitsPreAckParking(MutationFailureKind.IDENTITY)
-                        ) {
-                            parkDurablePreAck(
-                                identity = lockIdentity,
-                                entry = entry,
-                                kind = MutationFailureKind.IDENTITY,
-                                detail = resolution.detail,
-                                message = resolution.message,
-                            )
-                        } else {
-                            // Preserve the codec-less precursor and later-owned refresh/post-ack
-                            // posture while continuing independent identities.
-                            recordNormalizedFailure(
-                                kind = MutationFailureKind.IDENTITY,
-                                detail = resolution.detail,
-                                message = resolution.message,
-                            )
+                        is TerminalKeyResolution.Resolved -> {
+                            nextStep =
+                                drainIdentityLocked(
+                                    cursor =
+                                        DrainCursor(
+                                            processingKey = resolution.key,
+                                            lockKey = resolution.key,
+                                            entry = entry,
+                                        ),
+                                    sequenceBound = sequenceBound,
+                                    overrideBackoff = overrideBackoff,
+                                )
+                        }
+                        is TerminalKeyResolution.Failed -> {
+                            if (
+                                durableJournal != null &&
+                                    head.phase.permitsPreAckParking(MutationFailureKind.IDENTITY)
+                            ) {
+                                parkDurablePreAck(
+                                    identity = lockIdentity,
+                                    entry = entry,
+                                    kind = MutationFailureKind.IDENTITY,
+                                    detail = resolution.detail,
+                                    message = resolution.message,
+                                )
+                            } else {
+                                // Preserve the codec-less precursor and later-owned refresh/post-ack
+                                // posture while continuing independent identities.
+                                recordNormalizedFailure(
+                                    kind = MutationFailureKind.IDENTITY,
+                                    detail = resolution.detail,
+                                    message = resolution.message,
+                                )
+                            }
                         }
                     }
                 }
             }
+            resuming = true
             val terminal = activeTerminal
             if (terminal != null) {
                 lockIdentity = terminal
+                selectedEntry = null
+                selectedExecution = null
+                attempted = null
                 continue
             }
-            val rehome = passRehome
-            if (rehome != null) {
-                continueRehomedDrain(
-                    initial = rehome,
+            if (needsResolution) {
+                attempted = resolveKey(lockIdentity)
+                continue
+            }
+            nextStep?.let { next ->
+                drainFromStep(
+                    requestedIdentity = initialIdentity,
+                    start = next,
+                    capturedSequenceBound = sequenceBound,
                     overrideBackoff = overrideBackoff,
                     ensureOpen = ensureOpen,
+                    resolveKey = resolveKey,
                 )
             }
             return
         }
     }
 
-    private suspend fun drainIdentity(
-        key: K,
-        overrideBackoff: Boolean,
-        sequenceBound: Long? = null,
-        initialEntry: JournalEntry<V>? = null,
-        ensureOpen: () -> Unit = {},
-    ) {
-        withDurableNamespaceLease(key.identity()) {
-            val capturedBound = sequenceBound ?: mutations.withLock { nextMutationSequence }
-            drainIdentityFromCursor(
-                processingKey = key,
-                lockKey = key,
-                sequenceBound = capturedBound,
-                overrideBackoff = overrideBackoff,
-                initialEntry = initialEntry,
-                ensureOpen = ensureOpen,
-            )
-        }
-    }
-
-    private suspend fun continueRehomedDrain(
-        initial: DrainRehome<K, V>,
+    /**
+     * Runs a pass from [start]. Each iteration holds the namespace lease and the ordered source
+     * and target identity leases, and releases all of them before it calls [resolveKey], because
+     * resolution is consumer code that may suspend or call drain. A durable post-ack owner
+     * keeps its namespace authority while no lease is held. A null [capturedSequenceBound] is
+     * captured under the first lease.
+     */
+    private suspend fun drainFromStep(
+        requestedIdentity: KeyIdentity,
+        start: DrainStep<K, V>,
+        capturedSequenceBound: Long?,
         overrideBackoff: Boolean,
         ensureOpen: () -> Unit,
+        resolveKey: suspend (KeyIdentity) -> TerminalKeyResolution<K>,
     ) {
-        val targetKey =
-            resolveExecutionIdentity(
-                acknowledged = initial.targetIdentity,
-                postAckEntry = initial.entry,
-            )
-        drainIdentityFromCursor(
-            processingKey = initial.processingKey,
-            lockKey = targetKey,
-            sequenceBound = initial.sequenceBound,
-            overrideBackoff = overrideBackoff,
-            initialEntry = initial.entry,
-            ensureOpen = ensureOpen,
-        )
-    }
-
-    private suspend fun drainIdentityFromCursor(
-        processingKey: K,
-        lockKey: K,
-        sequenceBound: Long,
-        overrideBackoff: Boolean,
-        initialEntry: JournalEntry<V>?,
-        ensureOpen: () -> Unit,
-    ) {
-        var currentProcessingKey = processingKey
-        var currentLockKey = lockKey
-        var currentEntry = initialEntry
+        var sequenceBound = capturedSequenceBound
+        var step = start
+        // Only a cursor starts a pass. Every other step comes from one that already held the lease.
+        var resuming = start !is DrainCursor
         while (true) {
-            var activeTargetIdentity: KeyIdentity? = null
-            var passRehome: DrainRehome<K, V>? = null
-            val leaseIdentities =
-                setOf(currentProcessingKey.identity(), currentLockKey.identity())
-            drainScheduler.withIdentities(leaseIdentities) {
-                ensureOpen()
-                val terminal = aliasRouter.terminalOf(currentLockKey.identity())
-                if (terminal != currentLockKey.identity()) {
-                    activeTargetIdentity = terminal
-                    return@withIdentities
-                }
-                if (currentProcessingKey.identity() != currentLockKey.identity()) {
-                    val processingTerminal =
-                        aliasRouter.terminalOf(currentProcessingKey.identity())
-                    if (processingTerminal == currentLockKey.identity()) {
-                        // Another continuation completed this source cursor while we waited for
-                        // the ordered source+target lease. Continue the captured pass at the
-                        // target suffix instead of replaying a retired source row.
-                        currentProcessingKey = currentLockKey
-                        currentEntry = null
-                    } else if (processingTerminal != currentProcessingKey.identity()) {
-                        activeTargetIdentity = processingTerminal
+            val cursor = cursorFor(step, requestedIdentity, resolveKey) ?: return
+            var nextStep: DrainStep<K, V>? = null
+            withDurableNamespaceLease(requestedIdentity, resuming) {
+                val passBound =
+                    sequenceBound
+                        ?: mutations.withLock { nextMutationSequence }.also { sequenceBound = it }
+                val processingIdentity = cursor.processingKey.identity()
+                val lockIdentity = cursor.lockKey.identity()
+                drainScheduler.withIdentities(setOf(processingIdentity, lockIdentity)) {
+                    ensureOpen()
+                    val terminal = aliasRouter.terminalOf(lockIdentity)
+                    if (terminal != lockIdentity) {
+                        nextStep = DrainRetarget(cursor, terminal)
                         return@withIdentities
                     }
+                    var leasedCursor = cursor
+                    if (processingIdentity != lockIdentity) {
+                        val processingTerminal = aliasRouter.terminalOf(processingIdentity)
+                        if (processingTerminal == lockIdentity) {
+                            // Another continuation completed this source cursor while this pass held
+                            // no lease. Continue the captured pass at the target suffix instead of
+                            // replaying a retired source row.
+                            leasedCursor =
+                                DrainCursor(
+                                    processingKey = cursor.lockKey,
+                                    lockKey = cursor.lockKey,
+                                )
+                        } else if (processingTerminal != processingIdentity) {
+                            nextStep = DrainRetarget(cursor, processingTerminal)
+                            return@withIdentities
+                        }
+                    }
+                    nextStep = drainIdentityLocked(leasedCursor, passBound, overrideBackoff)
                 }
-                passRehome =
-                    drainIdentityLocked(
-                        key = currentProcessingKey,
-                        lockKey = currentLockKey,
-                        sequenceBound = sequenceBound,
-                        overrideBackoff = overrideBackoff,
-                        initialEntry = currentEntry,
-                    )
             }
-            val targetIdentity = activeTargetIdentity
-            if (targetIdentity != null) {
-                // Resolution is consumer code and may suspend or re-enter drain. It must run
-                // only after the entire ordered lease set has been released.
-                val target =
-                    resolveExecutionIdentity(
-                        acknowledged = targetIdentity,
-                        postAckEntry = currentEntry,
-                    )
-                if (currentProcessingKey.identity() == currentLockKey.identity()) {
-                    currentProcessingKey = target
-                    currentEntry = null
-                }
-                currentLockKey = target
-                continue
-            }
-            val rehome = passRehome ?: return
-            val targetKey =
-                resolveExecutionIdentity(
-                    acknowledged = rehome.targetIdentity,
-                    postAckEntry = rehome.entry,
-                )
-            currentProcessingKey = rehome.processingKey
-            currentLockKey = targetKey
-            currentEntry = rehome.entry
+            step = nextStep ?: return
+            resuming = true
         }
     }
 
+    /**
+     * Resolves the keys that [step] needs. The caller holds no lease. Returns null when another
+     * pass has already finished the post-ack work that needed an unresolvable key.
+     */
+    private suspend fun cursorFor(
+        step: DrainStep<K, V>,
+        requestedIdentity: KeyIdentity,
+        resolveKey: suspend (KeyIdentity) -> TerminalKeyResolution<K>,
+    ): DrainCursor<K, V>? =
+        when (step) {
+            is DrainCursor -> step
+            is DrainRehome ->
+                resolveDrainTarget(
+                    targetIdentity = step.targetIdentity,
+                    processingIdentity = step.processingKey.identity(),
+                    postAckEntry = step.entry,
+                    requestedIdentity = requestedIdentity,
+                    resolveKey = resolveKey,
+                )?.let { target ->
+                    DrainCursor(
+                        processingKey = step.processingKey,
+                        lockKey = target,
+                        entry = step.entry,
+                    )
+                }
+            is DrainRetarget -> {
+                val cursor = step.cursor
+                resolveDrainTarget(
+                    targetIdentity = step.targetIdentity,
+                    processingIdentity = cursor.processingKey.identity(),
+                    postAckEntry = cursor.entry,
+                    requestedIdentity = requestedIdentity,
+                    resolveKey = resolveKey,
+                )?.let { target ->
+                    if (cursor.processingKey.identity() == cursor.lockKey.identity()) {
+                        DrainCursor(processingKey = target, lockKey = target)
+                    } else {
+                        DrainCursor(
+                            processingKey = cursor.processingKey,
+                            lockKey = target,
+                            entry = cursor.entry,
+                        )
+                    }
+                }
+            }
+            is DrainEffectTargets ->
+                DrainCursor(
+                    processingKey = step.processingKey,
+                    lockKey = step.lockKey,
+                    entry = step.entry,
+                    effectTargets =
+                        step.unresolved.associateWith { identity -> resolveKey(identity) },
+                )
+        }
+
+    /**
+     * Resolves the key of a canonical drain target. When a durable [postAckEntry] waits on the
+     * target, a failed resolution records evidence for that owner under its leases.
+     */
+    private suspend fun resolveDrainTarget(
+        targetIdentity: KeyIdentity,
+        processingIdentity: KeyIdentity,
+        postAckEntry: JournalEntry<V>?,
+        requestedIdentity: KeyIdentity,
+        resolveKey: suspend (KeyIdentity) -> TerminalKeyResolution<K>,
+    ): K? {
+        val terminal = aliasRouter.terminalOf(targetIdentity)
+        cachedLiveKey(terminal)?.let { live -> return live }
+        when (val resolution = resolveKey(terminal)) {
+            is TerminalKeyResolution.Resolved -> return resolution.key
+            is TerminalKeyResolution.Failed -> {
+                cachedLiveKey(terminal)?.let { live -> return live }
+                if (durableJournal == null || postAckEntry == null) {
+                    resolution.cause?.let { throw it }
+                    throw IllegalStateException(resolution.message)
+                }
+                withDurableNamespaceLease(requestedIdentity, resuming = true) {
+                    drainScheduler.withIdentity(processingIdentity) {
+                        when (durableExecutions[postAckEntry.mutationId]?.phase) {
+                            StoredExecutionPhase.ACKED,
+                            StoredExecutionPhase.EFFECTS_PENDING,
+                            -> throwPostAckResolutionFailure(postAckEntry, resolution)
+                            else -> Unit
+                        }
+                    }
+                }
+                return null
+            }
+        }
+    }
+
+    private suspend fun throwPostAckResolutionFailure(
+        entry: JournalEntry<V>,
+        resolution: TerminalKeyResolution.Failed,
+    ): Nothing =
+        throwPostAckFailureWithEvidence(
+            primary =
+                StoreResults.exception(
+                    StoreResults.conversionError(resolution.message, resolution.cause),
+                    resolution.cause,
+                ),
+            entry = entry,
+            kind = MutationFailureKind.IDENTITY,
+            detail = resolution.detail,
+            message = resolution.message,
+        )
+
+    /** Drains under the caller's leases. A non-null result needs work outside them. */
     private suspend fun drainIdentityLocked(
-        key: K,
-        lockKey: K,
+        cursor: DrainCursor<K, V>,
         sequenceBound: Long,
         overrideBackoff: Boolean,
-        initialEntry: JournalEntry<V>?,
-    ): DrainRehome<K, V>? =
+    ): DrainStep<K, V>? =
         if (durableJournal == null) {
-            drainIdentityLegacy(key, lockKey, sequenceBound, overrideBackoff, initialEntry)
+            drainIdentityLegacy(
+                key = cursor.processingKey,
+                lockKey = cursor.lockKey,
+                sequenceBound = sequenceBound,
+                overrideBackoff = overrideBackoff,
+                initialEntry = cursor.entry,
+            )
         } else {
-            drainIdentityDurable(key, lockKey, sequenceBound, overrideBackoff, initialEntry)
+            drainIdentityDurable(
+                key = cursor.processingKey,
+                lockKey = cursor.lockKey,
+                sequenceBound = sequenceBound,
+                overrideBackoff = overrideBackoff,
+                initialEntry = cursor.entry,
+                effectTargets = cursor.effectTargets,
+            )
         }
 
     /** The path taken by direct, codec-less engine constructions in module tests. */
@@ -1784,13 +1935,16 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     ): DrainRehome<K, V>? {
         val lockIdentity = lockKey.identity()
         var currentKey = key
+        // No durable owner protects an acknowledged entry here, so resume its adoption first.
         var entry =
-            nextEligibleHead(
-                identity = currentKey.identity(),
-                sequenceBound = sequenceBound,
-                overrideBackoff = overrideBackoff,
-                initialEntry = initialEntry,
-            )?.entry ?: return null
+            initialEntry?.takeIf { it.mutationId in legacyPendingPresentAcks.snapshot() }
+                ?: nextEligibleHead(
+                    identity = currentKey.identity(),
+                    sequenceBound = sequenceBound,
+                    overrideBackoff = overrideBackoff,
+                    initialEntry = initialEntry,
+                )?.entry
+                ?: return null
         var captured: CapturedBase<V>? = null
         while (true) {
             val pendingAck = legacyPendingPresentAcks[entry.mutationId]
@@ -1801,7 +1955,6 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                         processingKey = pendingAck.sourceKey,
                         targetIdentity = terminalTarget,
                         entry = entry,
-                        sequenceBound = sequenceBound,
                     )
                 }
                 val normalizedPending =
@@ -1877,7 +2030,6 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                             processingKey = staged.sourceKey,
                             targetIdentity = terminalTarget,
                             entry = entry,
-                            sequenceBound = sequenceBound,
                         )
                     }
                     val normalizedStaged =
@@ -1935,7 +2087,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         sequenceBound: Long,
         overrideBackoff: Boolean,
         initialEntry: JournalEntry<V>?,
-    ): DrainRehome<K, V>? {
+        effectTargets: Map<KeyIdentity, TerminalKeyResolution<K>>,
+    ): DrainStep<K, V>? {
         val lockIdentity = lockKey.identity()
         var currentKey = key
         var entryHint = initialEntry
@@ -2001,12 +2154,12 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                             processingKey = currentKey,
                             targetIdentity = effectiveIdentity,
                             entry = entry,
-                            sequenceBound = sequenceBound,
                         )
                     }
                     val effectiveKey =
                         if (effectiveIdentity == currentKey.identity()) currentKey else lockKey
-                    currentKey = resumeDurableAck(currentKey, effectiveKey, entry) ?: return null
+                    resumeDurableAck(currentKey, effectiveKey, entry)
+                    entryHint = entry
                     continue
                 }
 
@@ -2017,13 +2170,29 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                             processingKey = currentKey,
                             targetIdentity = effectiveIdentity,
                             entry = entry,
-                            sequenceBound = sequenceBound,
                         )
                     }
                     val effectiveKey =
                         if (effectiveIdentity == currentKey.identity()) currentKey else lockKey
-                    currentKey =
-                        resumeDurableEffectsPending(currentKey, effectiveKey, entry) ?: return null
+                    when (
+                        val outcome =
+                            resumeDurableEffectsPending(
+                                key = currentKey,
+                                effectiveKey = effectiveKey,
+                                entry = entry,
+                                effectTargets = effectTargets,
+                            )
+                    ) {
+                        is DurableEffectsOutcome.Retired -> currentKey = outcome.effectiveKey
+                        is DurableEffectsOutcome.Unresolved ->
+                            return DrainEffectTargets(
+                                processingKey = currentKey,
+                                lockKey = lockKey,
+                                entry = entry,
+                                unresolved = outcome.identities,
+                            )
+                        DurableEffectsOutcome.Held -> return null
+                    }
                     continue
                 }
 
@@ -2490,21 +2659,26 @@ internal class MutationEngine<K : StoreKey, V : Any>(
 
     /**
      * A conflict MustBeFresh read is a completion barrier only. `theirs` is recaptured afterward
-     * by the same `status -> LocalOnly` algorithm. StoreError.Missing means authoritative Absent;
-     * other refresh failures preserve the generation and backoff state.
+     * by the same `status -> LocalOnly` algorithm. StoreError.Missing means authoritative Absent.
+     * Any other barrier or recapture failure is published and preserves the phase, generation, and
+     * backoff state for a later pass.
      */
     private suspend fun resumeDurableConflict(
         key: K,
         entry: JournalEntry<V>,
         attempt: MutationAttemptRecord,
     ): DurableConflictOutcome {
-        freshnessBarrier(key)
-        val recaptured = captureBase(key)
+        retainingConflictRefreshOwner(entry, DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH) {
+            freshnessBarrier(key)
+        }
         val theirs =
-            CapturedBase(
-                presence = copiedPresence(recaptured.presence),
-                meta = snapshotMeta(recaptured.meta),
-            )
+            retainingConflictRefreshOwner(entry, DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE) {
+                val recaptured = captureBase(key)
+                CapturedBase(
+                    presence = copiedPresence(recaptured.presence),
+                    meta = snapshotMeta(recaptured.meta),
+                )
+            }
         val codec = checkNotNull(valueCodec)
         val base = attempt.decodeBase(codec)
         val mine = attempt.decodeMine(codec)
@@ -2551,6 +2725,42 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             }
         }
     }
+
+    /**
+     * Publishes a non-cancellation [refresh] failure and leaves every durable fact of the
+     * REFRESH_REQUIRED owner unchanged.
+     */
+    private suspend fun <R> retainingConflictRefreshOwner(
+        entry: JournalEntry<V>,
+        detail: String,
+        refresh: suspend () -> R,
+    ): R =
+        try {
+            refresh()
+        } catch (failure: Throwable) {
+            if (failure is CancellationException) throw failure
+            val attempt = requireNotNull(durableAttempts[entry.mutationId])
+            val occurredAt = wallClock.nowEpochMillis()
+            val normalized =
+                sanitizedMutationFailure(
+                    kind = MutationFailureKind.TRANSPORT,
+                    detail = detail,
+                    message = failure.message ?: "Mutation conflict refresh failed without a message.",
+                    occurredAtEpochMillis = occurredAt,
+                )
+            drainFailures += normalized
+            eventBus.tryEmit(
+                MutationFailed(
+                    mutationId = entry.mutationId,
+                    identity = attempt.toEventIdentity(),
+                    occurredAtEpochMillis = occurredAt,
+                    generation = attempt.generation,
+                    state = MutationPendingState.REFRESHING,
+                    failure = normalized,
+                ),
+            )
+            throw RetryableConflictRefreshFailure(failure)
+        }
 
     /** Persists g+1 and READY atomically before the caller may mark it INFLIGHT or send it. */
     private suspend fun prepareDurableRetryAttempt(
@@ -3153,20 +3363,34 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         )
     }
 
+    /** Adopts one acknowledged presence and advances its owner to EFFECTS_PENDING. */
     private suspend fun resumeDurableAck(
         key: K,
         effectiveKey: K,
         entry: JournalEntry<V>,
-    ): K? {
+    ) {
         val ack = requireNotNull(durableAcks[entry.mutationId])
-        return when (ack.authoritativePresence) {
+        when (ack.authoritativePresence) {
             MutationPresenceState.PRESENT -> {
-                try {
-                    val authoritative =
+                val authoritative =
+                    try {
                         checkNotNull(valueCodec).decodeCopied(
                             ack.valueCodecVersion,
                             checkNotNull(ack.authoritativeBlob),
                         )
+                    } catch (failure: Throwable) {
+                        if (failure is CancellationException) throw failure
+                        throwPostAckFailureWithEvidence(
+                            primary = failure,
+                            entry = entry,
+                            kind = MutationFailureKind.CODEC,
+                            detail = HYDRATION_FAILURE_DETAIL_VALUE_ACKED,
+                            message =
+                                failure.message
+                                    ?: "Acknowledged value decoding failed without a message.",
+                        )
+                    }
+                try {
                     val prepared = requireNotNull(acknowledgedProjections[entry.mutationId])
                     handle.applyAcknowledgement(
                         effectiveKey,
@@ -3186,8 +3410,6 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                             failure.message ?: "Mutation adoption failed without a message.",
                     )
                 }
-                persistDurableEffectsPending(entry)
-                resumeDurableEffectsPending(key, effectiveKey, entry)
             }
             MutationPresenceState.ABSENT -> {
                 try {
@@ -3203,38 +3425,51 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                             failure.message ?: "Mutation adoption failed without a message.",
                     )
                 }
-                persistDurableEffectsPending(entry)
-                resumeDurableEffectsPending(key, key, entry)
             }
         }
+        persistDurableEffectsPending(entry)
     }
 
-    /** Executes one stable pending-effect snapshot before attempting retirement finalization. */
+    /**
+     * Executes one stable pending-effect snapshot before attempting retirement finalization. No
+     * effect runs until every key target has a live key or an entry in [effectTargets].
+     */
     private suspend fun resumeDurableEffectsPending(
         key: K,
         effectiveKey: K,
         entry: JournalEntry<V>,
-    ): K? {
+        effectTargets: Map<KeyIdentity, TerminalKeyResolution<K>>,
+    ): DurableEffectsOutcome<K> {
         val pendingEffects =
             durableEffectRows[entry.mutationId]
                 .orEmpty()
                 .filter { effect -> effect.disposition == MutationEffectDisposition.PENDING }
                 .sortedBy { effect -> effect.effectIndex }
+        val unresolved = linkedSetOf<KeyIdentity>()
+        for (effect in pendingEffects) {
+            if (effect.kind != MutationEffectKind.KEY) continue
+            val target = effectTargetIdentity(effect, entry)
+            if (effectTargetResolution(target, effectTargets) == null) unresolved += target
+        }
+        if (unresolved.isNotEmpty()) return DurableEffectsOutcome.Unresolved(unresolved)
         var firstFailure: RetryablePostAckFailure? = null
         for (effect in pendingEffects) {
             try {
                 when (effect.kind) {
                     MutationEffectKind.KEY -> {
-                        val declaredIdentity =
-                            KeyIdentity(effect.namespace, checkNotNull(effect.canonicalId))
-                        val targetIdentity = effectTargetIdentity(declaredIdentity, entry)
-                        val targetKey =
-                            resolveExecutionIdentity(
-                                acknowledged = targetIdentity,
-                                postAckEntry = entry,
-                            )
-                        executeDurableEffectTarget(entry) {
-                            handle.markStale(targetKey)
+                        val target = effectTargetIdentity(effect, entry)
+                        when (val resolution = effectTargetResolution(target, effectTargets)) {
+                            null -> {
+                                // An alias activation moved the target after the check above.
+                                unresolved += target
+                                continue
+                            }
+                            is TerminalKeyResolution.Failed ->
+                                throwPostAckResolutionFailure(entry, resolution)
+                            is TerminalKeyResolution.Resolved ->
+                                executeDurableEffectTarget(entry) {
+                                    handle.markStale(resolution.key)
+                                }
                         }
                     }
 
@@ -3254,20 +3489,33 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             }
         }
         firstFailure?.let { failure -> throw failure }
+        if (unresolved.isNotEmpty()) return DurableEffectsOutcome.Unresolved(unresolved)
         val retired =
             if (effectiveKey.identity() == key.identity()) {
                 finalizeDurableRetirement(key, entry)
             } else {
                 finalizeDurableAliasRetirement(key, effectiveKey, entry)
             }
-        return effectiveKey.takeIf { retired }
+        return if (retired) {
+            DurableEffectsOutcome.Retired(effectiveKey)
+        } else {
+            DurableEffectsOutcome.Held
+        }
     }
+
+    private fun effectTargetResolution(
+        target: KeyIdentity,
+        effectTargets: Map<KeyIdentity, TerminalKeyResolution<K>>,
+    ): TerminalKeyResolution<K>? =
+        cachedLiveKey(target)?.let { live -> TerminalKeyResolution.Resolved(live, target) }
+            ?: effectTargets[target]
 
     /** Active routing plus this acknowledgement's private PENDING redirect for effect work. */
     private fun effectTargetIdentity(
-        declared: KeyIdentity,
+        effect: StoredEffectRecord,
         entry: JournalEntry<V>,
     ): KeyIdentity {
+        val declared = KeyIdentity(effect.namespace, checkNotNull(effect.canonicalId))
         val activeTerminal = aliasRouter.terminalOf(declared)
         val attempt = requireNotNull(durableAttempts[entry.mutationId])
         val acknowledgementSource =
@@ -3343,54 +3591,6 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 effectIndex = applied.effectIndex,
             ),
         )
-    }
-
-    private suspend fun resolveExecutionIdentity(
-        acknowledged: KeyIdentity,
-        acknowledgedKey: K? = null,
-        postAckEntry: JournalEntry<V>? = null,
-    ): K {
-        val terminal = aliasRouter.terminalOf(acknowledged)
-        acknowledgedKey?.let { candidate ->
-            if (
-                candidate.namespace.value == terminal.namespace &&
-                candidate.canonicalId() == terminal.canonicalId
-            ) {
-                cacheLiveKey(terminal, candidate)
-                return candidate
-            }
-        }
-        cachedLiveKey(terminal)?.let { cached -> return cached }
-        return when (val resolution = resolveForDrain(terminal)) {
-            is TerminalKeyResolution.Resolved -> resolution.key
-            is TerminalKeyResolution.Failed -> {
-                val heldPostAck =
-                    postAckEntry?.takeIf { entry ->
-                        when (durableExecutions[entry.mutationId]?.phase) {
-                            StoredExecutionPhase.ACKED,
-                            StoredExecutionPhase.EFFECTS_PENDING,
-                            -> true
-                            else -> false
-                        }
-                    }
-                if (heldPostAck == null) {
-                    resolution.cause?.let { throw it }
-                    throw IllegalStateException(resolution.message)
-                }
-                val conversionFailure =
-                    StoreResults.exception(
-                        StoreResults.conversionError(resolution.message, resolution.cause),
-                        resolution.cause,
-                    )
-                throwPostAckFailureWithEvidence(
-                    primary = conversionFailure,
-                    entry = heldPostAck,
-                    kind = MutationFailureKind.IDENTITY,
-                    detail = resolution.detail,
-                    message = resolution.message,
-                )
-            }
-        }
     }
 
     /** Evidence failure is secondary; only cancellation may replace the triggering failure. */
@@ -3914,7 +4114,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * The lowest pending durable client sequence at [identity] within this pass's enqueue bound:
      * the pass drains the prefix that existed when it started and never chases intents enqueued
      * behind it. Ties (direct journal appends in module tests use the default sequence)
-     * keep first-append order.
+     * keep first-append order. [initialEntry] has already passed the backoff check in this pass. It
+     * never changes which entry is selected, because an alias activation can merge an older entry.
      */
     private suspend fun nextEligibleHead(
         identity: KeyIdentity,
@@ -3934,23 +4135,17 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             val pending =
                 replayableEntries(identity, entries, aliases, tombstones)
                     .filter { entry -> entry.clientSequence <= sequenceBound }
-            val hinted =
-                initialEntry?.takeIf { candidate ->
-                    pending.any { row -> row.mutationId == candidate.mutationId }
-                }
             val entry =
                 if (owner != null) {
                     pending.singleOrNull { row ->
                         row.durableClientSequence == owner.clientSequence
                     } ?: return@withLock null
                 } else {
-                    hinted ?: pending.minByOrNull { row -> row.clientSequence }
-                    ?: return@withLock null
+                    pending.minByOrNull { row -> row.clientSequence } ?: return@withLock null
                 }
             if (entry.mutationId in pendingEnqueuePublications) return@withLock null
-            if (!overrideBackoff && hinted == null && !isBackoffEligible(entry)) {
-                return@withLock null
-            }
+            val alreadyEligible = overrideBackoff || entry.mutationId == initialEntry?.mutationId
+            if (!alreadyEligible && !isBackoffEligible(entry)) return@withLock null
             DrainHead(
                 entry = entry,
                 phase = phases[entry.mutationId] ?: MutationExecutionPhase.UNPREPARED,
@@ -4852,24 +5047,72 @@ private class LegacyPendingPresentAck<K : StoreKey, V : Any>(
     val etag: String?,
 )
 
+/** The next thing a pass needs. Only a [DrainCursor] can run under leases. */
+private sealed interface DrainStep<K : StoreKey, V : Any>
+
+private class DrainCursor<K : StoreKey, V : Any>(
+    val processingKey: K,
+    val lockKey: K,
+    val entry: JournalEntry<V>? = null,
+    val effectTargets: Map<KeyIdentity, TerminalKeyResolution<K>> = emptyMap(),
+) : DrainStep<K, V>
+
+/** An acknowledgement at [processingKey] continues under a lease that includes its target. */
 private class DrainRehome<K : StoreKey, V : Any>(
     val processingKey: K,
     val targetIdentity: KeyIdentity,
     val entry: JournalEntry<V>,
-    val sequenceBound: Long,
-)
+) : DrainStep<K, V>
+
+/** Alias activation moved [cursor] to [targetIdentity] before the pass acquired its leases. */
+private class DrainRetarget<K : StoreKey, V : Any>(
+    val cursor: DrainCursor<K, V>,
+    val targetIdentity: KeyIdentity,
+) : DrainStep<K, V>
+
+/** Effect targets of [entry] have no live key. */
+private class DrainEffectTargets<K : StoreKey, V : Any>(
+    val processingKey: K,
+    val lockKey: K,
+    val entry: JournalEntry<V>,
+    val unresolved: Set<KeyIdentity>,
+) : DrainStep<K, V>
+
+private sealed interface DurableEffectsOutcome<out K : StoreKey> {
+    class Retired<K : StoreKey>(
+        val effectiveKey: K,
+    ) : DurableEffectsOutcome<K>
+
+    class Unresolved(
+        val identities: Set<KeyIdentity>,
+    ) : DurableEffectsOutcome<Nothing>
+
+    /** The entry keeps its post-ack owner for a later pass. */
+    object Held : DurableEffectsOutcome<Nothing>
+}
 
 private class DrainHead<V : Any>(
     val entry: JournalEntry<V>,
     val phase: MutationExecutionPhase,
 )
 
-/** Private control-flow marker; keyed callers always receive [exposed] verbatim. */
-private class RetryablePostAckFailure(
+/**
+ * Private control-flow marker for a published failure that leaves its intent to a later pass.
+ * Keyed callers always receive [exposed] verbatim.
+ */
+private sealed class RetainedOwnerFailure(
     val exposed: Throwable,
+) : RuntimeException(exposed.message, exposed)
+
+private class RetryablePostAckFailure(
+    exposed: Throwable,
     val mutationId: String,
     val retainedPhase: StoredExecutionPhase,
-) : RuntimeException(exposed.message, exposed)
+) : RetainedOwnerFailure(exposed)
+
+private class RetryableConflictRefreshFailure(
+    exposed: Throwable,
+) : RetainedOwnerFailure(exposed)
 
 /** Rolls back a storage callback while preserving a raw durability/programming invariant. */
 private class NonRetryablePostAckInvariantFailure(
@@ -4883,8 +5126,9 @@ private class DurableNamespaceOwner(
 
 /**
  * One identity-aware, ref-counted process lease per namespace for this engine's fixed client id.
- * Equal-effective contenders reserve and wait; distinct contenders return immediately. Durable
- * rows decide authority, and cleanup remains cancellation-safe through the complete pass handoff.
+ * Equal-effective contenders reserve and wait. Distinct contenders return immediately, unless they
+ * wait for any holder. Durable rows decide authority, and cleanup remains cancellation-safe
+ * through the complete pass handoff.
  */
 private class NamespaceDrainScheduler {
     private val guard = Mutex()
@@ -4892,6 +5136,7 @@ private class NamespaceDrainScheduler {
 
     suspend fun tryWithNamespace(
         requestedIdentity: KeyIdentity,
+        waitForAnyHolder: Boolean,
         sameEffectiveIdentity: (KeyIdentity, KeyIdentity) -> Boolean,
         block: suspend () -> Unit,
     ): Boolean {
@@ -4908,7 +5153,10 @@ private class NamespaceDrainScheduler {
                         }
                     }
 
-                    sameEffectiveIdentity(existing.leasedIdentity, requestedIdentity) -> {
+                    // A match with a waiter must not wait. The holder can be running consumer code
+                    // that made this request.
+                    waitForAnyHolder ||
+                        sameEffectiveIdentity(existing.holder, requestedIdentity) -> {
                         existing.users += 1
                         existing
                     }
@@ -4920,6 +5168,7 @@ private class NamespaceDrainScheduler {
             if (!acquired) {
                 slot.mutex.lock()
                 acquired = true
+                guard.withLock { slot.holder = requestedIdentity }
             }
             block()
             return true
@@ -4942,7 +5191,7 @@ private class NamespaceDrainScheduler {
 }
 
 private class NamespaceDrainSlot(
-    val leasedIdentity: KeyIdentity,
+    var holder: KeyIdentity,
     val mutex: Mutex = Mutex(locked = true),
     var users: Int = 1,
 )
