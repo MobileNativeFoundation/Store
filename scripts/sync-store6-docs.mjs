@@ -18,6 +18,8 @@ const OWNED_TARGETS_PATH = "evidence/T4-owned-targets.json";
 const OUTPUT_OWNER = "sync-store6-docs";
 const GITHUB_ROOT = "https://github.com/MobileNativeFoundation/Store";
 const GITHUB_BRANCH = "store6";
+// Store6 sources link to site pages with this origin so that the links also work on GitHub.
+const SITE_ORIGIN = "https://store.mattramotar.dev";
 const QUICKSTART_EXPERIMENTAL_QUOTE = [
   "> **Experimental.** `store6-mutations` is a separate artifact, and every public symbol is",
   "> `@ExperimentalStoreApi`. Add `org.mobilenativefoundation.store:store6-mutations`, on its own or",
@@ -213,6 +215,7 @@ export function applyPublishedProseEdits(source, sourceRelative, edits = proseEd
 }
 
 export function rewriteRepoUrl(rawTarget, sourcePath, sourceRootValue, routes) {
+  if (rawTarget.startsWith(`${SITE_ORIGIN}/`)) return rawTarget.slice(SITE_ORIGIN.length);
   if (rawTarget.startsWith("#") || rawTarget.startsWith("/") || /^(?:https?|mailto|tel):/i.test(rawTarget)) {
     return rawTarget;
   }

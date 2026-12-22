@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { applyLockedPublicationTransforms, applyPublishedProseEdits, rewriteAgentIndex } from "./sync-store6-docs.mjs";
+import { applyLockedPublicationTransforms, applyPublishedProseEdits, rewriteAgentIndex, rewriteMarkdownLinks } from "./sync-store6-docs.mjs";
 
 const exactText = (...parts) => parts.join("");
 
@@ -19,6 +19,24 @@ test("agent index maps only known Store6 pages and preserves canonical fragments
     `[Full corpus](${origin}/llms-full.txt)`,
     "[External](https://example.org/guide)",
   ].join("\n"));
+});
+
+test("links to the site origin publish the same output as links relative to the site root", () => {
+  const relativeLinks = [
+    "[Freshness](/docs/store6/concepts/freshness)",
+    '[Retry](/docs/store6/important-defaults#retry "Retry")',
+  ].join("\n");
+  const absoluteLinks = relativeLinks.replaceAll("](/", "](https://store.mattramotar.dev/");
+  const rewrite = (source) => rewriteMarkdownLinks(source, "/store/llms.txt", "/store", new Map());
+
+  assert.equal(rewrite(absoluteLinks), relativeLinks);
+  assert.equal(rewriteAgentIndex(rewrite(absoluteLinks)), rewriteAgentIndex(relativeLinks));
+
+  const otherOrigins = [
+    "[Store 5](https://store.mobilenativefoundation.org/docs/quickstart)",
+    "[Lookalike](https://store.mattramotar.dev.example.org/docs)",
+  ].join("\n");
+  assert.equal(rewrite(otherOrigins), otherOrigins);
 });
 
 test("publication prose edits preserve code, links, and unrelated source text", () => {
