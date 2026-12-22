@@ -830,12 +830,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                         ensureOpen = ensureOpen,
                         resolveKey = resolveKey,
                     )
-                } catch (failure: RetryablePostAckFailure) {
-                    if (!retainsRetryablePostAckOwner(failure)) {
-                        throw failure.exposed
-                    }
-                } catch (_: RetryableConflictRefreshFailure) {
-                    // Already published. The intent is retryable, or another pass has advanced it.
+                } catch (_: RetainedOwnerFailure) {
+                    // The intent is retryable, or another pass has advanced it since.
                 }
             }
         } finally {
@@ -1574,10 +1570,19 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     /** Derives the one owner per namespace exclusively from existing execution/attempt rows. */
     private fun durableNamespaceOwners(): Map<String, DurableNamespaceOwner> {
         if (durableJournal == null) return emptyMap()
+        // Other passes can change both maps between two reads. After hydration, an owner's attempt
+        // is stored before its execution and removed after it, so attempts read while the
+        // executions stay the same include the attempt of every owner.
+        var executions: Map<String, MutationExecutionRecord>
+        var attempts: Map<String, MutationAttemptRecord>
+        do {
+            executions = durableExecutions.snapshot()
+            attempts = durableAttempts.snapshot()
+        } while (durableExecutions.snapshot() !== executions)
         val attemptsBySequence =
-            durableAttempts.values.associateBy { attempt -> attempt.clientSequence }
+            attempts.values.associateBy { attempt -> attempt.clientSequence }
         val owners = linkedMapOf<String, DurableNamespaceOwner>()
-        durableExecutions.values
+        executions.values
             .asSequence()
             .filter { execution -> execution.ownsNamespaceAuthority() }
             .sortedBy { execution -> execution.clientSequence }
@@ -3628,11 +3633,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         require(execution.activeFailureId == null) {
             "Retryable post-ack failure cannot retain an active parked failure."
         }
-        return RetryablePostAckFailure(
-            exposed = exposed,
-            mutationId = entry.mutationId,
-            retainedPhase = execution.phase,
-        )
+        return RetryablePostAckFailure(exposed)
     }
 
     /** Wraps only the storage transaction, never postcommit publication or invariants around it. */
@@ -3657,17 +3658,6 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             if (failure is NonRetryablePostAckInvariantFailure) throw failure
             throw NonRetryablePostAckInvariantFailure(failure)
         }
-
-    /** Global continuation is legal only while the same unparked durable owner remains held. */
-    private fun retainsRetryablePostAckOwner(failure: RetryablePostAckFailure): Boolean {
-        val execution = durableExecutions[failure.mutationId] ?: return false
-        return execution.phase == failure.retainedPhase &&
-            execution.activeFailureId == null &&
-            (
-                execution.phase == StoredExecutionPhase.ACKED ||
-                    execution.phase == StoredExecutionPhase.EFFECTS_PENDING
-            )
-    }
 
     /**
      * Appends post-ack evidence without changing execution, attempts, routing, or membership.
@@ -4093,8 +4083,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     /**
      * Releases completed payloads after retirement publication, or when hydrating retired
      * history whose events are not replayed. Retirement prefixes and gaps remain independent
-     * of these caches. Remove executions before attempts because owner enumeration snapshots
-     * attempts first and must never observe an owner whose attempt has been removed.
+     * of these caches. Remove executions before attempts because owner enumeration must
+     * never observe an owner whose attempt has been removed.
      */
     private fun releaseCompletedEntry(mutationId: String) {
         check(durableExecutions[mutationId]?.phase == StoredExecutionPhase.RETIRED) {
@@ -5106,8 +5096,6 @@ private sealed class RetainedOwnerFailure(
 
 private class RetryablePostAckFailure(
     exposed: Throwable,
-    val mutationId: String,
-    val retainedPhase: StoredExecutionPhase,
 ) : RetainedOwnerFailure(exposed)
 
 private class RetryableConflictRefreshFailure(

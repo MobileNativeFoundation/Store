@@ -67,6 +67,11 @@ This release targets January 2027.
 * A `MutationKeyResolver` can now call `drain` on the same store. In alpha01, that call could
   deadlock when a drain pass invoked the resolver. That call can invoke the resolver again, so a
   resolver that calls `drain` every time can recurse without end.
+* `drain()` and `drain(key)` no longer throw `Namespace authority owner N has no current attempt` at
+  random when another `drain` call runs on the same store. No write was lost when they did.
+* `drain()` no longer throws when it can't finish an acknowledged write that a concurrent
+  `drain(key)` call then completes. The exception ended the pass before it reached the remaining
+  namespaces.
 * If the store can't decode a value that the server acknowledged, the failure kind is now `CODEC`.
   In alpha01, the kind was `ADOPTION` unless the store found the problem while it loaded the journal.
 * A stream that shows an optimistic create now keeps showing it when a fetch or a source of truth
