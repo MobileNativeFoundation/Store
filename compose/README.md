@@ -16,6 +16,53 @@ The seam it consumes is a freeze candidate and is not frozen. See [STABILITY.md]
 - `skipEqualData()` and `storeResultMutationPolicy()` provide structural skipping for
   stateIn/ViewModel flows and custom state holders.
 
+## Show a value
+
+This composable shows the user's name and keeps it on screen when a refresh fails. `UserKey` and
+`User` are your key and value types. `Column` is from Compose Foundation, and `Text` is from Compose
+Material 3.
+
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.onEach
+import org.mobilenativefoundation.store6.compose.collectAsStoreState
+import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+import org.mobilenativefoundation.store6.core.Store
+import org.mobilenativefoundation.store6.core.StoreResult
+
+@OptIn(ExperimentalStoreApi::class)
+@Composable
+fun UserName(users: Store<UserKey, User>, id: String) {
+    var lastUser by remember(users, id) { mutableStateOf<User?>(null) }
+    val results = remember(users, id) {
+        users.stream(UserKey(id)).onEach { if (it is StoreResult.Data) lastUser = it.value }
+    }
+    val result by results.collectAsStoreState()
+
+    Column {
+        when (val current = result) {
+            is StoreResult.Loading -> Text("Loading…")
+            is StoreResult.Data -> Text(current.value.name)
+            is StoreResult.Revalidated -> lastUser?.let { Text(it.name) }
+            is StoreResult.Error -> {
+                if (current.servedStale) lastUser?.let { Text(it.name) }
+                Text("Could not load the user")
+            }
+        }
+    }
+}
+```
+
+`Revalidated` and `Error` carry no value, and each one replaces the previous `Data` in the state. The
+example saves each value from the flow, because Compose can skip a `Data` result when the next result
+arrives before it recomposes.
+
 ## Recomposition discipline
 
 `StoreResult` types have identity equality. This module skips recomposition by comparing the
