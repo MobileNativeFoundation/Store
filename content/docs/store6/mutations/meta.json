@@ -1,0 +1,16 @@
+{
+  "pages": [
+    "index",
+    "quickstart",
+    "mutators",
+    "pending-write-ui",
+    "server",
+    "conflicts",
+    "aliases",
+    "drain-and-restart",
+    "background-work",
+    "journal-storage",
+    "inspection",
+    "testing"
+  ]
+}

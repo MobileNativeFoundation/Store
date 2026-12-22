@@ -1,0 +1,142 @@
+---
+title: "Keys and namespaces"
+---
+
+Store has a default for everything except the key. You design the key, because only you know how
+your data is shaped.
+
+A `StoreKey` does two jobs: identity and bulk operations.
+
+## The two jobs
+
+```kotlin
+public interface StoreKey {
+    public val namespace: StoreNamespace
+    public fun canonicalId(): String
+}
+```
+
+**`canonicalId()` is identity.** Two keys with the same namespace and the same canonical ID are the
+same key: they share one fetch in flight, one resident value, and one stale mark. Two keys with
+different canonical IDs share nothing. This is the lever that controls deduplication. Make it too
+narrow and you fetch the same thing twice under two names. Make it too wide and two different things
+collide on one cache entry.
+
+**`namespace` is the unit of bulk operations.** `invalidateNamespace` and `clearNamespace`
+act on it, and the durable watermark it carries covers keys the store has never seen. This is the
+lever that controls how much you can invalidate in one call.
+
+Because identity is a `String`, the rule is: **the canonical ID must be stable for the
+lifetime of the key, and it must contain everything that makes the result different.** If two
+requests would return different bytes, their canonical IDs must differ.
+
+## The smallest correct key
+
+```kotlin
+import org.mobilenativefoundation.store6.core.StoreKey
+import org.mobilenativefoundation.store6.core.StoreNamespace
+
+class UserKey(val id: String) : StoreKey {
+    override val namespace: StoreNamespace = StoreNamespace("users")
+
+    override fun canonicalId(): String = id
+}
+```
+
+Use one namespace per record type and the record's own identifier as the canonical ID. Start here. Most
+keys never need more than this.
+
+## When the ID needs more than an identifier
+
+If the same record can come back differently depending on the request, the difference belongs in the
+canonical ID. A user record fetched with expanded relationships is not the same value as the same
+user fetched without them, and it must not overwrite that value.
+
+```kotlin
+import org.mobilenativefoundation.store6.core.StoreKey
+import org.mobilenativefoundation.store6.core.StoreNamespace
+
+class UserKey(
+    val id: String,
+    val includeOrganization: Boolean = false,
+) : StoreKey {
+    override val namespace: StoreNamespace = StoreNamespace("users")
+
+    override fun canonicalId(): String =
+        if (includeOrganization) "$id+org" else id
+}
+```
+
+Avoid two things here. Do not put anything in the canonical ID that changes between two requests
+you *want* deduplicated, such as a timestamp, a request ID, or a nonce. Do not put a secret in
+it, because the canonical ID is a cache key and it is written to your source of truth.
+
+## Choosing namespaces
+
+Namespaces are cheap. Use one per record type as the default, and split further when you want a
+smaller blast radius for bulk invalidation.
+
+The question to ask is: *what do I want to invalidate together?* A pull to refresh on a user's
+profile screen should invalidate the user, not everything. Signing out should clear everything. A
+"this organization's data changed" push notification is the case for a namespace per organization,
+because it lets one call invalidate the right subset and not all of it.
+
+```kotlin
+import org.mobilenativefoundation.store6.core.Store
+import org.mobilenativefoundation.store6.core.StoreKey
+import org.mobilenativefoundation.store6.core.StoreNamespace
+
+class Document(val id: String, val title: String)
+
+class DocumentKey(
+    val organizationId: String,
+    val documentId: String,
+) : StoreKey {
+    override val namespace: StoreNamespace = StoreNamespace("documents:$organizationId")
+
+    override fun canonicalId(): String = documentId
+}
+
+suspend fun onOrganizationChanged(
+    store: Store<DocumentKey, Document>,
+    organizationId: String,
+) {
+    store.invalidateNamespace(StoreNamespace("documents:$organizationId"))
+}
+```
+
+## The payoff
+
+With keys designed this way, you can use the operations at the namespace level:
+
+- `invalidate(key)` and `invalidateNamespace(namespace)` mark values stale without removing them.
+  Active streams are signaled on return and observe refetched data, and the resident value keeps
+  serving in the meantime.
+- `clear(key)`, `clearNamespace(namespace)`, and `clearAll()` destructively remove values.
+- The namespace and global watermarks are **durable**, so they cover keys that are not currently
+  resident and survive process restart. If you invalidate a namespace before a key has ever been fetched,
+  that key's first read still observes the invalidation.
+
+Whether you want invalidate or clear is a separate decision with its own guide:
+[Invalidate or Clear](/docs/store6/invalidate-vs-clear).
+
+## Namespace equality
+
+Store's internal key registry derives the namespace component of key identity from
+`namespace.value`. The `Bookkeeper` contract likewise normalizes that component, and namespace
+operations, by the same value. `StoreNamespace` does not override `equals`, so direct equality
+between instances remains reference equality. Do not use that result to infer registry or
+bookkeeping matches: independently constructed namespaces with the same `.value` address the same
+namespace in both.
+
+## One store or many
+
+Namespaces partition the maintenance blast radius within one store. Use them when records share a
+typed Store boundary but need separate `invalidateNamespace` or `clearNamespace` scopes.
+
+Freshness does not depend on store topology. Each `stream` or `get` call selects its own `Freshness`
+policy, so callers using one store can make different read decisions.
+
+Use separate stores when domains need independent typed value, failure, and lifecycle boundaries.
+This separation does not make operations across stores atomic. No transaction across stores is part
+of the `Store` contract.

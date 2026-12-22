@@ -1,0 +1,75 @@
+---
+title: "Converter"
+description: "Handles the transformation of data between network, local storage, and domain models."
+---
+
+## Purpose of the Converter
+
+The [Converter](https://github.com/MobileNativeFoundation/Store/blob/f9072fc59cc8bfe95cfe008cc8a9ce999301b242/store/src/commonMain/kotlin/org/mobilenativefoundation/store/store5/Converter.kt) serves as a bridge between different data representations. The Store uses the [Converter](https://github.com/MobileNativeFoundation/Store/blob/f9072fc59cc8bfe95cfe008cc8a9ce999301b242/store/src/commonMain/kotlin/org/mobilenativefoundation/store/store5/Converter.kt) to convert data between the network, local database, and domain models.
+
+## APIs
+
+### Converter
+
+The [Converter](https://github.com/MobileNativeFoundation/Store/blob/f9072fc59cc8bfe95cfe008cc8a9ce999301b242/store/src/commonMain/kotlin/org/mobilenativefoundation/store/store5/Converter.kt) interface has the following structure:
+
+```kotlin
+interface Converter<Network : Any, Local : Any, Output : Any> {
+    fun fromNetworkToLocal(network: Network): Local
+    fun fromOutputToLocal(output: Output): Local
+}
+```
+
+<ParamList>
+
+<ParamField name="Network" type="Any" required="true">
+
+The type representing the data fetched from the remote source. For example, if
+fetching a list of posts, this could be `List<Post>` representing the list
+of posts.
+
+</ParamField>
+
+<ParamField name="Local" type="Any" required="true">
+
+The type representing the local database model representation of the item
+being retrieved.
+
+</ParamField>
+
+<ParamField name="Output" type="Any" required="true">
+
+The type representing the domain data model representation of the item being
+retrieved.
+
+</ParamField>
+
+</ParamList>
+
+#### `fromNetworkToLocal`
+
+Converts a network data model into a local data model suitable for storage.
+
+<ParamList>
+
+<ParamField name="network" type="Network" required="true">
+
+The network data model to be converted.
+
+</ParamField>
+
+</ParamList>
+
+#### `fromOutputToLocal`
+
+Converts a domain data model into a local data model suitable for storage.
+
+<ParamList>
+
+<ParamField name="output" type="Output" required="true">
+
+The network data model to be converted.
+
+</ParamField>
+
+</ParamList>
