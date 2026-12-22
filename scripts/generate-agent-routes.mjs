@@ -27,7 +27,7 @@ const markdown = [...new Set(["/", "/diagrams", ...docs])].sort();
 const manifest = {
   pages: [...new Set([...pages, ...docs])].sort(),
   markdown,
-  publicFiles: [...new Set([...publicFiles, "/openapi.json", "/sitemap.xml", "/robots.txt"])].sort(),
+  publicFiles: [...new Set([...publicFiles, "/icon.svg", "/openapi.json", "/sitemap.xml", "/robots.txt"])].sort(),
 };
 await writeFile(resolve(root, "lib/agent-routes.generated.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`Indexed ${manifest.pages.length} pages; ${markdown.length} Markdown variants.`);

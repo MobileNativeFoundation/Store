@@ -1,9 +1,17 @@
 "use client";
 
 import { Button } from "@heroui/react";
+import { Alert02Icon, Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useRef, useState } from "react";
 
-type CopyState = "idle" | "success" | "error";
+export type CopyState = "idle" | "success" | "error";
+
+const copyStateIcons = { error: Alert02Icon, idle: Copy01Icon, success: Tick02Icon };
+
+export function CopyStateIcon({ state }: { state: CopyState }) {
+  return <HugeiconsIcon aria-hidden="true" className="size-3.5" icon={copyStateIcons[state]} strokeWidth={1.5} />;
+}
 
 const resetDelay = 1600;
 
@@ -77,19 +85,21 @@ export function CopyCodeButton({ code }: { code: string }) {
     }, resetDelay);
   }
 
-  const visibleLabel =
-    copyState === "success" ? "Copied" : copyState === "error" ? "Copy failed" : "Copy";
-
   return (
     <>
+      {copyState === "error" ? (
+        <span aria-hidden="true" className="text-danger-soft-foreground text-xs">Copy failed</span>
+      ) : null}
       <Button
         aria-label="Copy code"
-        className="text-store-code-foreground data-[hovered=true]:bg-store-code-foreground/10"
+        className="store-m-code-copy-button"
+        data-copy-state={copyState}
+        isIconOnly
         size="sm"
         variant="ghost"
         onPress={copyCode}
       >
-        <span aria-hidden="true">{visibleLabel}</span>
+        <CopyStateIcon state={copyState} />
       </Button>
       <span aria-atomic="true" aria-live="polite" className="sr-only">
         {announcement}

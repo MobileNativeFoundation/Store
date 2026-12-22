@@ -1,4 +1,4 @@
-.store-docs :is(.chip, .alert, .store-status-pill) {
+.store-docs :is(.chip, .store-status-pill) {
   /* Status components share the chosen palette while retaining their semantic roles. */
   --success: var(--color-store-origin-sot);
   --success-soft: var(--color-store-origin-sot-soft);
@@ -202,18 +202,39 @@
   margin-block: 1.5rem;
 }
 
+/* Neutral callouts sit on the surface. Status callouts use their soft tint. */
 .store-docs .store-status-callout__alert {
-  border-color: var(--border);
+  --store-callout-accent: var(--foreground);
+  gap: 0.75rem;
   border-radius: var(--radius-2xl, 1rem);
-  color: var(--foreground);
 }
 
-.store-docs .store-status-callout:is([data-callout-type="info"], [data-callout-type="note"]) .alert__indicator {
-  color: var(--color-store-origin-memory);
+.store-docs .store-status-callout:is([data-callout-type="tip"], [data-callout-type="check"]) .store-status-callout__alert {
+  --store-callout-accent: var(--success-soft-foreground);
+  background: var(--success-soft);
+  box-shadow: none;
 }
 
-.store-docs .store-status-callout[data-callout-type="info"] .alert__title {
-  color: var(--color-store-origin-memory);
+.store-docs .store-status-callout[data-callout-type="warning"] .store-status-callout__alert {
+  --store-callout-accent: var(--warning-soft-foreground);
+  background: var(--warning-soft);
+  box-shadow: none;
+}
+
+.store-docs .store-status-callout[data-callout-type="danger"] .store-status-callout__alert {
+  --store-callout-accent: var(--danger-soft-foreground);
+  background: var(--danger-soft);
+  box-shadow: none;
+}
+
+.store-docs .store-status-callout .alert__indicator {
+  padding: 0.125rem 0;
+  color: var(--store-callout-accent);
+}
+
+.store-docs .store-status-callout .alert__title {
+  color: var(--store-callout-accent);
+  line-height: 1.25rem;
 }
 
 .store-docs .store-status-callout[data-callout-type="custom"] .store-status-callout__alert {
@@ -223,17 +244,11 @@
 }
 
 .store-docs .store-status-callout__body {
-  color: inherit;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   min-width: 0;
   width: 100%;
-}
-
-.store-docs .store-status-callout__body > :first-child {
-  margin-top: 0;
-}
-
-.store-docs .store-status-callout__body > :last-child {
-  margin-bottom: 0;
 }
 
 .store-docs .store-status-callout [data-component-part="callout-icon"] :where(svg, img) {

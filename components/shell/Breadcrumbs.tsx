@@ -12,7 +12,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
   if (items.length === 0) return null;
 
   return (
-    <nav aria-label="Breadcrumb" className="text-muted flex flex-wrap items-center gap-1.5 text-sm">
+    <nav aria-label="Breadcrumb" className="text-muted flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm leading-5 font-medium">
       {items.map((item, index) => {
         const isCurrent = index === items.length - 1;
 
@@ -27,7 +27,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
               />
             ) : null}
             {isCurrent ? (
-              <span aria-current="page" className="text-foreground font-medium">
+              <span aria-current="page" className="text-foreground">
                 {item.name}
               </span>
             ) : item.url ? (

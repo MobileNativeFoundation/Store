@@ -6,7 +6,8 @@ is separate from the Store6 skill's Apache-2.0 license.
 
 Retrieved 2026-09-08. SVG geometry, view boxes, and source-file colors are preserved. The Claude
 badge displays its mark in white on clay orange through CSS brightness/inversion filters. The
-OpenAI badge displays its mark in black on white. Menu entries retain their source colors.
+OpenAI badge displays its mark in black on white. In the dark theme, the Cursor and OpenAI menu
+entries display light marks. All other menu entries retain their source colors.
 
 | Files | Official source |
 | --- | --- |

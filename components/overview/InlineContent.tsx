@@ -11,9 +11,9 @@ export function InlineContent({ tokens }: { tokens: readonly InlineToken[] }) {
           {typeof token === "string" ? (
             token
           ) : "code" in token ? (
-            <code>{token.code}</code>
+            <code className="store-inline-code">{token.code}</code>
           ) : (
-            <Link href={token.href}>{token.label}</Link>
+            <Link className="decoration-control-border underline underline-offset-4 hover:decoration-current" href={token.href}>{token.label}</Link>
           )}
         </Fragment>
       ))}

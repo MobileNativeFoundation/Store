@@ -5,19 +5,25 @@ import { Button } from "@heroui/react";
 import { Sheet } from "@heroui-pro/react";
 import { Cancel01Icon, Menu01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
+import { StoreMark } from "@/components/brand/StoreMark";
 import { SideTree } from "@/components/shell/SideTree";
-import { getActiveTabHref, topNavTabs } from "@/lib/nav";
+import { ThemeSwitch } from "@/components/shell/ThemeSwitch";
+import { VersionMenu } from "@/components/shell/VersionMenu";
+import type { DocsVersion } from "@/lib/nav";
 
 export function MobileNav({
   currentPath,
+  footer,
   tree,
+  version,
 }: {
   currentPath: string;
+  footer: ReactNode;
   tree: PageTree.Root;
+  version: DocsVersion;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
@@ -26,14 +32,12 @@ export function MobileNav({
     setIsOpen(false);
   }, [pathname]);
 
-  const activeTabHref = getActiveTabHref(currentPath);
-
   return (
     <Sheet isOpen={isOpen} placement="left" onOpenChange={setIsOpen} shouldAutoFocus>
       <Sheet.Trigger>
         <Button
           aria-label="Open documentation navigation"
-          className="size-11 shrink-0 lg:hidden"
+          className="-ms-2 size-11 shrink-0 lg:hidden"
           isIconOnly
           size="sm"
           variant="ghost"
@@ -42,35 +46,26 @@ export function MobileNav({
         </Button>
       </Sheet.Trigger>
       <Sheet.Backdrop className="motion-reduce:animate-none motion-reduce:transition-none">
-        <Sheet.Content className="w-[85vw] max-w-96 rounded-none motion-reduce:animate-none motion-reduce:transition-none">
-          <Sheet.Dialog className="flex h-full flex-col gap-5 overflow-y-auto p-4">
-            <div className="flex items-center justify-between gap-3">
-              <Sheet.Heading className="text-sm font-semibold">Documentation navigation</Sheet.Heading>
-              <Sheet.CloseTrigger aria-label="Close documentation navigation" className="size-11 shrink-0">
+        <Sheet.Content className="w-[85vw] max-w-80 rounded-none motion-reduce:animate-none motion-reduce:transition-none">
+          <Sheet.Dialog className="flex h-full flex-col p-0 [@media(max-height:36rem)]:overflow-y-auto">
+            <div className="flex items-center gap-3 py-3 ps-5 pe-3">
+              <StoreMark className="size-6 shrink-0" />
+              <Sheet.Heading className="text-sm leading-5 font-semibold">
+                <span className="sr-only">Documentation navigation</span>
+                <span aria-hidden="true">Store</span>
+              </Sheet.Heading>
+              <VersionMenu version={version} />
+              <Sheet.CloseTrigger aria-label="Close documentation navigation" className="static ms-auto size-11 shrink-0">
                 <HugeiconsIcon aria-hidden className="size-4" icon={Cancel01Icon} strokeWidth={1.5} />
               </Sheet.CloseTrigger>
             </div>
-            <ul className="border-separator flex flex-col gap-0.5 border-b pb-4">
-              {topNavTabs.map((tab) => {
-                const isActive = tab.href === activeTabHref;
-                return (
-                  <li key={tab.href}>
-                    <Link
-                      aria-current={isActive ? "page" : undefined}
-                      className={`flex items-center rounded-xl px-2.5 py-1.5 text-sm transition-colors ${
-                        isActive
-                          ? "bg-accent-soft text-accent-soft-foreground font-semibold"
-                          : "text-foreground-secondary hover:bg-default hover:text-foreground"
-                      }`}
-                      href={tab.href}
-                    >
-                      {tab.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-            <SideTree currentPath={currentPath} tree={tree} />
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 [@media(max-height:36rem)]:flex-none [@media(max-height:36rem)]:overflow-visible">
+              <SideTree currentPath={currentPath} tree={tree} />
+            </div>
+            <div className="border-separator border-t pt-3">
+              <ThemeSwitch className="mx-5 w-fit" />
+              {footer}
+            </div>
           </Sheet.Dialog>
         </Sheet.Content>
       </Sheet.Backdrop>

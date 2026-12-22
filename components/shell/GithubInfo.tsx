@@ -1,6 +1,7 @@
 import { GithubIcon, StarIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
+import { sidebarLinkClass } from "@/components/shell/sidebar-styles";
 import { gitHubRepo } from "@/lib/nav";
 
 const starFormatter = new Intl.NumberFormat("en", {
@@ -8,31 +9,24 @@ const starFormatter = new Intl.NumberFormat("en", {
   notation: "compact",
 });
 
-/**
- * Compact header chip: GitHub mark, owner/repo, and a cached star count.
- * Modeled on Fumadocs GithubInfo, styled with HeroUI tokens.
- */
+/** Sidebar row for the repository, with a cached star count. */
 export async function GithubInfo() {
   const stars = await fetchStarCount(gitHubRepo.owner, gitHubRepo.repo);
 
   return (
     <a
       aria-label={`GitHub repository ${gitHubRepo.label}${stars === null ? "" : `, ${starFormatter.format(stars)} stars`}`}
-      className="border-border bg-surface text-foreground hover:bg-default inline-flex max-w-full items-center gap-2 rounded-full border px-2.5 py-1 text-sm no-underline transition-colors"
+      className={sidebarLinkClass()}
       href={gitHubRepo.href}
       rel="noopener noreferrer"
       target="_blank"
     >
-      <HugeiconsIcon aria-hidden className="size-4 shrink-0" icon={GithubIcon} strokeWidth={1.5} />
-      <span className="hidden min-w-0 truncate font-medium sm:inline">
-        {gitHubRepo.owner}
-        <span className="text-muted">/</span>
-        {gitHubRepo.repo}
-      </span>
+      <HugeiconsIcon aria-hidden className="text-muted size-4 shrink-0" icon={GithubIcon} strokeWidth={1.5} />
+      <span className="flex-1">GitHub</span>
       {stars !== null ? (
-        <span className="text-muted inline-flex shrink-0 items-center gap-1">
-          <HugeiconsIcon aria-hidden className="size-3.5 shrink-0" icon={StarIcon} strokeWidth={1.5} />
-          <span className="text-foreground tabular-nums">{starFormatter.format(stars)}</span>
+        <span className="text-muted inline-flex shrink-0 items-center gap-1 text-xs">
+          <HugeiconsIcon aria-hidden className="size-3 shrink-0" icon={StarIcon} strokeWidth={1.5} />
+          <span className="tabular-nums">{starFormatter.format(stars)}</span>
         </span>
       ) : null}
     </a>

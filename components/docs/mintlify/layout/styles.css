@@ -4,21 +4,19 @@
 
 .store-docs .store-mintlify-card {
   background: var(--surface);
-  border-color: var(--border);
+  border-color: transparent;
   border-radius: var(--radius-2xl, 1rem);
+  box-shadow: var(--surface-shadow);
   color: var(--foreground);
-  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  transition: background-color 150ms ease;
 }
 
 .store-docs .store-mintlify-card:is(a):hover {
-  border-color: var(--accent);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--foreground), transparent 92%);
-  transform: translateY(-1px);
+  background: var(--surface-hover);
 }
 
 .store-docs .store-mintlify-card:is(a):active {
   background: color-mix(in srgb, var(--surface), var(--foreground) 8%);
-  transform: translateY(0);
 }
 
 .store-docs .store-mintlify-card [data-component-part="card-title"] {

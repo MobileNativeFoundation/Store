@@ -97,6 +97,7 @@ export default function TokenExamples() {
         <section
           aria-labelledby="on-dark-heading"
           className="rounded-2xl bg-store-code-surface p-6 sm:p-8"
+          data-theme="dark"
         >
           <h2 id="on-dark-heading" className="text-xl font-semibold text-store-code-foreground">
             Origins on dark

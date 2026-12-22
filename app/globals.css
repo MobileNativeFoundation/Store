@@ -19,58 +19,133 @@
   flex-shrink: 0;
 }
 .store-docs .store-hugeicon[data-icon-dual-color="true"] { color: var(--color-light); }
-.dark .store-hugeicon[data-icon-dual-color="true"],
-.dark.store-docs .store-hugeicon[data-icon-dual-color="true"] { color: var(--color-dark); }
+[data-theme="dark"] .store-hugeicon[data-icon-dual-color="true"] { color: var(--color-dark); }
 
 /* STORE TOKENS START */
-/* HeroUI Theme Builder: lightness 0.508792, chroma 0.083779, hue 186.199157, base 0.0044. */
+/* The dark theme uses data-theme and not a dark class, because Mintlify's stylesheet repaints every
+   code token under html.dark. */
+/* Values come from the docs kit in Figma. The accent is the logo clay, darkened in the light theme so
+   that accent text and labels on accent fills reach 4.5:1. */
 :root, .store-docs {
-  /* Theme Colors (Light Mode) */
-  --accent: oklch(50.88% 0.0838 186.20);
-  --accent-foreground: oklch(99.11% 0 0);
-  --background: oklch(97.02% 0.0044 186.20);
-  --border: oklch(90.00% 0.0044 186.20);
-  --danger: oklch(65.32% 0.2348 17.62);
-  --danger-foreground: oklch(99.11% 0 0);
-  --default: oklch(94.00% 0.0044 186.20);
-  --default-foreground: oklch(21.03% 0.0059 186.20);
-  --field-background: oklch(100.00% 0.0022 186.20);
+  --accent: #A3573A;
+  --accent-foreground: #FCFCFC;
+  --accent-hover: #8F4A30;
+  --accent-soft: #F3E2DA;
+  --accent-soft-foreground: #8A4328;
+  --accent-soft-hover: #EDD5CA;
+  --background: #F5F5F5;
+  --foreground: #18181B;
+  --muted: #696972;
+  --surface: #FFFFFF;
+  --surface-foreground: #18181B;
+  --surface-secondary: #EFEFF0;
+  --surface-secondary-foreground: #18181B;
+  --surface-tertiary: #EAEAEB;
+  --surface-tertiary-foreground: #18181B;
+  --overlay: #FFFFFF;
+  --overlay-foreground: #18181B;
+  --default: #EBEBEC;
+  --default-foreground: #18181B;
+  --default-hover: #E1E1E2;
+  --segment: #FFFFFF;
+  --segment-foreground: #18181B;
+  --border: #DEDEE0;
+  --separator: #E4E4E7;
+  --control-border: #8D8D97;
+  --field-background: #FFFFFF;
   --field-border: transparent;
-  --field-foreground: oklch(21.03% 0.0044 186.20);
-  --field-placeholder: oklch(55.17% 0.0088 186.20);
-  --focus: oklch(50.88% 0.0838 186.20);
-  --foreground: oklch(21.03% 0.0044 186.20);
-  --muted: oklch(55.17% 0.0088 186.20);
-  --overlay: oklch(100.00% 0.0013 186.20);
-  --overlay-foreground: oklch(21.03% 0.0044 186.20);
-  --scrollbar: oklch(87.10% 0.0044 186.20);
-  --segment: oklch(100.00% 0.0044 186.20);
-  --segment-foreground: oklch(21.03% 0.0044 186.20);
-  --separator: oklch(92.00% 0.0044 186.20);
-  --success: oklch(73.29% 0.1952 142.69);
-  --success-foreground: oklch(21.03% 0.0059 142.69);
-  --surface: oklch(100.00% 0.0022 186.20);
-  --surface-foreground: oklch(21.03% 0.0044 186.20);
-  --surface-secondary: oklch(95.24% 0.0035 186.20);
-  --surface-secondary-foreground: oklch(21.03% 0.0044 186.20);
-  --surface-tertiary: oklch(93.73% 0.0035 186.20);
-  --surface-tertiary-foreground: oklch(21.03% 0.0044 186.20);
-  --warning: oklch(78.19% 0.1599 64.21);
-  --warning-foreground: oklch(21.03% 0.0059 64.21);
+  --field-foreground: #18181B;
+  --field-placeholder: #696972;
+  --focus: var(--accent);
+  --scrollbar: #D4D4D8;
+  --backdrop: #00000080;
 
-  /* Border Radius */
-  --radius: 0.75rem;
-  --field-radius: 1rem;
+  --success: #17C964;
+  --success-foreground: #18181B;
+  --success-soft: #DCF7E8;
+  --success-soft-foreground: #2B7744;
+  --warning: #F5A524;
+  --warning-foreground: #18181B;
+  --warning-soft: #FEF2DE;
+  --warning-soft-foreground: #855F2C;
+  --danger: #FF383C;
+  --danger-foreground: #FCFCFC;
+  --danger-soft: #FFE1E2;
+  --danger-soft-foreground: #A43532;
+
+  --surface-shadow: 0 2px 4px #0000000A, 0 1px 2px #0000000F, 0 0 1px #0000000F;
+  --overlay-shadow: 0 4px 16px #18181B14, 0 8px 24px #18181B17;
+
+  /* The logo's own colors, for the mark and the banner art only. */
+  --store-mark: #C4876D;
+  --store-dot-grid: #B3ADA1;
+
+  --radius: 0.5rem;
+  --field-radius: 0.75rem;
 
   --foreground-secondary: var(--muted);
   --accent-strong: var(--accent);
-  --link: var(--accent);
+  --link: var(--foreground);
+}
+
+[data-theme="dark"], [data-theme="dark"] .store-docs {
+  --accent: #DDA68E;
+  --accent-foreground: #1F120C;
+  --accent-hover: #E6B9A5;
+  --accent-soft: #33211A;
+  --accent-soft-foreground: #DDA68E;
+  --accent-soft-hover: #402A21;
+  --background: #060607;
+  --foreground: #FCFCFC;
+  --muted: #A1A1AA;
+  --surface: #18181B;
+  --surface-foreground: #FCFCFC;
+  --surface-secondary: #232325;
+  --surface-secondary-foreground: #FCFCFC;
+  --surface-tertiary: #262728;
+  --surface-tertiary-foreground: #FCFCFC;
+  --overlay: #18181B;
+  --overlay-foreground: #FCFCFC;
+  --default: #27272A;
+  --default-foreground: #FCFCFC;
+  --default-hover: #2E2E31;
+  --segment: #46464C;
+  --segment-foreground: #FCFCFC;
+  --border: #28282C;
+  --separator: #1A1A1D;
+  --control-border: #64646C;
+  --field-background: #18181B;
+  --field-foreground: #FCFCFC;
+  --field-placeholder: #A1A1AA;
+  --scrollbar: #3F3F46;
+  --backdrop: #00000099;
+
+  --success-soft: #182E24;
+  --success-soft-foreground: #74D88F;
+  --warning: #F7B750;
+  --warning-soft: #332B21;
+  --warning-soft-foreground: #F9CB87;
+  --danger: #DB3B3E;
+  --danger-soft: #351D20;
+  --danger-soft-foreground: #EB7872;
+
+  --surface-shadow: 0 0 0 0 transparent inset;
+  --overlay-shadow: 0 0 1px #FFFFFF4D inset;
+
+  --store-mark: #DDA68E;
+  --store-dot-grid: #57514A;
 }
 
 @theme inline {
   --color-accent-strong: var(--accent-strong);
+  --color-control-border: var(--control-border);
   --color-foreground-secondary: var(--foreground-secondary);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-roboto-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
 
+/* These tokens change with the theme, so utilities must keep the variable reference. */
+@theme static {
   --color-store-origin-memory: oklch(0.490666 0.241232 292.581); /* #6D28D9 */
   --color-store-origin-sot: oklch(0.527299 0.137103 150.069); /* #15803D */
   --color-store-origin-fetcher: oklch(0.555283 0.145505 48.998); /* #B45309 */
@@ -86,21 +161,39 @@
   --color-store-origin-fetcher-on-dark: oklch(0.821203 0.113868 73.527); /* #F1B96D */
   --color-store-origin-overlay-on-dark: oklch(0.751552 0.129275 359.325); /* #F08AAC */
 
-  /* sRGB equivalents of the Theme Builder's dark surface and foreground. */
-  --color-store-code-surface: #141A19;
-  --color-store-code-foreground: #F9FDFC;
-  --color-store-code-header: #202424;
+  /* Code surface and syntax roles for the light theme. */
+  --color-store-code-surface: #FFFFFF;
+  --color-store-code-foreground: #24292E;
+  --color-store-code-keyword: #CF222E;
+  --color-store-code-string: #032F62;
+  --color-store-code-function: #6F42C1;
+  --color-store-code-type: #005CC5;
+  --color-store-code-comment: #696972;
+}
+
+/* Code surface and syntax roles for the dark theme. */
+[data-theme="dark"] {
+  --color-store-origin-memory: var(--color-store-origin-memory-on-dark);
+  --color-store-origin-sot: var(--color-store-origin-sot-on-dark);
+  --color-store-origin-fetcher: var(--color-store-origin-fetcher-on-dark);
+  --color-store-origin-overlay: var(--color-store-origin-overlay-on-dark);
+
+  --color-store-origin-memory-soft: #2B2440;
+  --color-store-origin-sot-soft: #1A3024;
+  --color-store-origin-fetcher-soft: #362A1B;
+  --color-store-origin-overlay-soft: #3A2029;
+
+  --color-store-code-surface: #18181B;
+  --color-store-code-foreground: #E1E4E8;
+  --color-store-code-keyword: #F97583;
+  --color-store-code-string: #9ECBFF;
+  --color-store-code-function: #B392F0;
+  --color-store-code-type: #79B8FF;
+  --color-store-code-comment: #A1A1AA;
 }
 /* STORE TOKENS END */
 .store-docs {
   --accent-pressed: color-mix(in srgb, var(--accent), var(--foreground) 20%);
-  --control-border: var(--muted);
-  /* GitHub Dark syntax roles on the custom HeroUI code surface. */
-  --color-store-code-keyword: #FF7B72;
-  --color-store-code-string: #A5D6FF;
-  --color-store-code-function: #D2A8FF;
-  --color-store-code-type: #7EE787;
-  --color-store-code-comment: #9AA2A1;
 }
 .store-docs :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--focus);
@@ -180,12 +273,12 @@
     min-height: 2.75rem;
     overflow-x: auto !important;
     overflow-y: visible !important;
-    width: 100% !important;
+    width: fit-content !important;
   }
 }
 
-/* Reading-shell anchors remain visible below the fixed navigation. */
-.store-docs :is(#main-content, #page-title, #content [id]) { scroll-margin-top: 112px; }
+/* Reading-shell anchors remain visible below the 64px sticky header. */
+.store-docs :is(#main-content, #page-title, #content [id]) { scroll-margin-top: 88px; }
 .store-docs .skip-to-content { position: fixed; inset-block-start: .5rem; inset-inline-start: .5rem; z-index: 100; transform: translateY(-200%); padding: .75rem 1rem; border-radius: .5rem; background: var(--surface); color: var(--foreground); }
 .store-docs .skip-to-content:focus { transform: translateY(0); }
 
@@ -200,28 +293,112 @@
 .store-docs .store-status-callout .alert__content { min-width: 0; }
 .store-docs #content .store-m-code { min-width: 0; max-width: 100%; }
 
+/* The kit sets inline code apart by typeface alone. */
 .store-docs :not(pre) > code.store-inline-code {
-  display: inline-block;
-  max-inline-size: 100%;
-  padding: 0.05em 0.4em;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--default);
-  color: var(--default-foreground);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: max(0.875rem, 0.95em);
-  font-weight: 500;
-  line-height: 1.4;
-  vertical-align: baseline;
-  white-space: normal;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
   overflow-wrap: anywhere;
-  word-break: normal;
 }
-.store-docs strong > code.store-inline-code { font-weight: 600; }
-.store-docs .store-code-caption > code.store-inline-code {
-  border-color: color-mix(in oklch, var(--color-store-code-surface), var(--color-store-code-foreground) 25%);
-  background: color-mix(in oklch, var(--color-store-code-surface), var(--color-store-code-foreground) 8%);
-  color: var(--color-store-code-foreground);
+
+/* MDX paragraphs and lists carry reading size utilities. Callouts set a compact size. */
+.store-docs .store-status-callout__body :is(p, ul, ol, li) {
+  margin-block: 0.5rem;
+  line-height: 1.25rem;
+}
+.store-docs .store-status-callout__body > :first-child { margin-top: 0; }
+.store-docs .store-status-callout__body > :last-child { margin-bottom: 0; }
+
+/* Mintlify's prose colors have a dark variant only under a dark class. */
+.store-docs .prose {
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-lead: var(--muted);
+  --tw-prose-links: var(--link);
+  --tw-prose-bold: var(--foreground);
+  --tw-prose-counters: var(--muted);
+  --tw-prose-bullets: var(--muted);
+  --tw-prose-hr: var(--separator);
+  --tw-prose-quotes: var(--foreground);
+  --tw-prose-quote-borders: var(--border);
+  --tw-prose-captions: var(--muted);
+  --tw-prose-kbd: var(--foreground);
+  --tw-prose-code: var(--foreground);
+  --tw-prose-pre-code: var(--color-store-code-foreground);
+  --tw-prose-pre-bg: var(--color-store-code-surface);
+  --tw-prose-th-borders: var(--border);
+  --tw-prose-td-borders: var(--separator);
+}
+
+/* Mintlify sets these on the elements as utilities, so the rules have to sit outside the layers. */
+.store-docs .store-disclosure [data-component-part="step-title"] { color: var(--foreground); }
+.store-docs .store-disclosure [data-component-part="tabs-list"] {
+  max-width: 100%;
+  min-width: 0;
+  width: fit-content;
+  margin-bottom: 1rem;
+  padding: 0.25rem;
+  gap: 0;
+  border: 0;
+  border-radius: 1.25rem;
+  background: var(--default);
+  scrollbar-width: none;
+}
+.store-docs .store-disclosure [data-component-part="tab-button"] {
+  height: 2rem;
+  margin: 0;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.store-docs .store-disclosure [data-component-part="tab-button"]:hover { color: var(--foreground); }
+.store-docs .store-disclosure [data-component-part="tab-button"][data-active="true"] {
+  background: var(--segment);
+  box-shadow: var(--surface-shadow);
+  color: var(--segment-foreground);
+}
+
+.store-docs .store-mark { color: var(--store-mark); }
+
+/* Page chrome */
+.store-docs .store-sidebar {
+  position: sticky;
+  top: 0;
+  display: none;
+  width: 15rem;
+  height: 100svh;
+  flex-shrink: 0;
+  flex-direction: column;
+  border-inline-end: 1px solid var(--border);
+}
+@media (min-width: 64rem) {
+  .store-docs .store-sidebar { display: flex; }
+  [data-sidebar="collapsed"] .store-sidebar { display: none; }
+}
+.store-docs #page-title {
+  font-size: 2.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 2.75rem;
+  overflow-wrap: anywhere;
+}
+
+/* Article rhythm: 32px between sections, 16px within them. */
+.store-docs #content > :first-child { margin-top: 0; }
+.store-docs #content :is(h2, h3, h4, h5, h6) + * { margin-top: 0; }
+
+/* Dot grid from the logo banner. */
+.store-docs .store-dot-grid {
+  background-image: radial-gradient(circle, var(--store-dot-grid) 1px, transparent 1.25px);
+  background-size: 1.25rem 1.25rem;
+  mask-image: radial-gradient(ellipse at center, #000 20%, transparent 70%);
 }
 
 .store-docs .store-floating-toc {
@@ -243,7 +420,7 @@
   background: transparent;
   box-shadow: none;
 }
-.store-docs .store-floating-toc__trigger .floating-toc__bar::after { background: var(--border); }
+.store-docs .store-floating-toc__trigger .floating-toc__bar::after { background: var(--control-border); }
 .store-docs .store-floating-toc__trigger .floating-toc__bar[data-active="true"]::after { background: var(--accent); }
 .store-docs .store-floating-toc__content {
   background: var(--overlay);

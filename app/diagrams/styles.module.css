@@ -1,9 +1,11 @@
 .row {
   position: relative;
   display: grid;
-  gap: 1.5rem;
-  padding-block: 2rem;
-  border-bottom: 1px solid var(--separator);
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: var(--surface-shadow);
 }
 
 .thumbnail {
@@ -12,9 +14,8 @@
   margin: 0;
   padding: 0.5rem;
   overflow: hidden;
-  border: 1px solid var(--separator);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-radius: 0.75rem;
+  background: var(--background);
 }
 
 .thumbnail :global(.dd-svg) {
@@ -27,12 +28,12 @@
 .titleLink::after {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius);
+  border-radius: 1rem;
   content: "";
 }
 
-.titleLink:hover {
-  color: var(--accent-strong);
+.row:hover {
+  background: var(--surface-hover);
 }
 
 .titleLink:focus-visible {

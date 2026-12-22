@@ -12,16 +12,16 @@ import {
 
 /** Version names and destinations without inferred release or support status. */
 export function VersionMenu({ version }: { version: DocsVersion }) {
-  const current = getVersionSwitcherItem(version);
+  const label = getVersionSwitcherItem(version).name.replace("Store ", "v");
 
   return (
     <Dropdown>
       <Dropdown.Trigger
-        aria-label={`Documentation version: ${current.name}`}
-        className="text-foreground hover:bg-default flex min-h-11 items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-semibold transition-colors"
+        aria-label={`Documentation version: ${label}`}
+        className="bg-default text-foreground hover:bg-default-hover flex h-8 pointer-coarse:h-11 shrink-0 items-center gap-1 rounded-full ps-3 pe-2 text-xs font-medium transition-colors"
       >
-        {current.name.replace("Store ", "")}
-        <HugeiconsIcon aria-hidden className="text-muted size-3.5" icon={ArrowDown01Icon} strokeWidth={1.5} />
+        {label}
+        <HugeiconsIcon aria-hidden className="text-muted size-3" icon={ArrowDown01Icon} strokeWidth={1.5} />
       </Dropdown.Trigger>
       <Dropdown.Popover placement="bottom start">
         <Dropdown.Menu
@@ -31,6 +31,7 @@ export function VersionMenu({ version }: { version: DocsVersion }) {
         >
           {versionSwitcherItems.map((item) => (
             <Dropdown.Item
+              className="pointer-coarse:min-h-11"
               key={item.id}
               href={item.href}
               id={item.id}

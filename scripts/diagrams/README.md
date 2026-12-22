@@ -21,8 +21,8 @@ does not depend on Python or the skill installation.
 ## Brand mapping
 
 The user requested Store Docs colors; `app/globals.css` is the color authority.
-The site's existing light shell supplies the inline figures' theme. Standalone
-files follow `prefers-color-scheme` and print with a light background.
+Inline figures follow the site's light or dark theme. Standalone files follow
+`prefers-color-scheme` and print with a light background.
 
 | Diagram role | Store token |
 | --- | --- |
@@ -31,19 +31,16 @@ files follow `prefers-color-scheme` and print with a light background.
 | ink | `--foreground` |
 | muted / soft | 76% foreground mixed with background, for small-label contrast |
 | rule / rule-solid | `--border` |
-| accent | `--accent` (Tidal teal) |
+| accent | `--accent` (logo clay) |
 | accent-tint | 8% accent mixed with background |
-| link | `--link` |
+| link | `--accent` |
 | node names and titles | the site's `--font-sans`, weight 600 |
 | technical labels and tags | the site's `--font-mono` |
 
-The public site uses system sans and monospace stacks, verified in its installed
-Tailwind/HeroUI theme. This deliberately keeps the site's typography instead of
-loading the skill's default Google Fonts. The standalone dark skin uses Store's
-`#141A19` code background, `#202424` header, `#F9FDFC` foreground, and `#9AA2A1`
-muted text. Its teal keeps the brand hue/chroma with lightness raised to 76% for
-contrast. `standalone.css` records those defaults; `styles.css` only consumes
-the surrounding theme. No global plugin profile or site theme switch is changed.
+Inline figures use the site's Inter and Roboto Mono. Standalone files name the
+same families and fall back to system fonts, because they load no remote fonts.
+`standalone.css` repeats the light and dark token values from `app/globals.css`.
+Change both files together. `styles.css` only consumes the surrounding theme.
 
 ## Coverage and fidelity
 

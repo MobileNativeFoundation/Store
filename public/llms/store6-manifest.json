@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "bundleId": "sha256:55f019a88e56a291121a027bd9d939c2b1b8b4b1661c486c197aaf0ac7487405",
+  "bundleId": "sha256:e04e52bdfe90393727f790398a766606e1c5b9c0e42d9afff1ee8d3775ad47a7",
   "origin": "https://store.mobilenativefoundation.org",
   "sourceRevision": "232eb2c08664f907276442957b58d531ebe25e90",
   "verifiedArtifacts": [],
@@ -533,7 +533,7 @@
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/overview.mdx",
         "sourceRevision": null,
-        "sourceSha256": "d983e0d0ae264fbb63478fbdd7c3f3d294dc5767c72ccc075793039477915161",
+        "sourceSha256": "1728a7a5ef77a5cb7ade56d96b59c49a6b1a920921fa2eb875467b650f591b44",
         "recordedAttribution": null
       }
     },

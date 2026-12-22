@@ -106,14 +106,14 @@ export function CommandSearch({ version }: { version: DocsVersion }) {
         {...getSearchTriggerAria(isOpen, SEARCH_DIALOG_ID)}
         aria-keyshortcuts="Meta+K Control+K"
         aria-label="Search documentation"
-        className="text-muted size-11 min-w-11 justify-center gap-2 font-normal sm:h-11 sm:w-full sm:justify-start"
+        className="bg-default text-muted size-8 min-w-8 pointer-coarse:h-11 pointer-coarse:min-w-11 justify-center gap-2 rounded-full border-0 p-0 font-normal sm:w-50 sm:justify-start sm:rounded-xl sm:ps-3 sm:pe-1"
         onPress={() => setOpen(true)}
         ref={exposeKeyboardShortcut}
-        variant="outline"
+        variant="ghost"
       >
         <HugeiconsIcon aria-hidden className="size-4 shrink-0" icon={Search01Icon} strokeWidth={1.5} />
-        <span className="hidden flex-1 text-start sm:inline">Search...</span>
-        <Kbd className="hidden text-xs sm:inline-flex">
+        <span className="hidden flex-1 text-start text-sm sm:inline">Search…</span>
+        <Kbd className="hidden bg-transparent text-xs sm:inline-flex">
           <Kbd.Abbr keyValue="command" />
           <Kbd.Content>K</Kbd.Content>
         </Kbd>
@@ -121,7 +121,7 @@ export function CommandSearch({ version }: { version: DocsVersion }) {
 
       <Command>
         <Command.Backdrop isOpen={isOpen} onOpenChange={setOpen}>
-          <Command.Container size="lg">
+          <Command.Container size="md">
             <Command.Dialog
               aria-label="Search documentation"
               filter={() => true}
@@ -132,6 +132,7 @@ export function CommandSearch({ version }: { version: DocsVersion }) {
               <Command.InputGroup autoFocus>
                 <Command.InputGroup.Input
                   aria-label="Search Store documentation"
+                  className="outline-none!"
                   onKeyDown={(event) => {
                     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); }
                   }}

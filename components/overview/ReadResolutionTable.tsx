@@ -19,23 +19,19 @@ export function ReadResolutionTable() {
         ))}
       </ul>
 
-      <Table className="my-6" variant="secondary">
+      <Table className="my-6" variant="primary">
         <Table.ScrollContainer>
           <Table.Content aria-label="Store 6 read origins" className="min-w-[640px]">
             <Table.Header>
-              <Table.Column className="text-foreground-secondary" isRowHeader>
-                Origin
-              </Table.Column>
-              <Table.Column className="text-foreground-secondary">
-                Resolution boundary
-              </Table.Column>
-              <Table.Column className="text-foreground-secondary">Meaning</Table.Column>
+              <Table.Column isRowHeader>Origin</Table.Column>
+              <Table.Column>Resolution boundary</Table.Column>
+              <Table.Column>Meaning</Table.Column>
             </Table.Header>
             <Table.Body>
               {readOrigins.map((origin) => (
                 <Table.Row key={origin.label} id={origin.label}>
                   <Table.Cell>
-                    <code className="text-sm font-semibold">{origin.label}</code>
+                    <code className="store-inline-code text-sm font-semibold">{origin.label}</code>
                   </Table.Cell>
                   <Table.Cell>{origin.boundary}</Table.Cell>
                   <Table.Cell>{origin.meaning}</Table.Cell>
@@ -50,7 +46,7 @@ export function ReadResolutionTable() {
         <InlineContent tokens={readNotice.body} />
       </Callout>
 
-      <div className="my-6 space-y-3 text-sm leading-6 text-foreground-secondary">
+      <div className="my-6 space-y-4 text-base leading-7">
         {readParagraphs.map((tokens, index) => (
           <p key={index}>
             <InlineContent tokens={tokens} />

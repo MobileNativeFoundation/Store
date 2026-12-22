@@ -1075,7 +1075,7 @@ test("compiled migrated articles preserve renderer semantics, meaningful links, 
       assert.ok($(heading).hasClass(`typography--h${depth}`), `${pathname}: heading lacks typography class`);
     });
     content.find("a[href]").filter((_, anchor) => $(anchor).closest("figure[data-diagram]").length === 0).each((_, anchor) => {
-      assert.ok($(anchor).hasClass("text-accent-strong"), `${pathname}: prose link lacks renderer class`);
+      assert.ok($(anchor).hasClass("text-link"), `${pathname}: prose link lacks renderer class`);
       assert.equal($(anchor).attr("data-slot"), undefined, `${pathname}: prose link is not native`);
     });
     content.find("img").each((_, image) => {
@@ -1138,10 +1138,10 @@ test("compiled migrated articles preserve renderer semantics, meaningful links, 
   const stability = cheerio.load(readStaticHtml("/docs/store6/stability"));
   stability('#content [role="region"][aria-label="Scrollable table"][tabindex="0"]').each((_, region) => {
     assert.ok(stability(region).hasClass("table__scroll-container"));
-    assert.ok(stability(region).parent().hasClass("table-root--secondary"));
+    assert.ok(stability(region).parent().hasClass("table-root--primary"));
     const table = stability(region).children("table");
     assert.equal(table.length, 1);
-    assert.ok(table.hasClass("min-w-[40rem]"));
+    assert.ok(table.hasClass("min-w-[32rem]"));
     assert.ok(table.hasClass("table__content"));
     assert.ok(table.find("thead,tbody,tr,th,td").length > 0);
   });

@@ -8,11 +8,11 @@ import { startHereItems } from "@/components/overview/content/start-here";
 export function StartHereList() {
   return (
     <nav aria-label="Start here" className="my-6">
-      <ul className="divide-y divide-separator border-y border-separator">
+      <ul className="grid list-none gap-3 p-0 sm:grid-cols-2">
         {startHereItems.map((item) => (
-          <li className="space-y-2 px-1 py-4" key={item.id}>
+          <li className="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-surface" key={item.id}>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-foreground">{item.title}</span>
+              <span className="text-sm leading-5 font-medium text-foreground">{item.title}</span>
               {item.experimental ? (
                 <Chip color="warning" size="sm" variant="soft">
                   <span aria-hidden="true" className="store-status-dot" />
@@ -20,8 +20,8 @@ export function StartHereList() {
                 </Chip>
               ) : null}
             </div>
-            <p className="text-sm leading-6 text-foreground-secondary">{item.description}</p>
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <p className="text-sm leading-5 text-muted">{item.description}</p>
+            <div className="mt-auto flex flex-wrap gap-x-4 gap-y-2 pt-1">
               {item.links.map((link) => (
                 <Link
                   className="inline-flex items-center gap-1 text-sm font-medium no-underline hover:no-underline"

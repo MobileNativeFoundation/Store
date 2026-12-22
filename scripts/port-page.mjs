@@ -1160,6 +1160,7 @@ import { SeparatorRoot as Separator } from "@heroui/react/separator";
 import type { Metadata } from "next";
 
 import { AppShell } from "@/components/shell/AppShell";
+import { OnThisPage } from "@/components/shell/OnThisPage";
 import { source } from "@/lib/source";
 
 const title = ${JSON.stringify(title)};
@@ -1170,11 +1171,12 @@ export const metadata: Metadata = { title };
 export default function Page() {
   return (
     <AppShell currentPath=${JSON.stringify(pathname)} pageTree={source.pageTree} toc={toc}>
-      <article className="mx-auto max-w-3xl">
+      <article className="w-full max-w-160 min-w-0">
         <header className="space-y-4">
-          <h1 id="page-title" className="text-4xl font-semibold tracking-tight">
+          <h1 id="page-title">
             {title}
           </h1>
+          <OnThisPage items={toc} compact />
           <Separator />
         </header>
         <div id="content" />

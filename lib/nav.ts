@@ -191,31 +191,16 @@ function toSectionId(name: string): string {
  * scripts/t4-contract.test.mjs and anchored by evidence/store6-claims.json,
  * so this block is append-only). */
 
-/** Full-width tab row under the header, mirroring store.mobilenativefoundation.org. */
-export const topNavTabs: NavItem[] = [
-  { href: "/docs/store6/overview", label: "Documentation" },
-  { href: "/release-notes/overview", label: "Release Notes" },
-  { href: "/developer-newsletter/overview", label: "Developer Newsletter" },
-];
-
-export function getActiveTabHref(pathname: string): string {
-  if (pathname === "/release-notes" || pathname.startsWith("/release-notes/")) {
-    return "/release-notes/overview";
-  }
-  if (pathname === "/developer-newsletter" || pathname.startsWith("/developer-newsletter/")) {
-    return "/developer-newsletter/overview";
-  }
-  return "/docs/store6/overview";
-}
-
-export type TopNavLink = NavItem & {
-  external?: boolean;
+export type SidebarFooterLink = NavItem & {
+  id: "api-reference" | "developer-newsletter" | "release-notes" | "support";
 };
 
-/** Utility links on the right side of the header row. */
-export const topNavLinks: TopNavLink[] = [
-  { href: "/reference/store6-core/index.html", label: "API Reference" },
-  { href: "/docs/community/overview", label: "Support" },
+/** Project links below the page tree. The repository link follows them. */
+export const sidebarFooterLinks: SidebarFooterLink[] = [
+  { href: "/reference/store6-core/index.html", id: "api-reference", label: "API Reference" },
+  { href: "/release-notes/overview", id: "release-notes", label: "Release Notes" },
+  { href: "/developer-newsletter/overview", id: "developer-newsletter", label: "Developer Newsletter" },
+  { href: "/docs/community/overview", id: "support", label: "Support" },
 ];
 
 export const gitHubRepo = {

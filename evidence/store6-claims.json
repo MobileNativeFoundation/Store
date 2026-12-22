@@ -209,7 +209,7 @@
         {
           "repository": "store-docs",
           "path": "lib/nav.ts",
-          "sha256": "7e4688c22df4ec2f56bd8b3141cf9a10b64e85abbab40618814bcff4c3f63e7e",
+          "sha256": "3ff009974619d5ee35de3398fcfc0c6cf330edbe0f9d8e8f7c1b20d81355e53b",
           "lines": {
             "start": 20,
             "end": 28
@@ -262,7 +262,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "4e493c56d042772f3425452a7c9900e0f0ff57ce9073f57b32e797a1d636b20e",
+          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
           "lines": {
             "start": 270,
             "end": 271
@@ -296,7 +296,7 @@
         {
           "repository": "store-docs",
           "path": "lib/nav.ts",
-          "sha256": "7e4688c22df4ec2f56bd8b3141cf9a10b64e85abbab40618814bcff4c3f63e7e",
+          "sha256": "3ff009974619d5ee35de3398fcfc0c6cf330edbe0f9d8e8f7c1b20d81355e53b",
           "lines": {
             "start": 15,
             "end": 15
@@ -364,7 +364,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "4e493c56d042772f3425452a7c9900e0f0ff57ce9073f57b32e797a1d636b20e",
+          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
           "lines": {
             "start": 266,
             "end": 267
@@ -451,7 +451,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "4e493c56d042772f3425452a7c9900e0f0ff57ce9073f57b32e797a1d636b20e",
+          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
           "lines": {
             "start": 274,
             "end": 275
@@ -519,7 +519,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "4e493c56d042772f3425452a7c9900e0f0ff57ce9073f57b32e797a1d636b20e",
+          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
           "lines": {
             "start": 222,
             "end": 223
@@ -553,7 +553,7 @@
         {
           "repository": "store-docs",
           "path": "lib/nav.ts",
-          "sha256": "7e4688c22df4ec2f56bd8b3141cf9a10b64e85abbab40618814bcff4c3f63e7e",
+          "sha256": "3ff009974619d5ee35de3398fcfc0c6cf330edbe0f9d8e8f7c1b20d81355e53b",
           "lines": {
             "start": 14,
             "end": 18
@@ -570,7 +570,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "4e493c56d042772f3425452a7c9900e0f0ff57ce9073f57b32e797a1d636b20e",
+          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
           "lines": {
             "start": 226,
             "end": 227
@@ -604,7 +604,7 @@
         {
           "repository": "store-docs",
           "path": "app/developer-newsletter/overview/page.tsx",
-          "sha256": "70c577f7853f3b0a391a32b30ce19fe5a203ee8bb8e848b21e876c4e4cfa9dec",
+          "sha256": "97e9a178de1e5bdd1db4ddc8d96fc2d53c6902a6a3e4298082ff4a4e70cd9dd4",
           "lines": {
             "start": 13,
             "end": 25
@@ -621,7 +621,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "4e493c56d042772f3425452a7c9900e0f0ff57ce9073f57b32e797a1d636b20e",
+          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
           "lines": {
             "start": 206,
             "end": 207
@@ -655,7 +655,7 @@
         {
           "repository": "store-docs",
           "path": "app/release-notes/overview/page.tsx",
-          "sha256": "2d8173b1371c5db82b3fc5d2edccf4d21625fd463c8315d9313c59c474e3da99",
+          "sha256": "c50187a9c4126d6e63423cbc3ae7c130193391020830b2167f3e9110ee1f2111",
           "lines": {
             "start": 13,
             "end": 25
@@ -706,7 +706,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "4e493c56d042772f3425452a7c9900e0f0ff57ce9073f57b32e797a1d636b20e",
+          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
           "lines": {
             "start": 210,
             "end": 211
@@ -757,7 +757,7 @@
         {
           "repository": "store-docs",
           "path": "app/tokens-demo/TokenExamples.tsx",
-          "sha256": "45c7785c7d0073e09a06f0a32f34eabae63cee2991a1a564ddce1fe2633ec7d4",
+          "sha256": "e614da64d11c0ae40c7a94d25a49f58db9a2e5e92357bf87ae3b22d22cf93430",
           "lines": {
             "start": 5,
             "end": 114
@@ -766,7 +766,7 @@
         {
           "repository": "store-docs",
           "path": "components/docs/mintlify/status/styles.css",
-          "sha256": "5aee4c8fc4c8e250af0b9e3967659745220f988fac3f66d180a272e2e07e18a2",
+          "sha256": "d0ad2f10c02f3e9537d96de1668a1483f81d7519751bc569f07350a743e4d21e",
           "lines": {
             "start": 1,
             "end": 44
@@ -820,7 +820,7 @@
         {
           "repository": "store-docs",
           "path": "lib/nav.ts",
-          "sha256": "7e4688c22df4ec2f56bd8b3141cf9a10b64e85abbab40618814bcff4c3f63e7e",
+          "sha256": "3ff009974619d5ee35de3398fcfc0c6cf330edbe0f9d8e8f7c1b20d81355e53b",
           "lines": {
             "start": 14,
             "end": 22

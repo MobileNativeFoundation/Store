@@ -145,7 +145,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
       <a
         {...props}
         className={mergeClassName(
-          "font-medium text-accent-strong underline decoration-separator decoration-1 underline-offset-4 transition-colors hover:decoration-accent-strong focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+          "font-medium text-link underline decoration-control-border decoration-1 underline-offset-4 transition-colors hover:decoration-current focus-visible:rounded-sm",
           className,
         )}
       />
@@ -154,7 +154,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
       <blockquote
         {...props}
         className={mergeClassName(
-          "my-6 rounded-e-2xl border-s-4 border-accent bg-surface-secondary px-5 py-4 text-foreground-secondary [&>p:first-child]:mt-0 [&>p:last-child]:mb-0",
+          "my-6 border-s-4 border-border ps-4 leading-7 text-muted italic [&_p]:text-muted [&>p:first-child]:mt-0 [&>p:last-child]:mb-0",
           className,
         )}
       />
@@ -175,13 +175,13 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     h5: MdxH5,
     h6: MdxH6,
     hr: ({ className, ...props }) => (
-      <hr {...props} className={mergeClassName("my-10 h-px border-0 bg-separator", className)} />
+      <hr {...props} className={mergeClassName("my-8 h-px border-0 bg-separator", className)} />
     ),
     img: ({ className, ...props }) => (
       <img
         {...props}
         className={mergeClassName(
-          "my-6 block h-auto max-w-full rounded-2xl border border-border bg-surface",
+          "my-6 block h-auto max-w-full rounded-2xl bg-surface shadow-surface",
           className,
         )}
       />
@@ -213,7 +213,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     TabPanel,
     // Native MDX cells retain rich content and HTML attributes inside HeroUI's table shell.
     table: ({ className, ...props }) => (
-      <Table className="my-6 max-w-full" variant="secondary">
+      <Table className="my-6 max-w-full" variant="primary">
         <Table.ScrollContainer
           role="region"
           aria-label="Scrollable table"
@@ -221,7 +221,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
         >
           <table
             {...props}
-            className={mergeClassName("table__content min-w-[40rem] text-left", className)}
+            className={mergeClassName("table__content min-w-[32rem] text-left", className)}
           />
         </Table.ScrollContainer>
       </Table>
@@ -232,7 +232,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     td: ({ className, ...props }) => (
       <td
         {...props}
-        className={mergeClassName("table__cell align-top leading-6", className)}
+        className={mergeClassName("table__cell align-top leading-5", className)}
       />
     ),
     th: ({ className, ...props }) => (

@@ -79,8 +79,19 @@ Keep these imports in this order in `app/globals.css`:
 ```
 
 `postcss.config.mjs` must configure `@tailwindcss/postcss`; otherwise the
-Tailwind transform does not run. Define site tokens with `@theme inline` so
-utilities continue to reference runtime theme variables.
+Tailwind transform does not run.
+
+## Theme
+
+`app/globals.css` holds the light tokens in `:root` and the dark tokens in
+`[data-theme="dark"]`. Map a site token that points to another variable in
+`@theme inline`. Declare a token that holds its own value and changes with the
+theme in `@theme static`, because `@theme inline` copies the value into each
+utility.
+
+`lib/theme.ts` sets `data-theme` before the first paint and saves the reader's
+choice. Do not add a `dark` class to the root element. Mintlify's stylesheet
+replaces every code token color under `html.dark`.
 
 ## Fumadocs boundary
 

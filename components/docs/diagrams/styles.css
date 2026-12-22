@@ -7,11 +7,15 @@
   --dd-rule: var(--border);
   --dd-accent: var(--accent);
   --dd-tint: color-mix(in srgb, var(--accent) 8%, var(--background));
-  --dd-link: var(--link, var(--accent));
+  --dd-link: var(--accent);
   margin: 2rem 0;
   min-width: 0;
   max-width: 100%;
   color: var(--dd-ink);
+}
+/* Diagrams are 720px wide, so they use the gap between the 640px article and the outline. */
+@media (min-width: 80rem) {
+  #content > .store-designed-diagram { max-width: none; margin-inline-end: -5rem; }
 }
 .store-designed-diagram-viewport {
   overflow-x: auto;

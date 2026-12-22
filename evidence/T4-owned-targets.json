@@ -8,7 +8,7 @@
       },
       {
         "path": "public/llms/store6-manifest.json",
-        "sha256": "615db44539dd2770e84fc3fab9360c4bfce49799a552df8b7d14df6afc57f333"
+        "sha256": "d5d20b47b0b6fa56364f9b7823225fddc0a4d63f489a3b5bfca39ba5015a5bee"
       },
       {
         "path": "public/llms/store6/agents/agent-skills.md",
@@ -204,11 +204,11 @@
     "port-page:generate": [
       {
         "path": "app/developer-newsletter/overview/page.tsx",
-        "sha256": "70c577f7853f3b0a391a32b30ce19fe5a203ee8bb8e848b21e876c4e4cfa9dec"
+        "sha256": "97e9a178de1e5bdd1db4ddc8d96fc2d53c6902a6a3e4298082ff4a4e70cd9dd4"
       },
       {
         "path": "app/release-notes/overview/page.tsx",
-        "sha256": "2d8173b1371c5db82b3fc5d2edccf4d21625fd463c8315d9313c59c474e3da99"
+        "sha256": "c50187a9c4126d6e63423cbc3ae7c130193391020830b2167f3e9110ee1f2111"
       },
       {
         "path": "content/docs/best-practices/store5/overview.mdx",

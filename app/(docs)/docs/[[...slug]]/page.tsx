@@ -1,5 +1,4 @@
 import type { TOCItemType } from "fumadocs-core/toc";
-import { SeparatorRoot as Separator } from "@heroui/react/separator";
 import { getBreadcrumbItems } from "fumadocs-core/breadcrumb";
 import { findNeighbour } from "fumadocs-core/page-tree";
 import { notFound } from "next/navigation";
@@ -8,6 +7,7 @@ import { AgentPageActions } from "@/components/docs/AgentPageActions";
 import { AppShell } from "@/components/shell/AppShell";
 import { Breadcrumbs } from "@/components/shell/Breadcrumbs";
 import { OnThisPage } from "@/components/shell/OnThisPage";
+import { PageFeedback } from "@/components/shell/PageFeedback";
 import { PageFooterNav } from "@/components/shell/PageFooterNav";
 import { getMDXComponents } from "@/mdx-components";
 import { getDocsVersion, getVersionTrees } from "@/lib/nav";
@@ -40,36 +40,34 @@ export default async function Page(props: {
 
   return (
     <AppShell currentPath={page.url} pageTree={source.pageTree} toc={toc}>
-      <article className="mx-auto w-full min-w-0 max-w-3xl">
-        <header className="space-y-4">
+      <article className="flex w-full max-w-160 min-w-0 flex-col gap-8">
+        <header className="flex flex-col gap-8">
           <Breadcrumbs items={breadcrumbItems} />
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-            <h1 id="page-title" className="text-4xl font-semibold tracking-tight">
-              {page.data.title}
-            </h1>
-            {agentPage ? (
-              <AgentPageActions
-                markdownUrl={agentPage.markdownUrl}
-                title={agentPage.title}
-                canonicalUrl={agentPage.canonicalUrl}
-              />
+          <div className="space-y-3">
+            <h1 id="page-title">{page.data.title}</h1>
+            {page.data.description ? (
+              <p className="text-muted text-lg leading-7">{page.data.description}</p>
             ) : null}
           </div>
-          {page.data.description ? (
-            <p className="text-foreground-secondary max-w-2xl text-lg leading-8">
-              {page.data.description}
-            </p>
+          {agentPage ? (
+            <AgentPageActions
+              markdownUrl={agentPage.markdownUrl}
+              title={agentPage.title}
+              canonicalUrl={agentPage.canonicalUrl}
+            />
           ) : null}
           <OnThisPage items={toc} compact />
-          <Separator />
         </header>
-        <div id="content" className="mt-8 min-w-0 leading-7">
+        <div id="content" className="min-w-0 text-base leading-7">
           <MDX components={getMDXComponents()} />
         </div>
-        <PageFooterNav
-          next={next?.url ? { name: next.name, url: next.url } : undefined}
-          previous={previous?.url ? { name: previous.name, url: previous.url } : undefined}
-        />
+        <footer className="mt-8 flex flex-col gap-6">
+          <PageFooterNav
+            next={next?.url ? { name: next.name, url: next.url } : undefined}
+            previous={previous?.url ? { name: previous.name, url: previous.url } : undefined}
+          />
+          <PageFeedback title={page.data.title} />
+        </footer>
       </article>
     </AppShell>
   );

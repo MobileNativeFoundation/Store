@@ -64,20 +64,20 @@ export function AgentPageActions({
       <button
         aria-busy={busy === "prompt"}
         aria-label="Copy Prompt"
-        className="bg-default text-foreground hover:bg-surface-tertiary inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-3.5 py-2 transition-colors disabled:cursor-wait disabled:opacity-60"
+        className="bg-default text-foreground hover:bg-default-hover inline-flex h-8 pointer-coarse:h-11 items-center justify-center gap-2 rounded-full px-3 transition-colors disabled:cursor-wait disabled:opacity-60"
         disabled={busy !== null}
         onClick={() => copy("prompt")}
         type="button"
       >
         <span aria-hidden="true" className="flex -space-x-2">
-          <span className="ring-default relative z-20 flex size-6 items-center justify-center rounded-full bg-[#14120b] ring-2">
-            <AgentBrandLogo brand="cursor" onDark size={16} />
+          <span className="ring-default relative z-20 flex size-5 items-center justify-center rounded-full bg-[#14120b] ring-2">
+            <AgentBrandLogo brand="cursor" onDark size={12} />
           </span>
-          <span className="ring-default relative z-10 flex size-6 items-center justify-center rounded-full bg-[#d97757] ring-2">
-            <AgentBrandLogo brand="claude" onDark size={20} />
+          <span className="ring-default relative z-10 flex size-5 items-center justify-center rounded-full bg-[#d97757] ring-2">
+            <AgentBrandLogo brand="claude" onDark size={16} />
           </span>
-          <span className="ring-default flex size-6 items-center justify-center rounded-full bg-white ring-2">
-            <AgentBrandLogo brand="openai" size={18} />
+          <span className="ring-default flex size-5 items-center justify-center rounded-full bg-white ring-2">
+            <AgentBrandLogo brand="openai" size={14} />
           </span>
         </span>
         <span className="min-w-[5.25rem] text-center">
@@ -88,12 +88,12 @@ export function AgentPageActions({
         <button
           aria-busy={busy === "markdown"}
           aria-label="Copy Markdown"
-          className="text-foreground hover:bg-surface-tertiary inline-flex min-h-11 items-center justify-center gap-2 rounded-l-full py-2 pl-3.5 pr-3 transition-colors disabled:cursor-wait disabled:opacity-60"
+          className="text-foreground hover:bg-default-hover inline-flex h-8 pointer-coarse:h-11 items-center justify-center gap-2 rounded-l-full pl-3 pr-3 transition-colors disabled:cursor-wait disabled:opacity-60"
           disabled={busy !== null}
           onClick={() => copy("markdown")}
           type="button"
         >
-          <HugeiconsIcon aria-hidden icon={Copy01Icon} size={18} strokeWidth={1.5} />
+          <HugeiconsIcon aria-hidden icon={Copy01Icon} size={16} strokeWidth={1.5} />
           <span className="min-w-[6.75rem] text-center">
             {busy === "markdown" ? "Copying…" : copied === "markdown" ? "Copied!" : "Copy Markdown"}
           </span>
@@ -102,50 +102,50 @@ export function AgentPageActions({
         <Dropdown>
           <Dropdown.Trigger
             aria-label="More Markdown actions"
-            className="text-muted hover:bg-surface-tertiary hover:text-foreground aria-expanded:bg-surface-tertiary group flex min-h-11 min-w-11 items-center justify-center rounded-r-full transition-colors"
+            className="text-muted hover:bg-default-hover hover:text-foreground aria-expanded:bg-default-hover group flex size-8 pointer-coarse:size-11 items-center justify-center rounded-r-full transition-colors"
           >
             <HugeiconsIcon aria-hidden className="transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none" icon={ArrowDown01Icon} size={16} strokeWidth={1.5} />
           </Dropdown.Trigger>
           <Dropdown.Popover
-            className="bg-surface w-[22rem] max-w-[calc(100vw-2rem)] rounded-[1.75rem] p-2 shadow-xl"
+            className="w-80 max-w-[calc(100vw-2rem)]"
             offset={8}
             placement="bottom end"
           >
             <Dropdown.Menu aria-label="Page and agent actions" className="gap-1 p-1">
-              <Dropdown.Item aria-label="View as Markdown" className="min-h-16 gap-3 rounded-2xl px-3 py-2.5" id="view-markdown" textValue="View as Markdown" href={markdownPath}>
+              <Dropdown.Item aria-label="View as Markdown" className="gap-3 px-3 py-2" id="view-markdown" textValue="View as Markdown" href={markdownPath}>
                 <MarkdownLogo />
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                  <Label className="text-base font-medium">View as Markdown</Label>
-                  <Description className="text-foreground-secondary text-sm leading-5">View this page in Markdown format</Description>
+                  <Label className="text-sm font-medium">View as Markdown</Label>
+                  <Description className="text-muted text-xs leading-[1.125rem]">View this page in Markdown format</Description>
                 </div>
               </Dropdown.Item>
-              <Dropdown.Item aria-label="Set up in Cursor" className="min-h-16 gap-3 rounded-2xl px-3 py-2.5" id="cursor-setup" textValue="Set up in Cursor" href="/docs/store6/agents/agent-skills#cursor">
-                <AgentBrandLogo brand="cursor" />
+              <Dropdown.Item aria-label="Set up in Cursor" className="gap-3 px-3 py-2" id="cursor-setup" textValue="Set up in Cursor" href="/docs/store6/agents/agent-skills#cursor">
+                <AgentBrandLogo brand="cursor" followsTheme />
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                  <Label className="text-base font-medium">Set up in Cursor</Label>
-                  <Description className="text-foreground-secondary text-sm leading-5">Store6 skill setup guide</Description>
+                  <Label className="text-sm font-medium">Set up in Cursor</Label>
+                  <Description className="text-muted text-xs leading-[1.125rem]">Store6 skill setup guide</Description>
                 </div>
               </Dropdown.Item>
-              <Dropdown.Item aria-label="Set up in VS Code" className="min-h-16 gap-3 rounded-2xl px-3 py-2.5" id="vscode-setup" textValue="Set up in VS Code" href="/docs/store6/agents/agent-skills#vs-code">
+              <Dropdown.Item aria-label="Set up in VS Code" className="gap-3 px-3 py-2" id="vscode-setup" textValue="Set up in VS Code" href="/docs/store6/agents/agent-skills#vs-code">
                 <AgentBrandLogo brand="vscode" />
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                  <Label className="text-base font-medium">Set up in VS Code</Label>
-                  <Description className="text-foreground-secondary text-sm leading-5">Store6 skill setup for Copilot</Description>
+                  <Label className="text-sm font-medium">Set up in VS Code</Label>
+                  <Description className="text-muted text-xs leading-[1.125rem]">Store6 skill setup for Copilot</Description>
                 </div>
               </Dropdown.Item>
-              <Dropdown.Item aria-label="Open in ChatGPT" className="min-h-16 gap-3 rounded-2xl px-3 py-2.5" id="open-chatgpt" textValue="Open in ChatGPT" href={createAgentChatUrl("chatgpt", markdownUrl)} target="_blank" rel="noopener noreferrer">
-                <AgentBrandLogo brand="openai" />
+              <Dropdown.Item aria-label="Open in ChatGPT" className="gap-3 px-3 py-2" id="open-chatgpt" textValue="Open in ChatGPT" href={createAgentChatUrl("chatgpt", markdownUrl)} target="_blank" rel="noopener noreferrer">
+                <AgentBrandLogo brand="openai" followsTheme />
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                  <Label className="text-base font-medium">Open in ChatGPT</Label>
-                  <Description className="text-foreground-secondary text-sm leading-5">Ask questions about this page</Description>
+                  <Label className="text-sm font-medium">Open in ChatGPT</Label>
+                  <Description className="text-muted text-xs leading-[1.125rem]">Ask questions about this page</Description>
                 </div>
                 <HugeiconsIcon aria-hidden className="text-muted shrink-0" icon={LinkSquare01Icon} size={16} strokeWidth={1.5} />
               </Dropdown.Item>
-              <Dropdown.Item aria-label="Open in Claude" className="min-h-16 gap-3 rounded-2xl px-3 py-2.5" id="open-claude" textValue="Open in Claude" href={createAgentChatUrl("claude", markdownUrl)} target="_blank" rel="noopener noreferrer">
+              <Dropdown.Item aria-label="Open in Claude" className="gap-3 px-3 py-2" id="open-claude" textValue="Open in Claude" href={createAgentChatUrl("claude", markdownUrl)} target="_blank" rel="noopener noreferrer">
                 <AgentBrandLogo brand="claude" />
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                  <Label className="text-base font-medium">Open in Claude</Label>
-                  <Description className="text-foreground-secondary text-sm leading-5">Ask questions about this page</Description>
+                  <Label className="text-sm font-medium">Open in Claude</Label>
+                  <Description className="text-muted text-xs leading-[1.125rem]">Ask questions about this page</Description>
                 </div>
                 <HugeiconsIcon aria-hidden className="text-muted shrink-0" icon={LinkSquare01Icon} size={16} strokeWidth={1.5} />
               </Dropdown.Item>

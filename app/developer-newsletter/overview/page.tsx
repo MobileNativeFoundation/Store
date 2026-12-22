@@ -14,9 +14,9 @@ export const metadata: Metadata = { title };
 export default function Page() {
   return (
     <AppShell currentPath="/developer-newsletter/overview" pageTree={source.pageTree} toc={toc}>
-      <article className="mx-auto max-w-3xl">
+      <article className="w-full max-w-160 min-w-0">
         <header className="space-y-4">
-          <h1 id="page-title" className="text-4xl font-semibold tracking-tight">
+          <h1 id="page-title">
             {title}
           </h1>
           <OnThisPage items={toc} compact />

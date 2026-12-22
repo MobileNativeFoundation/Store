@@ -1,31 +1,65 @@
 "use client";
 
 import type * as PageTree from "fumadocs-core/page-tree";
-import { ArrowRight01Icon, ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
+import {
+  ArrowRight01Icon,
+  ArrowUpRight01Icon,
+  BookOpen01Icon,
+  CheckmarkBadge01Icon,
+  Compass01Icon,
+  CubeIcon,
+  Folder01Icon,
+  LibraryIcon,
+  PencilEdit02Icon,
+  PlugSocketIcon,
+  Robot01Icon,
+  Rocket01Icon,
+  Route01Icon,
+  SourceCodeIcon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import {
   isValidElement,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+
+import { sidebarLinkClass } from "@/components/shell/sidebar-styles";
 
 export type SideTreeProps = {
   currentPath: string;
   tree: PageTree.Root;
 };
 
-const itemBaseClass =
-  "flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm transition-colors";
-const itemIdleClass = "text-foreground-secondary hover:bg-default hover:text-foreground";
-const itemActiveClass = "bg-accent-soft font-semibold text-accent-soft-foreground";
+/** Section names come from the separators in content/docs meta.json files. */
+const sectionIcons: Record<string, typeof Folder01Icon> = {
+  "Agents & LLMs": Robot01Icon,
+  "Best Practices": CheckmarkBadge01Icon,
+  Concepts: CubeIcon,
+  Foundations: CubeIcon,
+  "Getting Started": Rocket01Icon,
+  Guides: BookOpen01Icon,
+  Integrations: PlugSocketIcon,
+  Migration: Route01Icon,
+  Mutations: PencilEdit02Icon,
+  Project: Folder01Icon,
+  Reference: SourceCodeIcon,
+  Resources: LibraryIcon,
+  "Use Cases": Compass01Icon,
+};
+
+const sectionLabelClass =
+  "text-muted flex w-full items-center gap-2 px-2 py-1.5 text-xs leading-4 font-medium";
 
 /**
- * Docs navigation tree modeled on store.mobilenativefoundation.org: bold group
- * headers with always-visible pages, and collapsible category rows (chevron)
- * for secondary sections and nested folders.
+ * Docs navigation tree from the docs kit. Each section has an icon and a label.
+ * Core sections always show their pages. Other sections start collapsed and have
+ * a chevron.
  */
 export function SideTree({ currentPath, tree }: SideTreeProps) {
   const pathFolderIds = useMemo(
@@ -33,6 +67,7 @@ export function SideTree({ currentPath, tree }: SideTreeProps) {
     [tree.children, currentPath],
   );
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(pathFolderIds);
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setExpandedIds((previous) => {
@@ -41,6 +76,15 @@ export function SideTree({ currentPath, tree }: SideTreeProps) {
       return merged;
     });
   }, [pathFolderIds]);
+
+  // Each page mounts a new sidebar, so bring the current page back into its view before paint.
+  useLayoutEffect(() => {
+    const scroller = getScrollContainer(navRef.current);
+    const current = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!scroller || !current) return;
+    const overflow = current.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+    if (overflow > 0) scroller.scrollTop += overflow + scroller.clientHeight / 2;
+  }, [currentPath]);
 
   const toggle = (id: string) => {
     setExpandedIds((previous) => {
@@ -52,10 +96,18 @@ export function SideTree({ currentPath, tree }: SideTreeProps) {
   };
 
   return (
-    <nav aria-label="Documentation" className="flex flex-col gap-6">
+    <nav aria-label="Documentation" className="flex flex-col gap-3" ref={navRef}>
       {renderTopLevel(tree.children, { currentPath, expandedIds, toggle })}
     </nav>
   );
+}
+
+/** The tree scrolls inside the sidebar, or with the whole drawer on short screens. */
+function getScrollContainer(element: HTMLElement | null): HTMLElement | null {
+  for (let node = element?.parentElement; node && node !== document.body; node = node.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return null;
 }
 
 type RenderContext = {
@@ -82,20 +134,9 @@ function renderTopLevel(nodes: PageTree.Node[], context: RenderContext): ReactNo
   nodes.forEach((node, index) => {
     const id = getNodeId(node, [index]);
 
-    if (node.type === "folder" && node.defaultOpen) {
+    if (node.type === "folder" && !node.index) {
       flushLoose();
-      sections.push(
-        <section key={id}>
-          <h3 className="text-foreground px-2.5 pb-1.5 text-sm font-semibold">
-            {node.name}
-          </h3>
-          <ul className="flex flex-col gap-0.5">
-            {node.children.map((child, childIndex) =>
-              renderNode(child, [index, childIndex], context),
-            )}
-          </ul>
-        </section>,
-      );
+      sections.push(<Section key={id} context={context} folder={node} id={id} path={[index]} />);
       return;
     }
 
@@ -127,26 +168,70 @@ function renderNode(
   return <FolderRow key={id} context={context} folder={node} id={id} path={path} />;
 }
 
-function FolderRow({
-  context,
-  folder,
-  id,
-  path,
-}: {
+function Section({ context, folder, id, path }: FolderProps) {
+  const name = toText(folder.name, "Section");
+  const isExpanded = folder.defaultOpen || context.expandedIds.has(id);
+  const label = (
+    <>
+      <HugeiconsIcon
+        aria-hidden
+        className="size-4 shrink-0"
+        icon={sectionIcons[name] ?? Folder01Icon}
+        strokeWidth={1.5}
+      />
+      <span className="min-w-0 flex-1 truncate text-start">{folder.name}</span>
+    </>
+  );
+
+  return (
+    <section>
+      <h3>
+        {folder.defaultOpen ? (
+          <span className={sectionLabelClass}>{label}</span>
+        ) : (
+          <button
+            aria-expanded={isExpanded}
+            className={`${sectionLabelClass} pointer-coarse:min-h-11 hover:bg-default hover:text-foreground rounded-lg transition-colors`}
+            onClick={() => context.toggle(id)}
+            type="button"
+          >
+            {label}
+            <Chevron isExpanded={isExpanded} />
+          </button>
+        )}
+      </h3>
+      {isExpanded ? (
+        <ul className="mt-1 flex flex-col gap-0.5">
+          {folder.children.map((child, childIndex) =>
+            renderNode(child, [...path, childIndex], context),
+          )}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+type FolderProps = {
   context: RenderContext;
   folder: PageTree.Folder;
   id: string;
   path: number[];
-}) {
-  const isExpanded = context.expandedIds.has(id);
-  const chevron = (
+};
+
+function Chevron({ isExpanded }: { isExpanded: boolean }) {
+  return (
     <HugeiconsIcon
       aria-hidden
-      className={`size-3.5 shrink-0 transition-transform ${isExpanded ? "rotate-90" : ""}`}
+      className={`size-3 shrink-0 transition-transform ${isExpanded ? "rotate-90" : ""}`}
       icon={ArrowRight01Icon}
       strokeWidth={1.5}
     />
   );
+}
+
+function FolderRow({ context, folder, id, path }: FolderProps) {
+  const isExpanded = context.expandedIds.has(id);
+  const chevron = <Chevron isExpanded={isExpanded} />;
   const isIndexCurrent = folder.index?.url === context.currentPath;
 
   return (
@@ -162,7 +247,7 @@ function FolderRow({
           <button
             aria-expanded={isExpanded}
             aria-label={`Toggle ${toText(folder.name, "section")}`}
-            className={`text-muted hover:bg-default hover:text-foreground rounded-lg p-1.5 transition-colors ${isIndexCurrent ? "text-accent-soft-foreground" : ""}`}
+            className={`text-muted hover:bg-default hover:text-foreground rounded-lg p-1.5 pointer-coarse:p-4 transition-colors ${isIndexCurrent ? "text-accent-soft-foreground" : ""}`}
             onClick={() => context.toggle(id)}
             type="button"
           >
@@ -172,7 +257,7 @@ function FolderRow({
       ) : (
         <button
           aria-expanded={isExpanded}
-          className={`${itemBaseClass} ${itemIdleClass} justify-between`}
+          className={sidebarLinkClass()}
           onClick={() => context.toggle(id)}
           type="button"
         >
@@ -181,7 +266,7 @@ function FolderRow({
         </button>
       )}
       {isExpanded ? (
-        <ul className="border-separator ms-3.5 mt-0.5 flex flex-col gap-0.5 border-s ps-2">
+        <ul className="mt-0.5 flex flex-col gap-0.5 ps-4">
           {folder.children.map((child, childIndex) =>
             renderNode(child, [...path, childIndex], context),
           )}
@@ -203,7 +288,7 @@ function PageLink({
   page: PageTree.Item;
 }) {
   const isCurrent = page.url === currentPath;
-  const linkClass = `${itemBaseClass} ${isCurrent ? itemActiveClass : itemIdleClass} ${className ?? ""}`;
+  const linkClass = `${sidebarLinkClass(isCurrent)} ${className ?? ""}`;
   const content = (
     <>
       <span className="min-w-0 flex-1 truncate">{label ?? page.name}</span>

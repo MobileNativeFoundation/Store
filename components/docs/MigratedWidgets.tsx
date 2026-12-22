@@ -97,7 +97,7 @@ export function TabPanel({ children, id, label, language }: TabPanelProps) {
 
 export function ParamList({ children }: ChildrenProps) {
   return (
-    <dl className="border-border bg-surface my-6 divide-y divide-separator rounded-2xl border" data-param-list="">
+    <dl className="bg-surface shadow-surface my-6 divide-y divide-border rounded-2xl" data-param-list="">
       {children}
     </dl>
   );
@@ -111,22 +111,22 @@ export function ParamField({
 }: ChildrenProps & { name: string; required: "false" | "true"; type: string }) {
   return (
     <div
-      className="grid gap-x-4 gap-y-2 p-5 sm:grid-cols-[8rem_minmax(0,1fr)]"
+      className="grid gap-x-4 gap-y-2 p-4 text-sm leading-5 sm:grid-cols-[6rem_minmax(0,1fr)]"
       data-param-field=""
       data-required={required}
     >
-      <dt className="text-foreground font-semibold">Parameter</dt>
-      <dd className="text-foreground-secondary min-w-0">
-        <code>{name}</code>
+      <dt className="text-muted">Parameter</dt>
+      <dd className="text-foreground min-w-0">
+        <code className="store-inline-code">{name}</code>
       </dd>
-      <dt className="text-foreground font-semibold">Type</dt>
-      <dd className="text-foreground-secondary min-w-0">
-        <code>{type}</code>
+      <dt className="text-muted">Type</dt>
+      <dd className="text-foreground min-w-0">
+        <code className="store-inline-code">{type}</code>
       </dd>
-      <dt className="text-foreground font-semibold">Required</dt>
-      <dd className="text-foreground-secondary">{required === "true" ? "Required" : "Optional"}</dd>
-      <dt className="text-foreground font-semibold">Description</dt>
-      <dd className="text-foreground-secondary min-w-0 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">{children}</dd>
+      <dt className="text-muted">Required</dt>
+      <dd className="text-foreground">{required === "true" ? "Required" : "Optional"}</dd>
+      <dt className="text-muted">Description</dt>
+      <dd className="text-foreground min-w-0 [&_p]:text-sm [&_p]:leading-5 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">{children}</dd>
     </div>
   );
 }
@@ -139,7 +139,7 @@ export function UnavailableDestination({
   return (
     <aside
       aria-label="Unavailable documentation destination"
-      className="border-warning bg-warning-soft text-warning-soft-foreground my-3 rounded-xl border px-4 py-3"
+      className="bg-warning-soft text-warning-soft-foreground my-3 rounded-2xl px-4 py-3 text-sm leading-5"
       data-unavailable-destination={destination}
       data-unavailable-status={status}
       role="note"

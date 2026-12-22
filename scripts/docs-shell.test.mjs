@@ -9,7 +9,7 @@ import { loadFixtureModule } from "./mintlify-test-utils.mjs";
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const render = (component, props) => load(renderToStaticMarkup(React.createElement(component, props)));
 
-test("floating TOCs preserve nested headings and render accessible closed triggers", async () => {
+test("page outlines preserve nested headings and render accessible closed triggers", async () => {
   const { OnThisPage, getTocEntries } = await loadFixtureModule("components/shell/OnThisPage.tsx");
   const items = [
     { depth: 2, title: "Run the example", url: "#run" },
@@ -23,21 +23,29 @@ test("floating TOCs preserve nested headings and render accessible closed trigge
     { level: 3, title: "Details", url: "#details" },
     { level: 1, title: "Next", url: "#next" },
   ]);
-  const $ = load(renderToStaticMarkup(React.createElement(React.Fragment, null,
-    React.createElement(OnThisPage, { items, compact: true }),
-    React.createElement(OnThisPage, { items }),
-  )));
-  assert.equal($("details, summary").length, 0);
-  const triggers = $('[data-slot="floating-toc-trigger"]');
-  assert.equal(triggers.length, 2);
-  triggers.each((_, trigger) => {
-    const scope = $(trigger);
-    assert.equal(scope.attr("role"), "button");
-    assert.equal(scope.attr("tabindex"), "0");
-    assert.equal(scope.attr("aria-label"), "On this page");
-    assert.equal(scope.attr("aria-expanded"), "false");
-    assert.equal(scope.find('[data-slot="floating-toc-bar"]').length, items.length);
-  });
+  const compact = render(OnThisPage, { items, compact: true });
+  const trigger = compact('[data-slot="floating-toc-trigger"]');
+  assert.equal(trigger.length, 1);
+  assert.equal(trigger.attr("role"), "button");
+  assert.equal(trigger.attr("tabindex"), "0");
+  assert.equal(trigger.attr("aria-label"), "On this page");
+  assert.equal(trigger.attr("aria-expanded"), "false");
+  assert.equal(trigger.find('[data-slot="floating-toc-bar"]').length, items.length);
+
+  const disclosure = compact("nav button[aria-controls]");
+  assert.equal(disclosure.length, 1);
+  assert.equal(disclosure.attr("aria-expanded"), "false");
+  const panel = compact(`[id="${disclosure.attr("aria-controls")}"]`);
+  assert.equal(panel.attr("hidden"), "hidden");
+  assert.deepEqual(panel.find("a").map((_, link) => compact(link).attr("href")).get(), items.map((item) => item.url));
+
+  // React can send title elements to a client component as references without text.
+  assert.doesNotMatch(await read("components/shell/OnThisPage.tsx"), /^"use client"/);
+
+  const rail = render(OnThisPage, { items });
+  assert.equal(rail('[data-slot="floating-toc-trigger"], button').length, 0);
+  assert.equal(rail(`[id="${rail("nav").attr("aria-labelledby")}"]`).text(), "On this page");
+  assert.deepEqual(rail("nav a").map((_, link) => rail(link).text()).get(), ["Run the example", "Reading the output", "Details", "Next"]);
 });
 
 test("short-page fallback remains a real page-title destination", async () => {
@@ -94,8 +102,9 @@ test("reading shell exposes one mobile search entry, a main skip target, and dra
   const nav = await read("components/shell/TopNav.tsx");
   assert.equal((nav.match(/<CommandSearch\b/g) ?? []).length, 1);
   assert.match(nav, /<CommandSearch version=\{version\} \/>/);
-  assert.match(nav, /className="min-w-0 flex-1 sm:ms-3 sm:max-w-sm"/);
+  assert.equal((nav.match(/<ThemeSwitch\b/g) ?? []).length, 1);
   const shell = await read("components/shell/AppShell.tsx");
+  assert.match(shell, /<TopNav[^>]*sidebarId=\{SIDEBAR_ID\}/s);
   assert.match(shell, /href="#main-content"/);
   assert.match(shell, /<main id="main-content" tabIndex=\{-1\}/);
   const drawer = await read("components/shell/MobileNav.tsx");

@@ -20,7 +20,7 @@ import {
   Children, cloneElement, createElement, createContext, isValidElement, memo, useContext, useEffect, useId, useRef, useState,
   type ComponentPropsWithoutRef, type ReactElement, type ReactNode,
 } from "react";
-import { CopyCodeButton } from "../../../shell/CopyCodeButton";
+import { CopyCodeButton, CopyStateIcon } from "../../../shell/CopyCodeButton";
 import { highlightTidalCode } from "./highlight";
 
 export type {
@@ -88,9 +88,10 @@ export function CodeCopyButton({
   }
   const label = result === "success" ? tooltipCopiedText : result === "error" ? "Copy failed" : tooltipCopyText;
   return <span className={join("store-m-code-copy", className)} data-code-theme={uiTheme(codeBlockTheme)} title={showTooltip ? label : undefined}>
-    <Button aria-label={copyButtonAriaLabel} size="sm" variant="ghost" onPress={copy}
+    {result === "error" && <span aria-hidden="true" className="text-danger-soft-foreground text-xs">{label}</span>}
+    <Button aria-label={copyButtonAriaLabel} className="store-m-code-copy-button" isIconOnly size="sm" variant="ghost" onPress={copy}
       data-testid="copy-code-button" data-copy-state={result}>
-      <span aria-hidden="true">{label}</span>
+      <CopyStateIcon state={result} />
     </Button>
     <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
       {result === "success" ? "Code copied." : result === "error" ? "Copy failed. Select the code and copy it manually." : ""}

@@ -1,3 +1,5 @@
+import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -15,37 +17,39 @@ export function PageFooterNav({ previous, next }: PageFooterNavProps) {
   if (!previous && !next) return null;
 
   return (
-    <nav
-      aria-label="Pagination"
-      className="border-separator mt-16 grid gap-4 border-t pt-8 sm:grid-cols-2"
-    >
+    <nav aria-label="Pagination" className="grid gap-4 sm:grid-cols-2">
       {previous ? (
-        <Link
-          aria-label={`Go to previous page: ${toLabel(previous.name)}`}
-          className="group border-border bg-surface hover:border-accent rounded-2xl border px-5 py-4 no-underline transition-colors"
-          href={previous.url}
-        >
-          <span className="text-muted text-xs">Previous</span>
-          <span className="text-foreground group-hover:text-accent-strong mt-1 block font-medium transition-colors">
-            {previous.name}
-          </span>
-        </Link>
+        <NeighbourCard direction="previous" link={previous} />
       ) : (
         <span aria-hidden="true" className="hidden sm:block" />
       )}
-      {next ? (
-        <Link
-          aria-label={`Go to next page: ${toLabel(next.name)}`}
-          className="group border-border bg-surface hover:border-accent rounded-2xl border px-5 py-4 text-right no-underline transition-colors"
-          href={next.url}
-        >
-          <span className="text-muted text-xs">Next</span>
-          <span className="text-foreground group-hover:text-accent-strong mt-1 block font-medium transition-colors">
-            {next.name}
-          </span>
-        </Link>
-      ) : null}
+      {next ? <NeighbourCard direction="next" link={next} /> : null}
     </nav>
+  );
+}
+
+function NeighbourCard({ direction, link }: { direction: "next" | "previous"; link: PageFooterLink }) {
+  const isNext = direction === "next";
+
+  return (
+    <Link
+      aria-label={`Go to ${direction} page: ${toLabel(link.name)}`}
+      className={`bg-surface shadow-surface hover:bg-surface-hover flex items-center gap-3 rounded-2xl p-4 no-underline transition-colors ${
+        isNext ? "flex-row-reverse text-end" : ""
+      }`}
+      href={link.url}
+    >
+      <HugeiconsIcon
+        aria-hidden
+        className="text-muted size-4 shrink-0"
+        icon={isNext ? ArrowRight01Icon : ArrowLeft01Icon}
+        strokeWidth={1.5}
+      />
+      <span className="min-w-0">
+        <span className="text-muted block text-xs leading-[1.125rem]">{isNext ? "Next" : "Previous"}</span>
+        <span className="text-foreground block text-sm leading-5 font-medium">{link.name}</span>
+      </span>
+    </Link>
   );
 }
 

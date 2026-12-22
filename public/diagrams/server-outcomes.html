@@ -1,29 +1,27 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backend acceptance or precondition conflict | Store Docs</title><style>/* Light values come from app/globals.css. Dark paper and ink are Store's code theme. */
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backend acceptance or precondition conflict | Store Docs</title><style>/* Both themes repeat the docs tokens in app/globals.css. */
 :root {
   color-scheme: light;
-  --background: oklch(97.02% 0.0044 186.20);
-  --surface: oklch(100% 0.0022 186.20);
-  --surface-secondary: oklch(95.24% 0.0035 186.20);
-  --foreground: oklch(21.03% 0.0044 186.20);
-  --muted: oklch(55.17% 0.0088 186.20);
-  --border: oklch(90% 0.0044 186.20);
-  --accent: oklch(50.88% 0.0838 186.20);
-  --link: var(--accent);
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --background: #F5F5F5;
+  --surface: #FFFFFF;
+  --surface-secondary: #EFEFF0;
+  --foreground: #18181B;
+  --muted: #696972;
+  --border: #DEDEE0;
+  --accent: #A3573A;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --background: #141A19;
-    --surface: #202424;
-    --surface-secondary: #202424;
-    --foreground: #F9FDFC;
-    --muted: #9AA2A1;
-    --border: #414B49;
-    /* Same Tidal hue/chroma, lifted for contrast on Store's dark surface. */
-    --accent: oklch(76% 0.0838 186.20);
+    --background: #060607;
+    --surface: #18181B;
+    --surface-secondary: #232325;
+    --foreground: #FCFCFC;
+    --muted: #A1A1AA;
+    --border: #28282C;
+    --accent: #DDA68E;
   }
 }
 * { box-sizing: border-box; }
@@ -32,7 +30,7 @@ main { max-width: 1120px; margin: auto; padding: 32px; }
 .eyebrow { color: var(--muted); font: 12px var(--font-mono); letter-spacing: .12em; }
 h1 { font-size: 28px; line-height: 1.2; font-weight: 600; }
 @media (max-width: 600px) { main { padding: 16px; } }
-@media print { :root { --background: white; --surface: white; --surface-secondary: #f0f4f3; --foreground: #141A19; --muted: #414B49; --border: #bac6c3; --accent: oklch(50.88% 0.0838 186.20); } }
+@media print { :root { --background: white; --surface: white; --surface-secondary: #EFEFF0; --foreground: #18181B; --muted: #3F3F46; --border: #C4C4C8; --accent: #A3573A; } }
 
 /* Diagram Design semantic roles inherit the Store Docs theme. */
 .store-designed-diagram {
@@ -43,7 +41,7 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 600; }
   --dd-rule: var(--border);
   --dd-accent: var(--accent);
   --dd-tint: color-mix(in srgb, var(--accent) 8%, var(--background));
-  --dd-link: var(--link, var(--accent));
+  --dd-link: var(--accent);
   margin: 2rem 0;
   min-width: 0;
   max-width: 100%;
