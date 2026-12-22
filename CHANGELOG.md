@@ -81,6 +81,10 @@ This release targets January 2027.
   in conflict. In alpha01, the exception ended the pass before it reached the remaining keys. The
   write stays pending for a later pass, and the store emits `MutationFailed` with the kind
   `TRANSPORT`. `drain(key)` still throws the exception.
+* `MutationStore.drain()` now continues with the remaining keys when it can't read the current value
+  of a key from the source of truth. In alpha01, the exception ended the pass, so a key that always
+  failed to read kept later keys from being sent. The write stays pending for a later pass, and the
+  store emits `MutationFailed` with the kind `PERSISTENCE`. `drain(key)` still throws the exception.
 * A `MutationKeyResolver` can now call `drain` on the same store. In alpha01, that call could
   deadlock when a drain pass invoked the resolver. That call can invoke the resolver again, so a
   resolver that calls `drain` every time can recurse without end.

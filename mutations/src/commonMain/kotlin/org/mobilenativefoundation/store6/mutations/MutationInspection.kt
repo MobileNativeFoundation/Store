@@ -58,7 +58,11 @@ public enum class MutationFailureKind {
     /** Applying a durable invalidation effect to its target failed. */
     EFFECT,
 
-    /** A journal-storage operation failed. */
+    /**
+     * A journal-storage operation failed, or the read of the confirmed value that an intent needs
+     * before its first push failed. A failed read leaves the intent in
+     * [MutationPendingState.PENDING] for a later pass.
+     */
     PERSISTENCE,
 }
 

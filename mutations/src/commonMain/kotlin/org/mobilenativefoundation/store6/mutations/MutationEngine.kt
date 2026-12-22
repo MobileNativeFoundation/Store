@@ -77,6 +77,9 @@ internal const val DRAIN_FAILURE_DETAIL_PROJECTION_THROW: String = "projection-t
 /** Stable machine detail for a mutator stales function that threw before transport. */
 internal const val DRAIN_FAILURE_DETAIL_STALES_THROW: String = "stales-throw"
 
+/** Stable machine detail for a failed read of the confirmed base of a new attempt. */
+internal const val DRAIN_FAILURE_DETAIL_BASE_READ: String = "base-read-failed"
+
 /** Stable machine detail for a failed freshness read of a conflicted key. */
 internal const val DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH: String = "conflict-refresh-failed"
 
@@ -789,6 +792,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 resolveKey = ::resolveForDrain,
             )
         } catch (failure: RetainedOwnerFailure) {
+            // A read also fails when the store closes. Report that and skip the checkpoint.
+            if (failure is RetryableReadFailure) ensureOpen()
             retainedFailure = failure
         }
         flushRetirementCheckpoint()
@@ -801,10 +806,11 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * continues past identities that fail to resolve after parking exactly one owned durable
      * pre-ack head (or retaining the precursor carrier when no such head exists). A sanctioned
      * retryable post-ack failure or a failed conflict refresh retains its owner and does not block
-     * another namespace in this captured pass. Processing is deterministic by durable client
-     * sequence within an identity and enumerates a captured identity snapshot in first-enqueue
-     * order; no cross-key order is promised. [overrideBackoff] makes every retryable head eligible regardless of its backoff
-     * window, as the keyed pass does.
+     * another namespace in this captured pass. A failed base read leaves its intent unprepared and
+     * without namespace authority, so it blocks only its own key. Processing is deterministic by
+     * durable client sequence within an identity and enumerates a captured identity snapshot in
+     * first-enqueue order; no cross-key order is promised. [overrideBackoff] makes every retryable
+     * head eligible regardless of its backoff window, as the keyed pass does.
      */
     internal suspend fun drain(
         overrideBackoff: Boolean = false,
@@ -836,7 +842,9 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                         resolveKey = resolveKey,
                     )
                 } catch (_: RetainedOwnerFailure) {
-                    // The intent is retryable, or another pass has advanced it since.
+                    // The intent is retryable, or another pass has advanced it since. A closed store
+                    // also causes these failures, and that must end the pass.
+                    ensureOpen()
                 }
             }
         } finally {
@@ -1223,6 +1231,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             ensureHydrated()
             drainTerminalKey(key, ensureOpen)
         } catch (failure: RetainedOwnerFailure) {
+            // A read also fails when the store closes. Report that and skip the checkpoint.
+            if (failure is RetryableReadFailure) ensureOpen()
             retainedFailure = failure
         }
         flushRetirementCheckpoint()
@@ -2267,7 +2277,18 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         entry: JournalEntry<V>,
     ): DurablePreparationOutcome {
         val durable = requireNotNull(durableJournal)
-        val captured = captureBase(key)
+        val captured =
+            publishingReadFailure(
+                entry = entry,
+                kind = MutationFailureKind.PERSISTENCE,
+                detail = DRAIN_FAILURE_DETAIL_BASE_READ,
+                fallbackMessage = "Mutation base read failed without a message.",
+                state = MutationPendingState.PENDING,
+                generation = 0,
+                identity = key.identity().toEventIdentity(),
+            ) {
+                captureBase(key)
+            }
         val projected = project(captured.presence, entry)
         projected.failure?.let { failure ->
             parkDurablePreAck(
@@ -2678,11 +2699,11 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         entry: JournalEntry<V>,
         attempt: MutationAttemptRecord,
     ): DurableConflictOutcome {
-        retainingConflictRefreshOwner(entry, DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH) {
+        retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH) {
             freshnessBarrier(key)
         }
         val theirs =
-            retainingConflictRefreshOwner(entry, DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE) {
+            retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE) {
                 val recaptured = captureBase(key)
                 CapturedBase(
                     presence = copiedPresence(recaptured.presence),
@@ -2736,40 +2757,62 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         }
     }
 
-    /**
-     * Publishes a non-cancellation [refresh] failure and leaves every durable fact of the
-     * REFRESH_REQUIRED owner unchanged.
-     */
+    /** Reads for a REFRESH_REQUIRED owner under [publishingReadFailure]. */
     private suspend fun <R> retainingConflictRefreshOwner(
         entry: JournalEntry<V>,
+        attempt: MutationAttemptRecord,
         detail: String,
         refresh: suspend () -> R,
     ): R =
+        publishingReadFailure(
+            entry = entry,
+            kind = MutationFailureKind.TRANSPORT,
+            detail = detail,
+            fallbackMessage = "Mutation conflict refresh failed without a message.",
+            state = MutationPendingState.REFRESHING,
+            generation = attempt.generation,
+            identity = attempt.toEventIdentity(),
+            read = refresh,
+        )
+
+    /**
+     * Publishes a [read] failure other than a cancellation and leaves every durable fact of [entry]
+     * unchanged, so a later pass runs the read again.
+     */
+    private suspend fun <R> publishingReadFailure(
+        entry: JournalEntry<V>,
+        kind: MutationFailureKind,
+        detail: String,
+        fallbackMessage: String,
+        state: MutationPendingState,
+        generation: Int,
+        identity: MutationKeyIdentity,
+        read: suspend () -> R,
+    ): R =
         try {
-            refresh()
+            read()
         } catch (failure: Throwable) {
             if (failure is CancellationException) throw failure
-            val attempt = requireNotNull(durableAttempts[entry.mutationId])
             val occurredAt = wallClock.nowEpochMillis()
             val normalized =
                 sanitizedMutationFailure(
-                    kind = MutationFailureKind.TRANSPORT,
+                    kind = kind,
                     detail = detail,
-                    message = failure.message ?: "Mutation conflict refresh failed without a message.",
+                    message = failure.message ?: fallbackMessage,
                     occurredAtEpochMillis = occurredAt,
                 )
             drainFailures += normalized
             eventBus.tryEmit(
                 MutationFailed(
                     mutationId = entry.mutationId,
-                    identity = attempt.toEventIdentity(),
+                    identity = identity,
                     occurredAtEpochMillis = occurredAt,
-                    generation = attempt.generation,
-                    state = MutationPendingState.REFRESHING,
+                    generation = generation,
+                    state = state,
                     failure = normalized,
                 ),
             )
-            throw RetryableConflictRefreshFailure(failure)
+            throw RetryableReadFailure(failure)
         }
 
     /** Persists g+1 and READY atomically before the caller may mark it INFLIGHT or send it. */
@@ -5093,7 +5136,7 @@ private class DrainHead<V : Any>(
 
 /**
  * Private control-flow marker for a published failure that leaves its intent to a later pass.
- * Keyed callers always receive [exposed] verbatim.
+ * Keyed callers receive [exposed] verbatim, unless a read failed and the store is closed.
  */
 private sealed class RetainedOwnerFailure(
     val exposed: Throwable,
@@ -5103,7 +5146,7 @@ private class RetryablePostAckFailure(
     exposed: Throwable,
 ) : RetainedOwnerFailure(exposed)
 
-private class RetryableConflictRefreshFailure(
+private class RetryableReadFailure(
     exposed: Throwable,
 ) : RetainedOwnerFailure(exposed)
 
