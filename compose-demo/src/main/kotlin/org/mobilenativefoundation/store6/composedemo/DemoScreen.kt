@@ -20,7 +20,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,8 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import org.mobilenativefoundation.store6.compose.collectAsState
+import org.mobilenativefoundation.store6.compose.collectAsStoreState
+import org.mobilenativefoundation.store6.compose.skipEqualData
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Store
 import org.mobilenativefoundation.store6.core.StoreResult
@@ -40,16 +41,14 @@ import org.mobilenativefoundation.store6.core.StoreResult
 fun DemoScreen(store: Store<UserKey, User>, controls: DemoControls) {
     val scope = rememberCoroutineScope()
     val key = remember { UserKey("1") }
-    val result by store.collectAsState(key)
-    var lastData by remember { mutableStateOf<StoreResult.Data<User>?>(null) }
-    val current = result
-    val ui = deriveDemoUiState(current, lastData)
-    // Retain the last Data for the next composition. Assigning during composition would be a
-    // backwards write to state this composition already read; SideEffect defers it until the
-    // composition has successfully applied.
-    if (current is StoreResult.Data<User>) {
-        SideEffect { lastData = current }
+    var lastData by remember(store) { mutableStateOf<StoreResult.Data<User>?>(null) }
+    // Save each Data from the flow. Compose can skip a Data result when the next result arrives
+    // before it recomposes, so saving it in the composition can miss a value.
+    val results = remember(store) {
+        store.stream(key).skipEqualData().onEach { if (it is StoreResult.Data) lastData = it }
     }
+    val result by results.collectAsStoreState()
+    val ui = deriveDemoUiState(result, lastData)
 
     MaterialTheme {
         Column(
