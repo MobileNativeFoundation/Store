@@ -1,6 +1,6 @@
 # sqldelight
 
-Every spelling below is verified against Store `main` @ `6790606d`. Package `org.mobilenativefoundation.store6.sqldelight`. Both adapters are `@ExperimentalStoreApi`. Callers need `@OptIn(ExperimentalStoreApi::class)`.
+Every spelling below is verified against the `v6.0.0-alpha01` tag. Package `org.mobilenativefoundation.store6.sqldelight`. Both adapters are `@ExperimentalStoreApi`. Callers need `@OptIn(ExperimentalStoreApi::class)`.
 
 ## Construction
 
