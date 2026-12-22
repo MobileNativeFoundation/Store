@@ -10,7 +10,7 @@ const ROOT = resolve(import.meta.dirname, "..");
 const HELPER_PATH = resolve(ROOT, "scripts/dokka-reference-cadence.mjs");
 const HELPER_URL = pathToFileURL(HELPER_PATH).href;
 const WORKFLOW_PATH = resolve(ROOT, ".github/workflows/drift.yml");
-const FIRST_RELEASE_TAG = "6.0.0-alpha01";
+const FIRST_RELEASE_TAG = "v6.0.0-alpha01";
 
 test("pre-alpha schedule and workflow dispatch process in main-tracking mode", async () => {
   const { decideReferenceCadence } = await import(HELPER_URL);
@@ -36,7 +36,7 @@ test("post-alpha schedule is a green tag-only no-op", async () => {
 
 test("post-alpha dispatch requires exactly one valid 6.x tag at HEAD", async () => {
   const { decideReferenceCadence } = await import(HELPER_URL);
-  for (const releaseTag of [FIRST_RELEASE_TAG, "6.1.0", "6.2.3-rc.1", "6.3.4+build.5"]) {
+  for (const releaseTag of [FIRST_RELEASE_TAG, "v6.1.0", "v6.2.3-rc.1", "v6.3.4+build.5"]) {
     assert.deepEqual(
       decideReferenceCadence({
         eventName: "workflow_dispatch",
@@ -46,7 +46,7 @@ test("post-alpha dispatch requires exactly one valid 6.x tag at HEAD", async () 
       { mode: "tag-only", process: true, releaseTag },
     );
   }
-  for (const releaseTagsAtHead of [[], ["6.1"], ["6.01.0"], ["6.1.0-01"], ["v6.1.0"]]) {
+  for (const releaseTagsAtHead of [[], ["v6.1"], ["v6.01.0"], ["v6.1.0-01"], ["6.1.0"], ["v5.1.0"]]) {
     assert.throws(
       () =>
         decideReferenceCadence({
@@ -62,7 +62,7 @@ test("post-alpha dispatch requires exactly one valid 6.x tag at HEAD", async () 
       decideReferenceCadence({
         eventName: "workflow_dispatch",
         firstReleaseExists: true,
-        releaseTagsAtHead: ["6.1.0", "6.1.1-rc.1"],
+        releaseTagsAtHead: ["v6.1.0", "v6.1.1-rc.1"],
       }),
     /multiple valid Store6 6\.x release tags/,
   );
@@ -85,10 +85,10 @@ test("cadence rejects invalid inputs and inspects tags at exact HEAD", async () 
     commitFixture(checkout, "first");
     git(checkout, "tag", FIRST_RELEASE_TAG);
     commitFixture(checkout, "second");
-    git(checkout, "tag", "--annotate", "6.1.0-rc.1", "--message", "fixture release");
+    git(checkout, "tag", "--annotate", "v6.1.0-rc.1", "--message", "fixture release");
     const result = runCli(checkout, "workflow_dispatch");
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, "process=true\nmode=tag-only\nrelease_tag=6.1.0-rc.1\n");
+    assert.equal(result.stdout, "process=true\nmode=tag-only\nrelease_tag=v6.1.0-rc.1\n");
   });
 });
 
@@ -175,7 +175,7 @@ test("generator validates cadence, exact revision, Dokka outputs, and full verif
   const sync = requiredIndex(generator, "node scripts/sync-store6-docs.mjs --source-root ../Store6 --check");
   const revision = requiredIndex(generator, "- name: Verify exact reference revision");
   const java = requiredIndex(generator, "uses: actions/setup-java@v4");
-  const gradle = requiredIndex(generator, "./gradlew :store6-core:dokkaHtml :store6-mutations:dokkaHtml --stacktrace");
+  const gradle = requiredIndex(generator, "./gradlew :core:dokkaHtml :mutations:dokkaHtml --stacktrace");
   const replace = requiredIndex(generator, "- name: Replace public Dokka reference trees");
   const icons = requiredIndex(generator, "node scripts/sync-reference-icons.mjs");
   const unresolved = requiredIndex(generator, "- name: Reject unresolved Dokka links");
@@ -192,8 +192,8 @@ test("generator validates cadence, exact revision, Dokka outputs, and full verif
   assert.match(generator, /distribution: zulu/);
   assert.match(generator, /java-version: ['"]17['"]/);
   assert.match(generator, /\[\[ "\$head" == "\$locked" \]\][\s\S]*exit 1/);
-  assert.match(generator, /rsync -a --delete \.\.\/Store6\/store6-core\/build\/dokka\/html\/ public\/reference\/store6-core\//);
-  assert.match(generator, /rsync -a --delete \.\.\/Store6\/store6-mutations\/build\/dokka\/html\/ public\/reference\/store6-mutations\//);
+  assert.match(generator, /rsync -a --delete \.\.\/Store6\/core\/build\/dokka\/html\/ public\/reference\/store6-core\//);
+  assert.match(generator, /rsync -a --delete \.\.\/Store6\/mutations\/build\/dokka\/html\/ public\/reference\/store6-mutations\//);
   assert.match(generator, /case "\$grep_status" in[\s\S]*0\)[\s\S]*exit 1[\s\S]*1\)[\s\S]*;;[\s\S]*\*\)[\s\S]*exit "\$grep_status"/);
 });
 
@@ -479,7 +479,7 @@ test("proposal-only strict reference workflow requires source customization befo
     assert.equal(generation["working-directory"], "../Store6");
     // These are the supported configured tasks used in the actual candidate generation log.
     assert.deepEqual(generation.run.split(/\s+/),
-      ["./gradlew", ":store6-core:dokkaHtml", ":store6-mutations:dokkaHtml", "--stacktrace"]);
+      ["./gradlew", ":core:dokkaHtml", ":mutations:dokkaHtml", "--stacktrace"]);
     assert.equal(verification.run, "node scripts/test-t6b-reference.mjs --theme tidal");
     assert.ok(steps.indexOf(sourceGuard) < steps.indexOf(generation));
     assert.ok(steps.indexOf(generation) < steps.indexOf(verification));

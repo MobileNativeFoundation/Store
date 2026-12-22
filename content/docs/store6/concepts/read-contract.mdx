@@ -1,13 +1,13 @@
 ---
 title: "The read contract: stream, get, and origins"
-description: "One failure rule, four result kinds, honest origin attribution, and the lifecycle of a Store stream."
+description: "One failure rule, four result kinds, accurate origins, and the lifecycle of a Store stream."
 ---
 
-A Store has exactly two read operations (`stream` and `get`) and one failure rule:
-`stream` emits failures as values and never throws them at your collector. `get` returns a value or
-throws, and never emits partial states. Everything on this page is the contract of the `Store`
-interface in `store6-core`. It holds for every store you build, from a five-line memory-only store
-to one backed by persistence and optimistic writes.
+A Store has two read operations, `stream` and `get`, and one failure rule. `stream` emits failures
+as values and never throws them at your collector. `get` returns a value or throws, and never
+emits partial states. This page describes the contract of the `Store` interface in `store6-core`.
+It holds for every store you build, from a small store that keeps values only in memory to one
+backed by persistence and optimistic writes.
 
 ```kotlin
 public fun stream(key: K, freshness: Freshness = Freshness.CachedOrFetch): Flow<StoreResult<V>>
@@ -17,54 +17,55 @@ public suspend fun get(key: K, freshness: Freshness = Freshness.CachedOrFetch): 
 
 <Callout type="Note">
 
-`store6-core` is stable-track, but the API is **not frozen** until the beta01 freeze candidate.
-Nothing on this page needs an experimental opt-in. `stream`, `get`, `close`, `StoreResult`, and
-`Origin` are plain public API. Implementing `Store` yourself is different: the interface requires a
-`DelicateStoreApi` opt-in to subclass, because an implementation must uphold every semantic this
-page describes.
+`store6-core` is on the stable track, but the API is **not frozen** until the beta01 freeze
+candidate. Nothing on this page needs an experimental opt in. `stream`, `get`, `close`,
+`StoreResult`, and `Origin` are public API. To implement `Store` yourself, you opt in to
+`DelicateStoreApi`, because your implementation must uphold every rule on this page.
 
 </Callout>
 
-## The one-failure-channel rule
+## Follow the failure rule
 
-**`stream` never throws retrieval failures.** Fetcher and source-of-truth failures encountered
-while retrieving a key are emitted as `StoreResult.Error` values rather than thrown to the
-collector. Your collector sees the failure as data, decides how to render it, and (with one
-exception covered below) keeps collecting a live flow.
+**`stream` never throws retrieval failures.** When retrieving a key, fetcher and source of truth
+failures arrive as `StoreResult.Error` values instead of exceptions. Your collector receives the
+failure as data, decides how to render it, and keeps collecting a live flow, with one exception
+covered below.
 
-**`get` never emits.** It returns the resolved value or throws `StoreException`. There is no
-partial state on this path: `get` throws when fetching or source-of-truth access failed, when a
-concurrent `clear` removed the key while its fetch was in flight, when `Freshness.LocalOnly` found
-no local value, or when the server reported deletion.
+**`get` never emits.** It returns the value or throws `StoreException`. `get` throws in these
+cases:
 
-The one exception on both doors is not a retrieval failure at all: any operation on a closed store
-throws `IllegalStateException` with the message `Store is closed.` That is a usage error in your
-code (you kept a reference past `close()`), not something a fetcher did. The structured error
-vocabulary behind `StoreResult.Error` and `StoreException` has its own page:
-[Errors and failure handling](/docs/store6/concepts/errors).
+- Fetching or source of truth access failed.
+- A concurrent `clear` removed the key while its fetch was in flight.
+- `Freshness.LocalOnly` found no local value.
+- The server reported a deletion.
+- `FetcherResult.NotModified` or `FetchPlan.Skip` applied with no resident value.
 
-## The four result kinds
+Both operations throw `IllegalStateException` with the message `Store is closed.` when the store is
+closed. That is a bug in the caller, which kept a reference after `close()`, not a retrieval
+failure. See [Errors and failure handling](/docs/store6/concepts/errors) for the structured error
+vocabulary behind `StoreResult.Error` and `StoreException`.
 
-`StoreResult` is a sealed interface with exactly four kinds. There is no fifth case, so an
-exhaustive `when` is safe to write and will stay safe:
+## Handle the four result kinds
 
-- **`Loading`**: the store has no servable resident value under the policy in effect. This is
-  policy-relative, not merely "empty cache": a resident value that `Freshness.MustBeFresh` withholds
-  produces `Loading` even though bytes are sitting in memory.
-- **`Data(value, origin, age, isStale, refreshing)`**: a value, with the source it came from, the
-  elapsed time since it was committed, whether it was invalidated or exceeds the age bound of the
-  freshness policy in effect, and whether a fetch was in flight for the key when the result was
-  emitted.
-- **`Revalidated(age)`**: the not-modified signal of a conditional fetch. The server confirmed the
-  current value is still fresh, metadata was refreshed, and `age` is the elapsed time since the last
-  commit, measured at revalidation. No new `Data` frame is produced, because no new value exists.
-- **`Error(error, servedStale)`**: a retrieval failure, carrying a structured `StoreError` and
-  whether a stale value was served alongside it.
+`StoreResult` is a sealed interface with four kinds, so an exhaustive `when` covers every case:
 
-Collectors that only handle `Loading`/`Data`/`Error` silently miss the "nothing changed" signal.
-After a conditional fetch returns not-modified, the store emits one `Revalidated`, not a redundant
-`Data`. Handle all four. This is the exhaustive `when` from the quickstart program that compiles
-and runs in CI:
+- **`Loading`**: the store has no resident value it can serve under the policy in effect. A resident
+  value is one that Store holds in memory for the key. When `Freshness.MustBeFresh` withholds a
+  resident value, the stream emits `Loading`.
+- **`Data(value, origin, age, isStale, refreshing)`**: a value, with its source, the time since it
+  was committed, whether it is stale, and whether a fetch was in flight for the key when Store
+  emitted the result. A value is stale when it is invalidated, past the age bound of the policy, or
+  missing freshness metadata.
+- **`Revalidated(age)`**: the not modified result of a conditional fetch. The server confirmed that
+  the current value is still fresh, and Store refreshed its metadata. `age` is the time since the
+  last commit, measured at revalidation. Store emits no new `Data` frame, because there is no new
+  value.
+- **`Error(error, servedStale)`**: a retrieval failure, with a structured `StoreError` and whether
+  Store served a stale value with it.
+
+A collector that handles only `Loading`, `Data`, and `Error` misses the signal that nothing
+changed. After a conditional fetch returns not modified, the store emits one `Revalidated`, not a
+redundant `Data`. Handle all four, as the quickstart program does:
 
 ```kotlin
 users.stream(UserKey("1")).take(2).collect { result ->
@@ -77,143 +78,133 @@ users.stream(UserKey("1")).take(2).collect { result ->
 }
 ```
 
-## Origins: attribution is honest
+## Read the origin
 
-Every `Data` frame names the source it came from. `Origin` is an enum with four values:
+Every `Data` frame names its source. `Origin` is an enum with four values:
 
 | Origin | Meaning |
 |---|---|
-| `MEMORY` | The value was served from in-memory resident state. |
-| `SOT` | The value was read from the store's persistent source of truth. |
-| `FETCHER` | The value was produced by the store's configured fetcher. |
+| `MEMORY` | The value came from resident state in memory. |
+| `SOT` | The value came from the store's persistent source of truth. |
+| `FETCHER` | The store's configured fetcher produced the value. |
 | `OVERLAY` | The value reflects an overlay applied above stored data. |
 
-Attribution honesty is a tested contract, not a debugging aid: a network commit is attributed
-`FETCHER`, an external durable change is attributed `SOT`, an optimistic write is attributed
-`OVERLAY`, and each of those claims is pinned by a named conformance test on
-[Important defaults](/docs/store6/important-defaults). If this page and a test ever disagreed, the
-test would be right and this page would be a bug.
+The origin is part of the contract. A network commit is `FETCHER`, an external durable change is
+`SOT`, and an optimistic write is `OVERLAY`. [Important defaults](/docs/store6/important-defaults)
+lists these guarantees.
 
-Two rules govern `OVERLAY` frames on the write path:
+Two rules apply to `OVERLAY` frames:
 
-- **Overlay frames are fresh by definition.** They are stamped `age = Duration.ZERO` and
-  `isStale = false` unconditionally, because an optimistic value genuinely is new. The user just
-  wrote it. Only `refreshing` is live on an overlay frame. A pending-write affordance therefore
-  keys on `origin == Origin.OVERLAY`, never on `isStale`. A spinner driven by `isStale` will never
-  fire for a pending write, and that is intended. The full consumer guidance lives in
-  [the stability policy](/docs/store6/stability#9-reading-pending-writes-and-staleness), and the
-  [pending-write UI guide](/docs/store6/mutations/pending-write-ui) covers the consumer pattern in
-  depth.
-- **`get` is never projected by a configured overlay.** Overlays apply only to `stream`, so an
-  optimistic write is invisible to `get`. It is a point read of committed truth. To observe your
-  own optimistic write, observe `stream`.
+- **Overlay frames are always fresh.** Store sets `age = Duration.ZERO` and `isStale = false` on
+  every overlay frame, because the user just wrote the value. Only `refreshing` changes on an
+  overlay frame. Drive a pending write indicator from `origin == Origin.OVERLAY`, not from
+  `isStale`. An indicator driven by `isStale` never shows for a pending write. See
+  [the stability policy](/docs/store6/stability#9-reading-pending-writes-and-staleness) and the
+  [pending write UI guide](/docs/store6/mutations/pending-write-ui).
+- **A configured overlay never projects `get`.** Overlays apply only to `stream`, so `get` doesn't
+  see an optimistic write. It reads committed data. To observe your own optimistic write, collect
+  `stream`.
 
-## Conflation: lifecycle signals are never dropped
+## Rely on conflation to keep lifecycle signals
 
-A slow collector never blocks a fast one, and never blocks the engine. When a collector falls
-behind, the store conflates, but conflation is **per result kind**:
+A slow collector never blocks a fast one or the engine. When a collector falls behind, the store
+conflates results **by kind**:
 
-- A newer `Data` supersedes an older queued `Data`. The slow collector skips intermediate values
-  and observes the latest row.
-- A queued `Loading`, `Error`, or `Revalidated` is **never displaced by another kind**. Lifecycle
-  signals survive backpressure. Only a newer signal of the same kind can supersede an older queued
-  one, so the kind itself is never lost.
+- A newer `Data` replaces an older queued `Data`. The slow collector skips intermediate values and
+  observes the latest row.
+- **Another kind never replaces** a queued `Loading`, `Error`, or `Revalidated`. Only a newer
+  signal of the same kind can replace an older queued one, so the kind itself is never lost.
 
-In UI code, you may not see every intermediate value, but you will never miss the
-fact that a load started, a fetch failed, or the server confirmed freshness, and every collector
-eventually observes the latest row. Each of these claims is pinned by a named conformance test on
-[Important defaults](/docs/store6/important-defaults).
+In UI code, you might not see every intermediate value. You always see that a load started, a
+fetch failed, or the server confirmed freshness, and every collector eventually observes the
+latest row. [Important defaults](/docs/store6/important-defaults) lists these guarantees.
 
-## Errors on the stream: servedStale
+## Render servedStale errors
 
-`StoreResult.Error` carries `servedStale`, and its meaning is exact: `true` when an invalidated
-resident value was served and its refresh failed under `Freshness.CachedOrFetch` or
-`Freshness.StaleIfError`. `false` when no resident was served or the policy withheld it.
+`StoreResult.Error` carries `servedStale`. It is `true` when a refresh or a source of truth read
+fails while Store is serving a stale resident value under `Freshness.CachedOrFetch` or
+`Freshness.StaleIfError`. Otherwise it is `false`.
 
-The rendering rule follows directly. When `servedStale` is `true`, the user is still looking at
-usable content. The stale value was emitted before the failure arrived. Show an error affordance
-over that content. Do not blank the screen. When `servedStale` is `false`, there is nothing on
-screen to preserve, and a full error state is honest. The `StoreError` vocabulary that tells you
-*what* failed is covered in [Errors and failure handling](/docs/store6/concepts/errors).
+When `servedStale` is `true`, the user still sees usable content, because the stale value was
+emitted before the failure. Show the error over that content, and don't blank the screen. When
+`servedStale` is `false`, a value can still be on screen, such as an optimistic value or the last
+value before a source of truth read failed. Show a full error state only when no value is on screen.
+See [Errors and failure handling](/docs/store6/concepts/errors) for the `StoreError` vocabulary that
+says *what* failed.
 
 ## Failure trace: invalidated persisted data
 
-This trace has four qualifying conditions: a first cold subscription after restart, a durably
+This trace applies under four conditions: the first cold subscription after restart, a durably
 invalidated persisted row, the default freshness validator, and `Freshness.CachedOrFetch`.
-Wall-clock age alone does not trigger this fetch. A custom `FreshnessValidator` can plan
-differently.
+Wall clock age alone does not trigger this fetch. A custom `FreshnessValidator` can plan differently.
 
-1. Store hydrates the persisted row into resident state and requests an unconditional fetch with
+1. Store loads the persisted row into resident state and requests an unconditional fetch with
    `etag=null`. The durable record may still retain its stored ETag.
-2. The initial public result is
-   `Data(origin=Origin.SOT, isStale=true, refreshing=true)`.
-3. A queued stale `Data` replay may occur before the error, without an intervening `Loading`.
-4. `Bookkeeper.recordFailure` completes before the public error is emitted.
+2. The first public result is `Data(origin=Origin.SOT, isStale=true, refreshing=true)`.
+3. A queued stale `Data` replay can occur before the error, without an intervening `Loading`.
+4. `Bookkeeper.recordFailure` completes before Store emits the public error.
 5. The failed refresh produces `Error(StoreError.Fetch, servedStale=true)`, and the stream remains
    live.
 
-After hydration populates memory, a later resident replay may carry `Origin.MEMORY`.
+After hydration populates memory, a later resident replay can carry `Origin.MEMORY`.
 
-## The one stream-terminating case
+## Know when a stream ends on failure
 
-Exactly one failure completes a stream: a `Freshness.MustBeFresh` initial-cycle fetch or
-revalidation failure emits one `Error` and completes the flow. `MustBeFresh` promises never to
-serve residence, so when the fresh fetch fails there is nothing left for the stream to do. Every
-other failure, under every other policy, leaves the flow live: the error arrives as a value and
+One failure completes a stream: a fetch or revalidation failure in the initial cycle of
+`Freshness.MustBeFresh`. It emits one `Error` and completes the flow. `MustBeFresh` never serves a
+resident value, so when the fresh fetch fails, the stream has nothing left to do. Every other
+failure, under every other policy, leaves the flow live. The error arrives as a value, and
 collection continues.
 
 <Callout type="Tip">
 
-Do not wrap stream collection in `try`/`catch` expecting thrown retrieval errors. Errors arrive as
-`StoreResult.Error` values, and the stream usually stays live after one. A `catch` block around
-`collect` sees the closed-store `IllegalStateException` and cancellation, never retrieval
-failures. Handling failures there means your UI never renders them.
+Don't wrap stream collection in `try` and `catch` to handle retrieval errors. Errors arrive as
+`StoreResult.Error` values, and the stream stays live after one, except when the initial cycle of
+`Freshness.MustBeFresh` fails. If you handle failures in a `catch` block, your UI never renders
+those values. A `catch` block around `collect` sees the `IllegalStateException` of a closed store,
+cancellation, and an exception from a custom `Overlay`, `FreshnessValidator`, or `StoreTelemetry`. A
+fetcher that throws `CancellationException`, which includes a `withTimeout` timeout, cancels the
+stream and emits no `Error`.
 
 </Callout>
 
-## Streams are unbounded
+## Expect streams to stay open
 
-A stream has no natural end. The flow remains active until its collector is cancelled or the store
-is closed, and it continues to report later values:
+A stream has no natural end. The flow stays active until its collector is cancelled or the store is
+closed, and it keeps reporting later values:
 
-- **Refetches triggered by invalidation.** After `invalidate(key)`, an active stream observes the
+- **Refetches after invalidation.** After `invalidate(key)`, an active stream observes the
   refetched data.
-- **The absent-value transition after a clear.** After `clear(key)`, an active stream observes
-  `Loading` (the value is gone) and then refetched data.
+- **The missing value after a clear.** After `clear(key)`, an active stream observes `Loading`,
+  because the value is gone, and then the refetched data.
 
-What each maintenance verb makes streams observe is the subject of
-[Invalidate or clear](/docs/store6/invalidate-vs-clear).
+See [Invalidate or clear](/docs/store6/invalidate-vs-clear) for what each maintenance call makes
+streams observe.
 
-Concurrent collectors and callers for one key share a single fetch. Fifty getters and fifty
-collectors of one key cost one fetch, and all of them observe its outcome. How sharing, eviction, and
-collector lifecycle interact is covered in
-[Memory, eviction, and store lifecycle](/docs/store6/concepts/memory-and-lifecycle).
+Concurrent collectors and callers for one key share one fetch, and all of them observe its
+outcome. See [Memory, eviction, and store lifecycle](/docs/store6/concepts/memory-and-lifecycle)
+for how sharing, eviction, and collector lifecycle interact.
 
-## Closing the store
+## Close the store
 
-`close()` releases the resources the store owns and cancels its in-flight work. Collectors and
-value requests waiting on in-flight work are cancelled. Every subsequent call to any operation
-fails with `IllegalStateException` and the exact message `Store is closed.` Calling `close()` more
-than once has no additional effect.
+`close()` releases the resources the store owns and cancels its work in flight. Collectors and
+value requests that wait on that work are cancelled. Every later call to any operation fails with
+`IllegalStateException` and the message `Store is closed.` Calling `close()` again has no effect.
 
-## Read resolution at a glance
+## Resolve reads at a glance
 
-Every data result names the boundary that supplied the value. Origin and freshness are independent:
-read `origin` to identify provenance, then read `isStale` and `refreshing` for lifecycle state.
+Every data result names the boundary that supplied the value. Origin and freshness are separate.
+Read `origin` for the source, then read `isStale` and `refreshing` for lifecycle state.
 
 <ReadResolutionTable />
 
-## Where next
+## Next steps
 
-- [Freshness policies](/docs/store6/concepts/freshness): how each read is planned, and what does
-  and does not trigger a fetch.
+- [Freshness policies](/docs/store6/concepts/freshness): how Store plans each read and what
+  triggers a fetch.
 - [Errors and failure handling](/docs/store6/concepts/errors): the structured `StoreError`
   vocabulary behind `Error` and `StoreException`.
 - [Invalidate or clear](/docs/store6/invalidate-vs-clear): what streams observe after each
-  maintenance verb.
+  maintenance call.
 - [Compose integration](/docs/store6/compose): collecting this contract in UI.
-- [Quickstart](/docs/store6/quickstart): the runnable program this page's snippet comes from.
-
----
-
-*Last verified: 2026-08-12 · `main` @ `539614c0`, pre-6.0.0-alpha01*
+- [Quickstart](/docs/store6/quickstart): the full program that this page's snippet comes from.

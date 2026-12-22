@@ -47,7 +47,7 @@
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
                 <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true"
-                        data-filter=":store6-mutations/commonMain">common</button>
+                        data-filter=":mutations/commonMain">common</button>
             <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
                 <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox"
                         data-role="dropdown-toggle"
@@ -64,8 +64,8 @@
                     </div>
                         <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
                             <label class="checkbox">
-                                <input type="checkbox" class="checkbox--input" id=":store6-mutations/commonMain"
-                                       data-filter=":store6-mutations/commonMain"/>
+                                <input type="checkbox" class="checkbox--input" id=":mutations/commonMain"
+                                       data-filter=":mutations/commonMain"/>
                                 <span class="checkbox--icon"></span>
                                 common
                             </label>
@@ -103,28 +103,28 @@
         </nav>
         <div id="resizer" class="resizer" data-item-type="BAR"></div>
         <div id="main" data-item-type="SECTION" role="main">
-<div class="main-content" data-page-type="classlike" id="content" pageIds="store6-mutations::org.mobilenativefoundation.store6.mutations/MutationKeyResolver///PointingToDeclaration//-2047478051">
+<div class="main-content" data-page-type="classlike" id="content" pageIds="store6-mutations::org.mobilenativefoundation.store6.mutations/MutationKeyResolver///PointingToDeclaration//993829923">
   <div class="breadcrumbs"><a href="../../../index.html">store6-mutations</a><span class="delimiter">/</span><a href="../index.html">org.mobilenativefoundation.store6.mutations</a><span class="delimiter">/</span><span class="current">MutationKeyResolver</span></div>
   <div class="cover ">
     <h1 class="cover"><span>Mutation</span><wbr></wbr><span>Key</span><wbr></wbr><span><span>Resolver</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":store6-mutations/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://store.mobilenativefoundation.org/reference/store6-core/store6-core/org.mobilenativefoundation.store6.core/-experimental-store-api/index.html"><span class="token annotation builtin">ExperimentalStoreApi</span></a></div></div><span class="token keyword">fun </span><span class="token keyword">interface </span><a href="index.html">MutationKeyResolver</a><span class="token operator">&lt;</span><a href="index.html">K</a><span class="token operator"> : </span><a href="https://store.mobilenativefoundation.org/reference/store6-core/store6-core/org.mobilenativefoundation.store6.core/-store-key/index.html">StoreKey</a><span class="token operator">&gt;</span></div><p class="paragraph">Reconstructs a process-local <code class="lang-kotlin">K</code> from a durable <a href="../-mutation-key-identity/index.html">MutationKeyIdentity</a>.</p><p class="paragraph">The resolver is a required factory input: restart-safe drain cannot exist without it. It may perform I/O and may suspend, but it is never invoked while the global journal transaction is held. Returning <code class="lang-kotlin">null</code> means the identity cannot be resolved. The engine validates the returned key's namespace and canonical id verbatim against the requested pair; a mismatch is rejected before any transport work. <code class="lang-kotlin">CancellationException</code> is always rethrown.</p></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mutations/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://store.mobilenativefoundation.org/reference/store6-core/store6-core/org.mobilenativefoundation.store6.core/-experimental-store-api/index.html"><span class="token annotation builtin">ExperimentalStoreApi</span></a></div></div><span class="token keyword">fun </span><span class="token keyword">interface </span><a href="index.html">MutationKeyResolver</a><span class="token operator">&lt;</span><a href="index.html">K</a><span class="token operator"> : </span><a href="https://store.mobilenativefoundation.org/reference/store6-core/store6-core/org.mobilenativefoundation.store6.core/-store-key/index.html">StoreKey</a><span class="token operator">&gt;</span></div><p class="paragraph">Reconstructs a process-local <code class="lang-kotlin">K</code> from a durable <a href="../-mutation-key-identity/index.html">MutationKeyIdentity</a>.</p><p class="paragraph">The resolver is a required factory input: restart-safe drain cannot exist without it. It may perform I/O and may suspend, but it is never invoked while the global journal transaction is held. Returning <code class="lang-kotlin">null</code> means the identity cannot be resolved. The engine validates the returned key's namespace and canonical id verbatim against the requested pair; a mismatch is rejected before any transport work. <code class="lang-kotlin">CancellationException</code> is always rethrown.</p></div></div>
   </div>
   <div class="tabbedcontent">
     <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
     <div class="tabs-section-body">
       <div data-togglable="FUNCTION">
         <h2 class="tableheader">Functions</h2>
-        <div class="table"><a data-name="2132997001%2FFunctions%2F-2047478051" anchor-label="resolve" id="2132997001%2FFunctions%2F-2047478051" data-filterable-set=":store6-mutations/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":store6-mutations/commonMain" data-filterable-set=":store6-mutations/commonMain">
+        <div class="table"><a data-name="2132997001%2FFunctions%2F993829923" anchor-label="resolve" id="2132997001%2FFunctions%2F993829923" data-filterable-set=":mutations/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":mutations/commonMain" data-filterable-set=":mutations/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
                   <div><a href="resolve.html"><span><span>resolve</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2132997001%2FFunctions%2F-2047478051"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2132997001%2FFunctions%2F993829923"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":store6-mutations/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://store.mobilenativefoundation.org/reference/store6-core/store6-core/org.mobilenativefoundation.store6.core/-experimental-store-api/index.html"><span class="token annotation builtin">ExperimentalStoreApi</span></a></div></div><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="resolve.html"><span class="token function">resolve</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">identity<span class="token operator">: </span><a href="../-mutation-key-identity/index.html">MutationKeyIdentity</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">K</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Returns the key for <a href="resolve.html">identity</a>, or <code class="lang-kotlin">null</code> when the pair cannot be resolved.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mutations/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="https://store.mobilenativefoundation.org/reference/store6-core/store6-core/org.mobilenativefoundation.store6.core/-experimental-store-api/index.html"><span class="token annotation builtin">ExperimentalStoreApi</span></a></div></div><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="resolve.html"><span class="token function">resolve</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">identity<span class="token operator">: </span><a href="../-mutation-key-identity/index.html">MutationKeyIdentity</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html">K</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Returns the key for <a href="resolve.html">identity</a>, or <code class="lang-kotlin">null</code> when the pair cannot be resolved.</p></div></div></div>
                 </div>
               </div>
             </div>

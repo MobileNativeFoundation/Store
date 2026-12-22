@@ -153,9 +153,9 @@ test('buildAgentDocs emits one Markdown file per configured page plus manifest a
   const outputs = await buildAgentDocs({ root: ROOT });
   const config = JSON.parse(readFileSync(resolve(ROOT, 'scripts/agent-docs/config.json'), 'utf8'));
   assert.equal(outputs.size, config.pages.length + 2);
-  assert.equal(outputs.size, 47);
+  assert.equal(outputs.size, 48);
   const manifest = manifestOf(outputs);
-  assert.equal(manifest.pages.length, 45);
+  assert.equal(manifest.pages.length, 46);
   assert.deepEqual(
     manifest.pages
       .filter(({ id }) => id === 'meeseeks' || id === 'mutations/background-work')

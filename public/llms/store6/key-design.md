@@ -6,13 +6,12 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/key-design.md
 
 Source kind: source-synced; source path: docs/store6/key-design.md
 
-Source revision: ad435df1095673709a22f1b52a82aa03748cd9b3
+Source revision: 232eb2c08664f907276442957b58d531ebe25e90
 
-Key design is the one thing Store asks you to get right. Everything else has a sensible default. A
-key does not, because only you know how your data is shaped.
+Store has a default for everything except the key. You design the key, because only you know how
+your data is shaped.
 
-It is worth the attention because a `StoreKey` is doing two jobs at once, and they have different
-consequences when you get them wrong.
+A `StoreKey` does two jobs: identity and bulk operations.
 
 ## The two jobs
 
@@ -23,19 +22,19 @@ public interface StoreKey {
 }
 ```
 
-**`canonicalId()` is identity.** Two keys with the same namespace and the same canonical id are the
-same key: they share one in-flight fetch, one resident value, one stale mark. Two keys with
-different canonical ids share nothing. This is the lever that controls deduplication. Get it too
-narrow and you fetch the same thing twice under two names. Get it too wide and two different things
+**`canonicalId()` is identity.** Two keys with the same namespace and the same canonical ID are the
+same key: they share one fetch in flight, one resident value, and one stale mark. Two keys with
+different canonical IDs share nothing. This is the lever that controls deduplication. Make it too
+narrow and you fetch the same thing twice under two names. Make it too wide and two different things
 collide on one cache entry.
 
-**`namespace` is the unit of bulk operations.** It is what `invalidateNamespace` and `clearNamespace`
-act on, and the durable watermark it carries covers keys the store has never even seen. This is the
+**`namespace` is the unit of bulk operations.** `invalidateNamespace` and `clearNamespace`
+act on it, and the durable watermark it carries covers keys the store has never seen. This is the
 lever that controls how much you can invalidate in one call.
 
-Because identity is a `String`, the rule is simple: **the canonical id must be stable for the
+Because identity is a `String`, the rule is: **the canonical ID must be stable for the
 lifetime of the key, and it must contain everything that makes the result different.** If two
-requests would return different bytes, their canonical ids must differ.
+requests would return different bytes, their canonical IDs must differ.
 
 ## The smallest correct key
 
@@ -50,14 +49,14 @@ class UserKey(val id: String) : StoreKey {
 }
 ```
 
-One namespace per record type, the record's own identifier as the canonical id. Start here. Most
-keys never need to be more than this.
+Use one namespace per record type and the record's own identifier as the canonical ID. Start here. Most
+keys never need more than this.
 
-## When the id needs more than an identifier
+## When the ID needs more than an identifier
 
 If the same record can come back differently depending on the request, the difference belongs in the
-canonical id. A user record fetched with expanded relationships is not the same value as the same
-user fetched without them, and it must not overwrite it.
+canonical ID. A user record fetched with expanded relationships is not the same value as the same
+user fetched without them, and it must not overwrite that value.
 
 ```kotlin
 import org.mobilenativefoundation.store6.core.StoreKey
@@ -74,19 +73,19 @@ class UserKey(
 }
 ```
 
-Two things to avoid here. Do not put anything in the canonical id that changes between two requests
-you *want* deduplicated, such as a timestamp, a request id, or a nonce. And do not put a secret in
-it, because the canonical id is a cache key and it will be written to your source of truth.
+Avoid two things here. Do not put anything in the canonical ID that changes between two requests
+you *want* deduplicated, such as a timestamp, a request ID, or a nonce. Do not put a secret in
+it, because the canonical ID is a cache key and it is written to your source of truth.
 
 ## Choosing namespaces
 
 Namespaces are cheap. Use one per record type as the default, and split further when you want a
 smaller blast radius for bulk invalidation.
 
-The question to ask is: *what do I want to invalidate together?* A pull-to-refresh on a user's
-profile screen should invalidate the user, not everything. A sign-out should clear everything. A
-"this organization's data changed" push notification is exactly the case for a per-organization
-namespace, because it lets one call invalidate the right subset instead of all of it.
+The question to ask is: *what do I want to invalidate together?* A pull to refresh on a user's
+profile screen should invalidate the user, not everything. Signing out should clear everything. A
+"this organization's data changed" push notification is the case for a namespace per organization,
+because it lets one call invalidate the right subset and not all of it.
 
 ```kotlin
 import org.mobilenativefoundation.store6.core.Store
@@ -114,17 +113,17 @@ suspend fun onOrganizationChanged(
 
 ## The payoff
 
-Once keys are right, the namespace-level operations become the tool you reach for:
+With keys designed this way, you can use the operations at the namespace level:
 
 * `invalidate(key)` and `invalidateNamespace(namespace)` mark values stale without removing them.
   Active streams are signaled on return and observe refetched data, and the resident value keeps
   serving in the meantime.
 * `clear(key)`, `clearNamespace(namespace)`, and `clearAll()` destructively remove values.
 * The namespace and global watermarks are **durable**, so they cover keys that are not currently
-  resident and survive process restart. Invalidating a namespace before a key has ever been fetched
-  still makes that key's first read honest.
+  resident and survive process restart. If you invalidate a namespace before a key has ever been fetched,
+  that key's first read still observes the invalidation.
 
-Which of invalidate and clear you want is its own decision, and it has its own guide:
+Whether you want invalidate or clear is a separate decision with its own guide:
 [Invalidate or Clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md).
 
 ## Namespace equality
@@ -138,16 +137,12 @@ namespace in both.
 
 ## One store or many
 
-Namespaces partition the maintenance blast radius within one store: use them when records share a
+Namespaces partition the maintenance blast radius within one store. Use them when records share a
 typed Store boundary but need separate `invalidateNamespace` or `clearNamespace` scopes.
 
-Freshness is not a store-topology choice. Each `stream` or `get` call selects its own `Freshness`
+Freshness does not depend on store topology. Each `stream` or `get` call selects its own `Freshness`
 policy, so callers using one store can make different read decisions.
 
 Use separate stores when domains need independent typed value, failure, and lifecycle boundaries.
-This separation does not make operations across stores atomic; no cross-store transaction is part
+This separation does not make operations across stores atomic. No transaction across stores is part
 of the `Store` contract.
-
-***
-
-Source recorded 2026-08-10 · [`main@a6a156e9`](https://github.com/matt-ramotar/Store6/commit/a6a156e99db29cebf7da238263b007802bff2bfb) · pre-6.0.0-alpha01

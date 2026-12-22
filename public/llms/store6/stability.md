@@ -6,78 +6,83 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/stability.md
 
 Source kind: source-synced; source path: STABILITY.md
 
-Source revision: ad435df1095673709a22f1b52a82aa03748cd9b3
+Source revision: 232eb2c08664f907276442957b58d531ebe25e90
 
 ## 1. What this document is
 
-What each `store6-*` artifact promises, how an API is allowed to change, how often we ship, and how
-you can verify all of it from a released tag. Where a promise is not yet earned, this document says
-so rather than rounding up.
+This document states what each Store 6 artifact promises, how an API is allowed to change, and how
+often releases ship.
 
-It is also the standing answer to [#570][570] on binary compatibility and [#534][534] on a published
-roadmap.
-
-Scope: the `store6-*` artifacts, effective with the 6.0.0-alpha01 release. Store 5 continues under
-its own coordinates, and [§6](https://store.mobilenativefoundation.org/docs/store6/stability#6-migrating-from-store-5) covers living with both.
+This policy covers the Store 6 artifacts and takes effect with the 6.0.0-alpha01 release. Store 5 continues under
+its own coordinates, and [section 6](https://store.mobilenativefoundation.org/docs/store6/stability#6-migrating-from-store-5) covers how to use both.
 
 ## 2. API tiers
 
 <a id="tiers"></a>
 
-Store 6 uses three opt-in markers. Each is a real annotation in `store6-core`, and the meaning below
-is the one carried in its own KDoc.
+Store 6 uses three markers that require you to opt in. Each is an annotation in `core`, and the table
+gives the meaning that the annotation's own KDoc states.
 
-| Marker                  | Means                                                                                                                                                                                                                                    |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ExperimentalStoreApi` | API under active development that **may change or be removed in any release**. Experimental API ships in separate artifacts wherever possible; the marker exists for the cases where an experimental member must live beside stable API. |
-| `@DelicateStoreApi`     | API that is **stable but easy to misuse**: for example, implementing `Store` directly instead of building one through the `store { }` DSL. Opting in asserts that you uphold the documented contract of the marked declaration.          |
-| `@InternalStoreApi`     | API **internal to the Store libraries**. It may change or disappear without notice even in patch releases, and must never be used outside `org.mobilenativefoundation.store` artifacts.                                                  |
+| Marker                  | Means                                                                                                                                                                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ExperimentalStoreApi` | API under active development that can change or be removed in any release. Experimental API ships in separate artifacts wherever possible. The marker exists for the cases where an experimental member must live beside stable API.    |
+| `@DelicateStoreApi`     | API that is stable but easy to misuse. One example is implementing `Store` directly instead of building one through the `store { }` DSL. When you opt in, you assert that you uphold the documented contract of the marked declaration. |
+| `@InternalStoreApi`     | API internal to the Store libraries. It can change or disappear without notice, even in patch releases. Never use it outside `org.mobilenativefoundation.store` artifacts.                                                              |
 
-All three are `RequiresOptIn.Level.ERROR`: you cannot use them by accident. `Store` additionally
-carries `@SubclassOptInRequired(DelicateStoreApi::class)`, so implementing the interface yourself is
-a deliberate act, not a default.
-
-**Experimental code lives in separate artifacts, never annotation-gated inside a stable one.** When
-a capability needs its own release rhythm, it gets its own artifact, and the tier is stated on the
-artifact rather than buried in an annotation on a member you have already depended on.
+All three are `RequiresOptIn.Level.ERROR`, so you cannot use them by accident. `Store` also
+carries `@SubclassOptInRequired(DelicateStoreApi::class)`, so you must opt in explicitly to implement
+the interface yourself.
 
 **SemVer is scoped to the stable tier.** A breaking change to an `@ExperimentalStoreApi` surface in
-a minor release is not a SemVer violation, because that surface never claimed the guarantee. That is
-the whole point of stating the tier on the tin.
+a minor release is not a SemVer violation.
 
 ## 3. Artifacts and tiers, as of 6.0.0-alpha01
 
-Group coordinates are unchanged: `org.mobilenativefoundation.store`. Packages are
-`org.mobilenativefoundation.store6.*`.
+The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every artifact ID starts with
+`store6-`. Gradle project paths such as `:core` do not. Packages are `org.mobilenativefoundation.store6.*`.
 
-| Artifact                    | Tier                                                                                                                                                                     | In 6.0.0-alpha01            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
-| `store6-core`               | Stable-track. The API is **not frozen** until the beta01 freeze candidate.                                                                                               | alpha01                     |
-| `store6-testing`            | Experimental (`@ExperimentalStoreApi`): every public declaration in the artifact carries the marker today.                                                               | alpha01                     |
-| `store6-sqldelight`         | Experimental adapter (`@ExperimentalStoreApi`). Graduates to stable at 6.0.0, having run the contract kit throughout the alpha line.                                     | alpha01, may slip one alpha |
-| `store6-room`               | Experimental adapter, same graduation.                                                                                                                                   | alpha01, may slip one alpha |
-| `store6-compose`            | Experimental adapter, same graduation.                                                                                                                                   | alpha01, may slip one alpha |
-| `store6-mutations`          | **Experimental, separate artifact: every public symbol is `@ExperimentalStoreApi`.** See [§8](https://store.mobilenativefoundation.org/docs/store6/stability#mutations). | alpha01                     |
-| `store6-bom`                | Version alignment only; no API surface of its own.                                                                                                                       | alpha01                     |
-| `store6-devtools`           | Experimental (`@ExperimentalStoreApi`).                                                                                                                                  | alpha02 (target)            |
-| `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`).                                                                                                                                  | alpha02 (target)            |
+| Artifact                          | Tier                                                                                                                                                                        | In 6.0.0-alpha01                                      |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `store6-core`                     | Stable track. The API is **not frozen** until the beta01 freeze candidate.                                                                                                  | alpha01                                               |
+| `store6-testing`                  | Experimental (`@ExperimentalStoreApi`). Every public declaration in the artifact carries the marker.                                                                        | alpha01                                               |
+| `store6-sqldelight`               | Experimental adapter (`@ExperimentalStoreApi`). Graduates to stable at 6.0.0.                                                                                               | alpha01                                               |
+| `store6-room`                     | Experimental adapter, same graduation.                                                                                                                                      | alpha01                                               |
+| `store6-compose`                  | Experimental adapter, same graduation.                                                                                                                                      | alpha01                                               |
+| `store6-graphql`                  | Experimental (`@ExperimentalStoreApi`). Fetcher integration for GraphQL operations.                                                                                         | alpha01                                               |
+| `store6-realtime`                 | Experimental (`@ExperimentalStoreApi`). Bindings from server messages onto stores.                                                                                          | alpha01                                               |
+| `store6-mutations`                | Experimental, separate artifact. Every public symbol is `@ExperimentalStoreApi`. See [section 8](https://store.mobilenativefoundation.org/docs/store6/stability#mutations). | alpha01                                               |
+| `store6-mutations-sqldelight`     | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Durable journal storage backed by SQLDelight.                                                      | alpha01                                               |
+| `store6-mutations-testing`        | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic storage for crash tests.  | alpha01                                               |
+| `store6-paging-androidx`          | Experimental (`@ExperimentalStoreApi`). Paging 3 interop.                                                                                                                   | alpha01                                               |
+| `store6-opentelemetry`            | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only.                                                                    | alpha01                                               |
+| `store6-ktor`                     | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit.                                                                                                                   | alpha01                                               |
+| `store6-file`                     | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper.                                                                                          | alpha01                                               |
+| `store6-mutations-conflicts`      | Experimental (`@ExperimentalStoreApi`). Canned conflict merge policies registered in the `conflicts { }` door of `mutationStore`.                                           | alpha01                                               |
+| `store6-bom`                      | Version alignment only. No API surface of its own.                                                                                                                          | alpha01                                               |
+| `store6-devtools`                 | Experimental (`@ExperimentalStoreApi`).                                                                                                                                     | alpha02 (target)                                      |
+| `store6-devtools-inspector`       | Experimental (`@ExperimentalStoreApi`).                                                                                                                                     | alpha02 (target)                                      |
+| `store6-mutations-drain`          | Experimental (`@ExperimentalStoreApi`).                                                                                                                                     | alpha02 (target)                                      |
+| `store6-mutations-drain-meeseeks` | Experimental (`@ExperimentalStoreApi`).                                                                                                                                     | alpha02 (target)                                      |
+| `store6-swift`                    | Prerelease Swift facade. You build the XCFramework locally.                                                                                                                 | Distribution deferred. Not an alpha01 Maven artifact. |
 
-Inside `store6-core`, the `org.mobilenativefoundation.store6.core.seam` package (the 13 files you
-implement to plug in your own fetcher, source of truth, bookkeeper, clock, telemetry, or overlay)
-is a **freeze candidate, not frozen.** Today these types are `@ExperimentalStoreApi`, so
-implementing one is an explicit opt-in; that is the exception §2 names, and it is why the seam sits
-inside a stable-track artifact rather than shipping separately.
+`store5-interop` targets 6.0.0 and is not in alpha01.
 
-The candidate-versus-frozen distinction is load-bearing and we state it in two stages deliberately.
-A real producer has to exercise a seam end to end before we will call it a candidate. The
-`Overlay` and `StoreWriteHandle` surfaces become frozen only once the ack-path atomicity work and
-its test matrix are green; if that work misses beta01, those two ship `@ExperimentalStoreApi`
-outside the frozen tier and the rest of core freezes on schedule. CI enforces the 13-file list on
-every pull request, so the seam cannot grow quietly.
+Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points for
+fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
+These types are `@ExperimentalStoreApi`, so you must opt in explicitly to implement one. The package
+is a **freeze candidate and is not frozen.**
 
-Promised: `store6-store5-interop`, tracking to 6.0.0 and not in the alpha01 line, and
-`store6-paging-androidx`, which joins the line in the first release it is green for. An artifact
-that misses a train gets its target release named here. It does not get dropped silently.
+The `Overlay` and `StoreWriteHandle` surfaces become frozen only after the atomicity work on the
+acknowledgement path is complete. If that work is not complete at beta01, those two ship
+`@ExperimentalStoreApi` outside the frozen tier and the rest of core freezes.
+
+Recompile custom `StoreWriteHandle` and `Overlay` implementations against this version. The new
+acknowledgement methods and the projection methods that take adoption into account have Kotlin source defaults, but the
+JVM build emits abstract interface methods with `DefaultImpls`. Previously compiled implementations
+do not gain binary compatibility from those defaults. The default acknowledgement implementation
+marks stale and applies without confirming freshness or supplying adoption proof.
+
+For the supported targets, see the [platform matrix](https://store.mobilenativefoundation.org/llms/store6/platforms.md).
 
 ## 4. Deprecation cycle
 
@@ -86,131 +91,152 @@ that misses a train gets its target release named here. It does not get dropped 
 Every removal from the stable tier goes through three stages:
 
 1. **`WARNING` with `ReplaceWith`.** The replacement is mechanical wherever the shape allows it.
-2. **`ERROR`, no earlier than two minor releases later.** You get at least two minors of warning
+2. **`ERROR`, no earlier than two minor releases later.** You get at least two minor releases of warning
    before your build breaks.
 3. **`HIDDEN` at the next major.** Binary compatibility is preserved until then.
 
-**No silent capability drops.** A removed capability gets the same cycle and a migration note. You
-should never find out a capability is gone by upgrading.
+A removed capability gets the same cycle and a migration note.
 
 ## 5. Release cadence
 
 <a id="cadence"></a>
 
-**Monthly alphas from 6.0.0-alpha01.** The governing rule is **cut scope, never cadence**: a slip
-threatens a release's contents, never its date. If something is not ready, it ships in the next
-alpha a month later and the release notes say so.
+**Alphas ship monthly from 6.0.0-alpha01.** A delay changes a release's contents, never its date. If
+something is not ready, it ships in the next alpha a month later and the release notes say so.
 
-We will not repeat a 30-month alpha line, and we will not break API in beta again.
-
-Each alpha closes at least one community issue with a link to the named guarantee that resolves it:
-a conformance test, not a changelog line. The next alpha's target month is stated in each release's
-notes. This document states the policy. Each release states the date.
+Each release's notes state the next alpha's target month. Each alpha closes at least one community
+issue, and its release notes link the conformance test that resolves it.
 
 The public roadmap is at [ROADMAP.md](https://store.mobilenativefoundation.org/llms/store6/roadmap.md).
 
 ## 6. Migrating from Store 5
 
-`store5.*` and `store6.*` coordinates live **side by side for the whole 6.x major**. You can depend
-on both in one build and migrate a screen at a time. There is no flag day.
+Store 5 and Store 6 artifacts live **side by side for the whole 6.x major** in
+`org.mobilenativefoundation.store`. You can depend on both in one build and migrate one screen at a
+time.
 
-`store6-store5-interop` is supported for all of 6.x. The 5→6 and 4→6 migration guides are launch
-gates for 6.0.0. They block GA and are not follow-ups.
+`store5-interop` is supported for all of 6.x. The 5→6 and 4→6 migration guides ship with 6.0.0.
 
 ## 7. How stability is verified
 
 <a id="verification"></a>
 
-Every claim in this document is checkable from a released tag.
+You can check the public API of any release from its tag.
 
-* **`explicitApi()` strict** on every `store6-*` library module. Nothing becomes public by omission.
-* **Binary-compatibility-validator (0.17.0) with klib validation enabled.** Each module commits a
-  JVM `.api` dump and a `.klib.api` dump, for example, `store6-core/api/jvm/store6-core.api` and
-  `store6-core/api/store6-core.klib.api`. The check runs as part of `build` on every pull request,
-  so an unintended ABI change fails CI before review.
-* **Generated-Swift dumps diffed on every pull request** across the supported bridges: Obj-C export
-  and SKIE today (`store6-core/api/swift/objc`, `store6-core/api/swift/skie`). The supported bridge set
-  may change, so read this as a commitment to the mechanism rather than to a fixed list of lanes.
-* **ABI dumps are committed at every released tag**, so the surface of any release is diffable from
-  the repository without resolving artifacts.
-* **The conformance suite is public documentation of what is guaranteed.** The behaviors this
-  library promises are named tests you can read:
-  [`store6-core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/`](https://github.com/matt-ramotar/Store6/tree/main/store6-core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core)
-  (`*ConformanceTest.kt`). When a release closes one of your issues, the notes link the test, not a
-  bullet point.
+* **`explicitApi()` is strict** on every Store 6 library module. Nothing becomes public by omission.
+* **ABI dumps are committed at every released tag** and checked on every pull request. Each module
+  commits a JVM `.api` dump and a `.klib.api` dump, for example `core/api/jvm/core.api` and
+  `core/api/core.klib.api`. You can diff the surface of any release from the repository without
+  resolving artifacts.
+* **Generated Swift dumps are committed** for the Objective-C export and SKIE bridges
+  (`core/api/swift/objc`, `core/api/swift/skie`) and diffed on every pull request.
+* **The conformance suite documents what is guaranteed.** The behaviors this library promises are
+  named tests you can read:
+  [`core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/`](https://github.com/MobileNativeFoundation/Store/tree/store6/core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core)
+  (`*ConformanceTest.kt`).
 
 ## 8. Mutations at 6.0.0-alpha01
 
 <a id="mutations"></a>
 
-`store6-mutations` is in the alpha01 floor, not the may-slip list: an app that writes should not
-have to wait for a later alpha. Three things about it are worth stating plainly.
+`store6-mutations` ships in 6.0.0-alpha01. The following subsections state what it guarantees.
 
 ### (a) The tier
 
-Experimental, in its own artifact, every public symbol `@ExperimentalStoreApi`. The written
-graduation criteria are published alongside the 6.0.0-alpha01 release and linked from this section
-then; the first review is at 6.1. The target window for graduation to stable is roughly 6.3, and it
-is a target rather than a schedule: graduation requires the API unchanged across two consecutive
-minors,
-crash-matrix and soak lanes green in production-representative apps, and at least three external
-production adopters reporting. If those are not met, it stays experimental and the review repeats.
-Nothing graduates because a date arrived.
+The module is experimental and ships in its own artifact, and every public symbol is
+`@ExperimentalStoreApi`. Shapes can change in any release.
+
+The first graduation review is at 6.1. The target for graduation to stable is roughly 6.3. That is
+a target and not a schedule. Graduation requires all of the following:
+
+* The API is unchanged across two consecutive minors.
+* The crash matrix and soak tests pass in apps that represent production use.
+* At least three external production adopters report.
+
+If those are not met, the module stays experimental and the review repeats.
 
 ### (b) The durable acknowledgement posture
 
-Every public mutation store has a journal storage, including the in-memory default, which does not
+Every public mutation store has a journal storage. That includes the default, which is held in memory and does not
 survive process restart. After the server returns an acknowledgement, Store records the receipt, any
 pending alias or tombstone, and the `ACKED` execution phase in one journal transaction. Only after
 it commits does Store adopt the result, apply effects, and finalize retirement.
 
-If the server accepts a push before the local acknowledgement commits, the intent remains `INFLIGHT`;
-a later drain can resend the same immutable generation and key. Durable storage preserves that replay.
-This is the same conservative crash-window stance used for reads: prefer doing work twice over
-losing it.
+If the server accepts a push before the local acknowledgement commits, the intent remains `INFLIGHT`.
+A later drain can resend the same immutable generation and key. Durable storage preserves that replay.
 
 Once `ACKED` is committed, recovery resumes adoption, effects, and retirement without calling
-`MutationServer.push` again for that generation. Those post-acknowledgement steps may repeat
+`MutationServer.push` again for that generation. The steps after the acknowledgement can repeat
 conservatively after a failure, but the accepted write is not sent twice from that durable phase.
 
-The consequence: design mutation endpoints to treat a repeated idempotency key as the same request.
-This covers the remote-acceptance window before the local acknowledgement transaction commits.
+As a result, design mutation endpoints to treat a repeated idempotency key as the same request.
+This covers the window after the remote accepts the write and before the local acknowledgement transaction commits.
 
-### (c) The current surface stays experimental
+### (c) The API surface
 
-The entry point is the required-input `mutationStore` factory with an overlay-free builder,
-restart-safe key recovery is a compile-time-required resolver, the value state is an explicit
-presence algebra, and the persistence a caller installs is retained for the transactional ack-path
-decorator. The module remains experimental. Shapes can change in any release, and this document
-still deliberately freezes no mutations signature into policy prose.
+The entry point is the `mutationStore` factory, which takes required inputs and has a builder
+without an overlay. Key recovery that is safe across restarts is a resolver required at compile
+time.
+
+### (d) Parked work and retained history
+
+A `PARKED` intent remains durable and appears in `MutationStore.deadLetters()`. It is not
+automatically retried. Its client sequence can pin the retirement high water mark, so later
+completed work does not make all older history eligible for confirmed pruning. Storage can
+continue growing behind that gap.
+
+Inspect the dead letter and retain the codec versions needed to read existing history before
+changing the application. Correcting future writes does not retire an already parked intent.
+The alpha exposes no discard or requeue API for parked work. Recovery that requires changing
+that intent needs a journal migration specific to the application. Normal drain retries do not
+provide it. An `ACKED` adoption failure is a different state: recovery resumes its stored
+acknowledgement without pushing that generation again.
+
+### (e) Installation identity
+
+Every push carries a client ID, `MutationPush.clientId`, and every idempotency key starts with it,
+followed by the intent's client sequence. Retirement checkpoints carry the same ID. Servers should
+scope deduplication and retirement watermarks to that ID.
+
+The journal owns the ID. On first use, a store adopts the single client row already in its journal
+storage. When the storage holds no client row, the store generates a random UUID and writes its
+client row in the same transaction, so every later store opened over that storage adopts it.
+
+A journal created by an earlier snapshot holds a row for the fixed ID `client-0` and keeps using
+it, so its queued work drains under the ID it was written with. Nothing removes a client row, so
+such a journal shares `client-0` with every other upgraded installation indefinitely. To leave it,
+either reset the journal storage, or drain it and then set `MutationStoreBuilder.clientId` to a
+value that the app supplies and that is unique per installation.
+
+`MutationStoreBuilder.clientId` fixes the ID instead of adopting one. It is required when the
+storage holds rows for more than one client ID (without it, the store's first read or write
+fails), and setting it over storage that already has a row
+for another ID creates that second row, so keep the setter in place from then on. Changing the ID
+over storage that still holds pending mutations for the previous ID leaves those mutations
+undrained.
+
+A store built on the default journal storage, which is held in memory, starts with no client row, so each such
+store instance generates a new ID.
 
 ## 9. Reading pending writes and staleness
 
-Two affordances that look similar are not, and getting them backwards produces UI bugs that are
-hard to trace.
+Two affordances look similar but are different.
 
 * **A "pending write" affordance keys on `origin == OVERLAY`.**
 * **A "stale cache" affordance keys on `isStale`.**
 
-`isStale` is **never set on an `OVERLAY` frame.** Overlay frames are fresh by definition: they are
-stamped `age = Duration.ZERO` and `isStale = false` unconditionally, because an optimistic value
-genuinely is new. The user just wrote it. On an overlay frame, only `refreshing` is live. So a
-spinner driven by `isStale` will never fire for a pending write, and that is intended. Drive the
-pending-write indicator off the origin and narrate the `OVERLAY` → `SOT` flip.
+`isStale` is **never set on an `OVERLAY` frame.** Overlay frames are stamped `age = Duration.ZERO`
+and `isStale = false` unconditionally. On an overlay frame, only `refreshing` is live. A
+spinner driven by `isStale` never fires for a pending write. Drive the
+indicator for a pending write off the origin and narrate the `OVERLAY` → `SOT` flip.
 
 **`Store.get` is unprojected.** Overlays apply only to `stream`, so an optimistic mutation is
-invisible to `get`. This is a documented consequence of the read contract, not a defect: `get` is a
-point read of committed truth. If you need to observe your own optimistic write, observe `stream`.
+invisible to `get`. `get` is a point read of committed truth. To observe your own optimistic write,
+observe `stream`.
 
 ## 10. Kotlin floor
 
-The `store6` line requires **Kotlin 2.3**, raised only in minor releases and with notice.
+The `store6` line requires **Kotlin 2.3**. The floor is raised only in minor releases and with notice.
 
-The floor is what the published artifacts actually imply, not an aspiration: every published
-`store6-core` variant (JVM, Android, JS, wasmJs, and each native target) declares
-`org.jetbrains.kotlin:kotlin-stdlib:2.3.20`, and the build sets no `apiVersion` or `languageVersion`
-compatibility pin that would lower it.
-
-[570]: https://github.com/MobileNativeFoundation/Store/issues/570
-
-[534]: https://github.com/MobileNativeFoundation/Store/issues/534
+Every published `core` variant (JVM, Android, JS, wasmJs, and each native target) declares
+`org.jetbrains.kotlin:kotlin-stdlib:2.3.20`.

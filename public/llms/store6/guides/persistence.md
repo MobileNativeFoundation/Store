@@ -8,12 +8,12 @@ Source kind: site-authored; source path: content/docs/store6/guides/persistence.
 
 `SourceOfTruth<K, V>` is Store's persistence seam for one nullable row per key. Install an
 implementation with `persistence(sot)` on `StoreBuilder`. Without one, the builder installs an
-internal in-memory source of truth, so Store does not write values to disk.
+internal source of truth that keeps values in memory, so Store doesn't write values to disk.
 
-## What a source of truth is to Store
+## Know how Store uses a source of truth
 
 The engine reads `SourceOfTruth.reader`, writes successfully fetched values through
-`SourceOfTruth.write`, and treats `SourceOfTruth.delete` as destructive persistence removal. The
+`SourceOfTruth.write`, and treats `SourceOfTruth.delete` as a removal from persistence. The
 interface has five operations:
 
 * `reader(key): Flow<V?>`
@@ -22,9 +22,8 @@ interface has five operations:
 * `deleteNamespace(namespace)`
 * `deleteAll()`
 
-The row type `V` is non-null. Absence is represented by the nullable value emitted from `reader`.
-There is no `clearCache` operation on this seam because clearing Store's memory is not a
-persistence mutation.
+The row type `V` is non null. `reader` emits `null` when the row is absent. The seam has no
+`clearCache` operation, because clearing Store's memory doesn't change persistence.
 
 The read path is:
 
@@ -55,48 +54,47 @@ Memory can satisfy a read; otherwise SourceOfTruth.reader feeds stream emissions
 
 [Open full-size diagram](https://store.mobilenativefoundation.org/diagrams/persistence-read-path.html)
 
-Memory can satisfy a read before persistence is consulted. When Store collects the source of
+Memory can satisfy a read before Store reads persistence. When Store collects the source of
 truth, that reader flow feeds later stream emissions. A successful fetch is written through the
 same seam, and the resulting reader notification can feed later emissions.
 
-## The reader contract
+## Meet the reader contract
 
-Every `reader(key)` implementation must satisfy all of these rules:
+Every `reader(key)` implementation must follow these rules:
 
 * Every collection first emits the current row, or `null` when the row is absent.
-* While collected, it emits every subsequent matching change made through that source-of-truth
-  instance. This includes a write equal to the current value and a matching `delete`,
-  `deleteNamespace`, or `deleteAll`, which emits `null`. Emissions may be conflated.
-* Collection never completes normally. A non-cancellation failure is permitted; Store retries the
-  reader, and every new attempt starts again with the current row. Collection cancellation
-  propagates.
+* While collected, it emits every later matching change made through that source of truth
+  instance. This includes a write equal to the current value, and a matching `delete`,
+  `deleteNamespace`, or `deleteAll`, which emits `null`. Emissions can be conflated.
+* Collection never completes normally. A failure other than cancellation is allowed. Store retries
+  the reader, and every new attempt starts again with the current row. Cancellation propagates.
 * A change made while no reader is collected must appear in the next collection's first emission.
-  Whether an active reader reacts to changes made through another source-of-truth instance is an
-  implementation choice. Store's memory fast path may continue serving the previously observed
-  value until that new collection begins.
+  Whether an active reader reacts to changes made through another source of truth instance is up
+  to the implementation. Store's memory path can keep serving the previously observed value until
+  that new collection begins.
 
-The cross-instance distinction matters for database adapters. A database can contain a newer row
-without an existing adapter instance having a signal that wakes its active reader. The next
-collection must still begin with that newer row.
+This matters for database adapters. A database can hold a newer row without a signal that wakes the
+active reader of an existing adapter instance. The next collection must still begin with that
+newer row.
 
-## The mutation contract
+## Meet the write contract
 
-`write`, `delete`, `deleteNamespace`, and `deleteAll` have one completion boundary:
+`write`, `delete`, `deleteNamespace`, and `deleteAll` share one completion rule:
 
-* **Normal return means applied.** A subsequent reader collection begins with the applied row or
-  absence. The mutation's current-row notification has also been published to every matching
-  active collection, although downstream operators may still have it queued.
-* **Throwing means not applied.** Completion is exception-atomic for every `Throwable`, including
+* **Normal return means applied.** A later reader collection begins with the applied row or
+  absence. The change has also been published to every matching active collection, although
+  downstream operators can still have it queued.
+* **Throwing means not applied.** Completion is atomic for every `Throwable`, including
   `CancellationException`.
 
-A mutation may publish intermediate rows, including `null`. Its notification of the final applied
-row or absence must be the last notification for that row before the mutation returns. Any later
-notification that supersedes that mutation is therefore ordered after the return boundary.
+A write can publish intermediate rows, including `null`. Its notification of the final row or
+absence must be the last one for that row before the write returns. So any later notification that
+supersedes the write comes after it returns.
 
 `deleteNamespace` and `deleteAll` remove matching persisted rows. Active readers receive `null`
 and remain live for later writes.
 
-## Transactions are a detectable capability
+## Detect transaction support
 
 `TransactionalSourceOfTruth<K, V>` extends `SourceOfTruth<K, V>` with one operation:
 
@@ -104,69 +102,72 @@ and remain live for later writes.
 public suspend fun <R> withTransaction(block: suspend () -> R): R
 ```
 
-The block is atomic with respect to writes made through that source. This is an optional,
-detectable capability: Store checks `sot is TransactionalSourceOfTruth`. It never assumes that a
-plain `SourceOfTruth` is transactional, and the interface provides no silent non-atomic fallback.
+The block is atomic with respect to writes made through that source. The capability is optional,
+and Store detects it by checking `sot is TransactionalSourceOfTruth`. Store never assumes that a
+plain `SourceOfTruth` is transactional, and the interface has no silent fallback that drops
+atomicity.
 
-The capability does not, by itself, promise that a separately installed `Bookkeeper` participates
-in the same transaction. That boundary depends on the adapter and how its row and metadata
+The capability alone doesn't promise that a separately installed `Bookkeeper` joins the same
+transaction. That boundary depends on the adapter and how its row and metadata
 operations share a database.
 
-## Choosing an adapter: Room or SQLDelight
+## Choose Room or SQLDelight
 
-Both adapters implement the source-of-truth contract. Their durable atomicity, reader signaling,
+Both adapters implement the source of truth contract. Their durable atomicity, reader signaling,
 and target coverage differ:
 
-| Boundary         | Room                                                                                                                                                                                                                                                                                                   | SQLDelight                                                                                                                                                                                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Atomicity        | `RoomSourceOfTruth` transacts row mutations, but Store's value write and the separate `RoomBookkeeper` metadata write are two non-atomic durable steps. A crash or absorbed sidecar failure between them can leave a value without freshness metadata; rehydration treats it as age-unknown and stale. | Each user-row mutation and its matching metadata mutation commit in one `Transacter` transaction. The callbacks, transacter, bookkeeper, and adapter must share the same `SqlDriver`.                                                                                |
-| Reader semantics | A generation-gated echo sits above Room's table-granular invalidation. For structural value types, equal-value rewrites through the instance re-emit exactly once, while same-table writes to another row do not re-emit an unchanged value.                                                           | Signals are instance-scoped. Writes through the instance notify matching active readers, including equal-value rewrites. Direct SQL and commits through another instance do not wake an existing reader; a new collection reads those changes in its first emission. |
-| Target coverage  | Eight of core's twelve targets: Android, JVM, iosArm64, iosSimulatorArm64, macosArm64, watchosArm64, tvosArm64, and linuxX64. It does not currently target js, wasmJs, mingwX64, or iosX64.                                                                                                            | Compiles for all twelve core targets. JS and Wasm are compile-only because the adapter currently requires synchronous drivers.                                                                                                                                       |
+| Boundary        | Room                                                                                                                                                                                                                                                                                                                                              | SQLDelight                                                                                                                                                                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Atomicity       | `RoomSourceOfTruth` writes rows in a transaction. Store's value write and the separate `RoomBookkeeper` metadata write are two durable steps that are not atomic together. A crash, or a metadata write failure that the bookkeeper absorbs, can leave a value without freshness metadata. Store then treats the value as stale with unknown age. | Each row write and its matching metadata write commit in one `Transacter` transaction. The callbacks, transacter, bookkeeper, and adapter must share the same `SqlDriver`.                                                                                                   |
+| Reader behavior | The adapter tracks a generation for each write on top of Room's table level invalidation. For structural value types, a rewrite of an equal value through the instance emits once. A write to another row in the same table doesn't emit an unchanged value again.                                                                                | Signals belong to the instance. Writes through the instance notify matching active readers, including rewrites of an equal value. Direct SQL and commits through another instance don't wake an existing reader. A new collection reads those changes in its first emission. |
+| Targets         | Eight of core's twelve targets: Android, JVM, iosArm64, iosSimulatorArm64, macosArm64, watchosArm64, tvosArm64, and linuxX64. It has no js, wasmJs, mingwX64, or iosX64 target.                                                                                                                                                                   | All twelve core targets. On JS and Wasm it compiles but doesn't run, because it requires a synchronous driver.                                                                                                                                                               |
 
 Use the [Room adapter](https://store.mobilenativefoundation.org/llms/store6/room.md) or
 [SQLDelight adapter](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md) walkthrough for concrete schema and wiring steps.
 
-## The Bookkeeper seam
+## Record freshness with the Bookkeeper seam
 
-`SourceOfTruth` owns rows. `Bookkeeper` owns successful `StoreMeta`, consecutive failures,
-and the ordering used to determine durable staleness. The builder installs an in-memory bookkeeper
-by default; `persistence(sot)` does not replace it. Install a database-backed implementation with
-`bookkeeper(...)` when metadata, stale marks, and watermarks must survive reconstruction.
+`SourceOfTruth` owns rows. `Bookkeeper` owns successful `StoreMeta`, consecutive failures, and the
+ordering that decides durable staleness. The builder installs a bookkeeper that keeps records in
+memory by default, and `persistence(sot)` doesn't replace it. Install a database backed
+implementation with `bookkeeper(...)` when metadata, stale marks, and watermarks must survive a
+rebuild.
 
-Every per-key operation identifies a record only by
-`(key.namespace.value, key.canonicalId())`. Key object identity and concrete key class do not
-participate. Namespace operations likewise match only `namespace.value`.
+Every operation on a key identifies its record only by `(key.namespace.value, key.canonicalId())`.
+The key object's identity and its concrete class don't matter. Namespace operations match only
+`namespace.value`.
 
-One store-local monotone sequence is shared by recorded successes, per-key stale marks, namespace
-watermarks, and the global watermark. A key's status uses this exact rule:
+Recorded successes, stale marks for each key, namespace watermarks, and the global watermark share
+one increasing sequence for the store. A key's status follows this rule:
 
 ```text
 durablyStale = max(key mark, namespace watermark, global watermark) > (last success or 0)
 ```
 
-That ordering has three practical consequences:
+This ordering has three consequences:
 
-* A failure-only record is not durably stale until a positive stale mark or watermark covers it.
+* A record with only failures isn't durably stale until a positive stale mark or watermark covers
+  it.
 * A success recorded after an earlier mark or watermark clears that earlier staleness.
 * Forgetting records never resets namespace or global watermarks, and watermarks only advance.
 
-`status(key)` returns `KeyStatus?`. A non-null status carries the latest successful `StoreMeta`, the
-latest success sequence, the latest failure time, the consecutive failure count, and
-`durablyStale`. A watermark can produce a stale status for a key that has no record; when there is
+`status(key)` returns `KeyStatus?`. A non null status carries the latest successful `StoreMeta`,
+the latest success sequence, the latest failure time, the consecutive failure count, and
+`durablyStale`. A watermark can produce a stale status for a key that has no record. When there is
 neither a record nor a covering watermark, `status` returns `null`.
 
-The failure boundary differs between operational updates and maintenance:
+Routine updates and maintenance handle storage failures differently:
 
-* `recordSuccess`, `recordFailure`, and per-key `forget` do not throw storage failures through the
-  interface. Implementations absorb or report those failures themselves. Cooperative cancellation
-  may still propagate. `recordSuccess` also clears the failure timestamp and count.
+* `recordSuccess`, `recordFailure`, and `forget` for one key don't throw storage failures.
+  Implementations absorb or report those failures themselves. Cancellation can still propagate.
+  `recordSuccess` also clears the failure timestamp and count.
 * `markStale`, `advanceStaleWatermark`, `advanceGlobalStaleWatermark`, `forgetNamespace`, and
-  `forgetAll` may throw storage failures. Each is exception-atomic for every `Throwable`, including
-  cancellation: normal return means the complete operation applied, and throwing means it had no
+  `forgetAll` can throw storage failures. Each is atomic for every `Throwable`, including
+  cancellation. Normal return means the whole operation applied, and throwing means it had no
   effect.
 
-The default in-memory implementation retains this algebra only while the instance is retained.
-Reconstructing it loses its records and watermarks. A persistent bookkeeper must durably retain the
+The default bookkeeper keeps these records only while its instance exists. A new instance starts
+with no records or watermarks. A persistent bookkeeper must durably retain the
 same information. See
 [Memory, eviction, and store lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md) for the boundary
 between engine residence and durable state.
@@ -174,7 +175,7 @@ between engine residence and durable state.
 ## Certify a custom implementation
 
 Extend `SourceOfTruthContractKit<K, V>` in your test source set and return a fresh implementation
-from `createSourceOfTruth()`. The sample below is verbatim from the kit's KDoc:
+from `createSourceOfTruth()`. This sample comes from the kit's KDoc:
 
 ```kotlin
 class MySourceOfTruthContractTest : SourceOfTruthContractKit<MyKey, MyValue>() {
@@ -186,27 +187,27 @@ class MySourceOfTruthContractTest : SourceOfTruthContractKit<MyKey, MyValue>() {
 }
 ```
 
-Every inherited `@Test` runs on every target you compile. The source-of-truth kit covers fifteen
-reader and mutation contracts. If your implementation also supplies a bookkeeper, pair it with
-`BookkeeperContractKit`; its six contracts cover canonical identity, failure state, success reset,
-and watermark staleness. The [testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md) covers the broader Store
-test surface.
+Every inherited `@Test` runs on every target you compile. For the source of truth kit, those tests
+cover reader, write, and delete behavior. If your implementation also supplies a bookkeeper, add
+`BookkeeperContractKit`. Its inherited tests cover canonical identity, failure state, success reset,
+and watermark staleness.
+
+Both kits also have public checks without `@Test`, which run only when you call them from your own
+tests. In the source of truth kit, they cover cancellation and rollback. The
+[testing guide](https://store.mobilenativefoundation.org/docs/store6/guides/testing#certify-custom-seams-with-contract-kits) shows how to
+add them.
 
 > **Note**
 >
 > `SourceOfTruth`, `TransactionalSourceOfTruth`, and `Bookkeeper` are `@ExperimentalStoreApi`.
-> Implementing these seam interfaces requires the subclass opt-in, and their shapes may change in any
-> release. The seam package is a **freeze candidate, not frozen**. See
+> Implementing these seam interfaces requires the subclass opt in, and their shapes can change in
+> any release. The seam package is a **freeze candidate and is not frozen**. See
 > [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) and the
 > [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before publishing an implementation.
 
-## Where next
+## Next steps
 
 * [Fetcher guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md): define the network side of read resolution.
 * [Room adapter](https://store.mobilenativefoundation.org/llms/store6/room.md): wire an existing Room database.
 * [SQLDelight adapter](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md): wire generated queries and one synchronous driver.
 * [Testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md): test stores, seams, and custom implementations.
-
-***
-
-Source recorded 2026-08-10 · [`main@be470620`](https://github.com/matt-ramotar/Store6/commit/be47062070eba8f8a327279e9c5a68caa0ef06ca) · pre-6.0.0-alpha01

@@ -4,28 +4,28 @@ title: "Authoring mutators"
 
 <Callout type="Note">
 
-**Experimental tier.** `store6-mutations` is a separate artifact in the 6.0.0-alpha01 floor, and
-every public symbol carries `@ExperimentalStoreApi`. Its shapes may change or be removed in any
-release. Read the [stability policy](/docs/store6/stability) before adopting it.
+**Experimental tier.** `store6-mutations` is a separate artifact in 6.0.0-alpha01, and every public
+symbol carries `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
+the [stability policy](/docs/store6/stability) before you adopt it.
 
 </Callout>
 
-## Registrations are durable and named
+## Register named operations
 
-Build a `MutatorRegistry<K, V>` once with `mutatorRegistry { }`. Each operation has a stable `id`,
-a typed argument shape, a projector, and a declarative invalidation function. The journal stores
-the registered id, argument version, and encoded arguments; it never stores a closure supplied at
-the `mutate` call site.
+Build a `MutatorRegistry<K, V>` once with `mutatorRegistry { }`. Each operation has a stable `id`, a
+typed argument shape, a projector, and a declarative invalidation function. The journal stores the
+registered id, the argument version, and the encoded arguments. It never stores a closure from the
+`mutate` call site.
 
 The durable registration identity is the id plus the argument version. Duplicate ids and versions
-below `1` fail during registration. After the builder has produced its registry, it rejects another
-registration. When `mutate` receives a ref, Store validates that the ref belongs to that exact
+below `1` fail at registration. After the builder produces its registry, it rejects further
+registrations. When `mutate` receives a ref, Store validates that the ref belongs to that exact
 registry before appending anything to the journal.
 
-## The five shapes
+## Choose one of five shapes
 
-This example retains the typed ref returned by every registration. The four named codec values are
-app implementations of `MutationCodec<UserCommand>`, `MutationCodec<Rename>`,
+This example keeps the typed ref that each registration returns. The four codec values are app
+implementations of `MutationCodec<UserCommand>`, `MutationCodec<Rename>`,
 `MutationCodec<NewUser>`, and `MutationCodec<User>` respectively.
 
 {/* snippet: mutations-mutators-five-shapes */}
@@ -145,109 +145,103 @@ private fun buildUserMutators(
 ### `mutator`
 
 The generic shape accepts
-`project: (MutationPresence<V>, A) -> MutationPresence<V>?` alongside `stales`. It can produce a
-present value, project absence, or decline. Use it when the narrower helpers do not express the
-operation.
+`project: (MutationPresence<V>, A) -> MutationPresence<V>?` with `stales`. It can produce a present
+value, project absence, or decline. Use it when the narrower helpers can't express the operation.
 
 ### `update`
 
 `update` transforms an existing `V`. If the confirmed base is `Absent`, the helper returns `null`
-and declines the intent; your projector is not asked to manufacture a missing value.
+and declines the intent. Your projector never has to invent a missing value.
 
 ### `create`
 
-`create` builds a `V` from its arguments alone. It deliberately ignores the confirmed base and
-wraps the result in `Present`.
+`create` builds a `V` from its arguments alone. It ignores the confirmed base and wraps the result
+in `Present`.
 
 ### `delete`
 
-`delete` always projects `Absent`, so it remains drainable. It accepts neither a version nor a
-codec. Store owns its fixed version-1 `Unit` codec, whose encoding is exactly zero bytes. A durable
-delete row with another argument version or any argument bytes is a normalized `CODEC` failure.
+`delete` always projects `Absent`, so it can always drain. It takes no version and no codec. Store
+owns its fixed `Unit` codec at version 1, which encodes to zero bytes. A durable delete row with
+another argument version or any argument bytes is a normalized `CODEC` failure.
 
 ### `upsert`
 
-`upsert` receives the explicit confirmed `MutationPresence<V>` and must return a non-null
-`MutationPresence<V>`. It can project `Present` or `Absent`, but it cannot decline.
+`upsert` receives the confirmed `MutationPresence<V>` and must return a `MutationPresence<V>` that
+isn't null. It can project `Present` or `Absent`, but it can't decline.
 
-## The presence algebra
+## Express presence explicitly
 
-Mutation values do not use nullable `V`. The base, optimistic value, and adoption boundary all
-carry one of two explicit states:
+Mutation values don't use a nullable `V`. The base, the optimistic value, and the adopted value are
+each `Present` or `Absent`. A projector can return either state, or `null`:
 
 | Projector result | Meaning |
 |---|---|
 | `MutationPresence.Present(value)` | The entity should exist with `value`. |
-| `MutationPresence.Absent` | The entity should not exist; this is a deletion. |
+| `MutationPresence.Absent` | The entity should not exist. This is a deletion. |
 | `null` | Decline this intent without applying it. |
 
-A declined head remains pending and blocks only the suffix for that same effective key. It is not a
-delete and is not skipped to reach later work for that key. As a base, `Absent` is also an
-existence precondition: apply only while the entity is still absent, not an unconditional write.
+A declined intent at the head of the queue stays pending and blocks only the later intents for the
+same effective key. It isn't a delete, and Store doesn't skip it to reach later work for that key.
+As a base, `Absent` is also a precondition. It means apply only while the entity is still absent,
+not write unconditionally.
 
-## Purity rules and what breaking them costs
+## Keep projectors pure
 
-`project` runs synchronously inside the mutation engine's overlay application. Store may invoke it
-repeatedly, or concurrently for different keys. It must therefore be a pure, deterministic,
-non-blocking function of `(base, args)`. Do not read clocks, random generators, mutable ambient
-state, or perform I/O, and do not call back into Store.
+`project` runs synchronously while the mutation engine applies its overlay. Store can call it
+repeatedly, or at the same time for different keys. So it must be a pure, deterministic function of
+`(base, args)` that doesn't block. Don't read clocks, random generators, or mutable shared state,
+don't perform I/O, and don't call back into Store.
 
 <Callout type="Note">
 
-**A projector throw permanently parks the intent.** Store reports the exact in-process throwable
-through `MutationStore.poisoned`, records a normalized
-durable `PROJECTION` failure, and never returns that parked sequence to the executable FIFO. The
-throwable itself does not survive restart. Use
+**A projector or `stales` function that throws parks the intent permanently.** Store reports the exact throwable through
+`MutationStore.poisoned`, records a normalized durable `PROJECTION` failure, and never returns that
+parked sequence to the FIFO. The throwable itself doesn't survive a restart. Use
 [inspection](/docs/store6/mutations/inspection) to read the durable dead letter.
 
 </Callout>
 
-The core `Overlay` contract has a separate defensive boundary. If its `apply` or `changes`
-contract is violated, projection is terminalized for that key and projected streams fail with a
-deterministic internal exception. Store never silently falls back to an unprojected value.
+The core `Overlay` contract has its own safeguard. If its `apply` or `changes` contract is broken,
+projection ends for that key, and projected streams fail with an internal exception. Store never
+falls back to an unprojected value.
 
 ## Declare invalidation with `stales`
 
-`stales(key, args)` is data, not an effect callback. It must be pure: equal inputs produce
-structurally equal `StaleSet`s. Before the intent's first push, Store copies the result, normalizes
-keys to their full durable identity pairs, deduplicates entries, sorts them, and persists immutable
-effect records. Return the keys whose confirmed values become stale and any whole namespaces that
+`stales(key, args)` returns data. It isn't an effect callback. It must be pure, so equal inputs
+produce structurally equal `StaleSet` values. Before the intent's first push, Store copies the
+result, normalizes keys to their full durable identity pairs, removes duplicates, sorts them, and
+persists immutable effect records. Return the keys whose confirmed values become stale and any whole namespaces that
 must be invalidated after adoption.
 
-## Typed refs and registry ownership
+## Keep refs with their registry
 
-`MutatorRef<K, V, A>` binds key, value, and argument types at the Kotlin call site. It also carries
-an internal ownership token. Passing a ref from another registry instance to `mutate` throws
-`IllegalArgumentException` before the journal append, even if that registry contains an identical
-id. Ownership is registry identity, not string matching.
+`MutatorRef<K, V, A>` binds the key, value, and argument types at the Kotlin call site. It also
+carries an internal ownership token. Passing a ref from another registry instance to `mutate`
+throws `IllegalArgumentException` before the journal append, even if that registry has the same id.
+Ownership follows the registry instance, not the id string.
 
 Keep the registry and its refs together, as the example's `UserMutators` does. Rebuilding an
-equivalent registry creates different ownership; its refs are not interchangeable with the refs
-from the registry used to construct the `MutationStore`.
+equivalent registry creates new ownership, so its refs don't work with the registry that built the
+`MutationStore`.
 
-## Args codec versioning
+## Version argument codecs
 
-Every non-delete registration supplies a positive argument version and a `MutationCodec<A>`.
+Every registration except `delete` supplies a positive argument version and a `MutationCodec<A>`.
 Encoding and decoding must be pure and deterministic for a given version. Store copies encoded
-output before retaining it and passes a fresh byte-array copy into every decode, so codec code
-cannot mutate a stored retry generation through a retained array.
+output before it keeps it, and passes a fresh copy of the bytes into every decode. So codec code
+can't change a stored retry generation through a shared array.
 
-Treat codec evolution as append-only. `decode(version, bytes)` receives the version persisted with
-the row, which can be older than the currently registered version. Add a new format version while
-retaining every older decoder until all rows using it have safely retired and been pruned.
+Only add codec versions. Never remove one early. `decode(version, bytes)` receives the version
+persisted with the row, which can be older than the registered version. Add a new format version,
+and keep every older decoder until all rows that use it have retired and been pruned.
 
-## Proving purity
+## Prove purity
 
 The [`MutatorPurityContractKit`](/docs/store6/mutations/testing) registers the exact projector under
-test and exercises fresh representative samples. Its inherited checks cover repeat determinism,
-equivalent independent two-step replay traces, invocation-count independence, named ambient-state
-changes, and input mutation. The two-step check is not an idempotence requirement: append and
-increment projectors remain lawful when both independent traces agree.
+test and runs it against fresh representative samples. Its inherited checks cover repeated
+determinism, matching independent replays of two steps, independence from call count, changes to
+named shared state, and input mutation. The two step check doesn't require idempotence. Append and
+increment projectors pass when both independent replays agree.
 
-The kit cannot discover arbitrary ambient state. Supply probes for each external value that the
-projector could observe, then keep the production projector and the registry-bound test subject the
-same function.
-
----
-
-*Last verified: 2026-08-12 · `main` @ `539614c0`, pre-6.0.0-alpha01*
+The kit can't discover arbitrary shared state. Supply a probe for each external value the projector
+could read, and make the production projector and the registered test subject the same function.

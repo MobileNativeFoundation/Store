@@ -8,35 +8,26 @@ Source kind: site-authored; source path: content/docs/store6/paging.mdx
 
 `store6-paging-androidx` is the androidx paging adapter for Store 6. It maps one Store key per
 page onto `PagingSource` or `RemoteMediator` loads. Everything here is `@ExperimentalStoreApi`.
-The Store seams it consumes are freeze candidates, not frozen. See
+The Store seams it uses are freeze candidates and are not frozen. See
 [STABILITY.md](https://store.mobilenativefoundation.org/llms/store6/stability.md).
 
-The artifact ships the canonical Store 6 target set minus `iosX64`. androidx paging dropped Intel
-targets at 3.4.0-rc01; every other canonical Store 6 target is published upstream.
-
-> **Note**
->
-> `store6-paging-androidx` joins the Store 6 line in the first release it is green for. Until then
-> the coordinates below are snapshots. See the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) for how
-> promised artifacts enter a train.
+The artifact ships every Store 6 target except `iosX64`, because androidx paging dropped Intel
+targets at 3.4.0-rc01.
 
 ## Install
 
-Until the snapshot is published remotely, publish `store6-core` and `store6-paging-androidx` to
-Maven Local:
-
-```shell
-./gradlew :store6-core:publishToMavenLocal :store6-paging-androidx:publishToMavenLocal
-```
+`store6-paging-androidx` ships in 6.0.0-alpha01 and is on Maven Central. Import the BOM to keep it
+on the same version as `store6-core`:
 
 ```kotlin
 repositories {
-    mavenLocal()
     mavenCentral()
+    google()
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:store6-paging-androidx:6.0.0-SNAPSHOT")
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation("org.mobilenativefoundation.store:store6-paging-androidx")
 }
 ```
 
@@ -44,44 +35,44 @@ The adapter depends on `androidx.paging:paging-common`. Types from that artifact
 (`PagingSource`, `LoadParams`, `LoadResult`, `PagingState`, `InvalidatingPagingSourceFactory`,
 `RemoteMediator`) appear in public signatures.
 
-## Two interop paths
+## Choose an integration
 
-There are two ways to drive androidx paging from a Store. They do not compose; pick one.
+You can drive androidx paging from a Store in two ways. A `Pager` can use either or both.
 
-| Path                            | What it is                                                            | How it reads Store                                                                                                                    |
-| ------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `Store.pagingSourceFactory { }` | An `InvalidatingPagingSourceFactory` over `Store.stream`              | Each load consumes at most one terminal stream outcome. Overlay-projected values remain visible because loads never call `Store.get`. |
-| `StoreRemoteMediator`           | A `RemoteMediator` that drives freshness from paging boundary signals | Refresh invalidates the initial page key, then `Store.get`. Append and prepend `get` under `Freshness.CachedOrFetch`.                 |
+| Path                            | What it is                                                            | How it reads Store                                                                                                                              |
+| ------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Store.pagingSourceFactory { }` | An `InvalidatingPagingSourceFactory` over `Store.stream`              | Each load uses the first stream result that isn't `Loading`. Values projected by an overlay stay visible, because loads never call `Store.get`. |
+| `StoreRemoteMediator`           | A `RemoteMediator` that drives freshness from paging boundary signals | Refresh invalidates the initial page key, then `Store.get`. Append and prepend `get` under `Freshness.CachedOrFetch`.                           |
 
-`pagingSourceFactory` is the path that keeps a generation's stream collectors alive so later
-Store writes invalidate the pager. `StoreRemoteMediator` is the path that treats paging as a
-boundary that asks Store for a value and lets your local `PagingSource` own the item list.
+`pagingSourceFactory` keeps a generation's stream collectors alive, so later Store writes
+invalidate the pager. `StoreRemoteMediator` treats paging as a boundary that asks Store for a
+value, and your local `PagingSource` owns the item list.
 
-## `pagingSourceFactory`: builder doors
+## Configure pagingSourceFactory
 
 `Store.pagingSourceFactory { }` is an extension on `Store<K, V>`. The builder has three required
-doors. Omitting any of them throws `IllegalStateException` at factory construction:
+functions. Omitting one throws `IllegalStateException` when you construct the factory:
 
 * `pageKey { paginationKey, loadSize -> K }` maps a pagination key and load size to the Store
   key for that page. A `null` pagination key is the initial refresh. Page parameters belong in
   the returned key's canonical ID.
 * `items { value -> List<Item> }` extracts the page's items from the Store value.
-* `nextKey { key, value -> PK? }` extracts the next pagination key, or `null` at the terminal
-  edge.
+* `nextKey { key, value -> PK? }` extracts the next pagination key, or `null` at the last page.
 
-Optional doors and their defaults:
+Optional functions and their defaults:
 
-* `prevKey { key, value -> PK? }` sets the previous pagination key. The default returns `null`
-  (forward-only paging).
+* `prevKey { key, value -> PK? }` sets the previous pagination key. The default returns `null`,
+  which pages forward only.
 * `freshness { loadType -> Freshness }` sets Store freshness for each `LoadType`. The default is
   `Freshness.CachedOrFetch` for every load type.
-* `refreshKey { state -> PK? }` sets the refresh key from the current `PagingState`. By default the
-  page closest to the anchor contributes its previous key when present and its next key
-  otherwise. A state without an anchor or closest page returns `null`.
-* `itemsBefore` / `itemsAfter` set unloaded item counts. Both default to
+* `refreshKey { state -> PK? }` sets the refresh key from the current `PagingState`. The
+  default returns the previous key of the page closest to the anchor. It returns `null` when that
+  page has no previous key, or when the state has no anchor or closest page. A `null` key restarts
+  paging from the initial page.
+* `itemsBefore` and `itemsAfter` set unloaded item counts. Both default to
   `PagingSource.LoadResult.Page.COUNT_UNDEFINED`.
 
-The compiled sample wires a `Pager` like this:
+The sample wires a `Pager` like this:
 
 ```kotlin
 Pager(
@@ -114,49 +105,51 @@ Pager(
 a refresh that asks for a different `initialLoadSize` is a different Store identity than an
 append of `pageSize`.
 
-## Invalidation and lifecycle
+## Invalidate pages
 
-Each load consumes at most one terminal outcome from `Store.stream`. After a page is ready, that
-generation keeps the same stream collection active. Any later `Data` frame (including an equal
-or stale rewrite) and any absent-value `Loading` transition invalidates the paging source.
-`Revalidated` and `Error` frames do not.
+Each load uses the first result from `Store.stream` that isn't `Loading`. After a page is ready,
+that generation keeps the same stream collection active. Any later `Data` frame, including an equal
+or stale rewrite, and any `Loading` for a missing value invalidates the paging source. `Revalidated`
+and `Error` frames don't.
 
 Calling `invalidate()` on the returned factory invalidates every paging source previously
 created by that factory. When the pager is no longer used, call `invalidate()` on the factory or
 close the Store. Either releases the generation's active stream collectors.
 
-`Store.invalidate(key)` on a page that a generation is watching drives that invalidation. A
-namespace watermark covers pages that generation has never fetched: `invalidateNamespace` marks
-those keys stale, so the next append `get`s them under the configured freshness instead of
-serving a never-written local row.
+`Store.invalidate(key)` on a page that a generation watches triggers that invalidation. A namespace
+watermark also covers pages that the generation never fetched. `invalidateNamespace` marks those
+keys stale, so the next append loads them with `stream` under the configured freshness, which treats
+an old local row as stale. Under `CachedOrFetch`, the append returns the stale row, and the
+refetched `Data` then invalidates the generation. Under `MaxAge` or `MustBeFresh`, the append waits
+for the fetch. A watermark is the durable record of a namespace or global invalidation.
 
-Jumping is not supported (`PagingSource.jumpingSupported` is `false`).
+Jumping isn't supported, so `PagingSource.jumpingSupported` is `false`.
 
-## `StoreRemoteMediator`
+## Subclass StoreRemoteMediator
 
-`StoreRemoteMediator` is an abstract `RemoteMediator` that you subclass. Three members describe
-the page space; one selects refresh freshness:
+`StoreRemoteMediator` is an abstract `RemoteMediator` that you subclass. Three members describe the
+pages, and one selects refresh freshness:
 
-* `pageKey(paginationKey, loadSize)` is required. A `null` pagination key is the initial
-  refresh. Refresh receives `PagingConfig.initialLoadSize`; append and prepend receive
+* `pageKey(paginationKey, loadSize)` is required. A `null` pagination key is the initial refresh.
+  Refresh receives `PagingConfig.initialLoadSize`, and append and prepend receive
   `PagingConfig.pageSize`.
-* `nextKey(key, value)` is required. `null` is the terminal edge.
-* `prevKey(key, value)` is optional. The default returns `null` for forward-only paging.
+* `nextKey(key, value)` is required. `null` marks the last page.
+* `prevKey(key, value)` is optional. The default returns `null`, which pages forward only.
 * `refreshFreshness()` is optional. The default is `Freshness.MustBeFresh`.
 
-Refresh loads invalidate the mapped initial page key, then `Store.get` it under
-`refreshFreshness()`. Append and prepend `get` the boundary page under
-`Freshness.CachedOrFetch`. A `null` directional key ends pagination without reading the Store.
+A refresh invalidates the mapped initial page key, then reads it with `Store.get` under
+`refreshFreshness()`. Append and prepend read the boundary page with `get` under
+`Freshness.CachedOrFetch`. A `null` key in the load direction ends pagination without reading the
+Store.
 
-Refresh invalidates only that mapped initial page key. Call `Store.invalidateNamespace` before
-triggering a paging refresh when the whole query must be invalidated. Typed `StoreException`
-failures become `RemoteMediator.MediatorResult.Error`.
+A refresh invalidates only the mapped initial page key. To invalidate the whole query, call
+`Store.invalidateNamespace` before you trigger a paging refresh. `StoreException` failures become
+`RemoteMediator.MediatorResult.Error`.
 
-This path uses `Store.get`, so overlay-projected pending writes are not visible to the
-mediator. The `pagingSourceFactory` path is the one that sees `Origin.OVERLAY` frames, because
-it collects `stream`.
+This path uses `Store.get`, so the mediator doesn't see pending writes that an overlay projects.
+The `pagingSourceFactory` path sees `Origin.OVERLAY` frames, because it collects `stream`.
 
-## Freshness defaults
+## Choose freshness
 
 The defaults reflect the two load boundaries:
 
@@ -164,30 +157,30 @@ The defaults reflect the two load boundaries:
   serves resident pages without refetching, and a later `Data` frame still invalidates the
   generation so the pager reloads.
 * `StoreRemoteMediator` defaults refresh to `Freshness.MustBeFresh` and uses
-  `Freshness.CachedOrFetch` for append and prepend. Refresh is a network-confirming boundary;
-  scrolling onto an already-fetched neighbor is not.
+  `Freshness.CachedOrFetch` for append and prepend. A refresh confirms with the network. Scrolling
+  onto a page that was already fetched doesn't.
 
 Override `freshness { }` on the factory, or `refreshFreshness()` on the mediator, when a screen
-needs a different split. The [freshness contract](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) is unchanged:
-these adapters select a `Freshness` per load; they do not add a paging-specific policy.
+needs a different split. The [freshness contract](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) stays the same.
+These adapters pick a `Freshness` for each load and don't add a paging policy of their own.
 
-## Sample
+## Run the sample
 
-`./gradlew :store6-paging-androidx-sample:run` is a headless JVM sample. It asserts four scenes
-over an in-process backend: cold page 0 plus append of page 1, per-key invalidation regenerating
-page 0, a namespace watermark that forces a never-fetched page 2 to fetch rather than serve an
-older local row, and a `MutationStore` pager that observes an `Origin.OVERLAY` frame then SOT
-adoption with no ack-path fetch.
+`./gradlew :paging-androidx-sample:run` runs a JVM sample with no UI against a backend in the same
+process. It checks four scenes:
 
-## Where next
+* A cold page 0, then an append of page 1.
+* Invalidation of one key, which regenerates page 0.
+* A namespace watermark that covers page 2 before its first load. The sample appends under
+  `Freshness.MaxAge`, so page 2 fetches instead of serving an older local row.
+* A `MutationStore` pager that observes an `Origin.OVERLAY` frame, then adoption from the source of
+  truth with no fetch on the acknowledgement path.
+
+## Next steps
 
 * [Fetcher guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md): the network side of each page load.
-* [Persistence guide](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md): the source-of-truth contract page
-  values round-trip through.
+* [Persistence guide](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md): the source of truth contract that page
+  values pass through.
 * [Room adapter](https://store.mobilenativefoundation.org/llms/store6/room.md): persist pages in an existing Room database.
 * [SQLDelight adapter](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md): persist pages with generated queries and one
   synchronous driver.
-
-***
-
-Source recorded 2026-08-16 · [`main@5a8c956b`](https://github.com/matt-ramotar/Store6/commit/5a8c956bc1dbd6ad838ea9da3b34c7d76c703a71) · pre-6.0.0-alpha01

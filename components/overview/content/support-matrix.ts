@@ -31,22 +31,22 @@ export const supportModules = [
   {
     module: "store6-compose",
     tier: "Experimental",
-    release: "alpha01, may slip one alpha",
+    release: "alpha01",
     targets: "Canonical 12",
     detail: undefined,
   },
   {
     module: "store6-sqldelight",
     tier: "Experimental",
-    release: "alpha01, may slip one alpha",
+    release: "alpha01",
     targets:
-      "Canonical 12 artifacts. Drivers run on Android, JVM, Apple, Linux, and Windows. JS and Wasm are compile-only.",
+      "Canonical 12 artifacts. Drivers run on Android, JVM, Apple, Linux, and Windows. On JS and Wasm, the adapter compiles but does not run.",
     detail: undefined,
   },
   {
     module: "store6-room",
     tier: "Experimental",
-    release: "alpha01, may slip one alpha",
+    release: "alpha01",
     targets:
       "Android, JVM, iosArm64, iosSimulatorArm64, macosArm64, watchosArm64, tvosArm64, and linuxX64.",
     detail: undefined,

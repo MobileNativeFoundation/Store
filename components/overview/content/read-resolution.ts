@@ -11,7 +11,7 @@ export const readOrigins = [
   {
     label: "Origin.SOT",
     boundary: "Source of truth",
-    meaning: "A source-of-truth read or write supplied the confirmed value.",
+    meaning: "A read from or write to the source of truth supplied the confirmed value.",
     chipClass: "bg-store-origin-sot-soft text-foreground",
     dotClass: "bg-store-origin-sot",
   },
@@ -35,7 +35,7 @@ export const readNotice = {
   type: "Info",
   title: "Important default",
   body: [
-    "With Store 6's default freshness validator, wall-clock age alone never makes",
+    "With Store 6's default freshness validator, wall clock age alone never makes",
     { code: " Freshness.CachedOrFetch" },
     " fetch. It fetches when no resident value exists, freshness metadata is missing, the resident is invalidated, or durable status marks it stale. Use ",
     { code: "Freshness.MaxAge" },
@@ -70,7 +70,7 @@ export const readParagraphs = [
   [
     "Read the ",
     { href: "/docs/store6/concepts/read-contract", label: "read contract" },
-    " for the complete stream and point-read semantics. Use the ",
+    " for the complete stream and point read semantics. Use the ",
     { href: "/docs/store6/concepts/freshness", label: "freshness policies" },
     " to choose when a fetch participates.",
   ],

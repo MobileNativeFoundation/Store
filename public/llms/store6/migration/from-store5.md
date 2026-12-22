@@ -6,54 +6,45 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/migration/from-s
 
 Source kind: site-authored; source path: content/docs/store6/migration/from-store5.mdx
 
-Store 6 is designed for incremental adoption. Keep Store 5 in the application, move one complete
-screen to Store 6, and repeat. This guide translates the Store 5 read, persistence, and write
-vocabulary without treating unlike behaviors as equivalents.
+You can adopt Store 6 gradually. Keep Store 5 in the app, move one complete screen to Store 6, and
+repeat. This guide maps the Store 5 read, persistence, and write vocabulary to Store 6, and it
+calls out where the behavior differs.
 
-## No flag day
+## Run both versions side by side
 
-`store5.*` and `store6.*` coordinates live side by side for the whole 6.x major. You can depend on
-both in one build and migrate a screen at a time.
+Store 5 and Store 6 artifacts can sit side by side for the whole 6.x major. You can depend on both
+in one build and migrate one screen at a time.
 
-Store 5 is not end-of-life. Its coordinates remain available throughout 6.x. Store 5 moves to
-fixes-only maintenance at Store 6 GA, when a dated end-of-life will be published.
+Store 5 stays available throughout 6.x. At 6.0.0, Store 5 moves to maintenance that ships only
+fixes, and its end of life date is published then.
 
-The promised `store6-store5-interop` artifact is supported for all of 6.x, but it tracks to 6.0.0
-and is not part of the alpha01 line. Until it ships, treat the two stores as independent caches of
-the same backend data. Move a complete screen rather than splitting one screen's fetch,
-persistence, and read sites across the two versions.
-
-> **Note**
->
-> This migration guide is a launch gate for 6.0.0, not a post-release follow-up. It will continue to
-> grow before GA. The Store 6 coordinates described here are not published yet. They begin with
-> 6.0.0-alpha01.
+`store5-interop` is supported for all of 6.x. It targets 6.0.0 and is not in alpha01. Until it
+ships, treat the two stores as separate caches of the same backend data. Move a complete screen
+instead of splitting one screen's fetch, persistence, and read sites across the two versions.
 
 > **Note**
 >
-> **Initial scope.** This guide covers Kotlin callers using the coroutine APIs. RxJava (`rx2`) and
-> Java-first consumers are out of scope for the initial guide. The `rx2` module remains on Store 5
-> coordinates, which stay published for the whole 6.x major. This scope can be revisited when there
-> is demand for a dedicated path.
+> This guide covers Kotlin callers that use the coroutine APIs. It doesn't cover RxJava (`rx2`) or
+> Java callers. The `rx2` module stays on Store 5, which remains published for the whole 6.x major.
 
-## What you already know that still holds
+## Keep what still holds
 
-Store 5 models read failures as `StoreReadResponse.Error` values so a flow can keep observing its
-source of truth. Store 6 keeps that split: `stream` emits `StoreResult.Error` and does not throw
+Store 5 models read failures as `StoreReadResponse.Error` values, so a flow can keep observing its
+source of truth. Store 6 keeps that split. `stream` emits `StoreResult.Error` and doesn't throw
 retrieval failures to the collector. A `Freshness.MustBeFresh` failure in the initial cycle emits
 one error and completes the flow. Other retrieval failures leave the flow live.
 
-The fetcher-to-persistence round trip also remains. When persistence is installed, fetched values
-are written through it and delivered back to collectors through its reader. Store 6 makes the
-persistence contract stricter, but the source of truth remains the observable local authority.
+The round trip from fetcher to persistence also remains. When persistence is installed, Store
+writes fetched values through it and delivers them to collectors through its reader. The Store 6
+persistence contract is stricter, and the source of truth is still the observable local authority.
 
-Single-flight deduplication carries over as a named guarantee. Concurrent callers for one key
-share one in-flight fetch, including callers using different Store 6 freshness policies.
+Concurrent callers for one key share one fetch that is in flight. This holds even when the callers
+use different Store 6 freshness policies.
 
-## The builder, translated
+## Translate the builder
 
-The builder spelling changes from `StoreBuilder.from(...).build()` to the Store 6 DSL. An
-illustrative Store 5 construction is:
+The builder changes from `StoreBuilder.from(...).build()` to the Store 6 DSL. A Store 5 store looks
+like this:
 
 ```kotlin
 val store5Users = StoreBuilder
@@ -61,7 +52,7 @@ val store5Users = StoreBuilder
     .build()
 ```
 
-The compiled Store 6 quickstart block is:
+The Store 6 quickstart store looks like this:
 
 ```kotlin
 val users = store<UserKey, User> {
@@ -69,82 +60,82 @@ val users = store<UserKey, User> {
 }
 ```
 
-These blocks are not behaviorally equivalent because the Store 5 block installs a source of truth
-while the Store 6 block uses its in-memory default. They show the construction syntax only.
+These two stores behave differently. The Store 5 store installs a source of truth, and the Store 6
+store uses its in memory default. Compare them for syntax only.
 
-A Store 6 fetcher is the one required builder input. Building without `fetcher { }`,
-`fetcherOfResult { }`, or `fetcher(Fetcher)` throws `IllegalArgumentException`; installing a source
-of truth does not replace that requirement.
+A fetcher is the only required Store 6 builder input. Building without `fetcher { }`,
+`fetcherOfResult { }`, or `fetcher(Fetcher)` throws `IllegalArgumentException`. A source of truth
+doesn't replace the fetcher.
 
-Most expert doors are explicit seams. Persistence, durable freshness bookkeeping, telemetry,
-overlay projection, a wall clock, and a custom freshness validator are `@ExperimentalStoreApi`.
-`maxIdleKeys` is the stable non-fetcher knob.
+The other builder options are `maxIdleKeys`, which is stable, and six seams that are
+`@ExperimentalStoreApi`: persistence, durable freshness bookkeeping, telemetry, overlay projection,
+a wall clock, and a custom freshness validator.
 
-Store 5 builder settings do not all have one-for-one replacements:
+These Store 5 builder settings have no direct replacement:
 
-| Store 5                               | Store 6                                                                                                                                                                                                                           |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scope(...)`                          | No counterpart. A Store 6 store owns its lifecycle and is released with `close()`. After close, operations fail with `IllegalStateException("Store is closed.")`.                                                                 |
-| `cachePolicy(...)` / `disableCache()` | No TTL-style cache policy. `maxIdleKeys` bounds quiescent per-key engine residency; the default is 128 and `0` destroys each engine when it becomes quiescent. Durable rows, stale marks, and watermarks survive engine eviction. |
-| `validator(...)`                      | Usually replaced by per-call `Freshness` plus durable invalidation. The experimental `FreshnessValidator` seam is a read planner, not a per-item validity hook.                                                                   |
+| Store 5                                | Store 6                                                                                                                                                                                                                       |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scope(...)`                           | No equivalent. A Store 6 store owns its lifecycle. Release it with `close()`. After close, operations fail with `IllegalStateException("Store is closed.")`.                                                                  |
+| `cachePolicy(...)` or `disableCache()` | No TTL cache policy. `maxIdleKeys` bounds how many idle per key engines stay resident. The default is 128, and `0` destroys each engine when it goes idle. Durable rows, stale marks, and watermarks survive engine eviction. |
+| `validator(...)`                       | Use a `Freshness` policy on each call plus durable invalidation. The experimental `FreshnessValidator` seam plans reads. It doesn't check each item.                                                                          |
 
-Keys change shape too. Store 5 accepts any non-null key. A Store 6 key implements `StoreKey` and
-supplies both a `namespace` and `canonicalId()`. Together those fields form the durable identity.
-Read [Keys and namespaces](https://store.mobilenativefoundation.org/llms/store6/key-design.md) before moving persisted data or invalidation
+Keys change shape too. Store 5 accepts any non null key. A Store 6 key implements `StoreKey` and
+supplies a `namespace` and `canonicalId()`. Together they form the durable identity. Read
+[Keys and namespaces](https://store.mobilenativefoundation.org/llms/store6/key-design.md) before you move persisted data or invalidation
 rules.
 
-## Translating reads: StoreReadRequest to Freshness
+## Translate StoreReadRequest to Freshness
 
-Store 5 puts cache and fetch choices in `StoreReadRequest`. Store 6 puts a `Freshness` policy on
-each `stream` or `get` call. Calls with different policies still share one in-flight fetch for the
-same key. The sealed policy has exactly five variants: `CachedOrFetch`, `MaxAge`, `MustBeFresh`,
-`StaleIfError`, and `LocalOnly`.
+Store 5 puts cache and fetch choices in `StoreReadRequest`. Store 6 takes a `Freshness` policy on
+each `stream` or `get` call. Calls with different policies still share one fetch for the same key.
+The sealed policy has five variants: `CachedOrFetch`, `MaxAge`, `MustBeFresh`, `StaleIfError`, and
+`LocalOnly`.
 
-| Store 5 request                                               | Store 6 translation                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `StoreReadRequest.cached(key, refresh = false)`               | Nearest translation: `stream(key)` or `get(key)` with the default `Freshness.CachedOrFetch`. It still fetches when nothing is local, but it may also serve and background-revalidate invalidated or metadata-less local residence.                                                                                                                           |
-| `StoreReadRequest.fresh(key)`                                 | Nearest translation: `Freshness.MustBeFresh`. It withholds residence and blocks for a fresh fetch. Store 5 can emit `NoNewData` when its fetcher flow is empty; Store 6 has no empty-flow fetcher outcome, and a failed `MustBeFresh` read emits `StoreResult.Error` carrying a structured `StoreError` from `stream` or throws `StoreException` from `get`. |
-| `StoreReadRequest.localOnly(key)`                             | `Freshness.LocalOnly`. It never invokes the fetcher, probes persistence once on a memory miss, and reports `StoreError.Missing` when nothing is local.                                                                                                                                                                                                       |
-| `StoreReadRequest.fresh(key, fallBackToSourceOfTruth = true)` | The nearest policy is `Freshness.StaleIfError`: prefer a fresh result, then return the stale local value if fetching fails. This is not an exact behavioral equivalence.                                                                                                                                                                                     |
-| `StoreReadRequest.cached(key, refresh = true)`                | No single policy. For pull-to-refresh, call `invalidate(key)` and keep collecting the default stale-while-revalidate stream.                                                                                                                                                                                                                                 |
-| `StoreReadRequest.skipMemory(key, refresh)`                   | No equivalent. Store 6 does not expose per-call skipping of individual storage layers.                                                                                                                                                                                                                                                                       |
+| Store 5 request                                               | Store 6 translation                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `StoreReadRequest.cached(key, refresh = false)`               | Closest match: `stream(key)` or `get(key)` with the default `Freshness.CachedOrFetch`. It fetches when nothing is local. It can also serve an invalidated local value, or one without freshness metadata, and revalidate it in the background.                                                                                                       |
+| `StoreReadRequest.fresh(key)`                                 | Closest match: `Freshness.MustBeFresh`. It doesn't serve a resident value and waits for a fresh fetch. Store 5 can emit `NoNewData` when its fetcher flow is empty. Store 6 has no empty fetcher outcome. A failed `MustBeFresh` read emits `StoreResult.Error` with a structured `StoreError` from `stream`, or throws `StoreException` from `get`. |
+| `StoreReadRequest.localOnly(key)`                             | `Freshness.LocalOnly`. It never calls the fetcher, reads persistence once on a memory miss, and reports `StoreError.Missing` when nothing is local.                                                                                                                                                                                                  |
+| `StoreReadRequest.fresh(key, fallBackToSourceOfTruth = true)` | Closest policy: `Freshness.StaleIfError`. It prefers a fresh result and returns the stale local value if the fetch fails. The behavior is not identical.                                                                                                                                                                                             |
+| `StoreReadRequest.cached(key, refresh = true)`                | No single policy. For pull to refresh, call `invalidate(key)` and keep collecting the default stream, which serves the stale value while it revalidates.                                                                                                                                                                                             |
+| `StoreReadRequest.skipMemory(key, refresh)`                   | No equivalent. Store 6 doesn't let a call skip individual storage layers.                                                                                                                                                                                                                                                                            |
 
-The [freshness guide](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) defines all five policies and the exact
-fetch conditions. [Invalidate or clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md) covers refresh initiated
-by the caller.
+The [freshness guide](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) defines all five policies and when each one
+fetches. [Invalidate or clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md) covers refreshes that the caller
+starts.
 
-## Translating results: StoreReadResponse to StoreResult
+## Translate StoreReadResponse to StoreResult
 
-Store 5 exposes `Initial`, `Loading`, `Data`, `NoNewData`, and three error shapes. Store 6 has
-exactly four result kinds:
+Store 5 exposes `Initial`, `Loading`, `Data`, `NoNewData`, and three error shapes. Store 6 has four
+result kinds:
 
-| Store 5                                            | Store 6                                                                                                                    |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `Initial` / `Loading`                              | `Loading` when demand exists and no value is servable. There is no separate `Initial` kind.                                |
-| `Data(value, origin)`                              | `Data(value, origin, age, isStale, refreshing)`.                                                                           |
-| `NoNewData`                                        | No direct analog. It means a Store 5 fetcher flow completed without data.                                                  |
-| `Error.Exception`, `Error.Message`, `Error.Custom` | `Error(error: StoreError, servedStale)`, using the six structured `StoreError` variants.                                   |
-| No Store 5 analog                                  | `Revalidated(age)`, the not-modified result of a conditional fetch. It clears staleness without emitting redundant `Data`. |
+| Store 5                                            | Store 6                                                                                                                      |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `Initial` or `Loading`                             | `Loading`, when demand exists and no value can be served. There is no separate `Initial` kind.                               |
+| `Data(value, origin)`                              | `Data(value, origin, age, isStale, refreshing)`.                                                                             |
+| `NoNewData`                                        | No direct equivalent. In Store 5 it means a fetcher flow completed without data.                                             |
+| `Error.Exception`, `Error.Message`, `Error.Custom` | `Error(error: StoreError, servedStale)`, with six structured `StoreError` variants.                                          |
+| No Store 5 equivalent                              | `Revalidated(age)`, the not modified result of a conditional fetch. It clears staleness without emitting a redundant `Data`. |
 
-The origin vocabulary translates as follows:
+Origins translate as follows:
 
-| Store 5 origin   | Store 6 origin                                           |
-| ---------------- | -------------------------------------------------------- |
-| `Cache`          | `MEMORY`                                                 |
-| `SourceOfTruth`  | `SOT`                                                    |
-| `Fetcher(name)`  | `FETCHER`                                                |
-| No direct analog | `OVERLAY`, an optimistic projection above committed data |
+| Store 5 origin       | Store 6 origin                                           |
+| -------------------- | -------------------------------------------------------- |
+| `Cache`              | `MEMORY`                                                 |
+| `SourceOfTruth`      | `SOT`                                                    |
+| `Fetcher(name)`      | `FETCHER`                                                |
+| No direct equivalent | `OVERLAY`, an optimistic projection above committed data |
 
-`StoreResult.Data` adds `age`, `isStale`, and `refreshing`, so UI can distinguish residence,
-staleness, and active refresh without inferring them from emission order. `StoreResult.Error` adds
-`servedStale`, which is true when a stale resident value was served and its refresh then failed
-under a stale-tolerant policy.
+`StoreResult.Data` adds `age`, `isStale`, and `refreshing`. Your UI can tell residence, staleness,
+and an active refresh apart without inferring them from emission order. `StoreResult.Error` adds
+`servedStale`. It is true when Store served a stale resident value and the refresh then failed under
+`CachedOrFetch` or `StaleIfError`.
 
-Store 5 helpers such as `requireData()`, `dataOrNull()`, and `throwIfError()` do not carry over.
-Store 6 separates the two doors: `get` returns a value or throws `StoreException`; `stream` emits
-results and does not throw retrieval failures.
+Store 5 helpers such as `requireData()`, `dataOrNull()`, and `throwIfError()` don't carry over. In
+Store 6, `get` returns a value or throws `StoreException`, and `stream` emits results and doesn't
+throw retrieval failures.
 
-Handle the four stream kinds exhaustively:
+Handle all four stream result kinds:
 
 ```kotlin
 when (result) {
@@ -156,66 +147,60 @@ when (result) {
 ```
 
 See the [read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) and
-[error handling](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md) for completion and failure semantics.
+[error handling](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md) for completion and failure behavior.
 
-## What Store 6 now does for you
+## Rely on the new defaults
 
-The default Store 6 engine names and tests behavior that Store 5 callers often assembled or
-inferred:
+The default Store 6 engine behaves as follows:
 
-* Zero configuration and explicit expert configuration are tested as byte-identical in behavior
-  across persistence, bookkeeper, freshness validator, and the idle cap. The equivalence does not
-  cover telemetry or overlay, which are unset on both sides.
-* Native freshness planning replaces common custom validity checks without requiring a custom
-  `Validator` for each store.
-  Invalidated residence stays visible while exactly one background revalidation runs under the
-  default policy.
-* One demand cycle invokes the fetcher once. Store performs no retry, backoff, or fallback chain;
-  those policies belong inside your fetcher.
-* Idle engine residency is bounded at 128 keys by default. Active collectors and in-flight work
-  are never evicted.
-* Durable invalidation tracks per-key stale marks plus namespace and global watermarks, including
-  keys a fresh Store instance has not read yet.
-* Fifty getters and fifty collectors for one key share exactly one fetch in the conformance suite.
+* Setting the defaults by hand behaves the same as leaving them unset. This covers persistence, the
+  bookkeeper, the freshness validator, and the idle cap. Telemetry and the overlay are unset in both
+  cases.
+* Native freshness planning covers validity checks based on age or invalidation, so you don't need a
+  custom `Validator` for them. Under the default policy, an invalidated value stays visible while
+  one background revalidation runs.
+* Store doesn't retry, back off, or fall back after a failed fetcher call. Put those policies inside
+  your fetcher.
+* Store keeps at most 128 idle engines by default. It never evicts active collectors or work in
+  flight.
+* Durable invalidation tracks stale marks for each key plus namespace and global watermarks. This
+  includes keys that a new Store instance hasn't read yet.
 
-Read [Important defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md) for the named guarantees and
-[Memory and lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md) for the eviction boundary.
+Read [Important defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md) for the full list and
+[Memory and lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md) for eviction.
 
-## Maintenance calls: where clear habits go
+## Replace clear calls
 
 Store 5 exposes `clear(key)` and `clearAll()` for removal. Store 6 splits maintenance into two
 families:
 
-* `invalidate`, `invalidateNamespace`, and `invalidateAll` mark data stale, preserve residence,
-  and signal live streams to refresh.
-* `clear`, `clearNamespace`, and `clearAll` destructively remove values and their associated
-  per-key freshness records. Namespace and global watermarks remain conservative and are not reset
-  by forget operations. A post-clear stream never replays pre-clear data.
+* `invalidate`, `invalidateNamespace`, and `invalidateAll` mark data stale, keep it resident, and
+  signal live streams to refresh.
+* `clear`, `clearNamespace`, and `clearAll` remove values and their freshness records for each key.
+  They don't reset namespace and global watermarks. A stream that starts after a clear never
+  replays data from before the clear.
 
-Use the shortest decision test: if the value is wrong to show, clear it. If it is merely imperfect
-or old, invalidate it.
+If the value is wrong to show, clear it. If it is only old, invalidate it.
 
-## Where MutableStore users go
+## Move MutableStore code
 
 > **Note**
 >
-> `store6-mutations` is a separate experimental artifact. Every public symbol carries
-> `@ExperimentalStoreApi`, so its shapes may change or be removed in any release. It is part of the
-> alpha01 floor. The first graduation review is at 6.1 and the target window is roughly 6.3, but
-> graduation requires an unchanged API across two consecutive minors, green crash-matrix and soak
-> lanes in production-representative apps, and reports from at least three external production
-> adopters. A date alone does not satisfy those graduation requirements. See
-> [Stability](https://store.mobilenativefoundation.org/llms/store6/stability.md) before adopting it.
+> `store6-mutations` is a separate experimental artifact. Every public symbol is
+> `@ExperimentalStoreApi`, so its shapes can change in any release. The first graduation review is at
+> 6.1, and the target for graduation is roughly 6.3. See [Stability](https://store.mobilenativefoundation.org/llms/store6/stability.md) for the
+> criteria before you adopt it.
 
 `mutationStore(...)` returns a `MutationStore`, which implements `Store`. Its read, freshness,
-invalidation, clear, and close behavior therefore follows the Store 6 read contract.
+invalidation, clear, and close behavior follows the Store 6 read contract.
 
 The write vocabulary is different:
 
-* Register named, typed intent shapes once in a `MutatorRegistry`.
-* Enqueue one with `mutate(key, ref, args)`, which returns an opaque mutation id but does not push.
-* Push one foreground pass with `drain(key)` or `drain()`.
-* Inspect durable truth with `pending(key)`, `pendingWrites()`, and `deadLetters()`.
+* Register each named, typed intent shape once in a `MutatorRegistry`.
+* Enqueue an intent with `mutate(key, ref, args)`. It returns an opaque mutation id and doesn't
+  push.
+* Push pending intents in the foreground with `drain(key)` or `drain()`.
+* Inspect durable state with `pending(key)`, `pendingWrites()`, and `deadLetters()`.
 
 ```kotlin
 @OptIn(ExperimentalStoreApi::class)   // required: the whole module is experimental
@@ -236,40 +221,37 @@ users.drain(key)                                   // push pending intents and a
 ```
 
 Optimistic values appear only on `stream`, with `origin == Origin.OVERLAY`, `age = Duration.ZERO`,
-and `isStale = false`. `get` remains a point read of committed truth. Drive pending-write UI from
-the origin, never `isStale`. Calling `runtime()` on a mutation store returns `null`, so consumer
-writes cannot bypass the journal through the raw engine write handle.
+and `isStale = false`. `get` still reads committed data. Drive pending write UI from the origin,
+not from `isStale`. `runtime()` on a mutation store returns `null`, so app code can't bypass the
+journal through the raw engine write handle.
 
-The server contract requires idempotency. If remote acceptance happens before the local
-acknowledgement-receipt transaction commits, the durable phase remains `INFLIGHT`; a later drain
-may replay the same immutable generation and idempotency key. Once `ACKED` is durable, recovery may
-repeat local adoption, effects, and retirement, but it never calls `MutationServer.push` again for
-that generation.
+Your server must handle repeated pushes. If the server accepts a push before the local
+acknowledgement receipt commits, the durable phase stays `INFLIGHT`, and a later drain can push the
+same generation and idempotency key again. Once `ACKED` is durable, recovery can repeat local
+adoption, effects, and retirement, but it never calls `MutationServer.push` again for that
+generation.
 
 Start with [Mutations](https://store.mobilenativefoundation.org/llms/store6/mutations.md), the
 [mutations quickstart](https://store.mobilenativefoundation.org/llms/store6/mutations/quickstart.md), and the
-[pending-write UI guide](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md). The
-[component map](https://store.mobilenativefoundation.org/llms/store6/migration/component-map.md) translates the Store 5 write assembly row by
-row.
+[pending write UI guide](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md). The
+[component map](https://store.mobilenativefoundation.org/llms/store6/migration/component-map.md) maps the Store 5 write setup row by row.
 
-## A screen at a time: the recipe
+## Migrate one screen
 
-1. Keep the Store 5 dependency and working screen in place.
-2. Add the Store 6 dependencies needed by one screen.
-3. Design its `StoreKey`. The namespace is what you invalidate together; `canonicalId()` includes
-   everything that can make the returned bytes different. See
-   [Keys and namespaces](https://store.mobilenativefoundation.org/llms/store6/key-design.md).
+1. Keep the Store 5 dependency and the working screen in place.
+2. Add the Store 6 dependencies that one screen needs.
+3. Design its `StoreKey`. The namespace is what you invalidate together. `canonicalId()` includes
+   everything that can change the returned data. See [Keys and namespaces](https://store.mobilenativefoundation.org/llms/store6/key-design.md).
 4. Port the fetcher. Put retries and fallback policy inside it. See
    [Fetchers](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md).
 5. Wire persistence through the seam or an adapter. See
    [Persistence](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md), [Room](https://store.mobilenativefoundation.org/llms/store6/room.md), and
    [SQLDelight](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md).
-6. Translate collection and point-read sites with the request and result tables above.
-7. Delete that screen's Store 5 store, then repeat for the next screen.
+6. Translate collection and point read sites with the request and result tables above.
+7. Delete that screen's Store 5 store, and repeat for the next screen.
 
-Until `store6-store5-interop` ships, the Store 5 and Store 6 instances do not share cache state.
-Both can use the same backend, but invalidation and residence in one version do not update the
-other.
+Until `store5-interop` ships, the Store 5 and Store 6 instances don't share cache state. Both can
+use the same backend, but invalidation and residence in one version don't update the other.
 
 **Migrate one complete screen at a time**
 
@@ -287,14 +269,10 @@ Store 5 screens and one migrated Store 6 screen live in one app, with independen
 
 [Open full-size diagram](https://store.mobilenativefoundation.org/diagrams/store5-migration.html)
 
-## What to read next
+## Next steps
 
 * [Store 5 component to Store 6 map](https://store.mobilenativefoundation.org/llms/store6/migration/component-map.md)
 * [Migrating from Store 4](https://store.mobilenativefoundation.org/llms/store6/migration/from-store4.md)
 * [Read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md)
 * [Freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md)
 * [Testing Store](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md)
-
-***
-
-Source recorded 2026-08-12 · [`main@c67a94ed`](https://github.com/matt-ramotar/Store6/commit/c67a94ed30460a35161c2cbc3e725f127caf055e) · pre-6.0.0-alpha01

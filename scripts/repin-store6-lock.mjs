@@ -16,38 +16,7 @@ const OWNED_TARGETS_PATH = resolve(ROOT, "evidence/T4-owned-targets.json");
 const SYNC_SCRIPT = resolve(ROOT, "scripts/sync-store6-docs.mjs");
 const REVERIFICATION_SCRIPTS = ["scripts/check-claims.mjs", "scripts/check-snippets.mjs"];
 
-const TRANSFORM_BOUNDARIES = [
-  {
-    end: 126,
-    expected: ["paragraph", "list", "paragraph", "list"],
-    path: "STABILITY.md",
-    start: 123,
-  },
-  {
-    end: 179,
-    expected: ["blank", "heading", "paragraph", "blank"],
-    path: "STABILITY.md",
-    start: 172,
-  },
-  {
-    end: 206,
-    expected: ["paragraph", "paragraph", "paragraph", "blank"],
-    path: "STABILITY.md",
-    start: 206,
-  },
-  {
-    end: 45,
-    expected: ["blank", "indented-code", "indented-code", "blank"],
-    path: "store6-compose/README.md",
-    start: 37,
-  },
-  {
-    end: 121,
-    expected: ["blank", "paragraph", "paragraph", "blank"],
-    path: "store6-sqldelight/README.md",
-    start: 121,
-  },
-];
+const TRANSFORM_BOUNDARIES = [];
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
   if (process.argv.length === 3 && process.argv[2] === "--self-test") {

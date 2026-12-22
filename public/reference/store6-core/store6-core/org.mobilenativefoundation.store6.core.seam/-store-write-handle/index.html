@@ -47,7 +47,7 @@
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
                 <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true"
-                        data-filter=":store6-core/commonMain">common</button>
+                        data-filter=":core/commonMain">common</button>
             <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
                 <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox"
                         data-role="dropdown-toggle"
@@ -64,8 +64,8 @@
                     </div>
                         <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
                             <label class="checkbox">
-                                <input type="checkbox" class="checkbox--input" id=":store6-core/commonMain"
-                                       data-filter=":store6-core/commonMain"/>
+                                <input type="checkbox" class="checkbox--input" id=":core/commonMain"
+                                       data-filter=":core/commonMain"/>
                                 <span class="checkbox--icon"></span>
                                 common
                             </label>
@@ -103,58 +103,88 @@
         </nav>
         <div id="resizer" class="resizer" data-item-type="BAR"></div>
         <div id="main" data-item-type="SECTION" role="main">
-<div class="main-content" data-page-type="classlike" id="content" pageIds="store6-core::org.mobilenativefoundation.store6.core.seam/StoreWriteHandle///PointingToDeclaration//-1367340304">
+<div class="main-content" data-page-type="classlike" id="content" pageIds="store6-core::org.mobilenativefoundation.store6.core.seam/StoreWriteHandle///PointingToDeclaration//1239919082">
   <div class="breadcrumbs"><a href="../../../index.html">store6-core</a><span class="delimiter">/</span><a href="../index.html">org.mobilenativefoundation.store6.core.seam</a><span class="delimiter">/</span><span class="current">StoreWriteHandle</span></div>
   <div class="cover ">
     <h1 class="cover"><span>Store</span><wbr></wbr><span>Write</span><wbr></wbr><span><span>Handle</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":store6-core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="../../org.mobilenativefoundation.store6.core/-experimental-store-api/index.html"><span class="token annotation builtin">ExperimentalStoreApi</span></a></div><div class="block"><span class="token annotation builtin">@</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-subclass-opt-in-required/index.html"><span class="token annotation builtin">SubclassOptInRequired</span></a><span class="token punctuation">(</span><span>markerClass<span class="token operator"> = </span><span class="token punctuation">[</span><span><a href="../../org.mobilenativefoundation.store6.core/-delicate-store-api/index.html">DelicateStoreApi::class</a></span><wbr></wbr><span class="token punctuation">]</span></span><wbr></wbr><span class="token punctuation">)</span></div></div><span class="token keyword">interface </span><a href="index.html">StoreWriteHandle</a><span class="token operator">&lt;</span><a href="index.html">K</a><span class="token operator"> : </span><a href="../../org.mobilenativefoundation.store6.core/-store-key/index.html">StoreKey</a><span class="token punctuation">, </span><a href="index.html">V</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span></div><p class="paragraph">Engine-backed acknowledgement path for committing and refreshing source-of-truth values.</p><h4 class="tableheader">Type Parameters</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":store6-core/commonMain" data-filterable-set=":store6-core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span><span>K</span></span></u></div></span></div><div><div class="title"><p class="paragraph">the key type accepted by the owning Store</p></div></div></div></div><div class="table-row table-row_content" data-filterable-current=":store6-core/commonMain" data-filterable-set=":store6-core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span><span>V</span></span></u></div></span></div><div><div class="title"><p class="paragraph">the non-null value type committed by the owning Store</p></div></div></div></div></div></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><a href="../../org.mobilenativefoundation.store6.core/-experimental-store-api/index.html"><span class="token annotation builtin">ExperimentalStoreApi</span></a></div><div class="block"><span class="token annotation builtin">@</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-subclass-opt-in-required/index.html"><span class="token annotation builtin">SubclassOptInRequired</span></a><span class="token punctuation">(</span><span>markerClass<span class="token operator"> = </span><span class="token punctuation">[</span><span><a href="../../org.mobilenativefoundation.store6.core/-delicate-store-api/index.html">DelicateStoreApi::class</a></span><wbr></wbr><span class="token punctuation">]</span></span><wbr></wbr><span class="token punctuation">)</span></div></div><span class="token keyword">interface </span><a href="index.html">StoreWriteHandle</a><span class="token operator">&lt;</span><a href="index.html">K</a><span class="token operator"> : </span><a href="../../org.mobilenativefoundation.store6.core/-store-key/index.html">StoreKey</a><span class="token punctuation">, </span><a href="index.html">V</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a><span class="token operator">&gt;</span></div><p class="paragraph">Engine-backed acknowledgement path for committing and refreshing source-of-truth values.</p><h4 class="tableheader">Type Parameters</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span><span>K</span></span></u></div></span></div><div><div class="title"><p class="paragraph">the key type accepted by the owning Store</p></div></div></div></div><div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span><span>V</span></span></u></div></span></div><div><div class="title"><p class="paragraph">the non-null value type committed by the owning Store</p></div></div></div></div></div></div></div>
   </div>
   <div class="tabbedcontent">
     <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
     <div class="tabs-section-body">
       <div data-togglable="FUNCTION">
         <h2 class="tableheader">Functions</h2>
-        <div class="table"><a data-name="-1428321041%2FFunctions%2F-1367340304" anchor-label="apply" id="-1428321041%2FFunctions%2F-1367340304" data-filterable-set=":store6-core/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":store6-core/commonMain" data-filterable-set=":store6-core/commonMain">
+        <div class="table"><a data-name="-1428321041%2FFunctions%2F1239919082" anchor-label="apply" id="-1428321041%2FFunctions%2F1239919082" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
                   <div><a href="apply.html"><span><span>apply</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1428321041%2FFunctions%2F-1367340304"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1428321041%2FFunctions%2F1239919082"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":store6-core/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="apply.html"><span class="token function">apply</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="index.html">K</a><span class="token punctuation">, </span></span><span class="parameter ">value<span class="token operator">: </span><a href="index.html">V</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Commits <a href="apply.html">value</a> to the source of truth for <a href="apply.html">key</a> under the engine write lock.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="apply.html"><span class="token function">apply</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="index.html">K</a><span class="token punctuation">, </span></span><span class="parameter ">value<span class="token operator">: </span><a href="index.html">V</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Commits <a href="apply.html">value</a> to the source of truth for <a href="apply.html">key</a> under the engine write lock.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="-1825819659%2FFunctions%2F-1367340304" anchor-label="confirmFresh" id="-1825819659%2FFunctions%2F-1367340304" data-filterable-set=":store6-core/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":store6-core/commonMain" data-filterable-set=":store6-core/commonMain">
+<a data-name="-54947910%2FFunctions%2F1239919082" anchor-label="applyAcknowledgement" id="-54947910%2FFunctions%2F1239919082" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="apply-acknowledgement.html"><span>apply</span><wbr></wbr><span><span>Acknowledgement</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-54947910%2FFunctions%2F1239919082"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="apply-acknowledgement.html"><span class="token function">applyAcknowledgement</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="index.html">K</a><span class="token punctuation">, </span></span><span class="parameter ">value<span class="token operator">: </span><a href="index.html">V</a><span class="token punctuation">, </span></span><span class="parameter ">etag<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter ">freshnessEvidence<span class="token operator">: </span><a href="../-freshness-evidence/index.html">FreshnessEvidence</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">adoption<span class="token operator">: </span><a href="../-source-adoption/index.html">SourceAdoption</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Adopts <a href="apply-acknowledgement.html">value</a> and its <a href="apply-acknowledgement.html">etag</a> under one engine commit fence.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="261981850%2FFunctions%2F1239919082" anchor-label="captureFreshness" id="261981850%2FFunctions%2F1239919082" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="capture-freshness.html"><span>capture</span><wbr></wbr><span><span>Freshness</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="261981850%2FFunctions%2F1239919082"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="capture-freshness.html"><span class="token function">captureFreshness</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="index.html">K</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../-freshness-evidence/index.html">FreshnessEvidence</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Captures opaque freshness evidence before sending a request that can acknowledge <a href="capture-freshness.html">key</a>.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1825819659%2FFunctions%2F1239919082" anchor-label="confirmFresh" id="-1825819659%2FFunctions%2F1239919082" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
                   <div><a href="confirm-fresh.html"><span>confirm</span><wbr></wbr><span><span>Fresh</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1825819659%2FFunctions%2F-1367340304"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1825819659%2FFunctions%2F1239919082"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":store6-core/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="confirm-fresh.html"><span class="token function">confirmFresh</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="index.html">K</a><span class="token punctuation">, </span></span><span class="parameter ">etag<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Confirms the resident value for <a href="confirm-fresh.html">key</a> as fresh without fetching.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="confirm-fresh.html"><span class="token function">confirmFresh</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="index.html">K</a><span class="token punctuation">, </span></span><span class="parameter ">etag<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Confirms the resident value for <a href="confirm-fresh.html">key</a> as fresh without fetching.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="818536187%2FFunctions%2F-1367340304" anchor-label="markStale" id="818536187%2FFunctions%2F-1367340304" data-filterable-set=":store6-core/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":store6-core/commonMain" data-filterable-set=":store6-core/commonMain">
+<a data-name="818536187%2FFunctions%2F1239919082" anchor-label="markStale" id="818536187%2FFunctions%2F1239919082" data-filterable-set=":core/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core/commonMain" data-filterable-set=":core/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
                   <div><a href="mark-stale.html"><span>mark</span><wbr></wbr><span><span>Stale</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="818536187%2FFunctions%2F-1367340304"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="818536187%2FFunctions%2F1239919082"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":store6-core/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="mark-stale.html"><span class="token function">markStale</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="index.html">K</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Marks <a href="mark-stale.html">key</a> durably stale with semantics identical to <code class="lang-kotlin">Store.invalidate(key)</code>.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="mark-stale.html"><span class="token function">markStale</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="index.html">K</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Marks <a href="mark-stale.html">key</a> durably stale with semantics identical to <code class="lang-kotlin">Store.invalidate(key)</code>.</p></div></div></div>
                 </div>
               </div>
             </div>

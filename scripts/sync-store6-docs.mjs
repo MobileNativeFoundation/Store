@@ -16,64 +16,71 @@ const ROOT = resolve(import.meta.dirname, "..");
 const LOCK_PATH = resolve(ROOT, "evidence/T4-store6-source-lock.json");
 const OWNED_TARGETS_PATH = "evidence/T4-owned-targets.json";
 const OUTPUT_OWNER = "sync-store6-docs";
-const GITHUB_ROOT = "https://github.com/matt-ramotar/Store6";
-const exactText = (...parts) => parts.join("");
-const LEGACY_QUICKSTART_MUTATIONS_BLOCK = [
-  `> **The spelling below is the ${exactText("rati", "fied")} surface.** The mutations API review ran and ${exactText("ru", "led")} the`,
-  `> factory signature, presence algebra, and drain spelling (twenty ${exactText("rul", "ings")}, 2026-08-01). The`,
-  "> module is still experimental — shapes can change in any release — but the snippet below now",
-  `> matches the ${exactText("land", "ed")} artifact.`,
-].join("\n");
-const CURRENT_QUICKSTART_MUTATIONS_BLOCK = [
-  "> **The spelling below is the current API surface.** The module is still experimental — shapes",
-  "> can change in any release — but the snippet below matches the implementation.",
-].join("\n");
-const CURRENT_QUICKSTART_EXPERIMENTAL_BLOCK = [
-  "> **Experimental.** `store6-mutations` is a separate artifact and every public symbol is",
-  "> `@ExperimentalStoreApi`. It ships **with** 6.0.0-alpha01 — nothing here is published yet.",
+const GITHUB_ROOT = "https://github.com/MobileNativeFoundation/Store";
+const GITHUB_BRANCH = "store6";
+const QUICKSTART_EXPERIMENTAL_QUOTE = [
+  "> **Experimental.** `store6-mutations` is a separate artifact, and every public symbol is",
+  "> `@ExperimentalStoreApi`. Add `org.mobilenativefoundation.store:store6-mutations`, on its own or",
+  "> through the BOM in [Install](#install).",
   ">",
-  CURRENT_QUICKSTART_MUTATIONS_BLOCK,
+  "> The API of this module can change in any release.",
 ].join("\n");
-const CURRENT_QUICKSTART_MUTATIONS_CALLOUT = [
+const QUICKSTART_EXPERIMENTAL_CALLOUT = [
   '<Callout type="Warning">',
   "",
-  "**Experimental.** `store6-mutations` is a separate artifact and every public symbol is",
-  "`@ExperimentalStoreApi`. It ships **with** 6.0.0-alpha01 — nothing here is published yet.",
+  "**Experimental.** `store6-mutations` is a separate artifact, and every public symbol is",
+  "`@ExperimentalStoreApi`. Add `org.mobilenativefoundation.store:store6-mutations`, on its own or",
+  "through the BOM in [Install](#install).",
   "",
-  "**The spelling below is the current API surface.** The module is still experimental — shapes",
-  "can change in any release — but the snippet below matches the implementation.",
+  "The API of this module can change in any release.",
   "",
   "</Callout>",
 ].join("\n");
-const QUICKSTART_STATUS_QUOTE = [
-  "> Store 6 is in development and **nothing is published yet**. This page is the shape of the API as",
-  "> it stands on `main`; the install coordinates land with 6.0.0-alpha01.",
-].join("\n");
 const IMPORTANT_DEFAULTS_EQUIVALENCE_QUOTE = [
-  "> **Zero configuration and explicit expert configuration are byte-identical in behavior.** Setting",
-  "> the defaults by hand changes nothing observable: both sides produce the same trace and the same",
-  "> fetch count (`zeroConfig_and_expertConfig_observeIdenticalDefaults`). One honest limit on that",
-  "> guarantee: the equivalence is asserted over persistence, bookkeeper, freshness validator, and idle",
-  "> cap. It does not cover telemetry or overlay, which are unset on both sides.",
+  "> **Zero configuration and explicit expert configuration are identical in behavior.** Setting",
+  "> the defaults by hand changes nothing observable. Both sides produce the same trace and the same",
+  "> fetch count (`zeroConfig_and_expertConfig_observeIdenticalDefaults`). The equivalence covers",
+  "> persistence, bookkeeper, freshness validator, and idle cap. It does not cover telemetry or",
+  "> overlay, which are unset on both sides.",
 ].join("\n");
 const IMPORTANT_DEFAULTS_EQUIVALENCE_CALLOUT = [
   '<Callout type="Info">',
   "",
-  "**Zero configuration and explicit expert configuration are byte-identical in behavior.** Setting",
-  "the defaults by hand changes nothing observable: both sides produce the same trace and the same",
-  "fetch count (`zeroConfig_and_expertConfig_observeIdenticalDefaults`). One honest limit on that",
-  "guarantee: the equivalence is asserted over persistence, bookkeeper, freshness validator, and idle",
-  "cap. It does not cover telemetry or overlay, which are unset on both sides.",
+  "**Zero configuration and explicit expert configuration are identical in behavior.** Setting",
+  "the defaults by hand changes nothing observable. Both sides produce the same trace and the same",
+  "fetch count (`zeroConfig_and_expertConfig_observeIdenticalDefaults`). The equivalence covers",
+  "persistence, bookkeeper, freshness validator, and idle cap. It does not cover telemetry or",
+  "overlay, which are unset on both sides.",
   "",
   "</Callout>",
 ].join("\n");
-const LEGACY_STABILITY_CRASH_WINDOW_BLOCK = [
-  `This is the same conservative crash-window stance already ${exactText("rati", "fied")} for reads: prefer doing work`,
-  "twice over losing it.",
+
+// MDX has no indented code blocks, so the compose stability snippet becomes two fenced blocks.
+const COMPOSE_STABILITY_INDENTED_SNIPPET = [
+  "    composeCompiler {",
+  "        stabilityConfigurationFiles.add(",
+  '            layout.projectDirectory.file("store6-stability.conf"),',
+  "        )",
+  "    }",
+  "",
+  "    // store6-stability.conf  (mirror of the shipped file)",
+  "    org.mobilenativefoundation.store6.core.*",
+  "    org.mobilenativefoundation.store6.core.seam.*",
 ].join("\n");
-const CURRENT_STABILITY_CRASH_WINDOW_BLOCK = [
-  "This is the same conservative crash-window stance used for reads: prefer doing work twice over",
-  "losing it.",
+const COMPOSE_STABILITY_FENCED_SNIPPET = [
+  "```kotlin",
+  "composeCompiler {",
+  "    stabilityConfigurationFiles.add(",
+  '        layout.projectDirectory.file("store6-stability.conf"),',
+  "    )",
+  "}",
+  "```",
+  "",
+  "```text",
+  "// store6-stability.conf  (mirror of the shipped file)",
+  "org.mobilenativefoundation.store6.core.*",
+  "org.mobilenativefoundation.store6.core.seam.*",
+  "```",
 ].join("\n");
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
@@ -195,8 +202,8 @@ export function rewriteAgentIndex(source) {
 
 // Editorial changes belong to the publisher. Exact spans make source drift fail
 // before generated files are written and keep code and source evidence intact.
-export function applyPublishedProseEdits(source, sourceRelative) {
-  for (const { before, after } of proseEdits[sourceRelative] ?? []) {
+export function applyPublishedProseEdits(source, sourceRelative, edits = proseEdits) {
+  for (const { before, after } of edits[sourceRelative] ?? []) {
     if (!before || source.split(before).length - 1 !== 1) {
       throw new Error(`${sourceRelative}: prose edit boundary drift`);
     }
@@ -223,26 +230,17 @@ export function rewriteRepoUrl(rawTarget, sourcePath, sourceRootValue, routes) {
 
   const repositoryPath = relative(sourceRootValue, resolved).split(sep).join("/");
   const kind = lstatSync(resolved).isDirectory() ? "tree" : "blob";
-  return `${GITHUB_ROOT}/${kind}/main/${repositoryPath}${suffix}`;
+  return `${GITHUB_ROOT}/${kind}/${GITHUB_BRANCH}/${repositoryPath}${suffix}`;
 }
 
 export function applyLockedPublicationTransforms(source, sourceRelative) {
   if (sourceRelative === "docs/store6/quickstart.md") {
-    if (!source.includes(CURRENT_QUICKSTART_MUTATIONS_CALLOUT)) {
-      source = applyExactPublicationBlock(
-        source,
-        sourceRelative,
-        LEGACY_QUICKSTART_MUTATIONS_BLOCK,
-        CURRENT_QUICKSTART_MUTATIONS_BLOCK,
-      );
-    }
-    source = applyExactPublicationBlock(
+    return applyExactPublicationBlock(
       source,
       sourceRelative,
-      CURRENT_QUICKSTART_EXPERIMENTAL_BLOCK,
-      CURRENT_QUICKSTART_MUTATIONS_CALLOUT,
+      QUICKSTART_EXPERIMENTAL_QUOTE,
+      QUICKSTART_EXPERIMENTAL_CALLOUT,
     );
-    return stripExactBlockIfPresent(source, sourceRelative, QUICKSTART_STATUS_QUOTE);
   }
   if (sourceRelative === "docs/store6/important-defaults.md") {
     return applyExactPublicationBlock(
@@ -252,54 +250,15 @@ export function applyLockedPublicationTransforms(source, sourceRelative) {
       IMPORTANT_DEFAULTS_EQUIVALENCE_CALLOUT,
     );
   }
-  if (sourceRelative === "STABILITY.md") {
-    source = applyExactPublicationBlock(
+  if (sourceRelative === "compose/README.md") {
+    return applyExactPublicationBlock(
       source,
       sourceRelative,
-      LEGACY_STABILITY_CRASH_WINDOW_BLOCK,
-      CURRENT_STABILITY_CRASH_WINDOW_BLOCK,
+      COMPOSE_STABILITY_INDENTED_SNIPPET,
+      COMPOSE_STABILITY_FENCED_SNIPPET,
     );
   }
-
-  const lines = source.split("\n");
-  if (sourceRelative === "STABILITY.md") {
-    replaceLineRange(lines, 206, 206, ["compatibility pin that would lower it."]);
-    replaceLineRange(lines, 172, 179, [
-      "### (c) The current surface stays experimental",
-      "",
-      "The entry point is the required-input `mutationStore` factory with an overlay-free builder,",
-      "restart-safe key recovery is a compile-time-required resolver, the value state is an explicit",
-      "presence algebra, and the persistence a caller installs is retained for the transactional ack-path",
-      "decorator. The module remains experimental — shapes can change in any release, and this document",
-      "still deliberately freezes no mutations signature into policy prose.",
-    ]);
-    replaceLineRange(lines, 123, 126, [
-      "- **Generated-Swift dumps diffed on every pull request** across the supported bridges — Obj-C export",
-      "  and SKIE today (`store6-core/api/swift/objc`, `store6-core/api/swift/skie`). The supported bridge set",
-      "  may change, so read this as a commitment to the mechanism rather than to a fixed list of lanes.",
-    ]);
-  } else if (sourceRelative === "store6-compose/README.md") {
-    replaceLineRange(lines, 37, 45, [
-      "```kotlin",
-      "composeCompiler {",
-      "    stabilityConfigurationFiles.add(",
-      "        layout.projectDirectory.file(\"store6-stability.conf\"),",
-      "    )",
-      "}",
-      "```",
-      "",
-      "```text",
-      "// store6-stability.conf  (mirror of the shipped file)",
-      "org.mobilenativefoundation.store6.core.*",
-      "org.mobilenativefoundation.store6.core.seam.*",
-      "```",
-    ]);
-  } else if (sourceRelative === "store6-sqldelight/README.md") {
-    replaceLineRange(lines, 121, 121, [
-      "The walkthrough was measured on July 22, 2026 from a clean external consumer. The consumer referenced only Maven Local coordinates, not repository projects. Commands used `/usr/bin/time -p`; the edit interval used epoch seconds immediately before and after creating the clean Gradle files, unchanged `User.sq`, and wiring. Machine: macOS 26.2 arm64, OpenJDK 17.0.18, Gradle 8.11.1. The shared Gradle dependency cache was warm, while the consumer had no `.gradle`, `build`, or database state.",
-    ]);
-  }
-  return lines.join("\n");
+  return source;
 }
 
 function applyExactPublicationBlock(source, sourceRelative, legacyBlock, currentBlock) {
@@ -308,18 +267,6 @@ function applyExactPublicationBlock(source, sourceRelative, legacyBlock, current
   if (legacyCount === 1 && currentCount === 0) return source.replace(legacyBlock, currentBlock);
   if (legacyCount === 0 && currentCount === 1) return source;
   throw new Error(`${sourceRelative}: publication transform boundary drift`);
-}
-
-function stripExactBlockIfPresent(source, sourceRelative, block) {
-  const count = source.split(block).length - 1;
-  if (count === 0) return source;
-  if (count === 1) return source.replace(block, "").replace(/\n{3,}/g, "\n\n");
-  throw new Error(`${sourceRelative}: publication transform boundary drift`);
-}
-
-function replaceLineRange(lines, start, end, replacement) {
-  if (start < 1 || end < start || end > lines.length) throw new Error(`invalid locked line range ${start}-${end}`);
-  lines.splice(start - 1, end - start + 1, ...replacement);
 }
 
 async function validateLockedInputs(sourceRootValue, sourceLock) {

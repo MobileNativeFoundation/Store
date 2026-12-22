@@ -30,7 +30,7 @@ export function semanticComponent(name) {
     return [
       p(inline(supportIntro)),
       table([
-        ["Module", "API tier", "Release target", "Targets", "Notes"].map(value => [text(value)]),
+        ["Module", "API tier", "Release", "Targets", "Notes"].map(value => [text(value)]),
         ...supportModules.map(module => [[code(module.module)], [text(module.tier)], [text(module.release)], [text(module.targets)], [text(module.detail ?? "")]]),
       ]),
       p([text(canonicalTargets)]), p([text(inspectorTargets)]), p(inline(supportFooter)),

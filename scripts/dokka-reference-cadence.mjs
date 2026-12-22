@@ -2,11 +2,11 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const FIRST_RELEASE_TAG = "6.0.0-alpha01";
+const FIRST_RELEASE_TAG = "v6.0.0-alpha01";
 const PRERELEASE_IDENTIFIER = String.raw`(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)`;
 const BUILD_IDENTIFIER = String.raw`[0-9A-Za-z-]+`;
 const STORE6_RELEASE_TAG = new RegExp(
-  String.raw`^6\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)` +
+  String.raw`^v6\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)` +
     String.raw`(?:-${PRERELEASE_IDENTIFIER}(?:\.${PRERELEASE_IDENTIFIER})*)?` +
     String.raw`(?:\+${BUILD_IDENTIFIER}(?:\.${BUILD_IDENTIFIER})*)?$`,
 );

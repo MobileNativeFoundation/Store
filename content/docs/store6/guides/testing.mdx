@@ -4,58 +4,58 @@ title: "Testing with store6-testing"
 
 `store6-testing` provides two different ways to test code that uses Store. `FakeStore` replaces
 Store at an application boundary. The seam fakes run inside a real Store so the engine still makes
-policy decisions. Choose the tier based on which behavior the test needs to prove.
+policy decisions. Choose the tier by the behavior the test needs to prove.
 
 <Callout type="Note">
 
-`store6-testing` is Experimental. Every public declaration in the artifact carries
-`@ExperimentalStoreApi` and may change or be removed in any release. Tests that use it must opt in.
+`store6-testing` is experimental. Every public declaration in the artifact carries
+`@ExperimentalStoreApi` and can change or be removed in any release. Tests that use it must opt
+in.
 See [API tiers](/docs/store6/concepts/api-tiers) for the stability contract.
 
 </Callout>
 
-## Two tiers, taught as two tiers
+## Choose a tier
 
 | Tier | Use it for | What the test exercises |
 |---|---|---|
 | `FakeStore` | ViewModels, presenters, and other Store consumers | Scripted `StoreResult` outcomes, deterministic age, and recorded Store calls |
-| Real `store { }` plus seam fakes | Freshness, staleness, watermarks, persistence, and other engine policy | The real engine with controlled fetcher, source-of-truth, bookkeeper, and clock boundaries |
+| Real `store { }` plus seam fakes | Freshness, staleness, watermarks, persistence, and other engine policy | The real engine with a controlled fetcher, source of truth, bookkeeper, and clock |
 
-`FakeStore` records the `Freshness` supplied to `stream` and `get`, but it never interprets that
-policy. Use a real store when a test must prove the behavior described by the
+`FakeStore` records the `Freshness` passed to `stream` and `get`, but it never applies that policy.
+Use a real store when a test must prove the behavior in the
 [freshness contract](/docs/store6/concepts/freshness) or the
 [read contract](/docs/store6/concepts/read-contract).
 
-The boundary is also visible at runtime: `FakeStore.runtime()` returns `null`. It produces no key
-events and performs no overlay projection. Tests for runtime events, overlays, or engine policy
-belong in the real-store tier.
+`FakeStore.runtime()` returns `null`. The fake produces no key events and doesn't project overlays.
+Test runtime events, overlays, and engine policy with a real store.
 
-## ViewModel tests with FakeStore
+## Test ViewModels with FakeStore
 
-`FakeStore<K, V>` is a programmable `Store<K, V>`. Its three fetch scripting methods append
-per-key FIFO outcomes:
+`FakeStore<K, V>` is a programmable `Store<K, V>`. Its three fetch scripting methods add outcomes to
+a FIFO queue for each key:
 
 - `enqueueFetchValue(key, value)` commits a demanded value with `Origin.FETCHER`.
 - `enqueueFetchError(key, error, servedStale)` delivers a demanded `StoreResult.Error`.
 - `enqueueFetchRevalidated(key, age)` confirms an existing resident value without replacing it.
 
-Enqueueing does not emit anything by itself. Demand consumes at most one queued head. Use
-`setValue(key, value)` to seed residence without consuming a script; it defaults to
+Enqueueing doesn't emit anything by itself. Each demand consumes at most one queued outcome. Use
+`setValue(key, value)` to seed a resident value without consuming a script. It defaults to
 `Origin.MEMORY`. The fake's `TestWallClock` starts at epoch millisecond `0`, and its `advanceBy`
 and `setEpochMillis` members make `Data.age` deterministic.
 
-Stream failures follow Store's one failure channel: they are `StoreResult.Error` values, not thrown
-exceptions. An absent `get` is the exception. It consumes a queued value or failure and throws a
-`StoreException` when it cannot return a value.
+Stream failures follow Store's failure rule. They are `StoreResult.Error` values, not thrown
+exceptions. `get` on an absent key consumes a queued value or failure, and throws a
+`StoreException` when it can't return a value.
 
-Every Store call is recorded in `interactions` in call order. `FakeStoreInteraction` distinguishes
-`Stream`, `Get`, each key/namespace/global invalidate and clear operation, and `Close`.
+`interactions` records every Store call in order. `FakeStoreInteraction` has cases for `Stream`,
+`Get`, the key, namespace, and global forms of invalidate and clear, and `Close`.
 `clearInteractions()` empties the record without stopping later recording. A `Stream` interaction
 is recorded when its cold flow is collected, not when the flow is created.
 
-The repository sample folds all four result kinds into UI state, asserts the emitted states with
-Turbine, checks the recorded stream call, and closes the fake. `UserKey`, `User`, and `UserUiState`
-are sample-local types declared immediately above this excerpt.
+This sample folds all four result kinds into UI state, asserts the emitted states with Turbine,
+checks the recorded stream call, and closes the fake. `UserKey`, `User`, and `UserUiState` are
+types that the sample declares above this excerpt.
 
 {/* snippet: guides-testing-fake-store-view-model */}
 ```kotlin
@@ -99,33 +99,30 @@ class UserViewModelSampleTest {
 
 <Callout type="Note">
 
-`FakeStore` follows every history frame with `yield`. That deliberately provides stronger delivery
-than the engine so `StateFlow` and `stateIn` consumers can assert each lifecycle frame without
-conflation. A passing `FakeStore` test therefore does not prove that a consumer is safe under a
-real store's conflation. It also does not prove freshness behavior: the fake records `Freshness`
-but never interprets it.
+`FakeStore` calls `yield` after every frame it emits. This delivers more frames than the engine
+does, so `StateFlow` and `stateIn` consumers can assert each lifecycle frame without conflation. A
+passing `FakeStore` test doesn't prove that a consumer handles a real store's conflation. It also
+doesn't prove freshness behavior, because the fake records `Freshness` but never applies it.
 
 </Callout>
 
-## Policy tests with a real store
+## Test policy with a real store
 
-Compose the seam fakes into a real `store { }` when the engine's decisions are the subject of the
-test:
+Put the seam fakes into a real `store { }` when the test is about the engine's decisions:
 
-- `FakeFetcher` holds per-key FIFO `FetcherResult` queues. Its ordered `invocations` include the
-  nullable ETag passed by a conditional fetch plan. An unscripted call returns a descriptive
-  `FetcherResult.Error` unless the test replaces `onUnscripted`. The
-  [fetcher guide](/docs/store6/guides/fetchers) explains conditional requests and the result
-  vocabulary.
+- `FakeFetcher` holds a FIFO queue of `FetcherResult` values for each key. Its ordered
+  `invocations` include the nullable ETag that a conditional fetch plan passed. A call with no
+  scripted result returns a descriptive `FetcherResult.Error` unless the test replaces
+  `onUnscripted`. The [fetcher guide](/docs/store6/guides/fetchers) explains conditional requests
+  and the result types.
 - `FakeSourceOfTruth` uses versioned cells, so writing an equal value still emits. Deletes emit
   `null`, readers never complete, and the fake passes `SourceOfTruthContractKit` on every target.
-- `FakeBookkeeper` uses one sequence for successes, per-key stale marks, and watermarks. Its exact
+- `FakeBookkeeper` uses one sequence for successes, stale marks for each key, and watermarks. Its
   rule is `max(perKeyMark, namespaceWatermark, globalWatermark) > (lastSuccessSequence ?: 0)`.
-  Watermarks never reset. Share one instance across reconstructed stores to simulate retained
-  bookkeeping across a process restart.
+  Watermarks never reset. Share one instance across rebuilt stores to simulate bookkeeping that
+  survives a process restart.
 
-The baseline composition installs all three fakes and the same controllable clock used by the
-test:
+This setup installs all three fakes and a clock that the test controls:
 
 {/* snippet: guides-testing-policy-fixtures */}
 ```kotlin
@@ -145,21 +142,20 @@ fun userStoreForPolicyTests(): Store<UserKey, User> {
 }
 ```
 
-This tier keeps the controlled boundaries while exercising the real engine. Add the real seam
-configuration relevant to the policy under test, such as an overlay, instead of expecting
-`FakeStore` to approximate it.
+This tier runs the real engine with controlled boundaries. Add the seam configuration that the
+policy under test needs, such as an overlay. Don't expect `FakeStore` to approximate it.
 
-The [mutation-specific testing guide](/docs/store6/mutations/testing) covers journal storage,
-deterministic crash scenarios, and projector purity.
+The [mutations testing guide](/docs/store6/mutations/testing) covers journal storage, deterministic
+crash scenarios, and projector purity.
 
-## Contract kits: certification suites for custom seams
+## Certify custom seams with contract kits
 
 The contract kits turn seam requirements into inherited tests. Extend
 `SourceOfTruthContractKit<K, V>`, return a fresh source of truth for each test, and provide two keys
-in one namespace, one key in another namespace, and distinct values. Every inherited `@Test`
-executes on every target the test class compiles for.
+in one namespace, one key in another namespace, and distinct values. Every inherited `@Test` runs on
+every target that the test class compiles for.
 
-This example is verbatim from the kit's KDoc:
+This example comes from the kit's KDoc:
 
 {/* snippet: guides-source-of-truth-contract-kit */}
 ```kotlin
@@ -176,7 +172,7 @@ class MySourceOfTruthContractTest : SourceOfTruthContractKit<MyKey, MyValue>() {
 record identity comes from `(key.namespace.value, key.canonicalId())`, not the key's concrete
 class.
 
-This example is also verbatim from the kit's KDoc:
+This example also comes from the kit's KDoc:
 
 {/* snippet: guides-testing-bookkeeper-contract-kit */}
 ```kotlin
@@ -185,25 +181,37 @@ class MyBookkeeperContractTest : BookkeeperContractKit() {
 }
 ```
 
+### Run the checks without `@Test`
+
+Extending a kit doesn't run every check. The checks that are public functions without `@Test` each
+need a test in your class that calls them:
+
+```kotlin
+@Test
+fun cancelledCaller() = mutations_cancelledCaller_obeyOutcome()
+```
+
+- **`SourceOfTruthContractKit`**: the functions that start with `mutations_` and `transactions_`
+  check cancellation and rollback. The `transactions_` functions apply to a
+  `TransactionalSourceOfTruth`.
+- **`BookkeeperContractKit`**: the remaining functions check watermark order, `forget`, storage
+  failures, and cancellation.
+
+Checks that take a fixture parameter also need a fault fixture wired into your storage boundary.
+
 Read the [persistence guide](/docs/store6/guides/persistence) for the contracts these suites
 certify. The [Room adapter](/docs/store6/room) and
 [SQLDelight adapter](/docs/store6/sqldelight) are concrete implementations that run the kits.
 
-## Building results in tests
+## Build results in tests
 
 `StoreResult`, `StoreError`, and `StoreException` have internal constructors. `TestStoreResults`
-is their public test-facing construction door and delegates to the seam's sanctioned
-`StoreResults` factory.
+constructs them for tests and delegates to the seam's `StoreResults` factory.
 
-It covers every result state with `loading`, `data`, `revalidated`, and `error`; creates throwable
-wrappers with `exception`; and exposes factories for `Fetch`, `Persistence`, `Conversion`,
-`FreshnessUnsatisfiable`, `Conflict`, and `Missing` errors. Its defaults are test-oriented: `data`
-uses `Origin.MEMORY`, zero age, and false stale/refreshing flags unless the test supplies different
-values.
+It covers every result state with `loading`, `data`, `revalidated`, and `error`. It creates
+throwable wrappers with `exception`, and it has factories for `Fetch`, `Persistence`, `Conversion`,
+`FreshnessUnsatisfiable`, `Conflict`, and `Missing` errors. By default, `data` uses
+`Origin.MEMORY`, zero age, and `false` for `isStale` and `refreshing`.
 
-Use these factories when scripting `FakeStore` or directly constructing an expected result. They
-keep tests on the public construction path instead of reaching for internal constructors.
-
----
-
-*Last verified: 2026-08-12 · `main` @ `539614c0`, pre-6.0.0-alpha01*
+Use these factories to script `FakeStore` or to build an expected result, instead of calling
+internal constructors.

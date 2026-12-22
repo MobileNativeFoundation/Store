@@ -35,6 +35,7 @@ const STORE6_TARGETS = [
   "content/docs/store6/important-defaults.mdx",
   "content/docs/store6/invalidate-vs-clear.mdx",
   "content/docs/store6/key-design.mdx",
+  "content/docs/store6/platforms.mdx",
   "content/docs/store6/stability.mdx",
   "content/docs/store6/roadmap.mdx",
   "content/docs/store6/contributing.mdx",
@@ -105,7 +106,7 @@ test("B5 docs home is the two-track Store 6 and Store 5 router", () => {
   assert.equal([...document.body.matchAll(/<Callout\b/g)].length, 1);
   assert.match(
     document.body,
-    /<Callout type="(?:Info|Note|Tip)">\s*Store 6 is in development targeting 6\.0\.0-alpha01\. Nothing is published yet\. The `store6-core` API is not frozen until the beta01 freeze candidate\.\s*<\/Callout>/,
+    /<Callout type="(?:Info|Note|Tip)">\s*Store 6\.0\.0-alpha01 is on Maven Central\. The `store6-core` API is not frozen until the beta01 freeze candidate\.\s*<\/Callout>/,
   );
   assert.deepEqual(markdownAndHtmlTargets(document.body), expectedLinks);
   for (const target of expectedLinks) assertLocalTargetExists(target, "content/docs/index.mdx");
@@ -243,17 +244,14 @@ test("B5 Store6 overview preserves the entry contract and exposes the complete a
     "/docs/store6/important-defaults",
   ]);
   assert.equal([...document.body.matchAll(/<Callout\b/g)].length, 0, "release notice is consolidated in the shell");
-  assert.match(readFileSync(resolve(ROOT, "components/shell/Store6Banner.tsx"), "utf8"), /Nothing in Store 6 is published yet/);
+  assert.match(readFileSync(resolve(ROOT, "components/shell/Store6Banner.tsx"), "utf8"), /6\.0\.0-alpha01 is on Maven Central/);
   assert.match(supportMatrixContent, /not frozen until the beta01 freeze candidate/);
   assert.match(document.body, /Build your first store/);
   assert.match(
     document.body,
     /code=\{`val users = store<UserKey, User> \{\n    fetcher \{ key -> FakeApi\.getUser\(key\.id\) \}\n\}`\}/,
   );
-  assert.match(
-    document.body,
-    /\n---\n\n\*Last verified: 2026-08-12 · `main` @ `c67a94ed`, pre-6\.0\.0-alpha01\*\n$/,
-  );
+  assert.doesNotMatch(document.body, /Last verified/);
 
   const startHereBlock = startHereContent.match(/export const startHereItems = \[([\s\S]*?)\] as const;/)?.[1];
   assert.ok(startHereBlock, "StartHereList must keep a shared static item model");
@@ -281,7 +279,7 @@ test("B5 Store6 overview preserves the entry contract and exposes the complete a
     [...readResolutionContent.matchAll(/\blabel: "(Origin\.[A-Z]+)"/g)].map((match) => match[1]),
     ["Origin.MEMORY", "Origin.SOT", "Origin.FETCHER", "Origin.OVERLAY"],
   );
-  assert.match(readResolutionContent, /wall-clock age alone never makes/);
+  assert.match(readResolutionContent, /wall clock age alone never makes/);
   assert.match(readResolutionContent, /Data\(origin=Origin\.SOT, isStale=true, refreshing=true\)/);
   assert.deepEqual(
     [...readResolutionContent.matchAll(/\bhref: "([^"]+)"/g)].map((match) => match[1]),
@@ -320,17 +318,17 @@ test("B5 Store6 overview preserves the entry contract and exposes the complete a
       {
         module: "store6-compose",
         tier: "Experimental",
-        release: "alpha01, may slip one alpha",
+        release: "alpha01",
       },
       {
         module: "store6-sqldelight",
         tier: "Experimental",
-        release: "alpha01, may slip one alpha",
+        release: "alpha01",
       },
       {
         module: "store6-room",
         tier: "Experimental",
-        release: "alpha01, may slip one alpha",
+        release: "alpha01",
       },
       {
         module: "store6-devtools",
@@ -1197,7 +1195,7 @@ test("copied indented source examples are fenced before MDX compilation", () => 
 
 test("copy sanitation states the changing Swift bridge boundary directly", () => {
   const stability = readFileSync(resolve(ROOT, "content/docs/store6/stability.mdx"), "utf8");
-  assert.match(stability, /The supported bridge set\s+may change/);
+  assert.match(stability, /Generated Swift dumps are committed\*\*\s+for the Objective-C export and SKIE bridges/);
   assert.doesNotMatch(stability, /disposition recorded|follows the supported export bridges/);
 });
 
@@ -1237,19 +1235,19 @@ test("rewritten Store6-relative links use the current public source repository",
   const expectedDestinations = new Map([
     [
       "content/docs/store6/quickstart.mdx",
-      "https://github.com/matt-ramotar/Store6/blob/main/.github/workflows/store6.yml",
+      "https://github.com/MobileNativeFoundation/Store/tree/store6/mutations-sqldelight",
     ],
     [
       "content/docs/store6/important-defaults.mdx",
-      "https://github.com/matt-ramotar/Store6/tree/main/store6-core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core",
+      "https://github.com/MobileNativeFoundation/Store/tree/store6/core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core",
     ],
     [
       "content/docs/store6/roadmap.mdx",
-      "https://github.com/matt-ramotar/Store6/tree/main/store6-core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core",
+      "https://github.com/MobileNativeFoundation/Store/tree/store6/core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core",
     ],
     [
       "content/docs/store6/stability.mdx",
-      "https://github.com/matt-ramotar/Store6/tree/main/store6-core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core",
+      "https://github.com/MobileNativeFoundation/Store/tree/store6/core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core",
     ],
   ]);
 
@@ -1292,11 +1290,11 @@ test("public source contains no symlinks", () => {
   }
 });
 
-test("planned overview revision retains exact source attribution and its first-store destination", () => {
+test("planned overview revision keeps its first-store destination", () => {
   const document = readFrontmatterDocument(STORE6_OVERVIEW_PATH);
   assert.equal(document.title, "Introduction");
   assert.match(document.body, /href="\/docs\/store6\/quickstart"[\s\S]*?Build your first store/);
-  assert.match(document.body, /Last verified: 2026-08-12 · `main` @ `c67a94ed`, pre-6\.0\.0-alpha01/);
+  assert.doesNotMatch(document.body, /Last verified/);
   const $ = cheerio.load(readStaticHtml("/docs/store6/overview"));
   assert.ok($('a[href="/docs/store6/quickstart"]').text().includes("Build your first store"));
 });

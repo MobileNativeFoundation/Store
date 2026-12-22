@@ -8,24 +8,24 @@ Source kind: site-authored; source path: content/docs/store6/mutations/server.md
 
 > **Note**
 >
-> **Experimental tier.** `store6-mutations` is a separate artifact in the 6.0.0-alpha01 floor, and
-> every public symbol carries `@ExperimentalStoreApi`. Its shapes may change or be removed in any
-> release. Read the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before adopting it. The transport
-> contract is part of that experimental surface, so backend integrations must expect it to change.
+> **Experimental tier.** `store6-mutations` is a separate artifact in 6.0.0-alpha01, and every public
+> symbol carries `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
+> the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it. The transport contract is part
+> of that experimental surface, so expect backend integrations to need changes.
 
 > **Note**
 >
-> **Remote acceptance is not yet durable acknowledgement.** If Store fails or dies before the local
-> acknowledgement-receipt transaction commits, the last durable phase remains `INFLIGHT`. A later
-> explicit drain may replay the same immutable generation and `idempotencyKey`; replay after process
-> death requires journal storage that survives restart. Once `ACKED` is durable, recovery may repeat
-> adoption, effects, and retirement, but it never re-pushes that generation. Every mutation endpoint
-> must therefore be idempotent. For one generation-stable `idempotencyKey`, duplicate success must
-> return the same authoritative presence, value, etag, and canonical target.
+> **Server acceptance isn't a durable acknowledgement yet.** If Store fails or dies before the local
+> acknowledgement receipt commits, the last durable phase stays `INFLIGHT`. A later explicit drain
+> can push the same generation and `idempotencyKey` again. To replay after process death, the journal
+> storage must survive a restart. Once `ACKED` is durable, recovery can repeat adoption, effects, and
+> retirement, but it never pushes that generation again. So every mutation endpoint must be
+> idempotent. For one `idempotencyKey`, which stays the same within a generation, a repeated success
+> must return the same authoritative presence, value, etag, and canonical target.
 
-## The contract in two methods
+## Implement two methods
 
-`MutationServer<K, V>` is the application-owned transport boundary:
+`MutationServer<K, V>` is the transport boundary that your app implements:
 
 ```kotlin
 @ExperimentalStoreApi
@@ -61,14 +61,13 @@ public interface MutationServer<K : StoreKey, V : Any> {
 }
 ```
 
-Store builds the request carriers. Your implementation owns their deterministic wire encoding,
-the backend call, and the conversion from a response into one of the public acknowledgement
-carriers.
+Store builds the request objects. Your implementation owns their deterministic wire encoding, the
+backend call, and the conversion from a response into one of the public acknowledgement types.
 
-The following skeleton leaves HTTP mechanics in an app-specific client. That client must encode
-the fields documented below rather than serializing the process-local `key` as backend identity.
-It must also preserve `CancellationException`; neither layer should turn cancellation into a
-response or another failure.
+This skeleton leaves HTTP details to a client in your app. That client must encode the fields
+described below, and must not serialize the `key` from the current process as the backend
+identity. It must also let `CancellationException` through. Neither layer should turn cancellation
+into a response or another failure.
 
 ```kotlin
 @file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
@@ -148,45 +147,39 @@ private class HttpUserMutationServer(
 }
 ```
 
-The example has no catch block. A `CancellationException` propagates unchanged. Other operational
-exceptions also propagate, allowing Store to classify non-cancellation transport failures correctly.
+The example has no catch block. A `CancellationException` propagates unchanged. Other exceptions
+also propagate, so Store can classify transport failures correctly.
 
-## What a push carries
+## Encode the push
 
-`MutationPush<K, V>` is immutable and library-built for one semantic generation. Encode each field
+Store builds an immutable `MutationPush<K, V>` for each semantic generation. Encode each field
 deterministically:
 
 | Field                    | Wire contract                                                                                                                                                    |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `identity`               | The exact namespace and canonical-id pair. This alone selects the backend entity and feeds preconditions and idempotency.                                        |
-| `key`                    | Process-local adapter context. Fields beyond its already-validated identity are non-authoritative and can differ after restart.                                  |
+| `identity`               | The exact pair of namespace and canonical id. Only this field selects the backend entity, and it feeds preconditions and idempotency.                            |
+| `key`                    | Adapter context from the current process. Fields beyond its validated identity aren't authoritative and can differ after a restart.                              |
 | `clientId`               | The stable installation or journal identity issuing the push.                                                                                                    |
-| `clientSequence`         | The intent's durable per-client FIFO and watermark unit.                                                                                                         |
-| `retiredThroughSequence` | The contiguous retired prefix advertised opportunistically for backend receipt cleanup.                                                                          |
+| `clientSequence`         | The intent's durable position in the client's FIFO, also used for watermarks.                                                                                    |
+| `retiredThroughSequence` | The contiguous retired prefix, sent when available so the backend can clean up receipts.                                                                         |
 | `mutationId`             | The opaque public id used to correlate this push with inspection and events.                                                                                     |
-| `generation`             | The semantic attempt generation. The first generation is `1`; a merge persists `g + 1` rather than editing `g`.                                                  |
-| `idempotencyKey`         | Stable across every transport retry of this generation. A new semantic generation receives a new key.                                                            |
-| `valueCodecVersion`      | The value-codec version for this generation's frozen `base` and `mine`.                                                                                          |
+| `generation`             | The semantic attempt generation. The first generation is `1`. A merge persists `g + 1` instead of editing `g`.                                                   |
+| `idempotencyKey`         | The same across every transport retry of this generation. A new semantic generation gets a new key.                                                              |
+| `valueCodecVersion`      | The value codec version for this generation's frozen `base` and `mine`.                                                                                          |
 | `base`                   | The frozen confirmed presence captured for the generation. It is always an existence or value precondition.                                                      |
 | `mine`                   | The frozen locally projected presence to apply.                                                                                                                  |
-| `baseMeta`               | Optional frozen metadata that strengthens the precondition. `null` selects the existence or value precondition in `base`; it never means an unconditional write. |
+| `baseMeta`               | Optional frozen metadata that strengthens the precondition. `null` selects the existence or value precondition in `base`. It never means an unconditional write. |
 
-A retry of the same generation carries the same defensively reconstructed `base`, `mine`,
-`baseMeta`, advertised retired prefix, and `idempotencyKey`. Route by `identity`. Do not let another
-field on the reconstructed `key` change the selected backend entity.
+A retry of the same generation carries the same rebuilt copies of `base`, `mine`, and `baseMeta`,
+the same retired prefix, and the same `idempotencyKey`. Route by `identity`. Don't let another field
+on the rebuilt `key` change which backend entity you select.
 
-## Idempotency across the acknowledgement crash window
+## Stay idempotent across a crash
 
-The backend can accept a push and return an acknowledgement before Store's local receipt transaction
-atomically persists the complete receipt and `ACKED` phase. If Store fails or dies before that
-commit, the last durable phase is `INFLIGHT`. A later explicit drain may replay the same immutable
-generation and `idempotencyKey`. An across-process replay is possible only when the journal storage
-survives restart. Once `ACKED` is durable, a later drain may repeat adoption, effects, or retirement,
-but it never calls `push` for that generation again.
-
-For each `idempotencyKey`, retain enough of the successful result to return the same acknowledgement
-on a duplicate request. Equality here includes the acknowledgement variant, authoritative value
-when present, etag, and canonical target. A changed payload is not a retry: conflict resolution
+After a crash, a later drain can push an `INFLIGHT` generation again with the same `idempotencyKey`.
+For each `idempotencyKey`, keep enough of the successful result to return the same acknowledgement
+for a repeated request. The acknowledgement type, the authoritative value when present, the etag,
+and the canonical target must all match. A changed payload isn't a retry. Conflict resolution
 persists generation `g + 1` and its new idempotency key before sending it.
 
 **Backend acceptance or precondition conflict**
@@ -247,19 +240,19 @@ A committed receipt and ACKED phase prevent another push of generation g; failur
 
 [Open full-size diagram](https://store.mobilenativefoundation.org/diagrams/server-recovery.html)
 
-Transport cancellation is not a failed generation. Once `push` has entered `INFLIGHT`, Store
-rethrows `CancellationException` and leaves the generation intact because remote acceptance is
-uncertain. A later explicit drain sends the exact same immutable generation. Doing so after process
-death requires journal storage that survived restart and another explicit drain after reopening.
-Until it parks or retires, that uncertain generation prevents later keys in the same client namespace
-from starting transport; keys in other namespaces remain eligible.
+A cancelled transport isn't a failed generation. Once `push` is `INFLIGHT`, Store rethrows
+`CancellationException` and keeps the generation, because Store can't know whether the server
+accepted it. A later explicit drain sends the exact same generation. After process death, that
+requires journal storage that survived the restart and another explicit drain after reopening.
+Until it parks or retires, that uncertain generation stops later keys in the same client namespace
+from starting transport. Keys in other namespaces can still push.
 
-## Signalling a conflict
+## Signal a conflict
 
 > **Note**
 >
-> **A precondition conflict has exactly one spelling.** Throw it through the sanctioned core
-> construction door:
+> **Signal a precondition conflict in one way only.** Throw it through the core `StoreResults`
+> factory:
 >
 > ```kotlin
 > throw StoreResults.exception(
@@ -269,48 +262,48 @@ from starting transport; keys in other namespaces remain eligible.
 > ```
 
 For an HTTP integration, translate only the backend response that means “the frozen precondition
-did not hold” into that exception. Any other non-cancellation throw from `push` is a `TRANSPORT`
-failure, not a conflict. Conflict policy, merged generations, and the server-wins terminal are
-covered in [Conflict resolution](https://store.mobilenativefoundation.org/llms/store6/mutations/conflicts.md).
+didn't hold” into that exception. Any other throw from `push`, except cancellation, is a
+`TRANSPORT` failure, not a conflict. See [Conflict resolution](https://store.mobilenativefoundation.org/llms/store6/mutations/conflicts.md) for
+conflict policy, merged generations, and the final server value step.
 
-## Acknowledging: Present or Absent
+## Acknowledge Present or Absent
 
-`MutationAck<K, V>` is sealed. Only `MutationPresentAck` can carry a canonical key, so a canonical
-target on confirmed absence cannot be constructed in the current API.
+`MutationAck<K, V>` is sealed. Only `MutationPresentAck` can carry a canonical key, so the current
+API can't express a canonical target for confirmed absence.
 
 ### Present acknowledgements
 
 Return `MutationPresentAck(authoritative, etag, canonicalKey)` when the entity exists after the
 push.
 
-* `authoritative` is the backend-authoritative value written into Store's source of truth.
-* `etag` is optional and is recorded by freshness bookkeeping.
-* `canonicalKey` is an optional same-namespace redirect. `null` keeps the pushed identity.
+* `authoritative` is the backend's value, which Store writes into its source of truth.
+* `etag` is optional, and freshness bookkeeping records it.
+* `canonicalKey` is an optional redirect within the same namespace. `null` keeps the pushed
+  identity.
 
-The canonical target is part of the idempotency result. Replaying one generation's key must return
+The canonical target is part of the idempotent result. Replaying one generation's key must return
 the same target, or Store parks the intent as a protocol violation. See
 [Aliases and canonical rekeying](https://store.mobilenativefoundation.org/llms/store6/mutations/aliases.md) for the redirect lifecycle.
 
 ### Absent acknowledgements
 
-Return `MutationAbsentAck(etag)` when the entity has been deleted. Store adopts that result through
-its `clear` path. This variant has no canonical key, so rekey-on-deletion is unrepresentable in
-6.0.0-alpha01.
+Return `MutationAbsentAck(etag)` when the entity was deleted. Store adopts that result through its
+`clear` path. This type has no canonical key, so 6.0.0-alpha01 can't rekey on deletion.
 
-An Absent acknowledgement certifies a hard backend coherence obligation: every fetch begun after
-the acknowledgement returns `FetcherResult.Deleted`. Store's tombstones stop journal replay, but
+An Absent acknowledgement commits your backend to one rule: every fetch that starts after the
+acknowledgement returns `FetcherResult.Deleted`. Store's tombstones stop journal replay, but
 they do not hide a backend that later serves the deleted entity. The
 [fetcher guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md) defines `FetcherResult.Deleted` on the read path.
 
-## Retirement checkpoints
+## Confirm retirement checkpoints
 
-`retire` is a second idempotent protocol. Store sends a library-built
-`MutationRetirement(clientId, retiredThroughSequence)`, and the backend returns
+`retire` is a second idempotent protocol. Store sends a
+`MutationRetirement(clientId, retiredThroughSequence)` that it builds, and the backend returns
 `MutationRetirementAck(confirmedThroughSequence)`.
 
-The offered sequence is the current contiguous locally retired prefix. It never advances across
-parked or active work. The confirmation tells Store the largest client sequence the backend has
-durably confirmed as retired, allowing the backend to bound idempotency-receipt retention.
+The offered sequence is the contiguous prefix that is retired locally. It never moves past parked
+or active work. The confirmation tells Store the largest client sequence that the backend durably
+confirmed as retired, so the backend can limit how long it keeps idempotency receipts.
 
 For every acknowledgement:
 
@@ -318,13 +311,9 @@ For every acknowledgement:
   prefix.
 * It must be less than or equal to the request's `retiredThroughSequence`.
 
-Store validates both rules before persisting the new prefix. A regression or an acknowledgement
-above the offered prefix is a `PROTOCOL` failure. A later pass may resend the same prefix or offer a
-greater one.
+Store checks both rules before it persists the new prefix. A smaller value, or a value above the
+offered prefix, is a `PROTOCOL` failure. A later pass can resend the same prefix or offer a greater
+one.
 
-If `retire` throws `CancellationException`, Store rethrows it, leaves the server-confirmed prefix
-unchanged, and prunes nothing. Any other operational throw is a `TRANSPORT` failure.
-
-***
-
-Source recorded 2026-08-12 · [`main@539614c0`](https://github.com/matt-ramotar/Store6/commit/539614c06be1a8f20dead562585e47394551ebae) · pre-6.0.0-alpha01
+If `retire` throws `CancellationException`, Store rethrows it, keeps the prefix the server
+confirmed, and prunes nothing. Any other throw is a `TRANSPORT` failure.

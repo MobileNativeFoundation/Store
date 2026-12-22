@@ -87,7 +87,7 @@ test("shell version destinations are preserved without implied release taxonomy"
   const { RightRail } = await loadFixtureModule("components/shell/RightRail.tsx");
   assert.equal(render(RightRail, { items: [] }).text(), "");
   const { Store6Banner } = await loadFixtureModule("components/shell/Store6Banner.tsx");
-  assert.equal(render(Store6Banner, {})("[role=note]").text().trim(), "In development. Nothing in Store 6 is published yet.");
+  assert.equal(render(Store6Banner, {})("[role=note]").text().trim(), "Store 6 is in alpha. 6.0.0-alpha01 is on Maven Central, and its APIs can change.");
 });
 
 test("reading shell exposes one mobile search entry, a main skip target, and drawer dismissal", async () => {

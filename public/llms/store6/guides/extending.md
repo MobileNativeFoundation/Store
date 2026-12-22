@@ -7,27 +7,26 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/guides/extending
 Source kind: site-authored; source path: content/docs/store6/guides/extending.mdx
 
 Store exposes a small set of extension seams for decorators, telemetry, advisory events,
-projection, time, and engine-backed acknowledgement. These APIs let an extension remain outside
-the engine while preserving Store's public contracts.
+projection, time, and acknowledgement through the engine. With these APIs, an extension stays
+outside the engine and keeps Store's public contracts.
 
 > **Note**
 >
 > Every seam type on this page is `@ExperimentalStoreApi`. Implementing `Store` or a seam interface
-> also requires the `DelicateStoreApi` subclass opt-in. The seam package is a freeze candidate, not
-> frozen. Read [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) and the
-> [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before publishing an extension against it.
+> also requires the `DelicateStoreApi` subclass opt in. The seam package is a freeze candidate and
+> is not frozen. Read [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) and the
+> [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you publish an extension against it.
 
-## What this page is
+## Use the reference module
 
-The patterns below come from `store6-extension-probe`, an unpublished module in the Store
-repository. It verifies that public Store API plus the seam package are sufficient to build these
-extension shapes without engine access.
+The patterns below come from `extension-probe`, an unpublished module in the Store repository. It
+shows that the public Store API and the seam package are enough to build these extensions without
+engine access.
 
-Use the module as a reference source. It is not a dependency, has no published coordinates, and
-is not a reusable extension library. Copy the relevant pattern into your own extension and keep
-your public surface narrower than the engine capabilities it consumes.
+Copy the pattern you need into your own extension, and keep your public surface narrower than the
+engine capabilities it uses.
 
-## The delegating decorator
+## Write a delegating decorator
 
 A Store decorator can use Kotlin delegation and override only the behavior it owns. The probe's
 `LoggingStore` intercepts `stream`, logs all four `StoreResult` kinds, and delegates every other
@@ -57,33 +56,32 @@ public class LoggingStore<K : StoreKey, V : Any>(
 }
 ```
 
-Calling `runtime()` on this decorator returns `null`. The runtime extension recognizes an
-engine-backed Store, not a wrapper that happens to delegate to one. That boundary lets a decorator
-expose only its own affordances instead of leaking its delegate's raw capabilities.
+Calling `runtime()` on this decorator returns `null`. The runtime extension recognizes a Store
+backed by the engine, not a wrapper that delegates to one. So a decorator exposes only its own
+capabilities and doesn't leak its delegate's raw ones.
 
 The [mutation facade](https://store.mobilenativefoundation.org/llms/store6/mutations.md) follows the same narrowing pattern. It delegates Store
 reads and maintenance but leaves `runtime()` null so its raw write handle stays hidden.
 
-## Seam-only telemetry
+## Collect metrics with telemetry
 
-`MetricsTelemetry` shows that lifecycle metrics do not require an engine subclass or downcast. It
+`MetricsTelemetry` shows that lifecycle metrics don't need an engine subclass or downcast. It
 implements only `StoreTelemetry` and counts fetch starts, fetch successes, fetch failures, serves,
 invalidations, and clears.
 
-All six handlers are non-suspending. An implementation must return quickly, must not block, and
-must not throw. The engine does not invoke a telemetry handler while holding its state lock or
-write lock. Install one sink with `telemetry(sink)`. When telemetry is unset, the builder retains a
-null sink and the engine takes its null fast path.
+None of the six handlers suspend. An implementation must return quickly, must not block, and must
+not throw. The engine doesn't call a telemetry handler while it holds its state lock or write lock.
+Install one sink with `telemetry(sink)`. When telemetry is unset, the sink is null and the engine
+skips telemetry work.
 
-Use [Devtools and observability](https://store.mobilenativefoundation.org/llms/store6/guides/devtools.md) for the shipped telemetry sinks and
-`storeTelemetryOf(...)`, which combines multiple sinks behind the builder's single telemetry door.
+See [Devtools and the inspector](https://store.mobilenativefoundation.org/llms/store6/guides/devtools.md) for the provided telemetry sinks and
+`storeTelemetryOf(...)`, which combines several sinks into the one telemetry slot.
 
-## Consuming KeyEvents
+## Consume KeyEvents
 
-`StoreRuntime.keyEvents` is an advisory event flow. `KeyEvents` is deliberately open rather than
-sealed, and its constructors are internal because only the engine produces events. Consumers must
-retain an `else` branch so a new event variant in a minor release does not break exhaustive `when`
-expressions.
+`StoreRuntime.keyEvents` is an advisory event flow. `KeyEvents` is open, not sealed, and its
+constructors are internal because only the engine produces events. Keep an `else` branch so a new
+event type in a minor release doesn't break your `when` expressions.
 
 The probe uses this complete consumer shape:
 
@@ -97,48 +95,56 @@ public fun describeKeyEvent(event: KeyEvents): String =
     }
 ```
 
-Delivery is best-effort. The hot flow has replay `0` and a bounded buffer of `64`; overflow drops
-the oldest event. Correctness must not depend on receiving every notification. Durable facts remain
-in Store state and bookkeeping.
+Delivery is best effort. The hot flow has replay `0` and a bounded buffer of `64`. When the buffer
+overflows, it drops the oldest event. Don't make correctness depend on receiving every event.
+Durable facts stay in Store state and bookkeeping.
 
-The flow never completes, including after `Store.close()`. Scope collection to the extension's own
-lifecycle and cancel it there. Purge sweeps, nonresident watermark coverage, external
-source-of-truth changes, and superseded fetches emit no key event.
+The flow never completes, even after `Store.close()`. Scope collection to the extension's own
+lifecycle and cancel it there. Purge sweeps, watermarks that cover keys that aren't resident,
+external source of truth changes, and superseded fetches emit no key event.
 
-## The extension-facing write path: StoreRuntime and StoreWriteHandle
+## Write through StoreRuntime and StoreWriteHandle
 
-`store.runtime()` returns a nullable `StoreRuntime<K, V>`. A real engine-backed Store exposes three
-capabilities without an implementation downcast:
+`store.runtime()` returns a nullable `StoreRuntime<K, V>`. A Store backed by the engine exposes
+three capabilities without a downcast:
 
 * `writeHandle` is the acknowledgement and freshness path.
-* `keyEvents` is the best-effort event flow described above.
+* `keyEvents` is the best effort event flow described above.
 * `telemetry` is the exact sink configured at build time, or `null` when none was installed.
 
-Non-engine stores, fakes, and decorators return `null`. Check that result at the extension boundary
-instead of assuming every `Store` implementation has an engine runtime.
+Other stores, fakes, and decorators return `null`. Check the result at the extension boundary
+instead of assuming that every `Store` implementation has an engine runtime.
 
 `StoreWriteHandle.apply(key, value)` writes through the configured source of truth under the
-engine write lock. Streams observe the committed value as `Data(origin = SOT)`. It does not fetch,
-call the network, or record bookkeeping success. A non-cancellation persistence failure throws a
-`StoreException` carrying `StoreError.Persistence`, retains the cause, and leaves engine state
+engine write lock. Streams observe the committed value as `Data(origin = SOT)`. It doesn't fetch,
+call the network, or record bookkeeping success. A persistence failure other than cancellation
+throws a `StoreException` with `StoreError.Persistence`, keeps the cause, and leaves engine state
 unchanged.
 
-`markStale(key)` has the same semantics as `Store.invalidate(key)`, including the key event and
-invalidation telemetry callback. `confirmFresh(key, etag)` records bookkeeping success when
-residence exists, clears durable staleness like a `304 Not Modified`, and refreshes resident
-metadata without fetching. It does nothing without a resident value, and it is not an observation
-mechanism. Pair it with `apply` only when the adopted value is known fresh.
+`markStale(key)` behaves like `Store.invalidate(key)`, including the key event and the
+invalidation telemetry callback. `confirmFresh(key, etag)` records bookkeeping success when a
+resident value exists, clears durable staleness like a `304 Not Modified`, and refreshes resident
+metadata without fetching. It does nothing without a resident value. It isn't a way to observe
+data, and it doesn't tie freshness to an earlier writer or request.
+
+To adopt an acknowledged value, call `captureFreshness(key)` before you send the request, then pass
+the returned evidence to `applyAcknowledgement(key, value, etag, freshnessEvidence, adoption)`.
+That call commits the value and its ETag under one engine commit fence. Current evidence records
+bookkeeping success and clears earlier stale marks. Missing or expired evidence marks the key
+durably stale first and then writes the value without recording success. The default
+implementation marks the key stale and calls `apply`, so it never confirms freshness or supplies
+adoption proof. A custom write handle that needs those guarantees must override it.
 
 > **Info**
 >
-> `StoreWriteHandle` is the extension-facing acknowledgement path, not a general consumer write API.
-> Consumer writes belong to the [journalled mutation path](https://store.mobilenativefoundation.org/llms/store6/mutations.md).
+> `StoreWriteHandle` is the acknowledgement path for extensions, not a general write API for apps.
+> App writes go through the [journaled mutation path](https://store.mobilenativefoundation.org/llms/store6/mutations.md).
 
-## Custom overlay projection
+## Project streams with an overlay
 
-`Overlay<K, V>` is the direct core projection seam for streams. Install one with
-`StoreBuilder.overlay(overlay)`. The last registration wins. Leaving it unset keeps the direct
-residence fast path and allocates no projection writer or readiness state.
+`Overlay<K, V>` is the core projection seam for streams. Install one with
+`StoreBuilder.overlay(overlay)`. The last registration wins. Without an overlay, streams read
+resident values directly, and Store allocates no projection writer or readiness state.
 
 The public interface is:
 
@@ -152,41 +158,65 @@ public interface Overlay<K : StoreKey, V : Any> {
         base: V?,
     ): V?
 
+    /**
+     * Projects [base] with optional proof that its observation includes one source adoption.
+     *
+     * A non-null [adoption] identifies an exact committed source observation, including its
+     * metadata-only successors. Null supplies no adoption proof. The default delegates to [apply]
+     * without inspecting identity. Implementations must satisfy the same purity and failure
+     * contract as the two-argument overload.
+     */
+    public fun apply(
+        key: K,
+        base: V?,
+        adoption: SourceAdoption?,
+    ): V? = apply(key, base)
+
     /** Signals keys whose projection inputs changed without changing confirmed residence. */
     public val changes: Flow<StoreKey>
 }
 ```
 
-`apply` receives the latest confirmed value, or `null` for confirmed absence. Its return value has
-these stream effects:
+`apply` receives the latest confirmed value, or `null` for confirmed absence. Its return value
+affects the stream like this:
 
-| Confirmed base | `apply` result           | Stream projection                                                                    |
-| -------------- | ------------------------ | ------------------------------------------------------------------------------------ |
-| non-null       | equal value              | Preserve the confirmed envelope, including origin, age, staleness, and refresh state |
-| non-null       | different non-null value | Emit overlay data with zero age and no staleness                                     |
-| non-null       | `null`                   | Expose absence, which is an optimistic delete                                        |
-| `null`         | non-null value           | Emit overlay data, which is an optimistic create                                     |
-| `null`         | `null`                   | Preserve confirmed absence                                                           |
+| Confirmed base | `apply` result            | Stream projection                                                                |
+| -------------- | ------------------------- | -------------------------------------------------------------------------------- |
+| not null       | equal value               | Keep the confirmed envelope, including origin, age, staleness, and refresh state |
+| not null       | different value, not null | Emit overlay data with zero age and no staleness                                 |
+| not null       | `null`                    | Expose absence, which is an optimistic delete                                    |
+| `null`         | value, not null           | Emit overlay data, which is an optimistic create                                 |
+| `null`         | `null`                    | Preserve confirmed absence                                                       |
 
-For an overlaid value, `refreshing` reflects the live fetch slot. `Store.get` is never projected;
-overlays affect only `stream`.
+For an overlay value, `refreshing` reflects the live fetch slot. Overlays never project
+`Store.get`. They affect only `stream`.
+
+The three argument overload adds `adoption`, a `SourceAdoption` identity. The engine passes an
+identity only for a source observation proven to include the commit that `applyAcknowledgement`
+made with that identity. Successors that change only metadata keep it. Unrelated writes and
+unproven raw observations pass `null`. An overlay can use the identity to stop projecting the
+acknowledged optimistic prefix. Create a new identity for each acknowledgement generation. The
+identity lives only in memory, so it isn't durable adoption proof after a journal reopens. The
+default implementation ignores `adoption` and calls the two argument overload. Recompile custom
+overlays against this version. The JVM build emits the new overload as an abstract interface
+method with `DefaultImpls`, so an implementation compiled earlier doesn't gain binary
+compatibility from the default.
 
 The engine calls `apply` once for each accepted residence revision or matching `changes` emission,
-independent of collector count. `apply` must be pure, non-blocking, no-throw, and must not call back
-into Store. It runs outside Store locks. Emit a key from `changes` after that key's projection input
-changes. The engine filters those signals by canonical key identity. The flow may complete normally
-but must not fail.
+however many collectors there are. `apply` must be pure, must not block or throw, and must not call
+back into Store. It runs outside Store locks. Emit a key from `changes` after that key's projection
+input changes. The engine filters those signals by canonical key identity. The flow can complete
+normally but must not fail.
 
-An `apply` or `changes` violation terminalizes projection for that key. Current and future projected
-streams fail with a deterministic internal exception that retains the original cause; the engine
-does not silently fall back to unprojected data.
-The mutation extension is the intended producer of projection-change signals after confirmed
-commit and retirement. The [mutations overview](https://store.mobilenativefoundation.org/llms/store6/mutations.md) explains that lifecycle.
+If `apply` or `changes` breaks these rules, projection ends for that key. Current and future
+projected streams fail with an internal exception that keeps the original cause. The engine never
+falls back to unprojected data. The mutation extension emits projection change signals after
+confirmed commit and retirement. The [mutations overview](https://store.mobilenativefoundation.org/llms/store6/mutations.md) explains that lifecycle.
 
-## WallClock
+## Supply time with WallClock
 
-`WallClock` supplies wall time for age and freshness-bound calculations only. Its complete
-interface is one non-suspending function:
+`WallClock` supplies wall time for age and freshness bound calculations only. Its interface is one
+function that doesn't suspend:
 
 ```kotlin
 @ExperimentalStoreApi
@@ -197,20 +227,20 @@ public interface WallClock {
 }
 ```
 
-`nowEpochMillis()` returns milliseconds since the Unix epoch. Implementations must be cheap and
-non-blocking. Never use this clock as an ordering source: Store's global monotone success sequence,
-not wall time, orders successes, stale marks, and watermarks.
+`nowEpochMillis()` returns milliseconds since the Unix epoch. Implementations must be cheap and must
+not block. Don't use this clock to order events. Store orders successes, stale marks, and
+watermarks with its own increasing sequence, not wall time.
 
-If `wallClock(...)` is not called, `StoreBuilder` uses its internal system clock, backed by each
-platform's wall clock. Install a custom clock only when the Store needs a different age/bounds
-source. Tests can use `TestWallClock` from `store6-testing`; the
-[testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md) covers its epoch-millisecond controls.
+If you don't call `wallClock(...)`, `StoreBuilder` uses an internal system clock backed by each
+platform's wall clock. Install a custom clock only when the Store needs a different time source for
+age and bounds. In tests, use `TestWallClock` from `store6-testing`. The
+[testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md) covers its controls.
 
-## Case study: coordinating a transactional acknowledgement
+## Study a transactional acknowledgement
 
-`CoordinatedTransactionalSourceOfTruth` is a reference implementation of one difficult extension
+`CoordinatedTransactionalSourceOfTruth` is a reference implementation of one hard extension
 boundary. It wraps a `TransactionalSourceOfTruth` and exposes a paired overlay. During
-`acknowledge`, each active reader collection has its own per-key gate and generation.
+`acknowledge`, each active reader collection has its own gate and generation for each key.
 
 The sequence is:
 
@@ -261,27 +291,23 @@ After transaction rollback, restart collection, recapture the authoritative firs
 
 [Open full-size diagram](https://store.mobilenativefoundation.org/diagrams/extension-lifecycle-rollback.html)
 
-1. Close the key's gate and open the source-of-truth transaction.
-2. Write the confirmed echo and retire the journal entry in that transaction. Retirement signal
-   attempts made while the gate is closed are coalesced.
+1. Close the key's gate and open the source of truth transaction.
+2. Write the confirmed echo, which is the value that the server returned, and retire the journal
+   entry in that transaction. Retirement signals sent while the gate is closed are combined into one.
 3. After the transaction commits, adopt the echo with `StoreWriteHandle.apply`, then call
    `confirmFresh` with its ETag.
-4. Restart each active source-of-truth collection. Its contractually immediate first row recaptures
-   current authority while obsolete generations are ignored.
-5. Deliver those recaptured rows before releasing one coalesced retirement signal.
+4. Restart each active source of truth collection. Its first row, which the contract requires
+   immediately, captures the current committed state, and older generations are ignored.
+5. Deliver those rows before releasing the one combined retirement signal.
 
-The journal storage used by the retirement callback must participate in the delegate's transaction
-domain; the callback type cannot enforce that relationship. If the transaction rolls back, the
-wrapper performs the same authoritative recapture, discards retirement signal attempts, and does
-not use `confirmFresh` as an observation path.
+The journal storage that the retirement callback uses must join the delegate's transaction. The
+callback type can't enforce this. If the transaction rolls back, the wrapper captures the current
+state the same way, discards the retirement signals, and doesn't use `confirmFresh` to observe
+data.
 
 > **Note**
 >
-> This coordinator is an unpublished buildability probe, not a general-purpose journal
-> implementation. Use it to study the ordering boundary, not as a dependency or a ready-made write
-> system. The [persistence guide](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md) defines the transaction and reader
-> contracts that make the recapture step possible.
-
-***
-
-Source recorded 2026-08-12 · [`main@539614c0`](https://github.com/matt-ramotar/Store6/commit/539614c06be1a8f20dead562585e47394551ebae) · pre-6.0.0-alpha01
+> This coordinator is an unpublished reference, not a general journal implementation. Use it to
+> study the ordering boundary, not as a dependency or a ready write system. The
+> [persistence guide](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md) defines the transaction and reader contracts
+> that make step 4 possible.

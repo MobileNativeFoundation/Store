@@ -1,38 +1,41 @@
 # Store 6
 
 > Store 6 is a Kotlin Multiplatform library for reading and writing data that lives in more than one
-> place: a network, a local database, and memory. You describe a key and a fetcher; Store handles
-> single-flighting concurrent demand, staleness, invalidation, and bounded memory. Every zero-config
-> behavior is named and covered by a conformance test. Published under `store6-*` coordinates in the
-> group `org.mobilenativefoundation.store`, side by side with Store 5 for the whole 6.x major.
-> Status: in development, targeting 6.0.0-alpha01. Nothing is published yet.
+> place: a network, a local database, and memory. You describe a key and a fetcher. Store shares one
+> fetch among concurrent requests for the same key, tracks staleness, handles invalidation, and
+> bounds the residency of idle engines. The default source of truth and bookkeeper keep a record for
+> each key in memory without that bound.
+> The coordinates for `store6-core`, `store6-testing`, `store6-mutations`,
+> and the other Store 6 artifacts use the group `org.mobilenativefoundation.store`, side by side with
+> Store 5 for the whole 6.x major.
+> Status: 6.0.0-alpha01, the first alpha, is on Maven Central. Install with `implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")`, or import `platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01")` and omit the versions of the other Store 6 artifacts.
 
 ## Start
 
-- [Quickstart](https://store.mobilenativefoundation.org/llms/store6/quickstart.md): the five-line store, the full runnable program that CI compiles and runs on every pull request, and the experimental write path.
-- [Important Defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md): every zero-config behavior — freshness, retry, cache and memory, single-flighting, emission — each line traceable to a named conformance test.
+- [Quickstart](https://store.mobilenativefoundation.org/llms/store6/quickstart.md): Gradle and BOM install snippets, the artifact list, snapshot builds, a store in five lines, a full runnable program, and the experimental write path.
+- [Important Defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md): every default behavior for freshness, retry, cache and memory, shared fetches, and emission.
 
 ## Use Store
 
-- [Keys and Namespaces](https://store.mobilenativefoundation.org/llms/store6/key-design.md): key design is the one skill Store asks you to learn. `StoreKey`, `StoreNamespace`, `canonicalId()`, and namespace-level operations.
-- [Invalidate or Clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md): invalidate marks stale and refetches for live streams; clear removes and never replays. Which one you want, and why.
+- [Keys and Namespaces](https://store.mobilenativefoundation.org/llms/store6/key-design.md): `StoreKey`, `StoreNamespace`, `canonicalId()`, and operations on a whole namespace.
+- [Invalidate or Clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md): invalidate marks data stale and refetches it for live streams. Clear removes data and never replays it. Explains which one to use.
 
 ## Concepts
 
 - [The read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md): what `stream`, `get`, and the four `StoreResult` kinds guarantee.
-- [Freshness](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md): the freshness policies, conditional-fetch boundary, and stale-while-revalidate behavior.
-- [Errors](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md): the six `StoreError` categories, error-as-value boundary, cancellation, and retry ownership.
-- [Memory and lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md): residency, idle-key bounds, Store lifetime, and persistence choices.
-- [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md): stable-track, experimental, and delicate surfaces and their opt-in rules.
+- [Freshness](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md): the freshness policies, the conditional fetch boundary, and how Store serves a stale value while it revalidates.
+- [Errors](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md): the six `StoreError` categories, the boundary where errors become values, cancellation, and retry ownership.
+- [Memory and lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md): residency, bounds on idle keys, Store lifetime, and persistence choices.
+- [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md): the stable track, experimental, and delicate surfaces, and the rules for opting in to each.
 
 ## Guides
 
-- [Fetchers](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md): lambda, result-aware, and seam fetchers, including conditional requests and retry composition.
+- [Fetchers](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md): lambda fetchers, fetchers that return a result, and seam fetchers, including conditional requests and retry composition.
 - [Persistence](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md): the SourceOfTruth and Bookkeeper contracts and how to choose or certify an adapter.
 - [Testing](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md): fakes, contract kits, policy tests, and deterministic time.
 - [Devtools and observability](https://store.mobilenativefoundation.org/llms/store6/guides/devtools.md): logging, telemetry, inspection hosts, and the runnable demo.
 - [Extending Store](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md): decorators, runtime capabilities, key events, overlay projection, and wall time.
-- [Performance](https://store.mobilenativefoundation.org/llms/store6/guides/performance.md): measurement commands, benchmark scope, and evidence boundaries.
+- [Performance](https://store.mobilenativefoundation.org/llms/store6/guides/performance.md): measurement commands and benchmark scope.
 - [Swift](https://store.mobilenativefoundation.org/llms/store6/guides/swift.md): Objective-C export, SKIE, coroutine bridges, duration representation, and target coverage.
 - [Room adapter](https://store.mobilenativefoundation.org/llms/store6/room.md): connect Store to an existing `androidx.room3` database and its sidecar metadata.
 - [SQLDelight adapter](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md): connect an existing SQLDelight schema with atomic value and metadata transactions.
@@ -40,33 +43,26 @@
 
 ## Mutations
 
-- [Mutations overview](https://store.mobilenativefoundation.org/llms/store6/mutations.md): the journalled write path, experimental posture, and adoption sequence.
+- [Mutations overview](https://store.mobilenativefoundation.org/llms/store6/mutations.md): the journalled write path, its experimental status, and the adoption sequence.
 - [Mutations quickstart](https://store.mobilenativefoundation.org/llms/store6/mutations/quickstart.md): register a typed intent, project it optimistically, push it, and observe the acknowledgement.
 - [Authoring mutators](https://store.mobilenativefoundation.org/llms/store6/mutations/mutators.md): the five registration shapes, codecs, purity, and invalidation effects.
-- [Pending-write UI](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md): render optimistic overlay state without confusing it with staleness.
+- [Pending write UI](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md): render optimistic overlay state without confusing it with staleness.
 - [MutationServer](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md): implement push, idempotency, acknowledgement, conflict, and retirement transport.
-- [Conflict resolution](https://store.mobilenativefoundation.org/llms/store6/mutations/conflicts.md): select preconditions, merge into a new generation, or accept server-wins.
-- [Aliases and canonical rekeying](https://store.mobilenativefoundation.org/llms/store6/mutations/aliases.md): move a provisional identity to its server-assigned canonical key.
+- [Conflict resolution](https://store.mobilenativefoundation.org/llms/store6/mutations/conflicts.md): select preconditions, merge into a new generation, or let the server win.
+- [Aliases and canonical rekeying](https://store.mobilenativefoundation.org/llms/store6/mutations/aliases.md): move a provisional identity to the canonical key that the server assigns.
 - [Draining and restart](https://store.mobilenativefoundation.org/llms/store6/mutations/drain-and-restart.md): keyed and global drain behavior, backoff, hydration, and replay.
-- [Journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md): choose the in-memory default, SQLDelight, or a custom storage seam.
-- [Inspection and observability](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md): durable pending and dead-letter truth versus advisory event flows.
+- [Journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md): choose the default storage in memory, SQLDelight, or a custom storage seam.
+- [Inspection and observability](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md): durable truth about pending and dead letter mutations versus advisory event flows.
 - [Testing mutations](https://store.mobilenativefoundation.org/llms/store6/mutations/testing.md): certify journal storage, crash boundaries, and projector purity.
 
 ## Migration
 
-- [Migrate from Store 5](https://store.mobilenativefoundation.org/llms/store6/migration/from-store5.md): map Store 5 concepts and APIs to Store 6, including side-by-side adoption and rollback boundaries.
+- [Migrate from Store 5](https://store.mobilenativefoundation.org/llms/store6/migration/from-store5.md): map Store 5 concepts and APIs to Store 6, including adoption alongside Store 5 and rollback boundaries.
 - [Component map](https://store.mobilenativefoundation.org/llms/store6/migration/component-map.md): translate Store 5 components, policies, and extension points to their Store 6 equivalents.
 - [Migrate from Store 4](https://store.mobilenativefoundation.org/llms/store6/migration/from-store4.md): move through Store 5 or adopt Store 6 directly, with explicit compatibility and validation checkpoints.
 
-## Agents & LLMs
-
-- [Agents overview](https://store.mobilenativefoundation.org/llms/store6/agents/overview.md): choose page copy, Markdown documentation, or the Store6 coding skill.
-- [LLM context](https://store.mobilenativefoundation.org/llms/store6/agents/llm-context.md): select documentation and inspect its recorded source identity.
-- [Agent skills](https://store.mobilenativefoundation.org/llms/store6/agents/agent-skills.md): install the Store6 skill and retrieve documentation matching your project.
-- [Complete Store6 guides](https://store.mobilenativefoundation.org/llms-full.txt): the Store6 guide corpus, including agent setup pages.
-
 ## Project
 
-- [Stability](https://store.mobilenativefoundation.org/llms/store6/stability.md): API tiers, the deprecation cycle, the release cadence commitment, how stability is verified from a released tag, and the mutations posture at alpha01.
-- [Roadmap](https://store.mobilenativefoundation.org/llms/store6/roadmap.md): operating principles, the phase table, target windows, and how to contribute.
+- [Stability](https://store.mobilenativefoundation.org/llms/store6/stability.md): API tiers and the compatibility policy.
+- [Roadmap](https://store.mobilenativefoundation.org/llms/store6/roadmap.md): release targets, the contents of each release, and the cadence.
 - [Contributing](https://store.mobilenativefoundation.org/llms/store6/contributing.md): how to get involved.

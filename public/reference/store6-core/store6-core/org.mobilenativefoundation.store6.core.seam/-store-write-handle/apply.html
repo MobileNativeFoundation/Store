@@ -47,7 +47,7 @@
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
                 <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true"
-                        data-filter=":store6-core/commonMain">common</button>
+                        data-filter=":core/commonMain">common</button>
             <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
                 <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox"
                         data-role="dropdown-toggle"
@@ -64,8 +64,8 @@
                     </div>
                         <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
                             <label class="checkbox">
-                                <input type="checkbox" class="checkbox--input" id=":store6-core/commonMain"
-                                       data-filter=":store6-core/commonMain"/>
+                                <input type="checkbox" class="checkbox--input" id=":core/commonMain"
+                                       data-filter=":core/commonMain"/>
                                 <span class="checkbox--icon"></span>
                                 common
                             </label>
@@ -103,12 +103,12 @@
         </nav>
         <div id="resizer" class="resizer" data-item-type="BAR"></div>
         <div id="main" data-item-type="SECTION" role="main">
-<div class="main-content" data-page-type="member" id="content" pageIds="store6-core::org.mobilenativefoundation.store6.core.seam/StoreWriteHandle/apply/#TypeParam(bounds=[org.mobilenativefoundation.store6.core.StoreKey])#TypeParam(bounds=[kotlin.Any])/PointingToDeclaration//-1367340304">
+<div class="main-content" data-page-type="member" id="content" pageIds="store6-core::org.mobilenativefoundation.store6.core.seam/StoreWriteHandle/apply/#TypeParam(bounds=[org.mobilenativefoundation.store6.core.StoreKey])#TypeParam(bounds=[kotlin.Any])/PointingToDeclaration//1239919082">
   <div class="breadcrumbs"><a href="../../../index.html">store6-core</a><span class="delimiter">/</span><a href="../index.html">org.mobilenativefoundation.store6.core.seam</a><span class="delimiter">/</span><a href="index.html">StoreWriteHandle</a><span class="delimiter">/</span><span class="current">apply</span></div>
   <div class="cover ">
     <h1 class="cover"><span><span>apply</span></span></h1>
   </div>
-  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":store6-core/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="apply.html"><span class="token function">apply</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="index.html">K</a><span class="token punctuation">, </span></span><span class="parameter ">value<span class="token operator">: </span><a href="index.html">V</a></span></span><span class="token punctuation">)</span></div><p class="paragraph">Commits <a href="apply.html">value</a> to the source of truth for <a href="apply.html">key</a> under the engine write lock.</p><p class="paragraph">This acknowledgement path publishes synthetic-ticket attribution from committing through committed so streams observe <code class="lang-kotlin">Data(origin = SOT)</code>. It never fetches or calls the network and does not record bookkeeping success; callers pair it with <a href="confirm-fresh.html">confirmFresh</a> when the value is known fresh.</p><p class="paragraph">Cancellation propagates after the synthetic owner state is terminalized. Other persistence failures throw <a href="../../org.mobilenativefoundation.store6.core/-store-exception/index.html">StoreException</a> carrying <a href="../../org.mobilenativefoundation.store6.core/-store-error/-persistence/index.html">StoreError.Persistence</a>, retain the original cause, and leave engine state safe and unchanged.</p></div></div>
+  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="apply.html"><span class="token function">apply</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="index.html">K</a><span class="token punctuation">, </span></span><span class="parameter ">value<span class="token operator">: </span><a href="index.html">V</a></span></span><span class="token punctuation">)</span></div><p class="paragraph">Commits <a href="apply.html">value</a> to the source of truth for <a href="apply.html">key</a> under the engine write lock.</p><p class="paragraph">This acknowledgement path publishes synthetic-ticket attribution from committing through committed so streams observe <code class="lang-kotlin">Data(origin = SOT)</code>. It never fetches or calls the network and does not record bookkeeping success. Use <a href="apply-acknowledgement.html">applyAcknowledgement</a> to commit an acknowledged value together with its metadata.</p><p class="paragraph">Cancellation propagates after the synthetic owner state is terminalized. Other persistence failures throw <a href="../../org.mobilenativefoundation.store6.core/-store-exception/index.html">StoreException</a> carrying <a href="../../org.mobilenativefoundation.store6.core/-store-error/-persistence/index.html">StoreError.Persistence</a>, retain the original cause, and leave engine state safe and unchanged.</p></div></div>
 </div>
     <div class="footer">
         <div class="footer--container">

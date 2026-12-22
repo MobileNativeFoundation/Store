@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           revision="$(node -p "require('./evidence/T4-store6-source-lock.json').revision")"
-          git clone --no-checkout https://github.com/matt-ramotar/Store6 ../Store6
+          git clone --no-checkout https://github.com/MobileNativeFoundation/Store ../Store6
           git -C ../Store6 checkout --detach "$revision"
 
       - name: Verify synchronized Store6 output

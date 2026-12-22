@@ -2,12 +2,113 @@
 title: "Quickstart"
 ---
 
-Store needs two things from you: a **key** that identifies what you want, and a **fetcher** that
-knows how to go get it. Everything else, including sharing one in-flight request across concurrent callers,
-serving what is already resident, tracking staleness, and bounding memory, is what Store does with
-those two things.
+> Store 6 is in alpha. The latest release is **6.0.0-alpha01**, on Maven Central. APIs can change
+> before the beta01 freeze candidate.
 
-Here is the whole idea in five lines.
+Store needs two things from you: a key that identifies what you want, and a fetcher that knows how
+to fetch it. Store shares requests that are in flight, serves resident values, and tracks
+staleness. `maxIdleKeys` bounds idle engine residency. The default source of truth and bookkeeper
+keep their entries in memory, and they retain the entries for distinct keys for the lifetime of the
+Store. Configure persistent implementations when key cardinality can grow without limit.
+
+## Install
+
+Store 6 artifacts use the group `org.mobilenativefoundation.store` and are on Maven Central. Add
+`store6-core`:
+
+```kotlin
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")
+}
+```
+
+In a Kotlin Multiplatform module, declare it in `commonMain`:
+
+```kotlin
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")
+        }
+    }
+}
+```
+
+### Align versions with the BOM
+
+When you use more than one Store 6 artifact, import `store6-bom` and leave the versions off. The
+BOM pins every Store 6 library of a release to the same version:
+
+```kotlin
+dependencies {
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation("org.mobilenativefoundation.store:store6-core")
+    implementation("org.mobilenativefoundation.store:store6-sqldelight")
+    testImplementation("org.mobilenativefoundation.store:store6-testing")
+}
+```
+
+In a Kotlin Multiplatform module, import the BOM through `project.dependencies.platform`:
+
+```kotlin
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+            implementation("org.mobilenativefoundation.store:store6-core")
+        }
+        commonTest.dependencies {
+            implementation("org.mobilenativefoundation.store:store6-testing")
+        }
+    }
+}
+```
+
+The 6.0.0-alpha01 BOM covers these 15 libraries. The artifact table in
+[STABILITY.md](/docs/store6/stability) gives the tier of each one.
+
+| Artifact | What it is |
+|---|---|
+| `store6-core` | The read engine: `store { }`, `Store`, `StoreResult`, freshness, and invalidation. |
+| `store6-testing` | Contract kits and test doubles for your sources of truth and bookkeepers. |
+| `store6-sqldelight` | SQLDelight source of truth and bookkeeper. |
+| `store6-room` | Room source of truth and bookkeeper. |
+| `store6-compose` | Compose Multiplatform state holders. |
+| `store6-graphql` | Fetcher kit for GraphQL operations. |
+| `store6-realtime` | Bindings from server messages onto stores. |
+| `store6-mutations` | The write path: journal, optimistic overlays, and push. |
+| `store6-mutations-testing` | Contract kits for journal storage and mutator purity. |
+| `store6-mutations-sqldelight` | SQLDelight storage for the durable mutation journal. |
+| `store6-mutations-conflicts` | Canned conflict merge policies. |
+| `store6-paging-androidx` | AndroidX Paging 3 interop. |
+| `store6-opentelemetry` | OpenTelemetry telemetry sink (JVM and Android). |
+| `store6-ktor` | Ktor HTTP fetcher kit. |
+| `store6-file` | Filesystem source of truth and bookkeeper. |
+
+`store6-core` is on the stable track, and its API is not frozen until the beta01 freeze candidate.
+Every other library is experimental. Opt in to `@ExperimentalStoreApi` where you use one.
+
+### Use snapshot builds
+
+Between releases, maintainers can publish a `6.0.0-SNAPSHOT` build to the Maven Central snapshot
+repository. Snapshots are not published automatically, so a current snapshot might not exist. A
+snapshot can change or disappear at any time. To try one, add the repository and use
+`6.0.0-SNAPSHOT` as the version:
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven("https://central.sonatype.com/repository/maven-snapshots/")
+}
+```
+
+## Create a store in five lines
+
+The following five lines show the whole idea.
 
 ```kotlin
 val users = store<UserKey, User> {
@@ -18,18 +119,15 @@ users.stream(UserKey("1")).collect { result -> render(result) }
 val user = users.get(UserKey("2"))
 ```
 
-The `store { }` block is verbatim from a module this repository compiles and runs in CI. The last
-two lines are shown in their simplest form so the shape is legible. The program below is the exact
-one CI executes, and it is where the real `stream` and `get` call sites live.
+The last two lines show the calls in their simplest form. The next section has a complete program
+with the full `stream` and `get` call sites.
 
 ## The whole program
 
-**This exact program compiles and runs on every pull request.** It is the `store6-quickstart`
-module, executed by the `./gradlew :store6-quickstart:run` step in
-[`.github/workflows/store6.yml`](https://github.com/matt-ramotar/Store6/blob/main/.github/workflows/store6.yml). If it broke, this page
-would not be shipping.
+This program is the `quickstart` module of the repository. To run it from a checkout, use
+`./gradlew :quickstart:run`.
 
-Supporting declarations (the key, the model, and a stand-in service):
+The supporting declarations are the key, the model, and a fake service:
 
 ```kotlin
 package org.mobilenativefoundation.store6.quickstart
@@ -75,10 +173,9 @@ private object FakeApi {
 
 A `StoreKey` gives Store two things: a `namespace`, which groups related records so you can
 invalidate or clear them together, and a `canonicalId()`, which distinguishes one record from
-another inside that namespace. Key design is the one skill Store asks you to learn, and it has its
-own guide: [Keys and Namespaces](/docs/store6/key-design).
+another inside that namespace. For key design, see [Keys and Namespaces](/docs/store6/key-design).
 
-And `main`:
+The `main` function builds the store, collects two results, and reads one value:
 
 ```kotlin
 public fun main(): Unit =
@@ -102,21 +199,21 @@ public fun main(): Unit =
 
 ## Reading the output
 
-`stream` gives you a `StoreResult`, and there are exactly four kinds. Handle all four and there is
-no fifth case waiting to surprise you:
+`stream` emits `StoreResult` values, and there are exactly four kinds. When you handle all four,
+you handle every case:
 
-- **`Loading`**: demand has been registered and no value is available yet.
-- **`Data`**: a value carrying an `origin` that tells you where it came from (`FETCHER`, `SOT`,
-  `MEMORY`, `OVERLAY`) and whether it is stale or refreshing. The example prints the origin because
-  attribution honesty is a contract, not a debugging aid.
-- **`Revalidated`**: the server said nothing changed. You get one of these with the resident value's
-  age, rather than a redundant `Data` frame.
-- **`Error`**: the fetch failed. If a stale value was resident, you will have been served it first.
+- `Loading`: Store has registered demand, and no value is available yet.
+- `Data`: a value. Its `origin` (`FETCHER`, `SOT`, `MEMORY`, or `OVERLAY`) tells you where the
+  value came from. `Data` also tells you whether the value is stale or refreshing.
+- `Revalidated`: the server reported that nothing changed. Store emits this result with the age of
+  the resident value instead of a redundant `Data` frame.
+- `Error`: a fetch or persistence operation failed. The read policy and the available freshness
+  evidence determine whether Store serves a resident value before the error.
 
-One detail worth naming so it does not read as magic: **`take(2)` is what ends this program.**
-`stream` is an unbounded flow that stays live for as long as you collect it. The example takes the
-first two frames (`Loading`, then `Data`) and stops. In an app you collect for the lifetime of the
-screen instead, and `close()` the store when you are done with it.
+The `take(2)` call is what ends this program. `stream` is an unbounded flow that stays live for as
+long as you collect it. The example takes the first two frames, `Loading` and then `Data`, and
+stops. In an app, you collect for the lifetime of the screen instead, and you call `close()` on the
+store when you are done with it.
 
 Continue with [the read contract](/docs/store6/concepts/read-contract) for result and failure
 semantics, then [freshness policies](/docs/store6/concepts/freshness) for choosing how each read
@@ -126,18 +223,18 @@ uses resident and fetched data.
 
 <Callout type="Warning">
 
-**Experimental.** `store6-mutations` is a separate artifact and every public symbol is
-`@ExperimentalStoreApi`. It ships **with** 6.0.0-alpha01. Nothing here is published yet.
+**Experimental.** `store6-mutations` is a separate artifact, and every public symbol is
+`@ExperimentalStoreApi`. Add `org.mobilenativefoundation.store:store6-mutations`, on its own or
+through the BOM in [Install](#install).
 
-**The spelling below is the current API surface.** The module is still experimental, so shapes
-can change in any release. The snippet below matches the implementation.
+The API of this module can change in any release.
 
 </Callout>
 
-Optimistic writes use a journal. The default journal is in memory and keeps queued writes only for
-that instance's lifetime. To preserve queued writes across process death, configure persistent
-journal storage and reopen the same durable store.
-You get a mutation store instead of a plain one, and it is a `Store`. Everything above still works.
+Optimistic writes go through a journal, and Store can queue them while the device is offline. The
+default journal is in memory. Recovery after process death requires durable journal storage, such
+as [`mutations-sqldelight`](https://github.com/MobileNativeFoundation/Store/tree/store6/mutations-sqldelight). A mutation store implements `Store`, so
+the read operations from the earlier sections still work.
 
 ```kotlin
 @OptIn(ExperimentalStoreApi::class)   // required: the whole module is experimental
@@ -157,33 +254,36 @@ users.mutate(key, renameRef, Rename("new name"))   // journalled — the only wr
 users.drain(key)                                   // push pending intents and adopt each ack
 ```
 
-The flow, end to end:
+A write moves through four stages:
 
-1. **Offline enqueue.** `mutate` appends one intent and returns a mutation id. Nothing is pushed.
-2. **Optimistic visibility.** `stream(key)` emits `Data(value = optimistic, origin = OVERLAY)`.
-3. **Reconnect and acknowledge.** `drain(key)` pushes the pending intents and adopts each ack.
-4. **Confirmed.** By the acknowledgement contract, the server's echo becomes the committed value,
-   attributed `SOT` or `MEMORY`, and the optimistic frame is retired rather than replayed. A stream
-   opened after the acknowledgement sees the echo. Convergence for a collector that was *already*
-   active across the acknowledgement is the subject of open engine work and is not yet a behavior
-   this page will promise. No redundant fetch happens anywhere in this sequence.
+1. **Enqueue offline.** `mutate` appends one intent and returns a mutation id. It pushes nothing.
+2. **Show the optimistic value.** `stream(key)` emits `Data(value = optimistic, origin = OVERLAY)`.
+3. **Reconnect and acknowledge.** `drain(key)` pushes the pending intents and adopts each
+   acknowledgement. For background draining that the OS schedules, see
+   [`mutations-drain`](https://github.com/MobileNativeFoundation/Store/blob/store6/mutations-drain/README.md).
+4. **Confirm.** The server's echo becomes the committed value. An active collector that observes
+   proven source adoption stops applying the acknowledged optimistic head. Later writes that are
+   still queued remain projected over the echo. The journal retains recovery data until
+   retirement. Adoption does not fetch the echo again. Later invalidations, or freshness evidence
+   lost after a restart, an eviction, or a change of canonical key, can still cause the read policy
+   to refresh.
 
-Two properties that are design decisions rather than accidents:
+Two properties of a mutation store affect how you use it:
 
-- **`runtime()` returns `null` on a mutation store, by design.** That withholds the raw write handle,
-  which is the library-granted way to write around the journal. Every consumer write stays
-  journalled, and there is no second path that could commit a value the journal never saw.
-- **A pending write is `origin == OVERLAY`, not `isStale`.** `isStale` is never set on an overlay
-  frame, because an optimistic value genuinely is new. Drive a "saving…" indicator off the origin and
-  narrate the `OVERLAY` → `SOT` flip. See [the stability policy](/docs/store6/stability#9-reading-pending-writes-and-staleness)
-  for the full consumer guidance, and
-  note that `get` is unprojected: overlays apply only to `stream`.
+- **`runtime()` returns `null` on a mutation store.** A mutation store withholds the raw write
+  handle, so every write goes through the journal.
+- **A pending write has `origin == OVERLAY`, and `isStale` is not set.** Store never sets `isStale`
+  on an overlay frame. Drive a "saving…" indicator from the origin, and watch for the change from
+  `OVERLAY` to `SOT`. See
+  [the stability policy](/docs/store6/stability#9-reading-pending-writes-and-staleness). Also,
+  `get` is unprojected: overlays apply only to `stream`.
 
-The alpha ships a two-step durable acknowledgement path, which means a crash in the acknowledgement
-window leaves a replayable pending intent rather than losing your write, at the cost of the same
-push possibly being re-sent. That tradeoff is stated in full in
+Store records `ACKED` durably before it adopts the server echo, and then it retires the journal
+row after adoption and effects. Recovery from durable `ACKED` resumes those steps without another
+push. If a crash happens before the acknowledgement receipt is durable, Store can send the same
+idempotency key again. This recovery after process death requires durable journal storage. See
 [the stability policy](/docs/store6/stability#mutations).
 
 ---
 
-*Last verified: 2026-08-10 · `main` @ `a6a156e9`, pre-6.0.0-alpha01*
+The runnable examples are in the `quickstart` and `mutations-quickstart` modules of the repository.

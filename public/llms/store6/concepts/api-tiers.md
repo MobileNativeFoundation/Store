@@ -1,4 +1,4 @@
-# API tiers and opt-in annotations
+# API tiers and opt in annotations
 
 Canonical page: https\://store.mobilenativefoundation.org/docs/store6/concepts/api-tiers
 
@@ -6,37 +6,37 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/concepts/api-tie
 
 Source kind: site-authored; source path: content/docs/store6/concepts/api-tiers.mdx
 
-What @ExperimentalStoreApi, @DelicateStoreApi, and @InternalStoreApi mean, and where the stability tiers actually live.
+What @ExperimentalStoreApi, @DelicateStoreApi, and @InternalStoreApi mean, and where the stability tiers live.
 
-When the compiler refuses an API and names an annotation, it is enforcing the stability tiers.
-Store 6 marks every API that carries less than the full stable
-guarantee with one of three opt-in markers, and all three are declared at
-`RequiresOptIn.Level.ERROR`. Using a marked API without opting in is a compile error, not a
-warning.
+When the compiler rejects an API and names an annotation, it is enforcing a stability tier. Store 6
+marks every API that has less than the full stable guarantee with one of three opt in markers. All
+three are declared at `RequiresOptIn.Level.ERROR`, so using a marked API without opting in is a
+compile error, not a warning.
 
-The markers are real annotations in `store6-core`, in the
-`org.mobilenativefoundation.store6.core` package, and each one's meaning is carried in its own
-KDoc. The sections below restate them and show where you will meet each one. The full surface is
-browsable in the [store6-core API reference](https://store.mobilenativefoundation.org/reference/store6-core/index.html).
+The markers are annotations in `store6-core`, in the `org.mobilenativefoundation.store6.core`
+package. Each one's KDoc defines its meaning. The sections below restate them and show where you
+meet each one. See the [store6-core API reference](https://store.mobilenativefoundation.org/reference/store6-core/index.html) for the full
+surface.
 
-## `@ExperimentalStoreApi`: may change in any release
+## `@ExperimentalStoreApi`: can change in any release
 
-Marks API that is under active development and **may change or be removed in any release**.
-Experimental API ships in separate artifacts wherever possible. This marker exists for the cases
-where an experimental member must live beside stable API. The compiler says:
+Marks API that is under active development and **can change or be removed in any release**.
+Experimental API ships in separate artifacts where possible. This marker covers the cases where an
+experimental member must live next to stable API. The compiler says:
 
 > This Store API is experimental and may change or be removed in any release.
 
-Inside `store6-core` you will hit it in exactly two places:
+Inside `store6-core`, you meet it in two places:
 
-* **Every type in the seam package**: the interfaces you implement to plug in your own
-  infrastructure. There is one deliberate exception, covered below.
-* **Every expert knob on the builder**: the regular-interface `fetcher(Fetcher)` overload,
+* **Every type in the seam package.** These are the interfaces you implement to plug in your own
+  infrastructure, and the types they exchange, such as `FetcherResult`.
+* **Every advanced builder option.** These are the interface overload `fetcher(Fetcher)`,
   `persistence`, `telemetry`, `overlay`, `bookkeeper`, `wallClock`, and `freshnessValidator`.
 
-The zero-config path needs no opt-in. `store { }` itself, the lambda `fetcher { }`,
-`fetcherOfResult`, and `maxIdleKeys` are all stable-track: you can build and run a complete store
-without a single annotation. The opt-in appears at the moment you reach past the defaults:
+The zero configuration path needs no opt in. `store { }`, the lambda `fetcher { }`, and
+`maxIdleKeys` are on the stable track. You can build and run a complete store without an
+annotation. `fetcherOfResult` has no annotation of its own, but its lambda returns the experimental
+`FetcherResult` type, so you opt in to call it. The opt in appears when you go past the defaults:
 
 ```kotlin
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
@@ -44,117 +44,102 @@ import org.mobilenativefoundation.store6.core.store
 
 @OptIn(ExperimentalStoreApi::class)
 val users = store<UserKey, User> {
-    fetcher { key -> api.getUser(key.id) }  // stable — needs no opt-in
-    persistence(userSourceOfTruth)          // experimental knob — the reason for @OptIn
+    fetcher { key -> api.getUser(key.id) }  // needs no opt in
+    persistence(userSourceOfTruth)          // experimental option that needs @OptIn
 }
 ```
 
-`@OptIn(...)` at the use site is the form to prefer. Kotlin also accepts a module-wide
-`-opt-in=org.mobilenativefoundation.store6.core.ExperimentalStoreApi` compiler argument, but that
-blankets every file in the module and hides which call sites actually depend on unstable surface.
-Keep the acknowledgment next to the code that makes it.
+Prefer `@OptIn(...)` at the use site. Kotlin also accepts the compiler argument
+`-opt-in=org.mobilenativefoundation.store6.core.ExperimentalStoreApi` for a whole module. That
+argument covers every file in the module and hides which call sites depend on experimental API.
+Keep the opt in next to the code that needs it.
 
 ## `@DelicateStoreApi`: stable but easy to misuse
 
-Marks API that is **stable but easy to misuse**. This is not a stability warning. The shape will
-not change out from under you. Opting in asserts something about *you*: that you uphold the
-documented contract of the marked declaration. The compiler says:
+Marks API that is **stable but easy to misuse**. This is not a stability warning, and the shape
+won't change. By opting in, you state that you uphold the documented contract of the marked
+declaration. The compiler says:
 
-> This is a delicate Store API. Read the contract documentation of the declaration before opting
-> in. Implementations must uphold every documented semantic.
+```text
+This is a delicate Store API. Read the contract documentation of the declaration before opting in; implementations must uphold every documented semantic.
+```
 
-The canonical case is implementing `Store` directly instead of building one through the
-`store { }` DSL:
+The main case is implementing `Store` directly instead of building one with the `store { }` DSL:
 
 ```kotlin
 @SubclassOptInRequired(DelicateStoreApi::class)
 public interface Store<K : StoreKey, out V : Any>
 ```
 
-`@SubclassOptInRequired` gates only implementation, not use. Calling `stream` or `get` on a store
-you built through the DSL requires no opt-in at all. Writing `class MyStore : Store<K, V>` does.
-Implementing the interface yourself is a deliberate act, not a default, and what the act declares
-is that your implementation honors every semantic in the interface's KDoc, including the
-one-failure-channel rule described in [the read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md).
+`@SubclassOptInRequired` gates implementation only, not use. Calling `stream` or `get` on a store
+that you built with the DSL needs no opt in. Writing `class MyStore : Store<K, V>` does. Your
+implementation must honor every rule in the interface's KDoc, including the failure reporting rule
+in [the read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md).
 
-The seam interfaces you implement carry the same subclass gate. `FreshnessValidator`, for
-example, is `@ExperimentalStoreApi` on the type and `@SubclassOptInRequired(DelicateStoreApi::class)`
-on implementation. Plugging in your own seam implementation is therefore a double opt-in:
-experimental because the seam is not frozen yet, delicate because the contract is yours to uphold.
+The seam interfaces carry the same subclass gate. For example, `FreshnessValidator` is
+`@ExperimentalStoreApi` on the type and `@SubclassOptInRequired(DelicateStoreApi::class)` on
+implementation. To plug in your own seam implementation, you opt in twice. The seam is
+experimental because it isn't frozen, and it is delicate because you own the contract.
 
-## `@InternalStoreApi`: never yours
+## `@InternalStoreApi`: not for app code
 
-Marks API that is **internal to the Store libraries**. It may change or disappear without notice
-even in patch releases, and it must never be used outside `org.mobilenativefoundation.store`
+Marks API that is **internal to the Store libraries**. It can change or disappear without notice,
+even in patch releases, and you must not use it outside `org.mobilenativefoundation.store`
 artifacts. The compiler says:
 
 > This API is internal to Store and must not be used outside Store artifacts.
 
-There is no supported reason to opt into this one. If you find yourself wanting an internal type,
-usually to change how fetching, persistence, freshness, or observation works, the supported route
-is the seam: the extension surface exists precisely so that nobody needs the internals. The
-[extending guide](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md) covers that seam.
+Don't opt in to this marker. If you want an internal type to change how fetching, persistence,
+freshness, or observation works, use the seam instead. The
+[extending guide](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md) covers it.
 
-## The tier is on the artifact
+## Find the tier on the artifact
 
-**Experimental code lives in separate artifacts, never annotation-gated inside a stable one.**
-When a capability needs its own release rhythm, it gets its own artifact, and the tier is stated on
-the artifact you depend on rather than buried in an annotation on a member you have already built
-against.
+**Experimental code ships in separate artifacts where possible.** The seam package and the builder
+options that install seams are the exceptions in `store6-core`. A capability that needs its own
+release rhythm gets its own artifact. The artifact you depend on states the tier.
 
-The artifact placement scopes the compatibility promise. **SemVer applies to the stable tier.** A
-breaking change to an `@ExperimentalStoreApi` surface in a minor release is not a SemVer
-violation, because that surface never claimed the guarantee.
+The artifact sets the scope of the compatibility promise. **SemVer applies to the stable tier.** A
+breaking change to an `@ExperimentalStoreApi` surface in a minor release doesn't violate SemVer,
+because that surface never had the guarantee.
 
-As of 6.0.0-alpha01 the split is:
+In 6.0.0-alpha01, the split is:
 
-* **`store6-core`**: stable-track. The API is **not frozen** until the beta01 freeze candidate.
-* **Everything else with an API surface** (`store6-testing`, the `store6-sqldelight`,
-  `store6-room`, and `store6-compose` adapters, `store6-mutations`, and the devtools artifacts)
-  is experimental (`@ExperimentalStoreApi`). `store6-mutations` is an entire experimental
-  artifact: every public symbol carries the marker, and its graduation criteria are
-  [stated in the stability policy](https://store.mobilenativefoundation.org/docs/store6/stability#mutations). The
-  [mutations overview](https://store.mobilenativefoundation.org/llms/store6/mutations.md) introduces its journalled write model.
+* **`store6-core`** is on the stable track. The API is **not frozen** until the beta01 freeze
+  candidate.
+* **Every other artifact with an API surface** is experimental (`@ExperimentalStoreApi`). This
+  includes `store6-testing`, the `store6-sqldelight`, `store6-room`, and `store6-compose` adapters,
+  and `store6-mutations`. The devtools artifacts are also experimental, but they are not in
+  6.0.0-alpha01. Every public symbol in `store6-mutations` carries the marker. See the [graduation
+  criteria in the stability policy](https://store.mobilenativefoundation.org/docs/store6/stability#mutations), and the [mutations
+  overview](https://store.mobilenativefoundation.org/llms/store6/mutations.md) for its journaled write model.
 
-The [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) carries the full artifact table, release targets,
-and the deprecation cycle. It is the synchronized authority and this page deliberately does not
-duplicate it.
+The [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) has the full artifact table, release targets, and
+the deprecation cycle.
 
-## The seam: freeze candidate, not frozen
+## Know the seam status
 
-Inside `store6-core`, the `org.mobilenativefoundation.store6.core.seam` package (the 13 files you
-implement to plug in your own fetcher, source of truth, bookkeeper, clock, telemetry, or overlay)
-is a **freeze candidate, not frozen**. Today those types are `@ExperimentalStoreApi`, so
-implementing one is an explicit opt-in. This is the stated exception to the
-separate-artifacts rule above, and it is why the seam sits inside a stable-track artifact rather
-than shipping separately.
+Inside `store6-core`, the `org.mobilenativefoundation.store6.core.seam` package holds the
+extension points for fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and
+acknowledgement evidence. It is a **freeze candidate and is not frozen**. Its types are
+`@ExperimentalStoreApi`, so you opt in explicitly to implement one. The seam is the exception to
+the separate artifacts rule above, which is why it sits inside an artifact on the stable track.
 
-The candidate-versus-frozen distinction is deliberate and staged. A real producer has to exercise
-a seam end to end before it is called a candidate. The `Overlay` and `StoreWriteHandle` surfaces
-become frozen only once the ack-path atomicity work and its test matrix are green. If that work
-misses beta01, those two ship `@ExperimentalStoreApi` outside the frozen tier and the rest of core
-freezes on schedule. The freeze timeline lives on the [roadmap](https://store.mobilenativefoundation.org/llms/store6/roadmap.md).
+The `Overlay` and `StoreWriteHandle` surfaces freeze only after the atomicity work on the
+acknowledgement path is complete. If that work isn't complete at beta01, those two ship as
+`@ExperimentalStoreApi` outside the frozen tier, and the rest of core freezes. See the
+[roadmap](https://store.mobilenativefoundation.org/llms/store6/roadmap.md) for the freeze timeline.
 
-CI enforces the 13-file list on every pull request, so the seam cannot grow quietly.
+`FetcherResult` is also in the seam package and carries the same marker. Any code that names it needs
+the opt in, including a `fetcherOfResult` lambda.
 
-`FetcherResult` is the one seam type that carries no experimental
-marker. The stable `fetcherOfResult` builder member takes a lambda returning `FetcherResult<V>`,
-and a stable signature cannot require an experimental type, so `FetcherResult` is the one seam
-type reachable without any opt-in.
+## Know what opting in commits you to
 
-## What opting in commits you to
+**`@ExperimentalStoreApi`**: expect shapes to change between alphas and in minor releases, and pin
+your versions.
 
-**`@ExperimentalStoreApi`**: expect shapes to change between alphas, and pin your versions
-accordingly. An experimental surface changing under you in a minor release is the deal you
-accepted, not a bug report.
-
-**`@DelicateStoreApi`**: read the contract KDoc of the declaration you are opting into, and uphold
-every documented semantic. The KDoc on these declarations is the contract, not commentary.
-Custom source-of-truth and bookkeeper implementations should run the contract kits that ship in
-`store6-testing` (`SourceOfTruthContractKit`, `BookkeeperContractKit`). The
-[testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md) and [extending guide](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md)
-cover that workflow.
-
-***
-
-Source recorded 2026-08-12 · [`main@539614c0`](https://github.com/matt-ramotar/Store6/commit/539614c06be1a8f20dead562585e47394551ebae) · pre-6.0.0-alpha01
+**`@DelicateStoreApi`**: read the contract KDoc of the declaration, and uphold every documented
+rule. The KDoc on these declarations is the contract. Run the contract kits in `store6-testing`
+(`SourceOfTruthContractKit`, `BookkeeperContractKit`) against custom source of truth and bookkeeper
+implementations. The [testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md) and
+[extending guide](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md) cover that workflow.

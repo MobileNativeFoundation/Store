@@ -40,6 +40,7 @@
 /docs/store6/mutations/testing
 /docs/store6/overview
 /docs/store6/paging
+/docs/store6/platforms
 /docs/store6/quickstart
 /docs/store6/realtime
 /docs/store6/roadmap

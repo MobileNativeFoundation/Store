@@ -1,49 +1,62 @@
-# store6-realtime
+# realtime
 
 Canonical page: https\://store.mobilenativefoundation.org/docs/store6/realtime
 
 Markdown: https\://store.mobilenativefoundation.org/llms/store6/realtime.md
 
-Source kind: source-synced; source path: store6-realtime/README.md
+Source kind: source-synced; source path: realtime/README.md
 
-Source revision: ad435df1095673709a22f1b52a82aa03748cd9b3
+Source revision: 232eb2c08664f907276442957b58d531ebe25e90
 
-Maps application-owned realtime frames onto Store operations. The application supplies a
-`Flow<RealtimeMessage<K, V>>` (or calls `apply` per frame). This artifact does not open a
-WebSocket or SSE connection and does not choose a wire format.
+This artifact maps realtime frames that the application owns onto Store operations. The
+application supplies a `Flow<RealtimeMessage<K, V>>` or calls `apply` for each frame. This artifact
+does not open a WebSocket or SSE connection and does not choose a wire format.
 
 Every public entry point is `@ExperimentalStoreApi`. The Store seams it consumes
 (`StoreWriteHandle`, `Store.runtime()`, `Store.invalidate*`, `Store.clear`) are freeze
-candidates, not frozen. See [STABILITY.md](https://store.mobilenativefoundation.org/llms/store6/stability.md).
+candidates and are not frozen. See [STABILITY.md](https://store.mobilenativefoundation.org/llms/store6/stability.md).
 
 ## Install
+
+`store6-realtime` is on Maven Central. Import the BOM to keep it on the same version as
+`store6-core`:
+
+```kotlin
+repositories {
+    mavenCentral()
+    google()
+}
+```
 
 ```kotlin
 kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation(
-                    "org.mobilenativefoundation.store:store6-realtime:6.0.0-SNAPSHOT",
-                )
+                implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+                implementation("org.mobilenativefoundation.store:store6-realtime")
             }
         }
     }
 }
 ```
 
-The module uses Store6's full 12-target convention: Android, JVM, `iosArm64`,
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-realtime:6.0.0-alpha01`.
+For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mobilenativefoundation.org/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
+
+The module uses the full Store6 convention of 12 targets: Android, JVM, `iosArm64`,
 `iosSimulatorArm64`, `iosX64`, `macosArm64`, `watchosArm64`, `tvosArm64`, JS, WasmJS,
 `linuxX64`, and `mingwX64`.
 
 ## Entry points
 
-* `realtimeBinding(store)`: adopting mode. Requires `store.runtime()`. `Upsert` commits
-  through `StoreWriteHandle.apply` then `confirmFresh`. `Unchanged` calls `confirmFresh`.
+* `realtimeBinding(store)`: adopting mode. It requires `store.runtime()`. `Upsert` commits
+  through `StoreWriteHandle.applyAcknowledgement` with captured freshness evidence.
+  `Unchanged` calls `confirmFresh`.
 * `invalidatingRealtimeBinding(store)`: works on any `Store`, including `FakeStore` and
-  `MutationStore`. `Upsert` becomes `Store.invalidate(key)`. `Unchanged` is ignored.
-* `RealtimeBinding.apply(message)`: one frame, serialized per binding.
-* `RealtimeBinding.consume(messages)`: sequential pass until the flow completes.
+  `MutationStore`. `Upsert` becomes `Store.invalidate(key)`. The binding ignores `Unchanged`.
+* `RealtimeBinding.apply(message)`: applies one frame. Each binding applies its frames one at a time.
+* `RealtimeBinding.consume(messages)`: makes a sequential pass until the flow completes.
 
 `realtimeBinding` throws `IllegalArgumentException` when `store.runtime()` is `null`:
 
@@ -56,17 +69,17 @@ when the store itself should stop.
 
 ## Vocabulary
 
-| Message                       | Adopting binding                             | Invalidating binding        |
-| ----------------------------- | -------------------------------------------- | --------------------------- |
-| `Upsert(key, value, etag)`    | `writeHandle.apply` then `confirmFresh`      | `Store.invalidate(key)`     |
-| `Unchanged(key, etag)`        | `writeHandle.confirmFresh`                   | no-op                       |
-| `Changed(key)`                | `writeHandle.markStale` (`Store.invalidate`) | `Store.invalidate(key)`     |
-| `ChangedNamespace(namespace)` | `Store.invalidateNamespace`                  | `Store.invalidateNamespace` |
-| `ChangedAll`                  | `Store.invalidateAll`                        | `Store.invalidateAll`       |
-| `Deleted(key)`                | `Store.clear(key)`                           | `Store.clear(key)`          |
+| Message                       | Adopting binding                                            | Invalidating binding        |
+| ----------------------------- | ----------------------------------------------------------- | --------------------------- |
+| `Upsert(key, value, etag)`    | `writeHandle.captureFreshness`, then `applyAcknowledgement` | `Store.invalidate(key)`     |
+| `Unchanged(key, etag)`        | `writeHandle.confirmFresh`                                  | Does nothing                |
+| `Changed(key)`                | `writeHandle.markStale` (`Store.invalidate`)                | `Store.invalidate(key)`     |
+| `ChangedNamespace(namespace)` | `Store.invalidateNamespace`                                 | `Store.invalidateNamespace` |
+| `ChangedAll`                  | `Store.invalidateAll`                                       | `Store.invalidateAll`       |
+| `Deleted(key)`                | `Store.clear(key)`                                          | `Store.clear(key)`          |
 
-`etag` is written as the new resident tag, including `null`. `confirmFresh` without a
-resident value is a no-op.
+The binding writes `etag` as the new resident tag, including `null`. `confirmFresh` without a
+resident value does nothing.
 
 ## Minimal example
 
@@ -79,35 +92,40 @@ val pushes = realtimeBinding(users)
 pushes.consume(incoming) // Flow<RealtimeMessage<UserKey, User>> from the app transport
 ```
 
-The executable sample is `./gradlew :store6-realtime-sample:run`.
+To run the executable sample, use `./gradlew :realtime-sample:run`.
 
 ## Transport, reconnect, and gaps
 
-Reconnect, backoff, and connectivity are host policy. After a gap in which frames may have
-been missed, apply `ChangedAll` or `ChangedNamespace` for the affected space before resuming
-per-key messages. The binding does not detect gaps.
+Reconnect, backoff, and connectivity are host policy. After a gap in which the host might have
+missed frames, apply `ChangedAll` or `ChangedNamespace` for the affected space before you resume
+messages for individual keys. The binding does not detect gaps.
 
 `consume` applies messages in arrival order and backpressures the flow while a Store
-operation is in flight. Cross-key order is preserved. Failures propagate as thrown
-`StoreException` or `IllegalStateException` (`Store is closed.`); already-applied messages
-stay applied.
+operation is in flight. It preserves order across keys. Failures propagate as a thrown
+`StoreException` or `IllegalStateException` (`Store is closed.`). Messages that the binding
+already applied stay applied.
 
-An adopting `Upsert` pair is not atomic. Cancelling `apply` after `StoreWriteHandle.apply`
-and before `confirmFresh` can leave the value committed without bookkeeping success. A fetch
-already in flight is not cancelled; a fetch commit that runs after `apply` is later
-source-of-truth authority.
+An adopting `Upsert` commits the value and resident ETag under one engine writer lock. Freshness
+depends on evidence captured before that operation. A later key, namespace, or global invalidation
+remains stale. The binding does not cancel a fetch that is already in flight. If that fetch commits
+afterward, its value and metadata become the later authority in the source of truth.
+
+A custom write handle that inherits the default `applyAcknowledgement` marks the key stale and
+applies the value without claiming freshness. Implementations need their own writer and freshness
+fences to provide the engine's stronger acknowledgement behavior.
 
 ## MutationStore
 
-`MutationStore` withholds `store.runtime()` so `realtimeBinding` cannot adopt through the
+`MutationStore` withholds `store.runtime()`, so `realtimeBinding` cannot adopt through the
 write handle. Use `invalidatingRealtimeBinding(mutationStore)`. On reconnect, the host still
-calls `MutationStore.drain()` / `drain(key)` to flush the mutation journal. Those are
+calls `MutationStore.drain()` or `drain(key)` to flush the mutation journal. Those are
 separate passes.
 
 ## Telemetry
 
 `Store.invalidate*` and `Store.clear` produce `KeyEvents` and, when telemetry is configured,
-`StoreTelemetry` callbacks. `StoreWriteHandle.apply` emits `KeyEvents.Written(origin = SOT)`.
-`confirmFresh` emits no events. An active stream that re-emits after either fires
+`StoreTelemetry` callbacks. Engine `StoreWriteHandle.applyAcknowledgement` emits
+`KeyEvents.Written(origin = SOT)`.
+`confirmFresh` emits no events. An active stream that emits again after either one fires
 `StoreTelemetry.onServe` when telemetry is configured. This artifact adds no event vocabulary
 and does not decide a wire format.

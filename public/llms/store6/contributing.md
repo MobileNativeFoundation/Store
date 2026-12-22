@@ -6,41 +6,41 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/contributing.md
 
 Source kind: source-synced; source path: CONTRIBUTING.md
 
-Source revision: ad435df1095673709a22f1b52a82aa03748cd9b3
+Source revision: 232eb2c08664f907276442957b58d531ebe25e90
 
-Thanks for considering contributing to Store. This document provides guidelines and information about how you can contribute.
+This document explains how to contribute to Store.
 
-## Getting Started
+## Getting started
 
-* **Fork the Repository**: Start by forking the [MobileNativeFoundation/Store](https://github.com/MobileNativeFoundation/Store) repository.
-* **Clone the Fork**: Clone your fork to your machine to start working on the changes.
+* **Fork the repository**: Fork the [MobileNativeFoundation/Store](https://github.com/MobileNativeFoundation/Store) repository.
+* **Clone the fork**: Clone your fork to your machine.
 
-## Contribution Workflow
+## Contribution workflow
 
-### Reporting Issues
+### Reporting issues
 
-* **Search Existing Issues**: Before creating a new issue, please do a search in existing issues to see if it has been reported or fixed.
-* **Create a Detailed Issue**: If you find a bug or have a feature request, please create an issue with a clear title and a detailed description.
+* **Search existing issues**: Before you create an issue, search the existing issues to see whether it has been reported or fixed.
+* **Create a detailed issue**: If you find a bug or have a feature request, create an issue with a clear title and a detailed description.
 
-### Submitting Changes
+### Submitting changes
 
-* **Create a Branch**: Create a branch in your fork for your contribution.
-* **Make Your Changes**: Make your changes and commit them to your branch. Make sure to write clear, concise commit messages.
-* **Write Tests**: If you are adding new features or fixing bugs, write tests that cover your changes.
-* **Run the Tests**: Run the project's existing tests to ensure nothing is broken.
-* **Create a Pull Request**: Submit a PR to the main repository for review. Include a clear description of the changes and any relevant issue numbers.
+* **Create a branch**: Create a branch in your fork for your contribution.
+* **Make your changes**: Make your changes and commit them to your branch. Write clear, concise commit messages.
+* **Write tests**: If you add features or fix bugs, write tests that cover your changes.
+* **Run the tests**: Run the project's existing tests to confirm that nothing is broken.
+* **Create a pull request**: Submit a PR to the main repository for review. Include a clear description of the changes and any relevant issue numbers.
 
-### Code Review Process
+### Code review process
 
-* **Wait for Review**: Maintainers will review your PR and might request changes.
-* **Make Requested Changes**: If changes are requested, make them and update your PR.
-* **Merge**: Once your PR is approved, a maintainer will merge it into the main codebase.
+* **Wait for review**: Maintainers review your PR and might request changes.
+* **Make requested changes**: If maintainers request changes, make them and update your PR.
+* **Merge**: After your PR is approved, a maintainer merges it into the main codebase.
 
-## Community Guidelines
+## Community guidelines
 
-* **Be Respectful**: Treat everyone with respect. We strive to create a welcoming and inclusive environment.
-* **Follow the Code of Conduct**: Familiarize yourself with our [Code of Conduct](https://github.com/MobileNativeFoundation/Store/blob/main/CODE_OF_CONDUCT.md).
+* **Be respectful**: Treat everyone with respect. The project aims to be welcoming and inclusive.
+* **Follow the code of conduct**: Read the [Code of Conduct](https://github.com/MobileNativeFoundation/Store/blob/main/CODE_OF_CONDUCT.md).
 
-## Getting Help
+## Getting help
 
-* **Join the Community**: If you have questions or need help, join our [Slack channel](https://kotlinlang.slack.com/archives/C06007Z01HU).
+* **Join the community**: If you have questions or need help, join the [Slack channel](https://kotlinlang.slack.com/archives/C06007Z01HU).

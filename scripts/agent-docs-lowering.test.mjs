@@ -17,7 +17,7 @@ const codeSlabPages = [
     path: 'content/docs/store6/overview.mdx',
     expected: {
       lang: 'kotlin',
-      title: 'Fetcher-only Store',
+      title: 'Store with a fetcher',
       value: 'val users = store<UserKey, User> {\n  fetcher { key -> FakeApi.getUser(key.id) }\n}',
     },
   },
@@ -25,7 +25,7 @@ const codeSlabPages = [
     path: 'content/docs/store6/concepts/freshness.mdx',
     expected: {
       lang: 'kotlin',
-      title: 'Per-call freshness',
+      title: 'Freshness on each call',
       value: 'val profile = users.get(UserKey("1"), Freshness.MaxAge(5.minutes))\n\nusers.stream(UserKey("1"), Freshness.LocalOnly).collect { result ->\n  render(result)\n}',
     },
   },
@@ -33,7 +33,7 @@ const codeSlabPages = [
 
 const expectedOrigins = [
   ['Origin.MEMORY', 'Resident replay', 'The collector receives a value already resident in this engine.'],
-  ['Origin.SOT', 'Source of truth', 'A source-of-truth read or write supplied the confirmed value.'],
+  ['Origin.SOT', 'Source of truth', 'A read from or write to the source of truth supplied the confirmed value.'],
   ['Origin.FETCHER', 'Fetcher', 'The configured fetcher produced or revalidated the authoritative value.'],
   ['Origin.OVERLAY', 'Stream projection', 'An overlay projected over confirmed residence or confirmed absence for streams.'],
 ];
@@ -42,27 +42,27 @@ const expectedModules = [
   ['store6-core', 'Stable track', 'alpha01', 'Canonical 12', 'The API is not frozen until the beta01 freeze candidate.'],
   ['store6-testing', 'Experimental', 'alpha01', 'Canonical 12', ''],
   ['store6-mutations', 'Experimental', 'alpha01', 'Canonical 12', ''],
-  ['store6-compose', 'Experimental', 'alpha01, may slip one alpha', 'Canonical 12', ''],
-  ['store6-sqldelight', 'Experimental', 'alpha01, may slip one alpha', 'Canonical 12 artifacts. Drivers run on Android, JVM, Apple, Linux, and Windows. JS and Wasm are compile-only.', ''],
-  ['store6-room', 'Experimental', 'alpha01, may slip one alpha', 'Android, JVM, iosArm64, iosSimulatorArm64, macosArm64, watchosArm64, tvosArm64, and linuxX64.', ''],
+  ['store6-compose', 'Experimental', 'alpha01', 'Canonical 12', ''],
+  ['store6-sqldelight', 'Experimental', 'alpha01', 'Canonical 12 artifacts. Drivers run on Android, JVM, Apple, Linux, and Windows. On JS and Wasm, the adapter compiles but does not run.', ''],
+  ['store6-room', 'Experimental', 'alpha01', 'Android, JVM, iosArm64, iosSimulatorArm64, macosArm64, watchosArm64, tvosArm64, and linuxX64.', ''],
   ['store6-devtools', 'Experimental', 'alpha02 (target)', 'Canonical 12', ''],
   ['store6-devtools-inspector', 'Experimental', 'alpha02 (target)', 'Inspector 8', ''],
 ];
 
 const expectedStartEntries = [
-  ['Build your first store', 'Build a fetcher-backed Store and make the first read.', [['Quickstart', '/docs/store6/quickstart']]],
+  ['Build your first store', 'Build a Store with a fetcher and make the first read.', [['Quickstart', '/docs/store6/quickstart']]],
   ['Important Defaults', 'See the freshness and failure behavior you get with zero configuration.', [['Important Defaults', '/docs/store6/important-defaults']]],
   ['Read contract', 'Choose stream or point reads and interpret origins and lifecycle state.', [['Read contract', '/docs/store6/concepts/read-contract']]],
   ['Fetchers and persistence', 'Add the two seams most applications need after the first store.', [['Fetchers', '/docs/store6/guides/fetchers'], ['Persistence', '/docs/store6/guides/persistence']]],
-  ['Mutations (Experimental)', 'Adopt the journalled write path and its acknowledgement contract.', [['Mutations', '/docs/store6/mutations']]],
+  ['Mutations (Experimental)', 'Adopt the journaled write path and its acknowledgement contract.', [['Mutations', '/docs/store6/mutations']]],
   ['Migrate from Store 5', 'Move one Store 5 screen at a time while both major lines coexist.', [['Migration guide', '/docs/store6/migration/from-store5']]],
 ];
 
-const expectedNotice = "With Store 6's default freshness validator, wall-clock age alone never makes Freshness.CachedOrFetch fetch. It fetches when no resident value exists, freshness metadata is missing, the resident is invalidated, or durable status marks it stale. Use Freshness.MaxAge when elapsed age should participate. A custom FreshnessValidator may plan differently, and Freshness.MustBeFresh follows different serving and failure rules.";
+const expectedNotice = "With Store 6's default freshness validator, wall clock age alone never makes Freshness.CachedOrFetch fetch. It fetches when no resident value exists, freshness metadata is missing, the resident is invalidated, or durable status marks it stale. Use Freshness.MaxAge when elapsed age should participate. A custom FreshnessValidator may plan differently, and Freshness.MustBeFresh follows different serving and failure rules.";
 const expectedReadParagraphs = [
   "With Store 6's default freshness validator and Freshness.CachedOrFetch, the first cold stream after restart serves a durably invalidated persisted row as Data(origin=Origin.SOT, isStale=true, refreshing=true). If its refresh fails, the stream emits Error(StoreError.Fetch, servedStale=true) without an intervening Loading, and the stream stays live.",
   'Bookkeeper.recordFailure completes before that fetch error is emitted. Hydrated resident metadata does not reuse the persisted ETag, so a fetch planned from that state sees etag=null. After the first hydrated emission, a later resident emission may use Origin.MEMORY.',
-  'Read the read contract for the complete stream and point-read semantics. Use the freshness policies to choose when a fetch participates.',
+  'Read the read contract for the complete stream and point read semantics. Use the freshness policies to choose when a fetch participates.',
 ];
 
 const walk = function* (node) {
@@ -125,7 +125,7 @@ test('semantic components retain the independently frozen human-facing content',
   const tables = [...walk(tree)].filter(node => node.type === 'table');
   assert.deepEqual(tables[0].children[0].children.map(textOf), ['Origin', 'Resolution boundary', 'Meaning']);
   assert.deepEqual(tableValues(tables[0]), expectedOrigins);
-  assert.deepEqual(tables[1].children[0].children.map(textOf), ['Module', 'API tier', 'Release target', 'Targets', 'Notes']);
+  assert.deepEqual(tables[1].children[0].children.map(textOf), ['Module', 'API tier', 'Release', 'Targets', 'Notes']);
   assert.deepEqual(tableValues(tables[1]), expectedModules);
 
   const notice = [...walk(tree)].find(node => node.type === 'blockquote' && textOf(node.children[0]) === 'Info: Important default');

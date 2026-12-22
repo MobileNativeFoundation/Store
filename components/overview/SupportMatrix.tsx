@@ -44,7 +44,7 @@ export function SupportMatrix() {
             </div>
             {entry.detail ? <p className="mt-2 text-sm leading-6 text-foreground-secondary">{entry.detail}</p> : null}
             <dl className="mt-3 grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-              <div className="min-w-0"><dt className="text-xs font-semibold text-foreground-secondary">Release target</dt><dd className="mt-1 text-sm leading-6">{entry.release}</dd></div>
+              <div className="min-w-0"><dt className="text-xs font-semibold text-foreground-secondary">Release</dt><dd className="mt-1 text-sm leading-6">{entry.release}</dd></div>
               <div className="min-w-0"><dt className="text-xs font-semibold text-foreground-secondary">Targets</dt><dd className="mt-1 text-sm leading-6" aria-describedby={entry.module === "store6-room" ? undefined : entry.module === "store6-devtools-inspector" ? "inspector-targets" : "canonical-targets"}>{entry.targets}</dd></div>
             </dl>
           </li>

@@ -47,7 +47,7 @@
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
                 <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true"
-                        data-filter=":store6-mutations/commonMain">common</button>
+                        data-filter=":mutations/commonMain">common</button>
             <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
                 <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox"
                         data-role="dropdown-toggle"
@@ -64,8 +64,8 @@
                     </div>
                         <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
                             <label class="checkbox">
-                                <input type="checkbox" class="checkbox--input" id=":store6-mutations/commonMain"
-                                       data-filter=":store6-mutations/commonMain"/>
+                                <input type="checkbox" class="checkbox--input" id=":mutations/commonMain"
+                                       data-filter=":mutations/commonMain"/>
                                 <span class="checkbox--icon"></span>
                                 common
                             </label>
@@ -103,20 +103,20 @@
         </nav>
         <div id="resizer" class="resizer" data-item-type="BAR"></div>
         <div id="main" data-item-type="SECTION" role="main">
-<div class="main-content" id="content" pageIds="store6-mutations::////PointingToDeclaration//-2047478051">
+<div class="main-content" id="content" pageIds="store6-mutations::////PointingToDeclaration//993829923">
   <div class="breadcrumbs"></div>
   <div class="cover ">
     <h1 class="cover"><span><span>store6-mutations</span></span></h1>
-    <div class="platform-hinted UnderCoverText" data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":store6-mutations/commonMain"><p class="paragraph">Store 6 is in development and nothing is published yet. This reference describes the API as it stands on <code class="lang-kotlin">main</code>; install coordinates begin with 6.0.0-alpha01.</p><h2 class="">Experimental tier</h2><p class="paragraph"><code class="lang-kotlin">store6-mutations</code> is an experimental, separate artifact. Every public symbol is marked <code class="lang-kotlin">@ExperimentalStoreApi</code>, its shapes may change in any release, and no mutations signature is frozen. The first graduation review is at 6.1 with a target window of roughly 6.3, but graduation is criteria-gated rather than date-driven.</p><h2 class="">Durable acknowledgement</h2><p class="paragraph">After the server returns an acknowledgement, Store records the receipt, any pending alias or tombstone, and the <code class="lang-kotlin">ACKED</code> phase in one journal transaction. Only after that commit does Store adopt the result, apply effects, and finalize retirement.</p><p class="paragraph">If the server accepts a push before the local acknowledgement transaction commits, replay can send the same immutable generation with the same idempotency key again, so endpoints must be idempotent or keyed by mutation identity. Once <code class="lang-kotlin">ACKED</code> is durable, recovery may repeat adoption, effects, or retirement but never calls <code class="lang-kotlin">push</code> again for that generation.</p><p class="paragraph">Return to <a href="https://store.mobilenativefoundation.org/docs">Docs home</a>, or use the <a href="https://store.mobilenativefoundation.org/docs/store6/overview">Store 6 overview</a> for guides and examples. Read APIs are in the <a href="https://store.mobilenativefoundation.org/reference/store6-core/index.html">store6-core reference</a>.</p></div></div>
+    <div class="platform-hinted UnderCoverText" data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mutations/commonMain"><p class="paragraph">Store 6 is in alpha. Its first release on Maven Central is 6.0.0-alpha01. Install <code class="lang-kotlin">org.mobilenativefoundation.store:store6-mutations</code> as the quickstart's Install section shows.</p><h2 class="">Experimental tier</h2><p class="paragraph"><code class="lang-kotlin">store6-mutations</code> is a separate, experimental artifact. Every public symbol is marked <code class="lang-kotlin">@ExperimentalStoreApi</code>, and its API can change in any release.</p><h2 class="">Durable acknowledgement</h2><p class="paragraph">After the server returns an acknowledgement, Store records the receipt, any pending alias or tombstone, and the <code class="lang-kotlin">ACKED</code> phase in one journal transaction. Only after that commit does Store adopt the result, apply effects, and finalize retirement.</p><p class="paragraph">If the server accepts a push before the local acknowledgement transaction commits, replay can send the same immutable generation with the same idempotency key again, so endpoints must be idempotent or keyed by mutation identity. Once <code class="lang-kotlin">ACKED</code> is durable, recovery can repeat adoption, effects, or retirement, but it never calls <code class="lang-kotlin">push</code> again for that generation.</p><p class="paragraph">Return to <a href="https://store.mobilenativefoundation.org/docs">Docs home</a>, or use the <a href="https://store.mobilenativefoundation.org/docs/store6/overview">Store 6 overview</a> for guides and examples. Read APIs are in the <a href="https://store.mobilenativefoundation.org/reference/store6-core/index.html">core reference</a>.</p></div></div>
   </div>
   <h2 class="">Packages</h2>
-  <div class="table"><a data-name="-1603946677%2FPackages%2F-2047478051" anchor-label="org.mobilenativefoundation.store6.mutations" id="-1603946677%2FPackages%2F-2047478051" data-filterable-set=":store6-mutations/commonMain"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":store6-mutations/commonMain" data-filterable-set=":store6-mutations/commonMain">
+  <div class="table"><a data-name="-1603946677%2FPackages%2F993829923" anchor-label="org.mobilenativefoundation.store6.mutations" id="-1603946677%2FPackages%2F993829923" data-filterable-set=":mutations/commonMain"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":mutations/commonMain" data-filterable-set=":mutations/commonMain">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="store6-mutations/org.mobilenativefoundation.store6.mutations/index.html">org.mobilenativefoundation.store6.mutations</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1603946677%2FPackages%2F-2047478051"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1603946677%2FPackages%2F993829923"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">
@@ -128,13 +128,13 @@
         <div></div>
       </div>
     </div>
-<a data-name="-802993512%2FPackages%2F-2047478051" anchor-label="org.mobilenativefoundation.store6.mutations.storage" id="-802993512%2FPackages%2F-2047478051" data-filterable-set=":store6-mutations/commonMain"></a>
-    <div class="table-row table-row_platform-tagged" data-filterable-current=":store6-mutations/commonMain" data-filterable-set=":store6-mutations/commonMain">
+<a data-name="-802993512%2FPackages%2F993829923" anchor-label="org.mobilenativefoundation.store6.mutations.storage" id="-802993512%2FPackages%2F993829923" data-filterable-set=":mutations/commonMain"></a>
+    <div class="table-row table-row_platform-tagged" data-filterable-current=":mutations/commonMain" data-filterable-set=":mutations/commonMain">
       <div>
         <div class="main-subrow ">
           <div class=""><span class="inline-flex">
               <div><a href="store6-mutations/org.mobilenativefoundation.store6.mutations.storage/index.html">org.mobilenativefoundation.store6.mutations.storage</a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-802993512%2FPackages%2F-2047478051"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-802993512%2FPackages%2F993829923"></span>
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div class="pull-right platform-tags--wrapper">

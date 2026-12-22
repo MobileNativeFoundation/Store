@@ -1,71 +1,76 @@
 {
   "schemaVersion": 1,
-  "revision": "ad435df1095673709a22f1b52a82aa03748cd9b3",
+  "revision": "232eb2c08664f907276442957b58d531ebe25e90",
   "sources": [
     {
       "path": "docs/store6/quickstart.md",
-      "sha256": "4136cae0a004aa8b63f057b81ded11c405504d1191445837019fa2399cf63ed4",
+      "sha256": "43b035a742be1fe354c791487c67b687bf063ccecfe1aa79e17e7c03357cac9e",
       "target": "content/docs/store6/quickstart.mdx"
     },
     {
       "path": "docs/store6/important-defaults.md",
-      "sha256": "f798e5cfff6fceb26abb6b6ea47edc072ff214f48fe4485d5b44ef8f22e311f6",
+      "sha256": "6c3fee5105418b7476885d8c8a5df30881d0a7ab28957c8a99e852cc7ca252d1",
       "target": "content/docs/store6/important-defaults.mdx"
     },
     {
       "path": "docs/store6/invalidate-vs-clear.md",
-      "sha256": "12da7ca244fb6e0c0172afd3ad4808594da30382c217e50bb97b85d0505d69f1",
+      "sha256": "b00d87de0695750953068c209c050ea5f3879b8edfbc2b84c113cc7348f9cf01",
       "target": "content/docs/store6/invalidate-vs-clear.mdx"
     },
     {
       "path": "docs/store6/key-design.md",
-      "sha256": "a76685013f143b8d7d9648cdb7b7a7442c92472c0f7dc385aa3ecdf2eb5f99e5",
+      "sha256": "3db7633e0ea21621750755c986335dbda3c494bca8c8b8cc167508323203b6bc",
       "target": "content/docs/store6/key-design.mdx"
     },
     {
+      "path": "docs/store6/platforms.md",
+      "sha256": "9637d0f72ada7fc8697eb21f710c8a912165603be1dbe05a1b0660e41ae20b29",
+      "target": "content/docs/store6/platforms.mdx"
+    },
+    {
       "path": "STABILITY.md",
-      "sha256": "311aa87cca0550d8e890262e5010362a49dc6e93843b8e697666dc4c630386cd",
+      "sha256": "f049598715007ddd285a5b89fa988e495fc8ca286618cacb23c7568f785dac7b",
       "target": "content/docs/store6/stability.mdx"
     },
     {
       "path": "ROADMAP.md",
-      "sha256": "c83a05933544f6f2484de1f28babe4073ee469cdb619cdf7240db9dcb7e2f14f",
+      "sha256": "216405d559b7275f851d716d5a095aa2d827e7fa82d3b251e598a7e154c7c461",
       "target": "content/docs/store6/roadmap.mdx"
     },
     {
       "path": "CONTRIBUTING.md",
-      "sha256": "4fee66fc7805e1efd26a581152f5651a58a140bdbb4819b4dbadc6417378930a",
+      "sha256": "f1896b8b20171d14a94f3fccf2109c58cbe3ccc53aa9b186adb3f3fb9c37ea01",
       "target": "content/docs/store6/contributing.mdx"
     },
     {
-      "path": "store6-compose/README.md",
-      "sha256": "1a8f0ee674ba200fe0ace9a6ac571608e9c13eee34d0f497711299429f659e28",
+      "path": "compose/README.md",
+      "sha256": "b57c73fb4c00414aee2f8db3188ff3aad7d95812998d40467c7b5a4fbeb0a7ec",
       "target": "content/docs/store6/compose.mdx"
     },
     {
-      "path": "store6-sqldelight/README.md",
-      "sha256": "40920ee1fbc4f9ae4c3c2ddbcac8587114b97e57506c56fe49934197ff84965d",
+      "path": "sqldelight/README.md",
+      "sha256": "5b64bb23e073fe41592a48094962664e4fc7ac788abba5b082a4ae82760df726",
       "target": "content/docs/store6/sqldelight.mdx"
     },
     {
-      "path": "store6-room/README.md",
-      "sha256": "5183db2e0515d8e4d177834ddb30fd3fadb9e9c108c2c679e885f624fa582d03",
+      "path": "room/README.md",
+      "sha256": "d3b141018e905a14f2743734ebbdaa1f9e9ddecf090d58ccec0abef9fe3eb378",
       "target": "content/docs/store6/room.mdx"
     },
     {
-      "path": "store6-realtime/README.md",
-      "sha256": "fc11c5161863577b414ccdfcd13f74853f040cfd277d6c0678a5254be8724b80",
+      "path": "realtime/README.md",
+      "sha256": "b8e2f4a058889aaa2a7defad79e17b36d59188d127919ca1ce7315a40eb970ce",
       "target": "content/docs/store6/realtime.mdx"
     },
     {
-      "path": "store6-graphql/README.md",
-      "sha256": "ee14b176e69fe5742b7ea6a30820b80d5105d72afca00dfb66b195d62cfef0e5",
+      "path": "graphql/README.md",
+      "sha256": "02584da8561df5e5d5ce673e3ac4619bd0abeaea01ec78d9c769caadc55e4835",
       "target": "content/docs/store6/graphql.mdx"
     },
     {
       "path": "llms.txt",
-      "sha256": "a927090c508543ca5bc3bb32fadd87be80fdcb0204b34257d60d2c1bdd780893",
-      "markdownLinkCount": 40,
+      "sha256": "ae095105f58bb78162ddefb0a9aec1dbc640f90fd1972152a6f3bd9f03c05ebb",
+      "markdownLinkCount": 36,
       "target": "public/llms.txt"
     }
   ]

@@ -2,7 +2,7 @@ export const startHereItems = [
   {
     id: "quickstart",
     title: "Build your first store",
-    description: "Build a fetcher-backed Store and make the first read.",
+    description: "Build a Store with a fetcher and make the first read.",
     experimental: false,
     links: [{ href: "/docs/store6/quickstart", label: "Quickstart" }],
   },
@@ -33,7 +33,7 @@ export const startHereItems = [
   {
     id: "mutations",
     title: "Mutations",
-    description: "Adopt the journalled write path and its acknowledgement contract.",
+    description: "Adopt the journaled write path and its acknowledgement contract.",
     experimental: true,
     links: [{ href: "/docs/store6/mutations", label: "Mutations" }],
   },

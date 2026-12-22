@@ -7,11 +7,18 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/guides/devtools.
 Source kind: site-authored; source path: content/docs/store6/guides/devtools.mdx
 
 `store6-devtools` observes Store's telemetry seam without reading Store internals. It provides a
-structured logger, an in-memory monitor, and a composite sink. `store6-devtools-inspector` renders
-the monitor's event-derived state inside a Compose app. There is no external transport or host
-process.
+structured logger, a monitor that keeps state in memory, and a composite sink.
+`store6-devtools-inspector` renders the monitor's state inside a Compose app. Nothing leaves the
+app process.
 
-## Install in one line
+> **Note**
+>
+> `store6-devtools` and `store6-devtools-inspector` are not in 6.0.0-alpha01 and are not on Maven
+> Central. Their target release is alpha02. Both are experimental, so their public declarations can
+> change or be removed in any release. See [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) for the opt in
+> contract.
+
+## Install the logger
 
 Opt in to `ExperimentalStoreApi`, import `StoreTelemetryLogger`, and add one line to the store
 builder:
@@ -20,8 +27,7 @@ builder:
 telemetry(StoreTelemetryLogger())
 ```
 
-To retain an in-memory projection for the inspector while logging the same events, install both
-sinks together. This block is verbatim from the devtools README:
+To log events and also keep state for the inspector, install both sinks together:
 
 ```kotlin
 import org.mobilenativefoundation.store6.devtools.StoreDevtoolsMonitor
@@ -37,88 +43,87 @@ val users = store<UserKey, User> {
 }
 ```
 
-`storeTelemetryOf` invokes its sinks in registration order. Each sink must obey the telemetry
-contract: handlers are non-suspending, non-blocking, and never throw into Store correctness.
+`storeTelemetryOf` calls its sinks in registration order. Each sink must follow the telemetry
+contract. Handlers don't suspend, don't block, and never throw into Store.
 
-The UI-free devtools artifact uses Store 6's full twelve-target convention: Android, JVM,
-`iosArm64`, `iosSimulatorArm64`, `iosX64`, `macosArm64`, `watchosArm64`, `tvosArm64`, JS, WasmJS,
-`linuxX64`, and `mingwX64`.
+`store6-devtools` targets all twelve Store 6 targets: Android, JVM, `iosArm64`,
+`iosSimulatorArm64`, `iosX64`, `macosArm64`, `watchosArm64`, `tvosArm64`, JS, WasmJS, `linuxX64`,
+and `mingwX64`.
 
-## The v0 log line
+## Read the v0 log line
 
-`StoreTelemetryLogger` emits one line per event. Fields appear in this order:
+`StoreTelemetryLogger` writes one line per event, with fields in this order:
 
 ```text
 <label> v0 seq=<Long> t_ms=<Long> evt=<kind> ns=<String> key=<String> [origin=<Origin>] [fetch_ms=<Long>] [error=<StoreError variant>]
 ```
 
-`seq` is one-based within one logger. `t_ms` is monotonic elapsed whole milliseconds since that
-logger was created. `ns` and `key` are the two components of `StoreKey` identity. Optional fields
-keep the order `origin`, `fetch_ms`, then `error`, and each event emits only the fields that apply.
+`seq` starts at 1 for each logger. `t_ms` is the whole number of monotonic milliseconds since the
+logger was created. `ns` and `key` are the two parts of the `StoreKey` identity. Optional fields
+keep the order `origin`, `fetch_ms`, then `error`, and each event writes only the fields that apply.
 
-The vocabulary has exactly six event kinds:
+There are six event kinds:
 
 | `evt`             | Additional fields   | Meaning                                        |
 | ----------------- | ------------------- | ---------------------------------------------- |
 | `fetch_started`   | none                | A fetch attempt started.                       |
 | `fetch_succeeded` | `fetch_ms`          | A fetch committed or revalidated successfully. |
-| `fetch_failed`    | `fetch_ms`, `error` | A fetch settled with an error.                 |
+| `fetch_failed`    | `fetch_ms`, `error` | A fetch ended with an error.                   |
 | `serve`           | `origin`            | A public read served a visible value.          |
-| `invalidate`      | none                | Invalidation completed successfully.           |
-| `clear`           | none                | Clearing completed successfully.               |
+| `invalidate`      | none                | Invalidation completed.                        |
+| `clear`           | none                | Clearing completed.                            |
 
-`error` is exactly one of `Fetch`, `Persistence`, `Conversion`, `FreshnessUnsatisfiable`,
-`Conflict`, or `Missing`. The logger formats the line and calls its emitter synchronously on the
-handler's caller thread. Concurrent handlers receive unique sequences, but delivery is not
-serialized, so a higher sequence may arrive first. Use `seq`, not callback arrival, as the
-canonical ordering key. A custom emitter must return promptly and be thread-safe.
+`error` is one of `Fetch`, `Persistence`, `Conversion`, `FreshnessUnsatisfiable`, `Conflict`, or
+`Missing`. The logger formats the line and calls its emitter synchronously on the handler's thread.
+Concurrent handlers get unique sequence numbers, but delivery isn't serialized, so a higher
+sequence can arrive first. Order events by `seq`, not by arrival. A custom emitter must return
+quickly and be thread safe.
 
-The label is a nonblank structural token and cannot contain whitespace, control characters, `"`,
-`=`, or `\`. Identity values containing structural delimiters or line controls are quoted and
-escaped so each event remains one line.
+The label must not be blank, and it can't contain whitespace, control characters, `"`, `=`, or
+`\`. The logger quotes and escapes identity values that contain delimiters or line breaks, so each
+event stays on one line.
 
-Logger lines and inspector presentation contain identities and lifecycle facts, never stored
-values or a `StoreError` message or cause. The monitor does retain the structured `StoreError` in
-memory. Application code that holds `monitor.state` can inspect its message and cause.
+Logger lines and the inspector show identities and lifecycle facts. They never show stored values
+or a `StoreError` message or cause. The monitor does keep the structured `StoreError` in memory, so
+app code that reads `monitor.state` can see its message and cause.
 
 > **Note**
 >
-> v0 is versioned and experimental. Its names and field order are stable within v0, but a later alpha
-> may revise the vocabulary. It is not the Store 6.1 wire format, and cross-alpha parser compatibility
-> is not guaranteed.
+> v0 is versioned and experimental. Its names and field order don't change within v0, but a later
+> alpha can revise the vocabulary. It is not the Store 6.1 wire format, and a parser for one alpha
+> might not work with another.
 
-## The monitor projection is observed telemetry, not engine truth
+## Read the monitor state
 
 `StoreDevtoolsMonitor.state` is a `StateFlow<DevtoolsSnapshot>`. Each snapshot contains key
-summaries sorted by namespace and canonical key, retained events from oldest to newest, the number
-of events dropped from the bounded log, and the latest assigned sequence.
+summaries sorted by namespace and canonical key, the retained events from oldest to newest, the
+number of events dropped from the bounded log, and the latest sequence number.
 
-Key state is derived only from events the monitor observed:
+The monitor derives key state only from the events it observed:
 
-| Observed event    | Derived state                                                                       | Other changes                                                     |
-| ----------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `fetch_started`   | `FETCHING`                                                                          | Increment the fetch count.                                        |
-| `fetch_succeeded` | `FRESH`                                                                             | Record the event time as the age anchor and clear the last error. |
-| `fetch_failed`    | `ERROR`                                                                             | Retain the structured error.                                      |
-| `invalidate`      | `STALE`                                                                             | Preserve the other observed facts.                                |
-| `clear`           | `CLEARED`                                                                           | Remove the age anchor.                                            |
-| `serve`           | Preserve the current state, or `OBSERVED` when this is the first event for the key. | Record the last origin and increment the serve count.             |
+| Observed event    | Derived state                                                   | Other changes                                                       |
+| ----------------- | --------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `fetch_started`   | `FETCHING`                                                      | Increments the fetch count.                                         |
+| `fetch_succeeded` | `FRESH`                                                         | Records the event time as the age anchor and clears the last error. |
+| `fetch_failed`    | `ERROR`                                                         | Keeps the structured error.                                         |
+| `invalidate`      | `STALE`                                                         | Keeps the other observed facts.                                     |
+| `clear`           | `CLEARED`                                                       | Removes the age anchor.                                             |
+| `serve`           | The current state, or `OBSERVED` for the first event of the key | Records the last origin and increments the serve count.             |
 
 > **Note**
 >
-> `FRESH` is not freshness authority. It means only that the monitor has not observed an
-> invalidation, clear, or failure since the latest success. Policy staleness and `MaxAge` expiry emit
-> no event, so they cannot change this projection. Age remains unknown until an observed successful
-> fetch supplies an anchor.
+> `FRESH` doesn't mean the value is fresh by Store's rules. It means only that the monitor hasn't
+> observed an invalidation, clear, or failure since the latest success. Staleness from a policy and
+> `MaxAge` expiry emit no event, so they can't change this state. Age stays unknown until the monitor
+> observes a successful fetch.
 
-The retained-event capacity defaults to 500. Overflow drops the oldest event and increments
-`droppedEvents`; key summaries remain. `clearLog()` removes retained events and resets the drop
-count while preserving key summaries and the sequence high-water mark.
+The monitor keeps 500 events by default. When the log is full, it drops the oldest event and
+increments `droppedEvents`, and key summaries stay. `clearLog()` removes the retained events and
+resets the drop count. It keeps key summaries and the latest sequence number.
 
-## The in-process inspector
+## Show the inspector
 
-The inspector exposes two alternative Compose hosts. This example is verbatim from the inspector
-README:
+The inspector has two Compose hosts:
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -144,129 +149,98 @@ fun AppWithInspector(
 ```
 
 Install the same `monitor` in the Store builder. `StoreInspector(monitor)` renders the inspector
-directly. `StoreInspectorOverlay` wraps application content with a floating toggle and a panel over
-the lower half of the app.
+directly. `StoreInspectorOverlay` wraps your app content with a floating toggle and a panel over the
+lower half of the screen.
 
 The inspector has three tabs:
 
-* **Keys** shows namespace, canonical key, derived state, last served origin, and observed-success
-  age.
-* **Timeline** shows chronological rows for one key, labelled with the exact v0 event kind and the
-  derived state after each event. If retained history begins with `serve`, that row is `OBSERVED`;
-  the inspector does not reconstruct dropped history.
-* **Events** shows retained events newest first and reports how many older events were dropped.
+* **Keys** shows the namespace, canonical key, derived state, last served origin, and the age since
+  the last observed success.
+* **Timeline** shows the events for one key in order, with each v0 event kind and the derived state
+  after it. If the retained history starts with `serve`, that row is `OBSERVED`. The inspector
+  doesn't reconstruct dropped history.
+* **Events** shows retained events with the newest first, and reports how many older events were
+  dropped.
 
-Everything stays in process. The composables read the monitor's `StateFlow`; there are no sockets,
-host tools, or web panel.
+The composables read the monitor's `StateFlow`. There are no sockets, host tools, or web panel.
 
-The inspector artifact is configured for eight targets: Android, JVM, `iosArm64`,
-`iosSimulatorArm64`, `iosX64`, `macosArm64`, JS, and WasmJS. JS uses Node. WasmJS uses a browser
-runtime because the Compose UI dependency graph is browser-only on this toolchain. No other Store 6
-targets are in this artifact.
+The inspector targets eight platforms: Android, JVM, `iosArm64`, `iosSimulatorArm64`, `iosX64`,
+`macosArm64`, JS, and WasmJS. JS runs on Node. WasmJS runs only in a browser, because the Compose
+UI dependencies support only the browser there.
 
-## Reference demo app
+## Try the demo app
 
-The repository includes `store6-devtools-demo`, a reference app that installs the logger and
-monitor together and wraps its content in `StoreInspectorOverlay`. Its fetcher exposes latency and
-failure controls, while the screen can invalidate or clear one key.
-
-The demo is an application module, not a published library. Its targets are Android, JVM desktop,
-`iosX64`, `iosArm64`, and `iosSimulatorArm64`. It does not declare the inspector artifact's JS,
-WasmJS, or native `macosArm64` targets; its desktop app runs on the JVM.
+The repository includes `devtools-demo`, an unpublished app that installs the logger and monitor
+together and wraps its content in `StoreInspectorOverlay`. Its fetcher has latency and failure
+controls, and the screen can invalidate or clear one key. It runs on Android, JVM desktop,
+`iosX64`, `iosArm64`, and `iosSimulatorArm64`.
 
 ### Desktop
 
-From the Store 6 repository root, run:
+From the repository root, run:
 
 ```shell
-./gradlew :store6-devtools-demo:run
+./gradlew :devtools-demo:run
 ```
 
-This uses the module's Compose Desktop entry point and opens a window titled
-`store6 devtools demo`.
+A window titled `store6 devtools demo` opens.
 
 ### Android
 
-Connect an emulator or device, select its serial explicitly, then build, install, and launch:
+Connect an emulator or device, then build, install, and launch on that device's serial:
 
 ```shell
 adb devices
-./gradlew :store6-devtools-demo:assembleDebug
-ANDROID_SERIAL=<serial> ./gradlew :store6-devtools-demo:installDebug
+./gradlew :devtools-demo:assembleDebug
+ANDROID_SERIAL=<serial> ./gradlew :devtools-demo:installDebug
 adb -s <serial> shell am start -n org.mobilenativefoundation.store6.devtoolsdemo/.MainActivity
 ```
 
-Replace `<serial>` with one `device` entry from `adb devices`. The Android app has `minSdk = 24`,
-`targetSdk = 36`, and `compileSdk = 36`.
+Replace `<serial>` with one `device` entry from `adb devices`.
 
 ### iOS
 
-The Kotlin framework acceptance command for an Apple Silicon simulator is:
+Build the Kotlin framework:
 
 ```shell
-./gradlew :store6-devtools-demo:linkDebugFrameworkIosSimulatorArm64
+./gradlew :devtools-demo:linkDebugFrameworkIosSimulatorArm64
 ```
 
-The committed Xcode host is `store6-devtools-demo/iosApp/iosApp.xcodeproj`. Open it, select an iOS
-simulator, and run scheme `iosApp`. The host's deployment target is iOS 15. From the repository
-root, its build-only acceptance command is:
+Open `devtools-demo/iosApp/iosApp.xcodeproj` in Xcode, select an iOS simulator, and run the
+`iosApp` scheme. The app requires iOS 15. To build it from the command line, run this from the
+repository root:
 
 ```shell
-cd store6-devtools-demo
+cd devtools-demo
 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -sdk iphonesimulator build
 ```
 
-The Gradle command verifies the Kotlin framework, while launching the iOS UI requires Xcode and a
-simulator.
+### Use the inspector
 
-### Android and iOS acceptance checklist
-
-Run these six checks on both Android and iOS:
+On Android or iOS:
 
 1. Launch the app and open the inspector with the floating action button.
-2. Confirm the key appears as `FRESH` with its age ticking.
-3. Set latency to 3000 ms, tap **Invalidate**, and confirm `STALE`, then `FETCHING`, followed by
+2. Confirm the key shows `FRESH` and its age counts up.
+3. Set latency to 3000 ms, tap **Invalidate**, and confirm `STALE`, then `FETCHING`, then the
    refreshed content.
-4. Enable failure, tap **Invalidate**, and confirm `ERROR` and `fetch_failed`.
+4. Turn on failure, tap **Invalidate**, and confirm `ERROR` and `fetch_failed`.
 5. Tap **Clear** and confirm `CLEARED`.
-6. Confirm logcat or the Xcode console contains Store6 v0 logger lines.
+6. Confirm that logcat or the Xcode console shows v0 logger lines.
 
-## What installed telemetry costs, and what unset costs
+## Know the cost of telemetry
 
-Installed telemetry is not free. Each monitor event performs a `StateFlow` compare-and-set update
-and rebuilds an immutable snapshot over the key summaries and bounded log. Each logger event
-formats one line and invokes its emitter synchronously. The emitter's work is part of the cost.
+Each monitor event updates a `StateFlow` with compare and set and rebuilds an immutable snapshot of
+the key summaries and bounded log. Each logger event formats one line and calls its emitter
+synchronously, so the emitter's work adds to the cost.
 
-Leaving telemetry unset preserves the engine's null fast path. Each call site short-circuits on a
-null guard, and the engine does not allocate a fetch-duration mark.
+With telemetry unset, the engine keeps its null path. Each call site checks for null and skips the
+work, and the engine allocates no fetch duration mark. See the
+[performance guide](https://store.mobilenativefoundation.org/llms/store6/guides/performance.md) to measure the overhead.
 
-The current JMH comparison reports µs/op as score ± 99.9% score error:
+## Next steps
 
-| Path              |               Unset |    Configured no-op |
-| ----------------- | ------------------: | ------------------: |
-| `fetchGet`        |   9.85882 ± 0.95009 |   8.76580 ± 0.09741 |
-| `residentServe`   | 0.206781 ± 0.002764 | 0.199851 ± 0.002588 |
-| `streamEmissions` |    84.6412 ± 3.4787 |    82.2187 ± 1.4784 |
-
-No positive configured-no-op overhead was resolved. The negative point estimates do not show that
-the no-op sink is faster, and the measurements do not prove literal zero cost. See the
-[performance guide](https://store.mobilenativefoundation.org/llms/store6/guides/performance.md) for how to read Store 6 benchmark evidence.
-
-> **Note**
->
-> `store6-devtools` and `store6-devtools-inspector` are Experimental and targeted for alpha02. Their
-> public declarations may change or be removed in any release. See
-> [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) for the opt-in contract.
-
-## Where next
-
-* [Freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) explains why policy staleness is outside
-  the monitor's event-derived projection.
-* [Extending Store through the seam](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md) covers custom telemetry sinks
-  and extension patterns.
-* [Mutation inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) covers journal inspection and advisory
-  mutation events.
-
-***
-
-Source recorded 2026-08-12 · [`main@539614c0`](https://github.com/matt-ramotar/Store6/commit/539614c06be1a8f20dead562585e47394551ebae) · pre-6.0.0-alpha01
+* [Freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) explains why policy staleness doesn't
+  appear in the monitor state.
+* [Extending Store through the seam](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md) covers custom telemetry sinks.
+* [Mutation inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) covers journal inspection and mutation
+  events.
