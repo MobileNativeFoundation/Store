@@ -1,6 +1,6 @@
 # Quickstart
 
-> Store 6 is in alpha. The latest release is **6.0.0-alpha01**, on Maven Central. APIs can change
+> Store 6 is in alpha. The latest release is **6.0.0-alpha02**, on Maven Central. APIs can change
 > before the beta01 freeze candidate.
 
 Store needs two things from you: a key that identifies what you want, and a fetcher that knows how
@@ -20,7 +20,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")
+    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha02")
 }
 ```
 
@@ -30,7 +30,7 @@ In a Kotlin Multiplatform module, declare it in `commonMain`:
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")
+            implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha02")
         }
     }
 }
@@ -43,7 +43,7 @@ BOM pins every Store 6 library of a release to the same version:
 
 ```kotlin
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
     implementation("org.mobilenativefoundation.store:store6-core")
     implementation("org.mobilenativefoundation.store:store6-sqldelight")
     testImplementation("org.mobilenativefoundation.store:store6-testing")
@@ -56,7 +56,7 @@ In a Kotlin Multiplatform module, import the BOM through `project.dependencies.p
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
             implementation("org.mobilenativefoundation.store:store6-core")
         }
         commonTest.dependencies {
@@ -66,7 +66,7 @@ kotlin {
 }
 ```
 
-The 6.0.0-alpha01 BOM covers these 15 libraries. The artifact table in
+The 6.0.0-alpha02 BOM covers these 19 libraries. The artifact table in
 [STABILITY.md](../../STABILITY.md) gives the tier of each one.
 
 | Artifact | What it is |
@@ -86,6 +86,10 @@ The 6.0.0-alpha01 BOM covers these 15 libraries. The artifact table in
 | `store6-opentelemetry` | OpenTelemetry telemetry sink (JVM and Android). |
 | `store6-ktor` | Ktor HTTP fetcher kit. |
 | `store6-file` | Filesystem source of truth and bookkeeper. |
+| `store6-devtools` | Telemetry logger, and a monitor that keeps its state in memory. |
+| `store6-devtools-inspector` | Compose Multiplatform inspector for the monitor. |
+| `store6-mutations-drain` | Drains queued writes on a new write or a scheduler activation. |
+| `store6-mutations-drain-meeseeks` | Schedules drains through Meeseeks (Android, iOS, JVM, and JS). |
 
 `store6-core` is on the stable track, and its API is not frozen until the beta01 freeze candidate.
 Every other library is experimental. Opt in to `@ExperimentalStoreApi` where you use one.

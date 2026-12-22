@@ -2,9 +2,15 @@
 
 ### Thank you to all our wonderful contributors and users
 
-## [6.0.0-alpha02] (unreleased)
+## [6.0.0-alpha02] (2027-01-04)
 
-This release targets January 2027.
+This release adds four artifacts, for devtools and for draining queued writes, and fixes two bugs in
+`store6-room`. To upgrade, change the version of `store6-bom`, or of each Store 6 artifact, to
+`6.0.0-alpha02`. If you use `SqlDelightMutationJournalStorage` or `RoomSourceOfTruth`, read
+**Behavior** first.
+
+The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence in
+[STABILITY.md](STABILITY.md#cadence).
 
 **New features**
 
@@ -47,6 +53,9 @@ This release targets January 2027.
   Don't call them inside `runBlocking` on the main thread. That call can deadlock with another
   pending call on the same store. The first call on a store also reads the journal. Until that
   read finishes, this applies to `get`, `stream`, and `pending` too.
+* `RoomSourceOfTruth` collects the flow from `rowReader` again when a query result differs from the
+  last emitted value, which costs a second query. Every collection of that flow must first emit the
+  current row.
 
 **Bug fixes**
 
@@ -55,6 +64,27 @@ This release targets January 2027.
 * `RoomSourceOfTruth` readers no longer miss a database change made outside the adapter
   when it arrives while a write or delete for the same key is in progress.
 
+**Not in this release**
+
+* The Swift package (`store6-swift`) is not distributed in alpha02. See [STABILITY.md](STABILITY.md).
+* `store5-interop` targets 6.0.0 and is not in alpha02.
+
+**Known limitations**
+
+* The known limitations in the
+  [6.0.0-alpha01 release notes](https://github.com/MobileNativeFoundation/Store/releases/tag/v6.0.0-alpha01)
+  still apply.
+* If a fetcher throws a `CancellationException`, every `get` and `stream` that waits for that fetch
+  throws it too, and the stream emits no `Error` first. `withTimeout` throws one when it times out.
+  Inside the fetcher, catch `TimeoutCancellationException` and throw a different exception, so that
+  callers receive a fetch error.
+* If a drain pass that `watchForegroundReconnects()` started fails while the network stays
+  available, the helper doesn't repeat the pass. The next network return, the next time the app
+  enters the foreground, or a later activation starts another one.
+* `store6-mutations-drain-meeseeks` adds rows to the Meeseeks database for drain activations, and
+  Meeseeks keeps the row of every finished or cancelled task. The database grows over the life of
+  an installation.
+
 **Community issues**
 
 * Closes [#638](https://github.com/MobileNativeFoundation/Store/issues/638). `StoreTelemetryLogger`
@@ -62,6 +92,13 @@ This release targets January 2027.
   invalidation, and clear: `formatsEveryEventKindWithMonotonicSequenceAndExactFieldOrder` in
   [StoreTelemetryLoggerTest](devtools/src/commonTest/kotlin/org/mobilenativefoundation/store6/devtools/StoreTelemetryLoggerTest.kt).
   To turn it on, add `telemetry(StoreTelemetryLogger())` to the Store builder.
+* Closes [#731](https://github.com/MobileNativeFoundation/Store/issues/731). In Store 6, a
+  stream whose last result is `Data` emits `Loading` and fetches again after `clear` or `clearAll`.
+  A stream that uses `Freshness.LocalOnly` never fetches. The tests are
+  `clear_activeStream_emitsLoadingThenRefetchedData` and
+  `clearAll_activeStream_emitsLoadingThenRefetchedData` in
+  [StoreInvalidationConformanceTest](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/StoreInvalidationConformanceTest.kt).
+  6.0.0-alpha01 behaves the same way. Store 5 is unchanged.
 
 ## [6.0.0-alpha01] (2026-12-21)
 

@@ -22,12 +22,12 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
     implementation("org.mobilenativefoundation.store:store6-paging-androidx")
 }
 ```
 
-Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-paging-androidx:6.0.0-alpha01`.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-paging-androidx:6.0.0-alpha02`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
 ## First result

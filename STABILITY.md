@@ -55,9 +55,9 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
 | `store6-mutations-drain` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. | alpha02 |
 | `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only. | alpha02 |
-| `store6-swift` | Prerelease Swift facade. You build the XCFramework locally. | Distribution deferred. Not an alpha01 Maven artifact. |
+| `store6-swift` | Prerelease Swift facade. You build the XCFramework locally. | Distribution deferred. Not an alpha02 Maven artifact. |
 
-`store5-interop` targets 6.0.0 and is not in alpha01.
+`store5-interop` targets 6.0.0 and is not in alpha02.
 
 Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points for
 fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
@@ -128,11 +128,11 @@ You can check the public API of any release from its tag.
   [`core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/`](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/)
   (`*ConformanceTest.kt`).
 
-## 8. Mutations at 6.0.0-alpha01
+## 8. Mutations at 6.0.0-alpha02
 
 <a id="mutations"></a>
 
-`store6-mutations` ships in 6.0.0-alpha01. The following subsections state what it guarantees.
+The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha02.
 
 ### (a) The tier
 
