@@ -191,4 +191,4 @@ The pages describe the release that the [quickstart](https://store.mattramotar.d
 
 ---
 
-Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). Parts marked `6.0.0-alpha02` were verified before that release: what `stream` emits after an error against commit `31c5ac2c` with the fix for that behavior applied, and the rest against commit `ac69c54d`. Verify spellings again if you target another release.
+Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). Parts marked `6.0.0-alpha02` were verified before that release: what `stream` emits after an error against commit `31c5ac2c` with the fix for that behavior applied, the limit of one open store for each journal against commit `6e162eda`, and the rest against commit `ac69c54d`. Verify spellings again if you target another release.
