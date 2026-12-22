@@ -1608,8 +1608,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * each step. When a Present acknowledgement's redirect activates mid-pass, the pass re-homes
      * to the canonical key and continues the sequence-merged siblings there. An acknowledgement
      * that fails alias-protocol validation performs no adoption. A durable engine parks the intent
-     * with one normalized `PROTOCOL` failure. A codec-less engine returns it to `READY` with a
-     * completed-attempt fact and halts this key's pass.
+     * with one normalized `PROTOCOL` failure. An engine without a value codec returns it
+     * to `READY`, counts the attempt, and halts this key's pass.
      */
     private suspend fun drainGlobalIdentity(
         initialIdentity: KeyIdentity,
@@ -4104,7 +4104,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * The lowest pending durable client sequence at [identity] within this pass's enqueue bound:
      * the pass drains the prefix that existed when it started and never chases intents enqueued
      * behind it. Ties (direct journal appends in module tests use the default sequence)
-     * keep first-append order.
+     * keep first-append order. [initialEntry] has already passed the backoff check in this pass. It
+     * never changes which entry is selected, because an alias activation can merge an older entry.
      */
     private suspend fun nextEligibleHead(
         identity: KeyIdentity,
@@ -4124,23 +4125,17 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             val pending =
                 replayableEntries(identity, entries, aliases, tombstones)
                     .filter { entry -> entry.clientSequence <= sequenceBound }
-            val hinted =
-                initialEntry?.takeIf { candidate ->
-                    pending.any { row -> row.mutationId == candidate.mutationId }
-                }
             val entry =
                 if (owner != null) {
                     pending.singleOrNull { row ->
                         row.durableClientSequence == owner.clientSequence
                     } ?: return@withLock null
                 } else {
-                    hinted ?: pending.minByOrNull { row -> row.clientSequence }
-                    ?: return@withLock null
+                    pending.minByOrNull { row -> row.clientSequence } ?: return@withLock null
                 }
             if (entry.mutationId in pendingEnqueuePublications) return@withLock null
-            if (!overrideBackoff && hinted == null && !isBackoffEligible(entry)) {
-                return@withLock null
-            }
+            val alreadyEligible = overrideBackoff || entry.mutationId == initialEntry?.mutationId
+            if (!alreadyEligible && !isBackoffEligible(entry)) return@withLock null
             DrainHead(
                 entry = entry,
                 phase = phases[entry.mutationId] ?: MutationExecutionPhase.UNPREPARED,
