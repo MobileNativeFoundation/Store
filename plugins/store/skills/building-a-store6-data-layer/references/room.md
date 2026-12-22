@@ -1,12 +1,12 @@
 # Room 3 (`room`)
 
-Sidecar schema and DAO wiring. API spellings below match Store `main` @ `6790606d`. Artifact ids use the later `store6-` prefix.
+Sidecar schema and DAO wiring. API spellings below match the `v6.0.0-alpha01` tag.
 
 Packages: `androidx.room3.*` (not `androidx.room`), `androidx.sqlite.SQLiteConnection`, `org.mobilenativefoundation.store6.room.*`. The builder is the `store` function declared at the top level (`import org.mobilenativefoundation.store6.core.store`). There is no `core.store` package.
 
 ## Dependencies / plugin
 
-Replace `<version>` with the release you target. Nothing is published before `6.0.0-alpha01`. Do not invent coordinates.
+Replace `<version>` with a published Store 6 release. The **Publishing** entry in [SKILL.md](../SKILL.md) says how to find one. The BOM keeps the Store 6 artifacts on that version.
 
 ```kotlin
 plugins {
@@ -27,8 +27,11 @@ kotlin {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:store6-core:<version>")
-    implementation("org.mobilenativefoundation.store:store6-room:<version>")
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:<version>"))
+    implementation("org.mobilenativefoundation.store:store6-core")
+    implementation("org.mobilenativefoundation.store:store6-room")
+    implementation("androidx.room3:room3-runtime:3.0.0")
+    implementation("androidx.sqlite:sqlite-bundled:2.7.0")
     ksp("androidx.room3:room3-compiler:3.0.0")
 }
 ```
@@ -133,7 +136,7 @@ expect object AppDatabaseConstructor : RoomDatabaseConstructor<AppDatabase> {
     override fun initialize(): AppDatabase
 }
 
-// platform actual — Room 3 KMP needs a driver; builder alone is not enough
+// Platform actual. Room 3 KMP needs a driver. The builder alone is not enough.
 Room.databaseBuilder<AppDatabase>(name = path)
     .setDriver(BundledSQLiteDriver())
     .setQueryCoroutineContext(Dispatchers.Default)
@@ -142,4 +145,4 @@ Room.databaseBuilder<AppDatabase>(name = path)
 
 ## Testing
 
-Validate custom seams with `testing` (`SourceOfTruthContractKit`, `BookkeeperContractKit`) at the same `<version>`.
+Validate custom seams with `store6-testing` (`SourceOfTruthContractKit`, `BookkeeperContractKit`). The BOM sets its version.

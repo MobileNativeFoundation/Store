@@ -1,6 +1,6 @@
 # Store 6 from Swift
 
-Spellings from committed dumps `core/api/swift/skie/Store6CoreSkie.swift` and `core/api/swift/objc/Store6Core.h` at Store `main` @ `6790606d`. If a name is not here, it does not exist.
+Spellings from committed dumps `core/api/swift/skie/Store6CoreSkie.swift` and `core/api/swift/objc/Store6Core.h` at the `v6.0.0-alpha01` tag. If a name is not here, check those dumps or the Swift page in the [task map](task-map.md) before you use it.
 
 ## `onEnum(of:)` case sets
 
@@ -32,18 +32,21 @@ case .revalidated(let frame): /* frame.age */
 | `close()` | synchronous, with no async wrapper | `close()`, with no completion handler |
 | `stream(key:freshness:)` | returns `Kotlinx_coroutines_coreFlow` | same, and not a completion handler op |
 
+Store declares no `@Throws` on these operations. A `StoreException` from `get`, `invalidate*`, or `clear*` ends the process, and Swift `catch` does not receive it. Call them through Kotlin functions in your app that declare `@Throws(StoreException::class, CancellationException::class)`.
+
 `stream` itself is not `AsyncSequence`. Wrap the returned `Kotlinx_coroutines_coreFlow` in `SkieSwiftFlow` (`SkieSwiftFlowProtocol` : `AsyncSequence`, and the public convenience init takes `SkieKotlinFlow<T>`). Iteration is scoped to the task, and cancellation is wired through the SKIE iterator. Flow elements are erased (`Any` / `AnyObject`). Do not invent a typed `StoreResult` generic if the dump does not give you one.
 
 ```swift
 let flow = store.stream(key: key, freshness: freshness) // Kotlinx_coroutines_coreFlow
-for await result in SkieSwiftFlow(SkieKotlinFlow(flow)) {
+for await element in SkieSwiftFlow<AnyObject>(SkieKotlinFlow<AnyObject>(flow)) {
+    guard let result = element as? StoreResult else { continue }
     switch onEnum(of: result) { /* four StoreResult cases */ }
 }
 ```
 
 ## `int64_t` trap: `Duration` raw versus epoch millis
 
-ObjC export flattens both Kotlin `Duration` and `Long` to `int64_t`. They are not the same unit. Do not pass a bare integer like `5000` as if it were seconds or millis for a `Duration` field.
+ObjC export flattens both Kotlin `Duration` and `Long` to `int64_t`. They are not the same unit. With Kotlin 2.3.20, a raw `Duration` holds a unit tag and a value in nanoseconds or milliseconds, so it is not a number in one fixed unit. Do not pass a bare integer like `5000` as if it were seconds or millis for a `Duration` field.
 
 | Field | `int64_t` means |
 | --- | --- |
@@ -61,8 +64,8 @@ Construct `Duration` in Kotlin. Read epoch millis fields as Unix milliseconds.
 | Lane | Cancellation | Other uncaught Kotlin exceptions |
 | --- | --- | --- |
 | ObjC | `CancellationException` → `NSError` | **fatal**. `StoreException` from `get` is fatal, not an `NSError`. |
-| SKIE | → `CancellationError` | unexpected errors during flow `hasNext()` → `fatalError` |
+| SKIE | → `CancellationError` | **fatal** for suspend operations, including `StoreException` from `get`. Unexpected errors during flow `hasNext()` → `fatalError` |
 
 ## One failure channel
 
-`stream` emits and never throws retrieval failures. `get` throws and never emits.
+`stream` emits and never throws retrieval failures. `get` throws and never emits. From Swift, `get` needs the `@Throws` wrapper described under [Suspend ops](#suspend-ops-close-stream).
