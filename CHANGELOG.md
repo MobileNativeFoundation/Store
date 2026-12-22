@@ -4,10 +4,11 @@
 
 ## [6.0.0-alpha02] (2027-01-04)
 
-This release adds four artifacts, for devtools and for draining queued writes, and fixes two bugs in
-`store6-room`. To upgrade, change the version of `store6-bom`, or of each Store 6 artifact, to
-`6.0.0-alpha02`. If you use `SqlDelightMutationJournalStorage` or `RoomSourceOfTruth`, read
-**Behavior** first.
+This release adds four artifacts, for devtools and for draining queued writes. It adds builder
+options for a store's dispatcher and parent scope. It also fixes bugs in `store6-core`,
+`store6-mutations`, `store6-room`, and `store6-paging-androidx`. To upgrade, change the version of
+`store6-bom`, or of each Store 6 artifact, to `6.0.0-alpha02`. If you set `journalStorage` on a
+mutation store or use `RoomSourceOfTruth`, read **Behavior** first.
 
 The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence in
 [STABILITY.md](STABILITY.md#cadence).
@@ -35,6 +36,12 @@ The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence 
   [mutations-drain-meeseeks README](mutations-drain-meeseeks/README.md).
 * `store6-bom` also pins `store6-devtools`, `store6-devtools-inspector`, `store6-mutations-drain`,
   and `store6-mutations-drain-meeseeks`, for a total of 19 libraries.
+* `StoreBuilder.dispatcher(...)` sets the dispatcher that runs a store's fetches and other background
+  work. The default is still `Dispatchers.Default`. In a test, pass a dispatcher that shares the
+  `runTest` scheduler to run fetches in virtual time.
+* `StoreBuilder.parentScope(...)` closes a store when the scope you pass is cancelled. The store does
+  not take its dispatcher from that scope. Without a parent scope, a store stays open until you call
+  `close()`, as before. `mutationStore` doesn't have `dispatcher` or `parentScope`.
 * `MutationStore.drain(overrideBackoff = true)` also attempts writes whose retry backoff is still
   open. `drain()` still skips those writes.
 
@@ -53,6 +60,23 @@ The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence 
   Don't call them inside `runBlocking` on the main thread. That call can deadlock with another
   pending call on the same store. The first call on a store also reads the journal. Until that
   read finishes, this applies to `get`, `stream`, and `pending` too.
+* Two open mutation stores can no longer use the same journal with the same client ID. The second
+  store fails with `IllegalStateException` on its first read or write. In alpha01, `drain()` on one
+  store could move the other store's writes to dead letters, and those writes never reached the
+  server. Stores that don't set `clientId` share the ID in the journal, so give each store its own
+  journal. A different `clientId` for each store is safe only in the case that `STABILITY.md`
+  describes. A store with a new journal or a new `clientId` does not send writes that are already
+  queued. To send those first, open one store at a time on the old journal and call `drain(key)` for
+  each of that store's own keys. Close it when `pending(key)` is empty for each of them. Until every
+  store has done this, don't set a new `clientId` on the old journal, and don't call `drain()`
+  there, because it moves the other stores' writes to dead letters.
+* If your app replaces a store that uses `journalStorage`, close the old store before you use the new
+  one. Store detects a second open store only in the same process. `STABILITY.md` lists the other
+  cases that it misses.
+* After `close()`, a `MutationStore` that sets `journalStorage` starts no more journal transactions.
+  A `mutate` or `drain` call that is in progress at that time can throw `IllegalStateException`. If
+  the server accepts a write after the store closes, the next store on that journal sends the write
+  again with the same idempotency key.
 * `RoomSourceOfTruth` collects the flow from `rowReader` again when a query result differs from the
   last emitted value, which costs a second query. Every collection of that flow must first emit the
   current row.
@@ -63,6 +87,32 @@ The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence 
   query result arrives after a later write or delete.
 * `RoomSourceOfTruth` readers no longer miss a database change made outside the adapter
   when it arrives while a write or delete for the same key is in progress.
+* `MutationStore.drain()` now continues with other namespaces when it can't refresh a write that is
+  in conflict. In alpha01, the exception ended the pass before it reached the remaining keys. The
+  write stays pending for a later pass, and the store emits `MutationFailed` with the kind
+  `TRANSPORT`. `drain(key)` still throws the exception.
+* `MutationStore.drain()` now continues with the remaining keys when it can't read the current value
+  of a key from the source of truth. In alpha01, the exception ended the pass, so a key that always
+  failed to read kept later keys from being sent. The write stays pending for a later pass, and the
+  store emits `MutationFailed` with the kind `PERSISTENCE`. `drain(key)` still throws the exception.
+* A `MutationKeyResolver` can now call `drain` on the same store. In alpha01, that call could
+  deadlock when a drain pass invoked the resolver. That call can invoke the resolver again, so a
+  resolver that calls `drain` every time can recurse without end.
+* `drain()` and `drain(key)` no longer throw `Namespace authority owner N has no current attempt` at
+  random when another `drain` call runs on the same store. No write was lost when they did.
+* `drain()` no longer throws when it can't finish an acknowledged write that a concurrent
+  `drain(key)` call then completes. The exception ended the pass before it reached the remaining
+  namespaces.
+* If the store can't decode a value that the server acknowledged, the failure kind is now `CODEC`.
+  In alpha01, the kind was `ADOPTION` unless the store found the problem while it loaded the journal.
+* A stream that shows an optimistic create now keeps showing it when a fetch or a source of truth
+  read fails, or when the fetcher returns `FetcherResult.Deleted`. The stream emits `Error` and then
+  the `OVERLAY` value again. In alpha01, the last result was `Error` or `Loading` while the create
+  was still queued. A refetch no longer replaces the value with `Loading`. A `MustBeFresh` stream
+  whose first fetch fails still ends with `Error`. Code that starts a refetch on every `Data` can loop
+  when the refetch fails.
+* A paging source from `store6-paging-androidx` no longer refetches without end when a page has only
+  an optimistic value and the fetcher returns `FetcherResult.Deleted`.
 
 **Not in this release**
 
@@ -85,6 +135,19 @@ The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence 
 * `store6-mutations-drain-meeseeks` adds rows to the Meeseeks database for drain activations, and
   Meeseeks keeps the row of every finished or cancelled task. The database grows over the life of
   an installation.
+* If the value codec of a mutation store encodes a value but can't decode the result, that write
+  stays queued. Until the store closes, every `drain()` call throws and can leave writes to other
+  keys queued. If you set `journalStorage` and a drain already tried that write, the next store on
+  that journal can send the other writes. It moves that write to dead letters if its codec still
+  can't decode the value. Use a codec that can decode every value it encodes. See
+  [#818](https://github.com/MobileNativeFoundation/Store/issues/818).
+* A `Freshness.LocalOnly` stream of a mutation store stays at `Loading` when the key has no value and
+  no queued write. It should emit `Error` with `StoreError.Missing`, as a store without mutations
+  does. `get` with `Freshness.LocalOnly` is not affected. See
+  [#814](https://github.com/MobileNativeFoundation/Store/issues/814).
+* A `Freshness.MustBeFresh` stream whose first fetch returns `FetcherResult.Deleted` sometimes stays
+  open after it emits `Error`. It should complete. See
+  [#820](https://github.com/MobileNativeFoundation/Store/issues/820).
 
 **Community issues**
 
@@ -94,12 +157,14 @@ The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence 
   [StoreTelemetryLoggerTest](devtools/src/commonTest/kotlin/org/mobilenativefoundation/store6/devtools/StoreTelemetryLoggerTest.kt).
   To turn it on, add `telemetry(StoreTelemetryLogger())` to the Store builder.
 * Closes [#731](https://github.com/MobileNativeFoundation/Store/issues/731). In Store 6, a
-  stream whose last result is `Data` emits `Loading` after `clear` or `clearAll`. It also fetches
-  again, unless it uses `Freshness.LocalOnly`, which never fetches. The tests are
+  stream whose last result is `Data` emits `Loading` after `clear` or `clearAll`, unless a queued
+  write still gives the key a value. It also fetches again, unless it uses `Freshness.LocalOnly`,
+  which never fetches. If that fetch finishes at once, the stream can emit the new `Data` without
+  `Loading`. The tests are
   `clear_activeStream_emitsLoadingThenRefetchedData` and
   `clearAll_activeStream_emitsLoadingThenRefetchedData` in
   [StoreInvalidationConformanceTest](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/StoreInvalidationConformanceTest.kt).
-  6.0.0-alpha01 behaves the same way. Store 5 is unchanged.
+  6.0.0-alpha01 behaves the same way for a key with no queued write. Store 5 is unchanged.
 
 ## [6.0.0-alpha01] (2026-12-21)
 

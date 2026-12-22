@@ -50,9 +50,9 @@ The module uses the full Store6 convention of 12 targets: Android, JVM, `iosArm6
   `CancellationException`.
 - `runActivation(storeName)`: runs one activation pass. This function is the manual trigger,
   and it is the host hook for a reachability signal or a signal that the app is active. Do not
-  call it from a `MutationServer`, mutator, conflict policy, or `SourceOfTruth` implementation,
-  or from a watch event handler. Those call sites sit on the drain stack and deadlock. The pass
-  skips a write whose retry backoff is still open.
+  call it from a `MutationServer`, `MutationKeyResolver`, mutator, conflict policy, or
+  `SourceOfTruth` implementation, or from a watch event handler. Those call sites sit on the drain
+  stack and deadlock. The pass skips a write whose retry backoff is still open.
 - `reconcile()`: runs one unconditional pass for each registered store, and skips a store that
   is already in the middle of a pass. It is safe to call repeatedly or concurrently with
   activation passes.
@@ -63,6 +63,10 @@ The module uses the full Store6 convention of 12 targets: Android, JVM, `iosArm6
   becomes available in the foreground. See [Drain on iOS](#drain-on-ios).
 - `backgroundTaskPassProtection()` (iOS): returns the `passProtection` that holds a
   `UIApplication` background task during each pass. See [Drain on iOS](#drain-on-ios).
+
+After a failed write, one `MutationStore.drain()` call sends only that write's key in its namespace.
+A coordinator pass therefore drains again each time it finishes a queued write, so one pass can send
+the other keys too.
 
 Closing the coordinator completes active `watch` and `watchForegroundReconnects` calls with
 `CancellationException` and does not close registered stores. It does not cancel pending scheduler
@@ -110,8 +114,9 @@ registered store when both of these conditions become true:
 - The app is in the foreground.
 
 The pass also attempts writes whose retry backoff is still open, because their earlier attempts can
-have failed only for lack of a network. Passes for one store never overlap. Network changes during a
-pass cause at most one further pass.
+have failed only for lack of a network. If the server reports a conflict, the same pass tries to
+resolve it, unless another write in the store is waiting for its retry backoff. Passes for one store
+never overlap. Network changes during a pass cause at most one further pass.
 
 If a pass fails while the network stays available, the helper does not repeat it. The helper runs
 another pass the next time the network returns or the app enters the foreground. While `watch`

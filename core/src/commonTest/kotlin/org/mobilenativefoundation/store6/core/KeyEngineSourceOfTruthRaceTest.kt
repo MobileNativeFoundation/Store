@@ -11,7 +11,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestResult
@@ -63,8 +62,9 @@ class KeyEngineSourceOfTruthRaceTest {
             assertEquals("durable", store.get(key, Freshness.LocalOnly))
             assertEquals("durable", store.get(key, Freshness.CachedOrFetch))
             fetched.await()
-            sourceOfTruth.reader(key).filter { it == "fresh" }.first()
-            runCurrent()
+            // The stored row is visible before the store updates its resident value, so wait on the store.
+            store.stream(key, Freshness.LocalOnly)
+                .first { result -> (result as? StoreResult.Data)?.value == "fresh" }
             assertEquals(1, fetchCalls)
             assertEquals("fresh", store.get(key, Freshness.LocalOnly))
         } finally {

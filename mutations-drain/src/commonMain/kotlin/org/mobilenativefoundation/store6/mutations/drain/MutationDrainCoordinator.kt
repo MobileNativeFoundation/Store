@@ -31,7 +31,9 @@ import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.seam.WallClock
 import org.mobilenativefoundation.store6.mutations.MutationCheckpointFailed
 import org.mobilenativefoundation.store6.mutations.MutationEnqueued
+import org.mobilenativefoundation.store6.mutations.MutationPendingState
 import org.mobilenativefoundation.store6.mutations.MutationStore
+import org.mobilenativefoundation.store6.mutations.PendingIntent
 import org.mobilenativefoundation.store6.mutations.drain.internal.DrainPassLease
 import org.mobilenativefoundation.store6.mutations.drain.internal.DrainRegistration
 import org.mobilenativefoundation.store6.mutations.drain.internal.DrainRegistry
@@ -42,8 +44,8 @@ import kotlin.time.Duration
 
 /**
  * Coordinates registered mutation stores with a constraint-gated [DrainScheduler]. Each pass
- * drains one store, derives remaining work from journal inspection, and replaces or cancels the
- * tracked activation.
+ * drains one store, and drains it again while queued writes finish. It then derives remaining work
+ * from journal inspection, and replaces or cancels the tracked activation.
  */
 @ExperimentalStoreApi
 public class MutationDrainCoordinator internal constructor(
@@ -169,8 +171,8 @@ public class MutationDrainCoordinator internal constructor(
      * successfully persisted safety activation as the wake-up hint.
      *
      * Passes for one name use a non-reentrant mutex. Never call this function from code already on
-     * the drain stack, including `MutationServer`, mutator, conflict-policy, or `SourceOfTruth`
-     * implementations, or from a watch event handler. Doing so deadlocks.
+     * the drain stack, including `MutationServer`, `MutationKeyResolver`, mutator, conflict-policy,
+     * or `SourceOfTruth` implementations, or from a watch event handler. Doing so deadlocks.
      *
      * An unknown name, a closed store, or a closed coordinator returns
      * [DrainPassOutcome.Unavailable] and emits [DrainPassFailed] instead of throwing.
@@ -330,7 +332,7 @@ public class MutationDrainCoordinator internal constructor(
                             .collect { checkpointFailures.value = true }
                     }
                 try {
-                    registration.store.drain(overrideBackoff = overrideBackoff)
+                    drainWhileProgressing(registration, overrideBackoff)
                 } finally {
                     yield() // best-effort post-pass barrier for an already-buffered emission
                     observer.cancelAndJoin()
@@ -436,6 +438,51 @@ public class MutationDrainCoordinator internal constructor(
             scheduledDelay = delay,
         )
     }
+
+    /**
+     * Drains again while a drain finishes writes that were queued when the pass started. After a
+     * failed write, one drain sends only that write's key in its namespace, even when the write
+     * succeeds. The other keys need another drain, and a scheduled follow-up can't run it on iOS
+     * while the app is in the foreground.
+     *
+     * With [overrideBackoff], the next drain also tries to resolve a conflict that a drain found.
+     * It doesn't if that would push another write that already failed, or fetch for another
+     * unresolved conflict again. Every other repeat respects retry backoff.
+     */
+    private suspend fun drainWhileProgressing(
+        registration: DrainRegistration,
+        overrideBackoff: Boolean,
+    ) {
+        val initial = registration.store.pendingWrites()
+        val queuedAtStart = initial.mapTo(mutableSetOf()) { intent -> intent.mutationId }
+        val seenConflicts =
+            initial.filter { intent -> intent.isInConflict() }
+                .mapTo(mutableSetOf()) { intent -> intent.mutationId }
+        var ignoreBackoff = overrideBackoff
+        do {
+            registration.store.drain(overrideBackoff = ignoreBackoff)
+            // Don't start another push after background time expired.
+            coroutineContext.ensureActive()
+            val pending = registration.store.pendingWrites()
+            val newConflicts =
+                pending.filter { intent ->
+                    intent.isInConflict() && seenConflicts.add(intent.mutationId)
+                }
+            val waitsForBackoff =
+                pending.any { intent ->
+                    intent !in newConflicts && intent.attempt > 0 &&
+                        (intent.state == MutationPendingState.PENDING || intent.isInConflict())
+                }
+            ignoreBackoff = overrideBackoff && newConflicts.isNotEmpty() && !waitsForBackoff
+            // Compares ids and not sizes, because a write can be queued during the pass.
+            val pendingIds = pending.mapTo(mutableSetOf()) { intent -> intent.mutationId }
+            val finishedAWrite = queuedAtStart.retainAll(pendingIds)
+        } while (
+            registration.isCurrent() && pending.isNotEmpty() && (ignoreBackoff || finishedAWrite)
+        )
+    }
+
+    private fun PendingIntent.isInConflict(): Boolean = state == MutationPendingState.REFRESHING
 
     private fun DrainRegistration.isCurrent(): Boolean = registry.get(name)?.epoch == epoch
 

@@ -5,6 +5,8 @@ import app.cash.turbine.withTurbineTimeout
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -166,17 +168,19 @@ class SupersededWatermarkSignalSuppressionTest {
     }
 
     private class RecordingTelemetry : StoreTelemetry {
-        val events = mutableListOf<String>()
+        // The fetch and the invalidation sweep report from different threads, so appends are atomic.
+        private val recorded = MutableStateFlow(emptyList<String>())
+        val events: List<String> get() = recorded.value
 
         override fun onFetchStarted(key: StoreKey) {
-            events += "start"
+            record("start")
         }
 
         override fun onFetchSucceeded(
             key: StoreKey,
             duration: Duration,
         ) {
-            events += "success"
+            record("success")
         }
 
         override fun onFetchFailed(
@@ -184,22 +188,26 @@ class SupersededWatermarkSignalSuppressionTest {
             error: StoreError,
             duration: Duration,
         ) {
-            events += "failure"
+            record("failure")
         }
 
         override fun onServe(
             key: StoreKey,
             origin: Origin,
         ) {
-            events += "serve:$origin"
+            record("serve:$origin")
         }
 
         override fun onInvalidated(key: StoreKey) {
-            events += "invalidated"
+            record("invalidated")
         }
 
         override fun onCleared(key: StoreKey) {
-            events += "cleared"
+            record("cleared")
+        }
+
+        private fun record(event: String) {
+            recorded.update { it + event }
         }
     }
 

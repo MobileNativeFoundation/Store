@@ -259,13 +259,15 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * retry or backoff. This pass fetches only to resume an intent in conflict, through a
      * `MustBeFresh` read of its key. A terminal pre-transport identity, codec, or
      * projection failure durably parks and removes the affected head; push failure remains
-     * retryable and stops normally; adoption failure propagates; an alias-protocol violation
-     * records a normalized `PROTOCOL` carrier until its later acknowledgement-validation rung.
-     * Terminal resolution makes one attempt and returns normally after parking an affected
-     * pre-ack head. Once transport becomes possible or uncertain, that durable execution owns
-     * its client namespace until it parks or retires: a keyed drain for another key in that
-     * namespace returns without transport. Different namespaces remain eligible to progress,
-     * and alias activation re-homes the owning pass before canonical adoption continues.
+     * retryable and stops normally; adoption failure propagates, as does a failed read of the
+     * confirmed base or a failed `MustBeFresh` read of an intent in conflict, and both leave the
+     * intent retryable; an alias-protocol violation
+     * parks the intent with a `PROTOCOL` failure. Terminal resolution makes one attempt and returns
+     * normally after parking an affected pre-ack head. Once transport becomes possible or
+     * uncertain, that durable execution owns its client namespace until it parks or retires: a
+     * keyed drain for another key in that namespace returns without transport. Different
+     * namespaces remain eligible to progress, and alias activation re-homes the owning pass before
+     * canonical adoption continues.
      */
     @ExperimentalStoreApi
     public suspend fun drain(key: K) {
@@ -277,7 +279,12 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * Runs one idempotent, scheduler-agnostic global foreground pass: every durable identity
      * is enumerated from the journal and reconstructed through the required
      * [MutationKeyResolver] with exact-pair validation. An identity that fails to resolve
-     * parks its affected pre-ack head and does not block the others. Global processing is
+     * parks its affected pre-ack head and does not block the others. An intent whose confirmed
+     * value cannot be read stays pending, emits [MutationFailed], and blocks only its own key. An
+     * intent in conflict whose refresh fails stays retryable, emits [MutationFailed], and does not
+     * block other namespaces. A cancellation, including a `withTimeout` that expires inside a read
+     * or a push, ends the pass.
+     * Global processing is
      * deterministic by durable client sequence within an effective identity and does not promise
      * cross-key order. A post-transport owner resumes before another key in its client namespace;
      * those nonowners wait for a later trigger, while every eligible different namespace remains
@@ -384,6 +391,7 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
         // retry subscription.
         closed.value = true
         delegate.close()
+        engine.releaseJournal()
     }
 
     private fun checkOpen() {
@@ -525,10 +533,11 @@ public fun <K : StoreKey, V : Any> mutationStore(
             server = server,
             journal =
                 StorageBackedMutationJournal(
-                    storage = configuration.journalStorage,
+                    storage = configuration.journalLease ?: configuration.journalStorage,
                     registrations = registry.registrations,
                     clientId = configuration.clientId,
                     hydrateOnFirstUse = true,
+                    lease = configuration.journalLease,
                 ),
             keyResolver = keyResolver,
             valueCodecVersion = valueCodecVersion,

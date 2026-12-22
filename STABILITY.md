@@ -196,6 +196,29 @@ The journal owns the ID. On first use, a store adopts the single client row alre
 storage. When the storage holds no client row, the store generates a random UUID and writes its
 client row in the same transaction, so every later store opened over that storage adopts it.
 
+Only one open store in a process can use a journal under a given client ID. A second store fails
+with `IllegalStateException` on its first read or write until the first store closes. Give each
+store its own journal. To replace a store, close it and open the new one on its journal, with the
+same mutators and an equivalent key resolver. `drain()` moves a write to dead letters when the store
+can't resolve its key or doesn't have its mutator.
+
+Stores with different `MutationStoreBuilder.clientId` values can share a journal only if they never
+use the same key, even after one of them closes. Two keys are the same when they have the same
+namespace and canonical ID. This includes the keys that the server redirects writes to. The journal
+keeps one record of deleted and redirected keys for all of its stores. If the server redirects a key
+that two stores use, the second store can send its write to the first store's target key, or stop
+sending every write in that namespace.
+
+Store does not detect a second process. It also does not detect two storage objects over one
+database when both stores set the same `clientId`, or when the journal has the ID `client-0`. Pass
+the same storage object to both stores to detect those two cases.
+
+`close()` also ends the store's access to the journal. A journal transaction that is already in
+progress can still commit, and the store rejects every later one. If the server accepts a write
+after the store closes, the store does not record the acknowledgement. The next store on that
+journal sends the write again with the same idempotency key. If you reopen the database with a new
+driver, first wait for the `mutate` and `drain` calls on the old store to finish.
+
 A journal created by an earlier snapshot holds a row for the fixed ID `client-0` and keeps using
 it, so its queued work drains under the ID it was written with. Nothing removes a client row, so
 such a journal shares `client-0` with every other upgraded installation indefinitely. To leave it,

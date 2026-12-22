@@ -33,6 +33,7 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationKeyTombstoneR
 import org.mobilenativefoundation.store6.mutations.storage.MutationTombstoneState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -188,6 +189,41 @@ class MutationAckOrchestrationTest {
         val pushCount = backend.receivedPushes.size
         engine.drain(source)
         assertEquals(pushCount, backend.receivedPushes.size)
+    }
+
+    @Test
+    fun undecodableAcknowledgedValue_recordsCodecAndNeverPushesAgain() = runTest {
+        val storage = InMemoryMutationJournalStorage()
+        val mutations = AckMutations()
+        val backend = retainingAckBackend()
+        backend.pushBehavior = { _, _ -> MutationPresentAck("authoritative", "etag", null) }
+        val handle = RecordingAckWriteHandle()
+        val codec = SwitchableDecodeCodec(undecodable = "authoritative")
+        val engine = openAckEngine(storage, mutations, backend, handle, valueCodec = codec)
+        val key = MutationsTestKey("codec-retry")
+        val mutationId = engine.mutate(key, mutations.set, "accepted")
+        codec.failing = true
+
+        repeat(2) {
+            val exposed = assertFailsWith<IllegalStateException> { engine.drain(key) }
+            assertEquals("value is not decodable", exposed.message)
+        }
+
+        val held = storage.ackState(mutationId)
+        assertEquals(StoredPhase.ACKED, held.execution.phase)
+        assertEquals(
+            setOf(MutationFailureKind.CODEC to "value-codec-acked"),
+            held.failures.map { it.kind to it.detail }.toSet(),
+        )
+        assertEquals(0, handle.applyAttempts)
+        assertEquals(1, backend.receivedPushes.size)
+
+        codec.failing = false
+        engine.drain(key)
+
+        assertEquals(StoredPhase.RETIRED, storage.ackState(mutationId).execution.phase)
+        assertEquals(1, handle.applied.size)
+        assertEquals(1, backend.receivedPushes.size)
     }
 
     @Test
@@ -702,6 +738,24 @@ private class RecordingAckWriteHandle(
 
     fun recordClear(key: MutationsTestKey) {
         cleared += key.identity()
+    }
+}
+
+/** A string codec that rejects one stored value while [failing] is set. */
+private class SwitchableDecodeCodec(
+    private val undecodable: String,
+) : MutationCodec<String> {
+    var failing: Boolean = false
+
+    override fun encode(value: String): ByteArray = value.encodeToByteArray()
+
+    override fun decode(
+        version: Int,
+        bytes: ByteArray,
+    ): String {
+        val value = bytes.decodeToString()
+        check(!failing || value != undecodable) { "value is not decodable" }
+        return value
     }
 }
 

@@ -3734,11 +3734,19 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }
 
         suspend fun deliverTerminalError(exception: StoreException) {
-            mutex.withLock { emitErrorLocked(exception, servedStaleOverride = false) }
+            mutex.withLock {
+                emitErrorLocked(exception, servedStaleOverride = false, endsStream = true)
+            }
         }
 
         suspend fun deliverTerminalOutcome(outcome: FetchOutcome) {
-            mutex.withLock { surfaceTerminalOutcomeLocked(outcome, servedStaleForTicket = false) }
+            mutex.withLock {
+                surfaceTerminalOutcomeLocked(
+                    outcome,
+                    servedStaleForTicket = false,
+                    endsStream = true,
+                )
+            }
         }
 
         /** Starts the configured projection observer once, including before a MustBeFresh wait. */
@@ -4111,7 +4119,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     DataDeliveryAuthority.Generic
                                 },
                         )
-                    } else if (snapshot.envelope == null && startupReaderFailure == null) {
+                    } else if (snapshot.envelope == null && !suppressMissingUntilReaderRecovery) {
                         deliverAbsenceLocked(snapshot.revision) { emitLoadingLocked() }
                     } else {
                         emitLoadingLocked()
@@ -4415,7 +4423,18 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             },
                     )
 
-                plan !is FetchPlan.Skip -> emitLoadingLocked()
+                plan !is FetchPlan.Skip ->
+                    if (
+                        overlay != null &&
+                        snapshot.envelope == null &&
+                        !suppressMissingUntilReaderRecovery
+                    ) {
+                        // Confirmed absence can still project an optimistic create.
+                        deliverAbsenceLocked(snapshot.revision) { emitLoadingLocked() }
+                    } else {
+                        emitLoadingLocked()
+                    }
+
                 else -> emitLocalOnlyMissingLocked()
             }
 
@@ -4567,6 +4586,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private suspend fun surfaceTerminalOutcomeLocked(
             outcome: FetchOutcome,
             servedStaleForTicket: Boolean,
+            endsStream: Boolean = false,
         ) {
             when (outcome) {
                 is FetchOutcome.Failed -> {
@@ -4577,10 +4597,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         outcome.exception,
                         servedStaleOverride =
                             if (overlay == null) servedStaleForTicket else publicServedStale,
+                        endsStream = endsStream,
                     )
                 }
 
                 is FetchOutcome.Deleted -> {
+                    // The server confirmed the absence that a failed reader could not.
+                    suppressMissingUntilReaderRecovery = false
                     if (overlay == null) {
                         emitLoadingLocked()
                     } else {
@@ -4592,7 +4615,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             deliverCurrentPlanStateLocked()
                         }
                     }
-                    emitErrorLocked(serverDeletedException(), servedStaleOverride = false)
+                    emitErrorLocked(
+                        serverDeletedException(),
+                        servedStaleOverride = false,
+                        endsStream = endsStream,
+                    )
                 }
 
                 else -> error("Only terminal outcomes can be surfaced by this helper: $outcome")
@@ -4980,9 +5007,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             lastDataFingerprint = null
         }
 
+        /**
+         * Emits [exception]. If an optimistic create was visible, the stream stays open, and the key
+         * still has no confirmed value, then renders the current projection again.
+         *
+         * An optimistic create has no confirmed value, so its error reports `servedStale = false`
+         * and does not tell the collector to keep the value.
+         */
         private suspend fun emitErrorLocked(
             exception: StoreException,
             servedStaleOverride: Boolean? = null,
+            endsStream: Boolean = false,
         ) {
             producer.send(
                 StoreResult.Error(
@@ -4990,6 +5025,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     servedStale = servedStaleOverride ?: publicServedStale,
                 ),
             )
+            if (endsStream || !publicHasValue) return
+            val visible = lastDataFingerprint ?: return
+            if (!visible.isOverlaid || visible.envelope != null) return
+            // Without a fingerprint, rendering an unchanged projection emits it again.
+            lastDataFingerprint = null
+            val snapshot = residenceSnapshot()
+            if (snapshot.envelope == null) {
+                deliverAbsenceLocked(snapshot.revision) { emitLoadingLocked() }
+            }
         }
     }
 

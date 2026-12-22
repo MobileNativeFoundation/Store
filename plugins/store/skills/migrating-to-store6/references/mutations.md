@@ -2,6 +2,8 @@
 
 `store6-mutations` is a separate experimental artifact: every public symbol carries `@ExperimentalStoreApi`, so shapes might change or be removed in any release. Confirm the consuming team has accepted that before porting writes. Reads can migrate to core first.
 
+This file covers the translation from Store 5. For the `MutationServer`, a durable journal, conflict policies, and background sending, use the `syncing-offline-writes-with-store6` skill, or the mutation pages in the [task map](task-map.md) if it is not installed.
+
 `mutationStore(...)` returns a `MutationStore`, which implements `Store`, so read, freshness, invalidation, clear, and close behavior follows the core read contract.
 
 ## The write vocabulary

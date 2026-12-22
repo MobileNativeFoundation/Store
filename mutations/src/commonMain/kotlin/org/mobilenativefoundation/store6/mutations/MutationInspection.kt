@@ -45,7 +45,11 @@ public enum class MutationFailureKind {
     /** A precondition conflict ended the intent: the policy threw, or the repeat bound was hit. */
     CONFLICT,
 
-    /** [MutationServer.push] or [MutationServer.retire] threw a non-cancellation failure. */
+    /**
+     * [MutationServer.push] or [MutationServer.retire] threw a non-cancellation failure, or the
+     * refresh that a conflicted intent needs before it can resume failed. A failed refresh leaves
+     * the intent in [MutationPendingState.REFRESHING] for a later pass.
+     */
     TRANSPORT,
 
     /** Writing a durable acknowledgement into the Store failed. */
@@ -54,7 +58,11 @@ public enum class MutationFailureKind {
     /** Applying a durable invalidation effect to its target failed. */
     EFFECT,
 
-    /** A journal-storage operation failed. */
+    /**
+     * A journal-storage operation failed, or the read of the confirmed value that an intent needs
+     * before its first push failed. A failed read leaves the intent in
+     * [MutationPendingState.PENDING] for a later pass.
+     */
     PERSISTENCE,
 }
 
