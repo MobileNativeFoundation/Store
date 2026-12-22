@@ -6,9 +6,9 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSValue.h>
 
-@class Store6Kotlin__SkieSuspendWrappersKt, Store6KotlinUShort, Store6KotlinULong, Store6KotlinUInt, Store6KotlinUByte, Store6KotlinSwiftStoreKey, Store6KotlinSwiftInteropKt, Store6KotlinStoreStateKind, Store6KotlinStoreStateBridge, Store6KotlinStoreRuntimeKt, Store6KotlinStoreResults, Store6KotlinStoreResultRevalidated, Store6KotlinStoreResultLoading, Store6KotlinStoreResultError, Store6KotlinStoreResultData<V>, Store6KotlinStoreNamespace, Store6KotlinStoreException, Store6KotlinStoreErrorPersistence, Store6KotlinStoreErrorMissing, Store6KotlinStoreErrorFreshnessUnsatisfiable, Store6KotlinStoreErrorFetch, Store6KotlinStoreErrorConversion, Store6KotlinStoreErrorConflict, Store6KotlinStoreError, Store6KotlinStoreBuilderKt, Store6KotlinStoreBuilder<K, V>, Store6KotlinSourceAdoption, Store6KotlinSkie_SuspendResultSuccess, Store6KotlinSkie_SuspendResultError, Store6KotlinSkie_SuspendResultCanceled, Store6KotlinSkie_SuspendResult, Store6KotlinSkie_SuspendHandler, Store6KotlinSkie_CancellationHandler, Store6KotlinSkieKotlinStateFlow<T>, Store6KotlinSkieKotlinSharedFlow<T>, Store6KotlinSkieKotlinOptionalStateFlow<T>, Store6KotlinSkieKotlinOptionalSharedFlow<T>, Store6KotlinSkieKotlinOptionalMutableStateFlow<T>, Store6KotlinSkieKotlinOptionalMutableSharedFlow<T>, Store6KotlinSkieKotlinOptionalFlow<T>, Store6KotlinSkieKotlinMutableStateFlow<T>, Store6KotlinSkieKotlinMutableSharedFlow<T>, Store6KotlinSkieKotlinFlow<T>, Store6KotlinSkieColdFlowIterator<E>, Store6KotlinShort, Store6KotlinOrigin, Store6KotlinNumber, Store6KotlinMutableSet<ObjectType>, Store6KotlinMutableDictionary<KeyType, ObjectType>, Store6KotlinLong, Store6KotlinKotlinUnit, Store6KotlinKotlinThrowable, Store6KotlinKotlinRuntimeException, Store6KotlinKotlinIllegalStateException, Store6KotlinKotlinException, Store6KotlinKotlinEnumCompanion, Store6KotlinKotlinEnum<E>, Store6KotlinKotlinCancellationException, Store6KotlinKotlinArray<T>, Store6KotlinKeyStatus, Store6KotlinKeyEventsWritten, Store6KotlinKeyEventsInvalidated, Store6KotlinKeyEventsDeleted, Store6KotlinKeyEvents, Store6KotlinInt, Store6KotlinFreshnessStaleIfError, Store6KotlinFreshnessMustBeFresh, Store6KotlinFreshnessMaxAge, Store6KotlinFreshnessLocalOnly, Store6KotlinFreshnessEvidence, Store6KotlinFreshnessContext, Store6KotlinFreshnessCachedOrFetch, Store6KotlinFloat, Store6KotlinFetcherResultSuccess<V>, Store6KotlinFetcherResultNotModified, Store6KotlinFetcherResultError, Store6KotlinFetcherResultDeleted, Store6KotlinFetchPlanSkip, Store6KotlinFetchPlanFetch, Store6KotlinFetchPlanConditional, Store6KotlinDouble, Store6KotlinByte, Store6KotlinBoolean, Store6KotlinBase, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
+@class Store6Kotlin__SkieSuspendWrappersKt, Store6KotlinUShort, Store6KotlinULong, Store6KotlinUInt, Store6KotlinUByte, Store6KotlinSwiftStoreKey, Store6KotlinSwiftInteropKt, Store6KotlinStoreStateKind, Store6KotlinStoreStateBridge, Store6KotlinStoreRuntimeKt, Store6KotlinStoreResults, Store6KotlinStoreResultRevalidated, Store6KotlinStoreResultLoading, Store6KotlinStoreResultError, Store6KotlinStoreResultData<V>, Store6KotlinStoreNamespace, Store6KotlinStoreException, Store6KotlinStoreErrorPersistence, Store6KotlinStoreErrorMissing, Store6KotlinStoreErrorFreshnessUnsatisfiable, Store6KotlinStoreErrorFetch, Store6KotlinStoreErrorConversion, Store6KotlinStoreErrorConflict, Store6KotlinStoreError, Store6KotlinStoreBuilderKt, Store6KotlinStoreBuilder<K, V>, Store6KotlinSourceAdoption, Store6KotlinSkie_SuspendResultSuccess, Store6KotlinSkie_SuspendResultError, Store6KotlinSkie_SuspendResultCanceled, Store6KotlinSkie_SuspendResult, Store6KotlinSkie_SuspendHandler, Store6KotlinSkie_CancellationHandler, Store6KotlinSkieKotlinStateFlow<T>, Store6KotlinSkieKotlinSharedFlow<T>, Store6KotlinSkieKotlinOptionalStateFlow<T>, Store6KotlinSkieKotlinOptionalSharedFlow<T>, Store6KotlinSkieKotlinOptionalMutableStateFlow<T>, Store6KotlinSkieKotlinOptionalMutableSharedFlow<T>, Store6KotlinSkieKotlinOptionalFlow<T>, Store6KotlinSkieKotlinMutableStateFlow<T>, Store6KotlinSkieKotlinMutableSharedFlow<T>, Store6KotlinSkieKotlinFlow<T>, Store6KotlinSkieColdFlowIterator<E>, Store6KotlinShort, Store6KotlinOrigin, Store6KotlinNumber, Store6KotlinMutableSet<ObjectType>, Store6KotlinMutableDictionary<KeyType, ObjectType>, Store6KotlinLong, Store6KotlinKotlinx_coroutines_coreCoroutineDispatcherKey, Store6KotlinKotlinx_coroutines_coreCoroutineDispatcher, Store6KotlinKotlinUnit, Store6KotlinKotlinThrowable, Store6KotlinKotlinRuntimeException, Store6KotlinKotlinIllegalStateException, Store6KotlinKotlinException, Store6KotlinKotlinEnumCompanion, Store6KotlinKotlinEnum<E>, Store6KotlinKotlinCancellationException, Store6KotlinKotlinArray<T>, Store6KotlinKotlinAbstractCoroutineContextKey<B, E>, Store6KotlinKotlinAbstractCoroutineContextElement, Store6KotlinKeyStatus, Store6KotlinKeyEventsWritten, Store6KotlinKeyEventsInvalidated, Store6KotlinKeyEventsDeleted, Store6KotlinKeyEvents, Store6KotlinInt, Store6KotlinFreshnessStaleIfError, Store6KotlinFreshnessMustBeFresh, Store6KotlinFreshnessMaxAge, Store6KotlinFreshnessLocalOnly, Store6KotlinFreshnessEvidence, Store6KotlinFreshnessContext, Store6KotlinFreshnessCachedOrFetch, Store6KotlinFloat, Store6KotlinFetcherResultSuccess<V>, Store6KotlinFetcherResultNotModified, Store6KotlinFetcherResultError, Store6KotlinFetcherResultDeleted, Store6KotlinFetchPlanSkip, Store6KotlinFetchPlanFetch, Store6KotlinFetchPlanConditional, Store6KotlinDouble, Store6KotlinByte, Store6KotlinBoolean, Store6KotlinBase, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
 
-@protocol Store6KotlinWallClock, Store6KotlinTransactionalSourceOfTruth, Store6KotlinStoreWriteHandle, Store6KotlinStoreTelemetry, Store6KotlinStoreRuntime, Store6KotlinStoreResult, Store6KotlinStoreMeta, Store6KotlinStoreKey, Store6KotlinStore, Store6KotlinSourceOfTruth, Store6KotlinSkie_DispatcherDelegate, Store6KotlinOverlay, Store6KotlinKotlinx_coroutines_coreStateFlow, Store6KotlinKotlinx_coroutines_coreSharedFlow, Store6KotlinKotlinx_coroutines_coreRunnable, Store6KotlinKotlinx_coroutines_coreMutableStateFlow, Store6KotlinKotlinx_coroutines_coreMutableSharedFlow, Store6KotlinKotlinx_coroutines_coreFlowCollector, Store6KotlinKotlinx_coroutines_coreFlow, Store6KotlinKotlinSuspendFunction1, Store6KotlinKotlinSuspendFunction0, Store6KotlinKotlinIterator, Store6KotlinKotlinFunction, Store6KotlinKotlinComparable, Store6KotlinFreshnessValidator, Store6KotlinFreshness, Store6KotlinFetcherResult, Store6KotlinFetcher, Store6KotlinFetchPlan, Store6KotlinBookkeeper, NSCopying;
+@protocol Store6KotlinWallClock, Store6KotlinTransactionalSourceOfTruth, Store6KotlinStoreWriteHandle, Store6KotlinStoreTelemetry, Store6KotlinStoreRuntime, Store6KotlinStoreResult, Store6KotlinStoreMeta, Store6KotlinStoreKey, Store6KotlinStore, Store6KotlinSourceOfTruth, Store6KotlinSkie_DispatcherDelegate, Store6KotlinOverlay, Store6KotlinKotlinx_coroutines_coreStateFlow, Store6KotlinKotlinx_coroutines_coreSharedFlow, Store6KotlinKotlinx_coroutines_coreRunnable, Store6KotlinKotlinx_coroutines_coreMutableStateFlow, Store6KotlinKotlinx_coroutines_coreMutableSharedFlow, Store6KotlinKotlinx_coroutines_coreFlowCollector, Store6KotlinKotlinx_coroutines_coreFlow, Store6KotlinKotlinx_coroutines_coreCoroutineScope, Store6KotlinKotlinSuspendFunction1, Store6KotlinKotlinSuspendFunction0, Store6KotlinKotlinIterator, Store6KotlinKotlinFunction, Store6KotlinKotlinCoroutineContextKey, Store6KotlinKotlinCoroutineContextElement, Store6KotlinKotlinCoroutineContext, Store6KotlinKotlinContinuationInterceptor, Store6KotlinKotlinContinuation, Store6KotlinKotlinComparable, Store6KotlinFreshnessValidator, Store6KotlinFreshness, Store6KotlinFetcherResult, Store6KotlinFetcher, Store6KotlinFetchPlan, Store6KotlinBookkeeper, NSCopying;
 
 // Due to an Obj-C/Swift interop limitation, SKIE cannot generate Swift types with a lambda type argument.
 // Example of such type is: A<() -> Unit> where A<T> is a generic class.
@@ -633,6 +633,7 @@ __attribute__((swift_name("StoreBuilder")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 - (void)bookkeeperBookkeeper:(id<Store6KotlinBookkeeper>)bookkeeper __attribute__((swift_name("bookkeeper(bookkeeper:)")));
+- (void)dispatcherDispatcher:(Store6KotlinKotlinx_coroutines_coreCoroutineDispatcher *)dispatcher __attribute__((swift_name("dispatcher(dispatcher:)")));
 - (void)fetcherFetch:(id<Store6KotlinKotlinSuspendFunction1>)fetch __attribute__((swift_name("fetcher(fetch:)")));
 
 /**
@@ -654,6 +655,7 @@ __attribute__((swift_name("StoreBuilder")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 - (void)overlayOverlay:(id<Store6KotlinOverlay>)overlay __attribute__((swift_name("overlay(overlay:)")));
+- (void)parentScopeScope:(id<Store6KotlinKotlinx_coroutines_coreCoroutineScope>)scope __attribute__((swift_name("parentScope(scope:)")));
 
 /**
  * @note annotations
@@ -1414,6 +1416,70 @@ __attribute__((swift_name("KotlinArray")))
 - (void)setIndex:(int32_t)index value:(T _Nullable)value __attribute__((swift_name("set(index:value:)")));
 @end
 
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinCoroutineContext")))
+@protocol Store6KotlinKotlinCoroutineContext
+@required
+- (id _Nullable)foldInitial:(id _Nullable)initial operation:(id _Nullable (^)(id _Nullable, id<Store6KotlinKotlinCoroutineContextElement>))operation __attribute__((swift_name("fold(initial:operation:)")));
+- (id<Store6KotlinKotlinCoroutineContextElement> _Nullable)getKey:(id<Store6KotlinKotlinCoroutineContextKey>)key __attribute__((swift_name("get(key:)")));
+- (id<Store6KotlinKotlinCoroutineContext>)minusKeyKey:(id<Store6KotlinKotlinCoroutineContextKey>)key __attribute__((swift_name("minusKey(key:)")));
+- (id<Store6KotlinKotlinCoroutineContext>)plusContext:(id<Store6KotlinKotlinCoroutineContext>)context __attribute__((swift_name("plus(context:)")));
+@end
+
+__attribute__((swift_name("KotlinCoroutineContextElement")))
+@protocol Store6KotlinKotlinCoroutineContextElement <Store6KotlinKotlinCoroutineContext>
+@required
+@property (readonly) id<Store6KotlinKotlinCoroutineContextKey> key __attribute__((swift_name("key")));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinAbstractCoroutineContextElement")))
+@interface Store6KotlinKotlinAbstractCoroutineContextElement : Store6KotlinBase <Store6KotlinKotlinCoroutineContextElement>
+@property (readonly) id<Store6KotlinKotlinCoroutineContextKey> key __attribute__((swift_name("key")));
+- (instancetype)initWithKey:(id<Store6KotlinKotlinCoroutineContextKey>)key __attribute__((swift_name("init(key:)"))) __attribute__((objc_designated_initializer));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinContinuationInterceptor")))
+@protocol Store6KotlinKotlinContinuationInterceptor <Store6KotlinKotlinCoroutineContextElement>
+@required
+- (id<Store6KotlinKotlinContinuation>)interceptContinuationContinuation:(id<Store6KotlinKotlinContinuation>)continuation __attribute__((swift_name("interceptContinuation(continuation:)")));
+- (void)releaseInterceptedContinuationContinuation:(id<Store6KotlinKotlinContinuation>)continuation __attribute__((swift_name("releaseInterceptedContinuation(continuation:)")));
+@end
+
+__attribute__((swift_name("Kotlinx_coroutines_coreCoroutineDispatcher")))
+@interface Store6KotlinKotlinx_coroutines_coreCoroutineDispatcher : Store6KotlinKotlinAbstractCoroutineContextElement <Store6KotlinKotlinContinuationInterceptor>
+@property (class, readonly, getter=companion) Store6KotlinKotlinx_coroutines_coreCoroutineDispatcherKey *companion __attribute__((swift_name("companion")));
+- (instancetype)init __attribute__((swift_name("init()"))) __attribute__((objc_designated_initializer));
++ (instancetype)new __attribute__((availability(swift, unavailable, message="use object initializers instead")));
+- (instancetype)initWithKey:(id<Store6KotlinKotlinCoroutineContextKey>)key __attribute__((swift_name("init(key:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
+- (void)dispatchContext:(id<Store6KotlinKotlinCoroutineContext>)context block:(id<Store6KotlinKotlinx_coroutines_coreRunnable>)block __attribute__((swift_name("dispatch(context:block:)")));
+- (void)dispatchYieldContext:(id<Store6KotlinKotlinCoroutineContext>)context block:(id<Store6KotlinKotlinx_coroutines_coreRunnable>)block __attribute__((swift_name("dispatchYield(context:block:)")));
+- (id<Store6KotlinKotlinContinuation>)interceptContinuationContinuation:(id<Store6KotlinKotlinContinuation>)continuation __attribute__((swift_name("interceptContinuation(continuation:)")));
+- (BOOL)isDispatchNeededContext:(id<Store6KotlinKotlinCoroutineContext>)context __attribute__((swift_name("isDispatchNeeded(context:)")));
+
+/**
+ * @note annotations
+ *   kotlinx.coroutines.ExperimentalCoroutinesApi
+*/
+- (Store6KotlinKotlinx_coroutines_coreCoroutineDispatcher *)limitedParallelismParallelism:(int32_t)parallelism __attribute__((swift_name("limitedParallelism(parallelism:)")));
+- (Store6KotlinKotlinx_coroutines_coreCoroutineDispatcher *)plusOther:(Store6KotlinKotlinx_coroutines_coreCoroutineDispatcher *)other __attribute__((swift_name("plus(other:)"))) __attribute__((unavailable("Operator '+' on two CoroutineDispatcher objects is meaningless. CoroutineDispatcher is a coroutine context element and `+` is a set-sum operator for coroutine contexts. The dispatcher to the right of `+` just replaces the dispatcher to the left.")));
+- (void)releaseInterceptedContinuationContinuation:(id<Store6KotlinKotlinContinuation>)continuation __attribute__((swift_name("releaseInterceptedContinuation(continuation:)")));
+- (NSString *)description __attribute__((swift_name("description()")));
+@end
+
 __attribute__((swift_name("KotlinFunction")))
 @protocol Store6KotlinKotlinFunction
 @required
@@ -1428,6 +1494,12 @@ __attribute__((swift_name("KotlinSuspendFunction1")))
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)invokeP1:(id _Nullable)p1 completionHandler:(void (^)(id _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("invoke(p1:completionHandler:)")));
+@end
+
+__attribute__((swift_name("Kotlinx_coroutines_coreCoroutineScope")))
+@protocol Store6KotlinKotlinx_coroutines_coreCoroutineScope
+@required
+@property (readonly) id<Store6KotlinKotlinCoroutineContext> coroutineContext __attribute__((swift_name("coroutineContext")));
 @end
 
 __attribute__((swift_name("KotlinSuspendFunction0")))
@@ -1456,6 +1528,49 @@ __attribute__((swift_name("KotlinIterator")))
 @required
 - (BOOL)hasNext __attribute__((swift_name("hasNext()")));
 - (id _Nullable)next __attribute__((swift_name("next()")));
+@end
+
+__attribute__((swift_name("KotlinCoroutineContextKey")))
+@protocol Store6KotlinKotlinCoroutineContextKey
+@required
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinContinuation")))
+@protocol Store6KotlinKotlinContinuation
+@required
+- (void)resumeWithResult:(id _Nullable)result __attribute__((swift_name("resumeWith(result:)")));
+@property (readonly) id<Store6KotlinKotlinCoroutineContext> context __attribute__((swift_name("context")));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+ *   kotlin.ExperimentalStdlibApi
+*/
+__attribute__((swift_name("KotlinAbstractCoroutineContextKey")))
+@interface Store6KotlinKotlinAbstractCoroutineContextKey<B, E> : Store6KotlinBase <Store6KotlinKotlinCoroutineContextKey>
+- (instancetype)initWithBaseKey:(id<Store6KotlinKotlinCoroutineContextKey>)baseKey safeCast:(E _Nullable (^)(id<Store6KotlinKotlinCoroutineContextElement>))safeCast __attribute__((swift_name("init(baseKey:safeCast:)"))) __attribute__((objc_designated_initializer));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.ExperimentalStdlibApi
+*/
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("Kotlinx_coroutines_coreCoroutineDispatcher.Key")))
+@interface Store6KotlinKotlinx_coroutines_coreCoroutineDispatcherKey : Store6KotlinKotlinAbstractCoroutineContextKey<id<Store6KotlinKotlinContinuationInterceptor>, Store6KotlinKotlinx_coroutines_coreCoroutineDispatcher *>
+@property (class, readonly, getter=shared) Store6KotlinKotlinx_coroutines_coreCoroutineDispatcherKey *shared __attribute__((swift_name("shared")));
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
+- (instancetype)initWithBaseKey:(id<Store6KotlinKotlinCoroutineContextKey>)baseKey safeCast:(id<Store6KotlinKotlinCoroutineContextElement> _Nullable (^)(id<Store6KotlinKotlinCoroutineContextElement>))safeCast __attribute__((swift_name("init(baseKey:safeCast:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
++ (instancetype)key __attribute__((swift_name("init()")));
 @end
 
 #pragma pop_macro("_Nullable_result")
