@@ -62,10 +62,11 @@ public class MutationKeyIdentity internal constructor(
  * Reconstructs a process-local `K` from a durable [MutationKeyIdentity].
  *
  * The resolver is a required factory input: restart-safe drain cannot exist without it. It may
- * perform I/O and may suspend. It is never invoked while the global journal transaction or a drain
- * lock is held, so it can call [MutationStore.drain] on the same store. That pass can invoke the
- * resolver again for the same identity, so a resolver that calls `drain` every time can recurse
- * without end. Returning `null` means the identity cannot be resolved.
+ * perform I/O and may suspend, but it is never invoked while the global journal transaction is
+ * held. A drain pass holds no drain lock when it invokes the resolver, so the resolver can call
+ * [MutationStore.drain] on the same store. That call can invoke the resolver again for the same
+ * identity, so a resolver that calls `drain` every time can recurse without end. Returning `null`
+ * means the identity cannot be resolved.
  * The engine validates the returned key's namespace and canonical id verbatim against the
  * requested pair; a mismatch is rejected before any transport work. `CancellationException` is
  * always rethrown.

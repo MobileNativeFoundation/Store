@@ -808,7 +808,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         ensureHydrated()
         globalDrainPass.lock()
         var ownsGlobalPass = true
-        // The resolver can re-enter a global drain, so the pass lock is released while it runs.
+        // The resolver can start another global drain, so the pass lock is released while it runs.
         // No lease is held at that point, so two passes still never contend for a lease.
         val resolveKey: suspend (KeyIdentity) -> TerminalKeyResolution<K> = { identity ->
             globalDrainPass.unlock()
@@ -1729,7 +1729,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     /**
      * Runs a pass from [start]. Each iteration holds the namespace lease and the ordered source
      * and target identity leases, and releases all of them before it calls [resolveKey], because
-     * resolution is consumer code that may suspend or re-enter drain. A durable post-ack owner
+     * resolution is consumer code that may suspend or call drain. A durable post-ack owner
      * keeps its namespace authority while no lease is held. A null [capturedSequenceBound] is
      * captured under the first lease.
      */
@@ -1928,13 +1928,16 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     ): DrainRehome<K, V>? {
         val lockIdentity = lockKey.identity()
         var currentKey = key
+        // No durable owner protects an acknowledged entry here, so resume its adoption first.
         var entry =
-            nextEligibleHead(
-                identity = currentKey.identity(),
-                sequenceBound = sequenceBound,
-                overrideBackoff = overrideBackoff,
-                initialEntry = initialEntry,
-            )?.entry ?: return null
+            initialEntry?.takeIf { it.mutationId in legacyPendingPresentAcks.snapshot() }
+                ?: nextEligibleHead(
+                    identity = currentKey.identity(),
+                    sequenceBound = sequenceBound,
+                    overrideBackoff = overrideBackoff,
+                    initialEntry = initialEntry,
+                )?.entry
+                ?: return null
         var captured: CapturedBase<V>? = null
         while (true) {
             val pendingAck = legacyPendingPresentAcks[entry.mutationId]

@@ -26,7 +26,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * A key resolver is consumer code, so it can call drain on the store that is resolving a key.
- * Each test re-enters drain once from the resolver. A drain that calls the resolver while it holds
+ * Each test calls the store once from the resolver. A drain that calls the resolver while it holds
  * a lock never returns, and virtual time then ends the wait.
  */
 class MutationResolverReentryTest {
