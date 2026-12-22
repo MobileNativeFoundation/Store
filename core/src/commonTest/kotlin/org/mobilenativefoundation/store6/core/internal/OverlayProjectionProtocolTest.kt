@@ -47,6 +47,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -1375,6 +1376,7 @@ class OverlayProjectionProtocolTest {
             )
 
         try {
+            overlay.awaitStartupCall()
             harness.engine.applyWrite("base")
             overlay.awaitCallValue("base")
             overlay.clearCalls()
@@ -1413,6 +1415,7 @@ class OverlayProjectionProtocolTest {
             )
 
         try {
+            overlay.awaitStartupCall()
             harness.engine.applyWrite("base")
             overlay.awaitCallValue("base")
             overlay.clearCalls()
@@ -1842,6 +1845,15 @@ class OverlayProjectionProtocolTest {
             withContext(Dispatchers.Default) {
                 calls.receive()
             }
+
+        /**
+         * Waits for the overlay call for the empty startup residence. A write that lands after the
+         * startup trigger but before the writer reads the residence is projected twice, once for
+         * each trigger, so a test that counts calls must wait here before its first write.
+         */
+        suspend fun awaitStartupCall() {
+            assertNull(awaitCall())
+        }
 
         suspend fun awaitCallValue(expected: V) {
             while (awaitCall() != expected) Unit
