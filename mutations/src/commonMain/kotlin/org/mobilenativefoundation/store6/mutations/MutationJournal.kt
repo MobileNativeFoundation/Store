@@ -119,7 +119,7 @@ internal fun MutationExecutionPhase.toPendingStateOrNull(): MutationPendingState
     }
 
 /**
- * One journalled intent. [clientSequence] is the durable per-client FIFO/watermark unit and
+ * One journaled intent. [clientSequence] is the durable per-client FIFO/watermark unit and
  * [createdAtEpochMillis] the durable enqueue stamp; the engine allocates both at enqueue.
  * Defaults exist only for direct journal construction in module tests.
  */

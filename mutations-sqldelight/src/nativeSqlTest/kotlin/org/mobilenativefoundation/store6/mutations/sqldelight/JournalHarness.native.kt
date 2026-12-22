@@ -1,9 +1,13 @@
+@file:OptIn(ObsoleteWorkersApi::class)
+
 package org.mobilenativefoundation.store6.mutations.sqldelight
 
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import app.cash.sqldelight.driver.native.wrapConnection
 import co.touchlab.sqliter.DatabaseConfiguration
 import co.touchlab.sqliter.interop.Logger
+import kotlin.native.concurrent.ObsoleteWorkersApi
+import kotlin.native.concurrent.Worker
 
 // Same configuration as SQLDelight's inMemoryDriver(schema), except that SQLiter's default
 // logger is replaced. The default prints every failed statement with its native stack trace,
@@ -41,3 +45,5 @@ private object SilentSqliterLogger : Logger {
 
     override fun eWrite(message: String, exception: Throwable?) = Unit
 }
+
+internal actual fun currentTestThreadId(): Long = Worker.current.id.toLong()

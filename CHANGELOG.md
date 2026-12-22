@@ -8,12 +8,52 @@ This release targets January 2027.
 
 **New features**
 
+* `store6-devtools` is on Maven Central. `StoreTelemetryLogger` logs Store events,
+  `StoreDevtoolsMonitor` keeps an observable summary of each key in memory, and `storeTelemetryOf`
+  combines several telemetry sinks into one. The artifact is experimental. See the
+  [devtools README](devtools/README.md).
+* `store6-devtools-inspector` is on Maven Central. It shows the keys, timeline, and events of a
+  `StoreDevtoolsMonitor` in a Compose Multiplatform UI inside your app. The artifact is
+  experimental. See the [devtools-inspector README](devtools-inspector/README.md).
+* `store6-bom` also pins `store6-devtools` and `store6-devtools-inspector`, for a total of 17
+  libraries.
 * `store6-mutations-drain` has two optional iOS helpers. `watchForegroundReconnects()` runs a drain
   pass for each registered store when the network returns while the app is in the foreground.
   `backgroundTaskPassProtection()` holds a background task for each pass that starts in the
   foreground, so the pass can continue when the app moves to the background. iOS limits that time.
 * `MutationStore.drain(overrideBackoff = true)` also attempts writes whose retry backoff is still
-  open. `drain()` is unchanged.
+  open. `drain()` still skips those writes.
+
+**Behavior**
+
+* `SqlDelightMutationJournalStorage` runs journal transactions on `Dispatchers.IO` on JVM, Android,
+  and native targets. In alpha01, transactions ran on the caller's thread, so a `mutate` or `drain`
+  call from the main thread did disk I/O on that thread. The constructor still creates or validates
+  the journal tables on the calling thread, so construct the storage off the main thread.
+* To run journal transactions on a different dispatcher, pass `transactionDispatcher` to the
+  `SqlDelightMutationJournalStorage` constructor. If other code uses the same driver, pass the
+  single thread dispatcher that runs all of that code. Otherwise a journal transaction can overlap
+  a transaction in that code and roll back with it. The new parameter has a default value.
+  Recompile code that calls the constructor.
+* With `SqlDelightMutationJournalStorage`, `mutate` and `drain` now suspend while journal SQL runs.
+  Don't call them inside `runBlocking` on the main thread. That call can deadlock with another
+  pending call on the same store. The first call on a store also reads the journal. Until that
+  read finishes, this applies to `get`, `stream`, and `pending` too.
+
+**Bug fixes**
+
+* `RoomSourceOfTruth` readers in `store6-room` no longer emit a deleted or replaced value when a
+  query result arrives after a later write or delete.
+* `RoomSourceOfTruth` readers no longer miss a database change made outside the adapter
+  when it arrives while a write or delete for the same key is in progress.
+
+**Community issues**
+
+* Closes [#638](https://github.com/MobileNativeFoundation/Store/issues/638). `StoreTelemetryLogger`
+  writes one structured line for each fetch start, fetch success, fetch failure, serve,
+  invalidation, and clear: `formatsEveryEventKindWithMonotonicSequenceAndExactFieldOrder` in
+  [StoreTelemetryLoggerTest](devtools/src/commonTest/kotlin/org/mobilenativefoundation/store6/devtools/StoreTelemetryLoggerTest.kt).
+  To turn it on, add `telemetry(StoreTelemetryLogger())` to the Store builder.
 
 ## [6.0.0-alpha01] (2026-12-21)
 

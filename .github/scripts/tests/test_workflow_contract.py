@@ -99,9 +99,10 @@ class WorkflowContract(unittest.TestCase):
         self.assertNotIn('version="6.0.0-SNAPSHOT"', self.matrix)
         self.assertIn('release_control.py version', self.matrix)
         self.assertIn('release_control.py publication-versions', self.matrix)
-        rows = re.findall(r'^\| `([^`]+)` \|.*\| (alpha01[^|]*)\|$',
-                          (ROOT / 'STABILITY.md').read_text(), re.MULTILINE)
-        self.assertEqual({module for module, _ in rows}, set(self.manifest['artifacts']))
+        # A row with a bare release label ships. A row marked "(target)" does not.
+        shipping = re.findall(r'^\| `([^`]+)` \|.*\| alpha\d+ \|$',
+                              (ROOT / 'STABILITY.md').read_text(), re.MULTILINE)
+        self.assertEqual(sorted(shipping), sorted(self.manifest['artifacts']))
 
     def test_every_published_module_uses_the_prefixed_artifact_id(self):
         prefix = self.manifest['artifact_prefix']
@@ -129,6 +130,16 @@ class WorkflowContract(unittest.TestCase):
         self.assertIn('actions/download-artifact@v4', repair)
         self.assertNotIn('./gradlew', repair)
         self.assertNotIn('release_control.py publish', repair)
+
+    def test_record_repair_dry_run_cannot_change_the_release(self):
+        repair = (ROOT / '.github/workflows/store6-release-record.yml').read_text()
+        steps = [step for step in repair.split('\n      - ') if 'release_control.py record' in step]
+        self.assertEqual(len(steps), 2)
+        dry_run, real = steps
+        self.assertIn('if: ${{ inputs.dry_run }}', dry_run)
+        self.assertIn('PATH="${stub}:${PATH}" python3', dry_run)
+        self.assertNotIn('GH_TOKEN', dry_run)
+        self.assertIn('if: ${{ !inputs.dry_run }}', real)
 
     def test_every_validation_leaf_emits_checked_source_provenance(self):
         for workflow, names in [(self.ci, ['build-and-test', 'workflow-fixtures']),

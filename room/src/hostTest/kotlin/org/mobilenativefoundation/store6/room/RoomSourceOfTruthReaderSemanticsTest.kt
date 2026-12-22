@@ -9,21 +9,31 @@ import app.cash.turbine.test
 import app.cash.turbine.turbineScope
 import app.cash.turbine.withTurbineTimeout
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest as coroutineRunTest
 import kotlinx.coroutines.yield
 import org.mobilenativefoundation.store6.core.StoreNamespace
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -328,6 +338,288 @@ internal class RoomSourceOfTruthReaderSemanticsTest {
     }
 
     @Test
+    fun queryResultDeliveredAfterDelete_doesNotEmitDeletedValue(): TestResult = runTest {
+        val database = createTestDatabase()
+        val heldQuery = HeldQueryResult("deleted")
+        try {
+            val dao = database.kitRowDao()
+            val sourceOfTruth = heldQuerySourceOfTruth(database, heldQuery)
+
+            sourceOfTruth.reader(keyA).test {
+                assertNull(awaitItem())
+
+                sourceOfTruth.write(keyA, "deleted")
+                assertEquals("deleted", awaitItem())
+                heldQuery.taken.await()
+
+                sourceOfTruth.delete(keyA)
+                assertNull(awaitItem())
+
+                heldQuery.release.complete(Unit)
+                dao.upsert(row(keyA, "external"))
+                assertEquals("external", awaitItem())
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            heldQuery.release.complete(Unit)
+            database.close()
+        }
+    }
+
+    @Test
+    fun firstQueryResultDeliveredAfterDelete_doesNotEmitDeletedValue(): TestResult = runTest {
+        val database = createTestDatabase()
+        val heldQuery = HeldQueryResult("deleted")
+        try {
+            val dao = database.kitRowDao()
+            val sourceOfTruth = heldQuerySourceOfTruth(database, heldQuery)
+            dao.upsert(row(keyA, "deleted"))
+
+            sourceOfTruth.reader(keyA).test {
+                heldQuery.taken.await()
+
+                sourceOfTruth.delete(keyA)
+                assertNull(awaitItem())
+
+                heldQuery.release.complete(Unit)
+                dao.upsert(row(keyA, "external"))
+                assertEquals("external", awaitItem())
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            heldQuery.release.complete(Unit)
+            database.close()
+        }
+    }
+
+    @Test
+    fun deleteCommittedDuringRowCheck_emitsOnlyAbsence(): TestResult = runTest {
+        val database = createTestDatabase()
+        val rows = MutableStateFlow<String?>("initial")
+        val checkedValue = CompletableDeferred<String?>()
+        val checkStarted = CompletableDeferred<Unit>()
+        try {
+            var collections = 0
+            val sourceOfTruth =
+                RoomSourceOfTruth<RoomKitKey, String>(
+                    database = database,
+                    rowReader = {
+                        kotlinx.coroutines.flow.flow {
+                            collections += 1
+                            if (collections == 2) {
+                                checkStarted.complete(Unit)
+                                emit(checkedValue.await())
+                            }
+                            emitAll(rows)
+                        }
+                    },
+                    rowWriter = { _, _ -> },
+                    rowDeleter = { rows.value = null },
+                    namespaceDeleter = {},
+                    allDeleter = {},
+                )
+
+            sourceOfTruth.reader(keyA).test {
+                assertEquals("initial", awaitItem())
+
+                rows.value = "deleted"
+                checkStarted.await()
+                sourceOfTruth.delete(keyA)
+                checkedValue.complete("deleted")
+
+                assertNull(awaitItem())
+                runCurrent()
+                expectNoEvents()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            checkedValue.complete(null)
+            database.close()
+        }
+    }
+
+    @Test
+    fun externalChangeDuringFailedWrite_isEmittedAfterRollback(): TestResult = runTest {
+        val database = createTestDatabase()
+        val releaseWrite = CompletableDeferred<Unit>()
+        var write: Deferred<Result<Unit>>? = null
+        try {
+            val writerEntered = CompletableDeferred<Unit>()
+            val rows = MutableStateFlow<String?>("initial")
+            val sourceOfTruth =
+                flowProbeSourceOfTruth(database, rows) { _, _ ->
+                    writerEntered.complete(Unit)
+                    releaseWrite.await()
+                    error("write failed")
+                }
+
+            sourceOfTruth.reader(keyA).test {
+                assertEquals("initial", awaitItem())
+
+                write =
+                    backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                        runCatching { sourceOfTruth.write(keyA, "rolled-back") }
+                    }
+                writerEntered.await()
+                rows.value = "external"
+                runCurrent()
+                expectNoEvents()
+
+                releaseWrite.complete(Unit)
+                assertTrue(checkNotNull(write).await().isFailure)
+                assertEquals("external", awaitItem())
+                runCurrent()
+                expectNoEvents()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            releaseWrite.complete(Unit)
+            write?.cancel()
+            write?.join()
+            database.close()
+        }
+    }
+
+    @Test
+    fun externalChangeDeliveredBeforeEcho_isEmittedAfterEcho(): TestResult = runTest {
+        val database = createTestDatabase()
+        val releaseWrite = CompletableDeferred<Unit>()
+        var write: Deferred<Result<Unit>>? = null
+        try {
+            val writerEntered = CompletableDeferred<Unit>()
+            val rows = MutableStateFlow<String?>("initial")
+            val sourceOfTruth =
+                flowProbeSourceOfTruth(database, rows) { _, _ ->
+                    writerEntered.complete(Unit)
+                    releaseWrite.await()
+                }
+
+            sourceOfTruth.reader(keyA).test {
+                assertEquals("initial", awaitItem())
+
+                write =
+                    backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                        runCatching { sourceOfTruth.write(keyA, "written") }
+                    }
+                writerEntered.await()
+                rows.value = "external"
+                runCurrent()
+                expectNoEvents()
+
+                releaseWrite.complete(Unit)
+                assertTrue(checkNotNull(write).await().isSuccess)
+                assertEquals("written", awaitItem())
+                assertEquals("external", awaitItem())
+                runCurrent()
+                expectNoEvents()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            releaseWrite.complete(Unit)
+            write?.cancel()
+            write?.join()
+            database.close()
+        }
+    }
+
+    @Test
+    fun externalChangeInFirstQueryResult_isEmittedAgainAfterEcho(): TestResult = runTest {
+        val database = createTestDatabase()
+        val releaseWrite = CompletableDeferred<Unit>()
+        var write: Deferred<Result<Unit>>? = null
+        try {
+            val writerEntered = CompletableDeferred<Unit>()
+            val rows = MutableStateFlow<String?>("initial")
+            val sourceOfTruth =
+                flowProbeSourceOfTruth(database, rows) { _, _ ->
+                    writerEntered.complete(Unit)
+                    releaseWrite.await()
+                }
+
+            sourceOfTruth.reader(keyA).test {
+                assertEquals("initial", awaitItem())
+
+                write =
+                    backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                        runCatching { sourceOfTruth.write(keyA, "written") }
+                    }
+                writerEntered.await()
+                rows.value = "external"
+
+                sourceOfTruth.reader(keyA).test {
+                    assertEquals("external", awaitItem())
+
+                    releaseWrite.complete(Unit)
+                    assertTrue(checkNotNull(write).await().isSuccess)
+                    assertEquals("written", awaitItem())
+                    assertEquals("external", awaitItem())
+                    runCurrent()
+                    expectNoEvents()
+
+                    cancelAndIgnoreRemainingEvents()
+                }
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            releaseWrite.complete(Unit)
+            write?.cancel()
+            write?.join()
+            database.close()
+        }
+    }
+
+    @Test
+    fun writeDuringFirstQuery_isEmittedWhenDatabaseFlowIsScheduledFirst(): TestResult = runTest {
+        val database = createTestDatabase()
+        try {
+            val rows = MutableStateFlow<String?>(null)
+            var firstCollection = true
+            lateinit var sourceOfTruth: RoomSourceOfTruth<RoomKitKey, String>
+            sourceOfTruth =
+                RoomSourceOfTruth(
+                    database = database,
+                    rowReader = {
+                        kotlinx.coroutines.flow.flow {
+                            val snapshot = rows.value
+                            if (firstCollection) {
+                                firstCollection = false
+                                // Blocks the collector so the echo subscription cannot start first.
+                                runBlocking { sourceOfTruth.write(keyA, "written") }
+                            }
+                            emit(snapshot)
+                            awaitCancellation()
+                        }
+                    },
+                    rowWriter = { _, value -> rows.value = value },
+                    rowDeleter = {},
+                    namespaceDeleter = {},
+                    allDeleter = {},
+                )
+
+            sourceOfTruth
+                .reader(keyA)
+                .flowOn(NewestFirstDispatcher(StandardTestDispatcher(testScheduler)))
+                .test {
+                    var item = awaitItem()
+                    while (item != "written") {
+                        item = awaitItem()
+                    }
+                    runCurrent()
+                    expectNoEvents()
+
+                    cancelAndIgnoreRemainingEvents()
+                }
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun cancellationWhileAdmittedAfterDaoWrite_commitsAndReturnsNormally(): TestResult = runTest {
         val database = createTestDatabase()
         val releaseWriter = CompletableDeferred<Unit>()
@@ -545,6 +837,39 @@ internal class RoomSourceOfTruthReaderSemanticsTest {
             allDeleter = {},
         )
 
+    /**
+     * Reads real Room rows. In the first `rowReader` collection only, holds the first result that
+     * carries [HeldQueryResult.payload]. Holding a later collection would block the row check.
+     */
+    private fun heldQuerySourceOfTruth(
+        database: Store6RoomTestDatabase,
+        heldQuery: HeldQueryResult,
+    ): RoomSourceOfTruth<RoomKitKey, String> {
+        val dao = database.kitRowDao()
+        var firstCollection = true
+        return RoomSourceOfTruth(
+            database = database,
+            rowReader = { key ->
+                val holdsResult = firstCollection
+                firstCollection = false
+                dao.row(key.namespace.value, key.canonicalId()).map { entity ->
+                    if (
+                        holdsResult &&
+                        entity?.payload == heldQuery.payload &&
+                        heldQuery.taken.complete(Unit)
+                    ) {
+                        heldQuery.release.await()
+                    }
+                    entity?.payload
+                }
+            },
+            rowWriter = { key, value -> dao.upsert(row(key, value)) },
+            rowDeleter = { key -> dao.delete(key.namespace.value, key.canonicalId()) },
+            namespaceDeleter = { namespace -> dao.deleteNamespace(namespace.value) },
+            allDeleter = { dao.deleteAll() },
+        )
+    }
+
     private fun backpressureProbeSourceOfTruth(
         database: Store6RoomTestDatabase,
         fillMergeBuffer: CompletableDeferred<Unit>,
@@ -624,6 +949,28 @@ internal class RoomSourceOfTruthReaderSemanticsTest {
             id = key.canonicalId(),
             payload = value,
         )
+
+    /** Runs the most recently dispatched task first, so a later-launched coroutine starts first. */
+    private class NewestFirstDispatcher(
+        private val delegate: CoroutineDispatcher,
+    ) : CoroutineDispatcher() {
+        private val tasks = MutableStateFlow<List<Runnable>>(emptyList())
+
+        override fun dispatch(
+            context: CoroutineContext,
+            block: Runnable,
+        ) {
+            tasks.update { it + block }
+            delegate.dispatch(context, Runnable { tasks.getAndUpdate { it.dropLast(1) }.last().run() })
+        }
+    }
+
+    private class HeldQueryResult(
+        val payload: String,
+    ) {
+        val taken = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+    }
 
     private class EqualityProbeValue(
         val payload: String,

@@ -43,7 +43,7 @@
 
 ## Mutations
 
-- [Mutations overview](/docs/store6/mutations): the journalled write path, its experimental status, and the adoption sequence.
+- [Mutations overview](/docs/store6/mutations): the journaled write path, its experimental status, and the adoption sequence.
 - [Mutations quickstart](/docs/store6/mutations/quickstart): register a typed intent, project it optimistically, push it, and observe the acknowledgement.
 - [Authoring mutators](/docs/store6/mutations/mutators): the five registration shapes, codecs, purity, and invalidation effects.
 - [Pending write UI](/docs/store6/mutations/pending-write-ui): render optimistic overlay state without confusing it with staleness.

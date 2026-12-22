@@ -19,7 +19,6 @@ import org.mobilenativefoundation.store6.mutations.drain.mutationDrainCoordinato
 
 /**
  * Compile-only JVM host wiring. This function is not a test and must not be invoked.
- * `Meeseeks.initialize` on Meeseeks 1.1.0 throws `NullPointerException` on the JVM.
  */
 internal fun <K : StoreKey, V : Any> wireJvmHost(
     appContext: AppContext,

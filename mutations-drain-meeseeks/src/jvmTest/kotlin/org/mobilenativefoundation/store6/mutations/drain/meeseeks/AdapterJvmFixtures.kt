@@ -34,10 +34,19 @@ import org.mobilenativefoundation.store6.mutations.drain.DrainPolicy
 import org.mobilenativefoundation.store6.mutations.mutationStore
 import org.mobilenativefoundation.store6.mutations.mutatorRegistry
 import org.mobilenativefoundation.store6.mutations.storage.InMemoryMutationJournalStorage
+import org.quartz.impl.SchedulerRepository
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 internal class AdapterJvmAppContext : AppContext()
+
+/**
+ * Shuts down the Quartz scheduler that Meeseeks started. Quartz returns the scheduler already
+ * registered under a name, so without this the next test reuses connections to a deleted database.
+ */
+internal fun shutDownMeeseeksScheduler() {
+    SchedulerRepository.getInstance().lookup("MeeseeksScheduler")?.shutdown(true)
+}
 
 internal class AdapterJvmKey(
     private val id: String,

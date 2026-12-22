@@ -28,12 +28,12 @@ the interface yourself.
 **SemVer is scoped to the stable tier.** A breaking change to an `@ExperimentalStoreApi` surface in
 a minor release is not a SemVer violation.
 
-## 3. Artifacts and tiers, as of 6.0.0-alpha01
+## 3. Artifacts and tiers
 
 The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every artifact ID starts with
 `store6-`. Gradle project paths such as `:core` do not. Packages are `org.mobilenativefoundation.store6.*`.
 
-| Artifact | Tier | In 6.0.0-alpha01 |
+| Artifact | Tier | First release |
 |---|---|---|
 | `store6-core` | Stable track. The API is **not frozen** until the beta01 freeze candidate. | alpha01 |
 | `store6-testing` | Experimental (`@ExperimentalStoreApi`). Every public declaration in the artifact carries the marker. | alpha01 |
@@ -51,8 +51,8 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-file` | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper. | alpha01 |
 | `store6-mutations-conflicts` | Experimental (`@ExperimentalStoreApi`). Canned conflict merge policies registered in the `conflicts { }` door of `mutationStore`. | alpha01 |
 | `store6-bom` | Version alignment only. No API surface of its own. | alpha01 |
-| `store6-devtools` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
-| `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
+| `store6-devtools` | Experimental (`@ExperimentalStoreApi`). Telemetry logger, and a monitor that keeps its state in memory. | alpha02 |
+| `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
 | `store6-mutations-drain` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
 | `store6-mutations-drain-meeseeks` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
 | `store6-swift` | Prerelease Swift facade. You build the XCFramework locally. | Distribution deferred. Not an alpha01 Maven artifact. |

@@ -4,7 +4,7 @@ Store 4 used `com.dropbox` packages. Two release statements bound this path: Sto
 
 ## Rows that do not apply to you
 
-Store 5 added `MutableStore`, `Validator`, fallback mechanisms, write conflict resolution, and `NoNewData` after Store 4. A Store 4 application has none of these to translate. Freshness policies on each call and the journalled mutation path are new capabilities to evaluate, not behaviors to port.
+Store 5 added `MutableStore`, `Validator`, fallback mechanisms, write conflict resolution, and `NoNewData` after Store 4. A Store 4 application has none of these to translate. Freshness policies on each call and the journaled mutation path are new capabilities to evaluate, not behaviors to port.
 
 ## The rows that remain
 
