@@ -190,4 +190,4 @@ The pages describe the release that the [quickstart](https://store.mattramotar.d
 
 ---
 
-Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). Parts marked `6.0.0-alpha02` were verified against commit `53d06b7b` on the `store6` branch, before that release. Verify spellings again if you target another release.
+Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). Parts marked `6.0.0-alpha02` were verified against commit `ac69c54d`, before that release. Verify spellings again if you target another release.

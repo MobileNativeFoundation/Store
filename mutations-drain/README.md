@@ -64,6 +64,10 @@ The module uses the full Store6 convention of 12 targets: Android, JVM, `iosArm6
 - `backgroundTaskPassProtection()` (iOS): returns the `passProtection` that holds a
   `UIApplication` background task during each pass. See [Drain on iOS](#drain-on-ios).
 
+After a failed write, one `MutationStore.drain()` call sends only that write's key in its namespace.
+A coordinator pass therefore drains again each time it finishes a queued write, so one pass can send
+the other keys too.
+
 Closing the coordinator completes active `watch` and `watchForegroundReconnects` calls with
 `CancellationException` and does not close registered stores. It does not cancel pending scheduler
 activations.
@@ -110,8 +114,9 @@ registered store when both of these conditions become true:
 - The app is in the foreground.
 
 The pass also attempts writes whose retry backoff is still open, because their earlier attempts can
-have failed only for lack of a network. Passes for one store never overlap. Network changes during a
-pass cause at most one further pass.
+have failed only for lack of a network. If the server reports a conflict, the same pass tries to
+resolve it, unless another write in the store is waiting for its retry backoff. Passes for one store
+never overlap. Network changes during a pass cause at most one further pass.
 
 If a pass fails while the network stays available, the helper does not repeat it. The helper runs
 another pass the next time the network returns or the app enters the foreground. While `watch`

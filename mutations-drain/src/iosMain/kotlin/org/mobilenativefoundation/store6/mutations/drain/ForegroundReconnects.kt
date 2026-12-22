@@ -11,8 +11,9 @@ import org.mobilenativefoundation.store6.mutations.drain.internal.networkAvailab
  *
  * Collection covers stores that are registered later. If both conditions already hold when this
  * function is called, it runs one pass immediately. A pass ignores retry backoff, so it also
- * attempts a write whose backoff is still open. Passes for one store never overlap, and network
- * changes during a pass cause at most one further pass.
+ * attempts a write whose backoff is still open. It continues with the other keys in the namespace
+ * after that write succeeds. Passes for one store never overlap, and network changes during a pass
+ * cause at most one further pass.
  *
  * This function doesn't repeat a pass that fails while the network stays available. It doesn't
  * evaluate [DrainPolicy.constraints], so a store that requires charging also drains on

@@ -69,7 +69,7 @@ Leave `clientId(...)` unset. The journal then creates a random id for the instal
 `clearAll()` removes values and keeps the journal. No API removes one queued write. Give each account its own journal file, for example `journal-<account id>.db`, and on sign out:
 
 1. If `pendingWrites()` is not empty, try once more to send them, or ask the user whether to discard the changes.
-2. Stop the triggers. With a coordinator, call `unregister(name)`. Then cancel every job that runs `watch`, `sendQueuedWrites`, or `sendRemainingWrites`, and wait for it with `cancelAndJoin()`. A job that still uses the store after step 3 throws `IllegalStateException`.
+2. Stop the triggers. With a coordinator, call `unregister(name)`. Then cancel every job that runs `watch` or `sendQueuedWrites`, and wait for it with `cancelAndJoin()`. A job that still uses the store after step 3 throws `IllegalStateException`.
 3. Call `clearAll()`, then `close()` on the store, then close the driver.
 4. To discard the unsent writes, delete that account's journal database, including its `-wal` and `-shm` files. To send them after the next sign in, keep it, and open it only for the same account. `clearAll()` removed the confirmed values that a queued `update` changes, so after that sign in, call `get` for each key in `pendingWrites()` before you drain. Ignore `StoreError.Missing`, which a queued `create` causes. With a coordinator, register the new store under the same name and start its jobs again.
 

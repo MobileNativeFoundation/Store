@@ -26,12 +26,12 @@ fun startDraining(scope: CoroutineScope, users: MutationStore<UserKey, User>): M
 ```
 
 - `watch(name)` runs one pass at launch and one after each `mutate`. It never returns, so launch it in a scope that lives as long as the app, and not in a screen's scope.
-- `runActivation(name)` runs one pass now. Use it for a signal from the app, such as a "Sync now" button. It skips a write whose backoff is still open.
+- `runActivation(name)` runs one pass now. It skips a write whose backoff is still open. For a "Sync now" button, call `sendQueuedWrites(ignoreBackoff = true)` from [SKILL.md](../SKILL.md#send-queued-writes) instead.
 - `register` takes an optional `DrainPolicy(constraints, backoff, drainOnEnqueue)`. The default requires a network. The constraints apply to scheduled passes, not to the passes that `watch` runs after `mutate`.
 - **Never rename a registration.** The system stores the name and uses it after an app update. Use letters, digits, `.`, `_`, or `-`, up to 64 characters, and never put a user id or a build type in it.
 - **Never call `runActivation` from a `MutationServer`, a `MutationKeyResolver`, a mutator, a merge, a source of truth, or a `watch` event handler.** It deadlocks.
 - `close()` on the coordinator does not close the stores or cancel work that the system has already scheduled.
-- **One pass can leave writes that could be sent.** After a failure, a pass sends one key in the namespace. The coordinator schedules another pass for the rest.
+- One coordinator pass repeats `drain()`. When a write that failed before is accepted, the same pass continues with the other keys in its namespace. A write that fails again stays queued, and the coordinator schedules another pass. A new conflict usually waits for that pass too. On iOS, a pass after a reconnect or a return to the foreground usually resolves it at once.
 - A finished pass does not prove that a write was sent. Check `pendingWrites()` and `deadLetters()`.
 
 ## Android
@@ -144,29 +144,13 @@ fun startDrainingUsers(
 ): Job {
     coordinator.register("com.example.users", users)
     return scope.launch {
-        launch(start = CoroutineStart.UNDISPATCHED) { sendRemainingWrites(coordinator, users) }
         launch { users.sendQueuedWrites(ignoreBackoff = true) }
         coordinator.watch("com.example.users")
     }
 }
 ```
 
-`sendRemainingWrites` covers a gap. While the app is open, iOS does not run the pass that the coordinator schedules for the remaining keys. Copy `sendQueuedWrites` from [SKILL.md](../SKILL.md#send-queued-writes), and call it after each pass that leaves writes:
-
-```kotlin
-@OptIn(ExperimentalStoreApi::class)
-suspend fun sendRemainingWrites(
-    coordinator: MutationDrainCoordinator,
-    users: MutationStore<UserKey, User>,
-) {
-    coordinator.events
-        .filterIsInstance<DrainPassCompleted>()
-        .filter { it.storeName == "com.example.users" && it.pendingIntents > 0 }
-        .collect { users.sendQueuedWrites(ignoreBackoff = false) }
-}
-```
-
-The call to `sendQueuedWrites` at the start also sends a write whose backoff is still open from an earlier run of the app.
+Copy `sendQueuedWrites` from [SKILL.md](../SKILL.md#send-queued-writes). The call at the start also sends a write whose backoff is still open from an earlier run of the app.
 
 Keep the job that `startDrainingUsers` returns. On [sign out](journal.md#sign-out), cancel it and wait for it before you close the store.
 
@@ -185,7 +169,8 @@ Call `startCoordinator` once, before the app finishes launching, and then `start
 </array>
 ```
 
-- **`watchForegroundReconnects()`** runs a pass when the network returns while the app is open, and when the app returns to the foreground with a network. BGTaskScheduler does not run while the app is open, so without this a write waits for the next `mutate` or launch. It does not repeat a pass that fails while the network stays available. Keep one call active for each coordinator.
+- **`watchForegroundReconnects()`** runs a pass when the network returns while the app is open, and when the app returns to the foreground with a network. BGTaskScheduler does not run while the app is open, so without this a write waits for the next `mutate` or launch. Keep one call active for each coordinator.
+- **While the app is open, iOS does not run the pass that the coordinator schedules.** A write that fails while the network stays available, or a conflict that a pass leaves, stays queued and holds back the other writes in its namespace. A reconnect or a return to the foreground tries it again. A later edit does too, but only after the backoff ends. So on iOS, also call `sendQueuedWrites(ignoreBackoff = false)` after each `mutate`. It tries to resolve a new conflict at once. It does not help a failed write whose backoff is still open.
 - **`backgroundTaskPassProtection()`** asks iOS for extra time when the user leaves the app during a pass. iOS limits that time. A pass that runs out of time stops, and the rest stays in the journal.
 - Both use `UIApplication`, so don't use them in an app extension.
 - Don't block the main thread while you wait for a pass. The pass reads the app state on that thread, so it cannot start.
@@ -210,4 +195,4 @@ Use `InProcessDrainScheduler`. On the JVM and JS, Meeseeks supports no constrain
 
 ---
 
-Verified against commit `53d06b7b` on the `store6` branch, before `6.0.0-alpha02` was released.
+Verified against commit `ac69c54d`, before `6.0.0-alpha02` was released.

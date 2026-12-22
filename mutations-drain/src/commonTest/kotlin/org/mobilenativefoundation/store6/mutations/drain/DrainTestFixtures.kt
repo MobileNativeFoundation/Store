@@ -26,10 +26,12 @@ import kotlinx.coroutines.withContext
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
+import org.mobilenativefoundation.store6.core.seam.StoreResults
 import org.mobilenativefoundation.store6.core.seam.WallClock
 import org.mobilenativefoundation.store6.mutations.MutationAck
 import org.mobilenativefoundation.store6.mutations.MutationCheckpointFailed
 import org.mobilenativefoundation.store6.mutations.MutationCodec
+import org.mobilenativefoundation.store6.mutations.MutationConflictResolution
 import org.mobilenativefoundation.store6.mutations.MutationKeyIdentity
 import org.mobilenativefoundation.store6.mutations.MutationKeyResolver
 import org.mobilenativefoundation.store6.mutations.MutationPendingState
@@ -55,15 +57,19 @@ import kotlin.time.TimeSource
 
 internal class DrainTestKey(
     private val id: String,
+    override val namespace: StoreNamespace = StoreNamespace("drain"),
 ) : StoreKey {
-    override val namespace: StoreNamespace = StoreNamespace("drain")
 
     override fun canonicalId(): String = id
 }
 
 internal object DrainTestKeyResolver : MutationKeyResolver<DrainTestKey> {
     override suspend fun resolve(identity: MutationKeyIdentity): DrainTestKey? =
-        if (identity.namespace == "drain") DrainTestKey(identity.canonicalId) else null
+        when (identity.namespace) {
+            "drain", "other" ->
+                DrainTestKey(identity.canonicalId, StoreNamespace(identity.namespace))
+            else -> null
+        }
 }
 
 internal object DrainFixtureStringArgsCodec : MutationCodec<String> {
@@ -82,6 +88,8 @@ internal class DrainFixtureBackend : MutationServer<DrainTestKey, String> {
 
     internal var offline: Boolean = false
     internal var failuresRemaining: Int = 0
+    internal var conflictsRemaining: Int = 0
+    internal var beforePush: suspend (MutationPush<DrainTestKey, String>) -> Unit = {}
     internal val idempotencyKeys: MutableList<String> = mutableListOf()
     internal val receivedPushes: MutableList<String> = mutableListOf()
     internal var pushGate: CompletableDeferred<Unit>? = null
@@ -104,10 +112,17 @@ internal class DrainFixtureBackend : MutationServer<DrainTestKey, String> {
         pushEntered.complete(Unit)
         try {
             pushGate?.await()
+            beforePush(request)
             check(!offline) { "backend is offline" }
             if (failuresRemaining > 0) {
                 failuresRemaining -= 1
                 error("backend rejected the push")
+            }
+            if (conflictsRemaining > 0) {
+                conflictsRemaining -= 1
+                throw StoreResults.exception(
+                    StoreResults.conflict(serverMeta = null, message = "backend value changed"),
+                )
             }
             val value =
                 when (val mine = request.mine) {
@@ -189,6 +204,7 @@ internal class DrainFixture {
     internal fun openStore(
         sourceOfTruth: SourceOfTruth<DrainTestKey, String>? = null,
         journal: MutationJournalStorage = storage,
+        retryConflicts: Boolean = false,
     ): MutationStore<DrainTestKey, String> =
         mutationStore(
             registry = registry,
@@ -202,6 +218,9 @@ internal class DrainFixture {
             journalStorage(journal)
             wallClock(clock)
             sourceOfTruth?.let(::persistence)
+            if (retryConflicts) {
+                conflicts { merge { _, mine, _ -> MutationConflictResolution.Retry(mine) } }
+            }
         }
 }
 
