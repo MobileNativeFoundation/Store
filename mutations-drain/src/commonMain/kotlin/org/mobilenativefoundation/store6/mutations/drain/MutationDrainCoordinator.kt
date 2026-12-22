@@ -407,6 +407,7 @@ public class MutationDrainCoordinator internal constructor(
             )
             registration.trackedActivation.value = true
         } catch (failure: Throwable) {
+            registration.trackedActivation.value = false
             emitScheduleFailed(registration.name, failure.messageOrString())
             emitPassCompleted(
                 storeName = registration.name,
@@ -449,6 +450,7 @@ public class MutationDrainCoordinator internal constructor(
             )
             registration.trackedActivation.value = true
         } catch (failure: Throwable) {
+            registration.trackedActivation.value = false
             emitScheduleFailed(registration.name, failure.messageOrString())
         }
     }
@@ -471,6 +473,7 @@ public class MutationDrainCoordinator internal constructor(
             )
             registration.trackedActivation.value = true
         } catch (failure: Throwable) {
+            registration.trackedActivation.value = false
             emitScheduleFailed(registration.name, failure.messageOrString())
             return
         }

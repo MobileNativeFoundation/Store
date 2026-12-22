@@ -227,6 +227,39 @@ class DrainPassProtectionTest {
     }
 
     @Test
+    fun expirationAfterAFailedReschedule_persistsAWakeUpBeforeReleasing() = runTest {
+        val harness = ProtectedHarness()
+        harness.fixture.backend.pushGate = CompletableDeferred()
+        harness.scheduler.scheduleThrowsOnCall = 3
+        harness.scheduler.scheduleThrows = { IllegalStateException("scheduler unavailable") }
+        try {
+            harness.store.mutate(DrainTestKey("reschedule"), harness.fixture.appendRef, "+pending")
+            val first = async { harness.coordinator.runActivation(STORE_NAME) }
+            waitUntilCurrent { harness.fixture.backend.idempotencyKeys.size == 1 }
+            harness.protection.expire()
+            assertIs<DrainPassOutcome.Remaining>(first.await())
+            harness.clearLog()
+
+            val second = async { harness.coordinator.runActivation(STORE_NAME) }
+            waitUntilCurrent { harness.fixture.backend.idempotencyKeys.size == 2 }
+            harness.protection.expire()
+
+            assertEquals(
+                listOf(
+                    "schedule(users, 1h)",
+                    "acquire(users)",
+                    "schedule(users, 1h)",
+                    "release",
+                ),
+                harness.log(),
+            )
+            assertIs<DrainPassOutcome.Remaining>(second.await())
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test
     fun expirationBeforeAcquireReturns_releasesOnceAndSchedulesTheWork() = runTest {
         val harness = ProtectedHarness()
         harness.protection.expireDuringAcquire = true
@@ -308,7 +341,7 @@ private class FakePassProtection(
 private class ProtectedHarness {
     val fixture = DrainFixture()
     val store = fixture.openStore()
-    private val scheduler = RecordingDrainScheduler()
+    val scheduler = RecordingDrainScheduler()
     val protection = FakePassProtection(scheduler.log)
     val coordinator = mutationDrainCoordinator(scheduler, fixture.clock, protection)
 

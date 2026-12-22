@@ -126,7 +126,8 @@ iOS limits the extra time and does not guarantee any amount. When the time runs 
 1. The coordinator schedules an activation if none is pending, stops the pass, and ends the
    background task.
 2. The remaining writes stay in the journal, and a later pass sends them. If a push was interrupted,
-   the later pass can send the same write again with the same idempotency key.
+   or its acknowledgement was not saved, the later pass can send the same write again with the same
+   idempotency key.
 
 A pass that starts in the background gets no background task. It runs in the time that iOS gave the
 launch that started it.
