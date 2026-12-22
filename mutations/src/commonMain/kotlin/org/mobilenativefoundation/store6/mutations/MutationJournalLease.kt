@@ -54,9 +54,8 @@ internal class MutationJournalLease(
             val others = current.filterNot { it.lease === this || it.lease.released.value }
             check(others.none { it.conflictsWith(held) }) {
                 "Another open MutationStore already uses client ID '$clientId' in this mutation " +
-                    "journal. Give each store its own journal storage or its own " +
-                    "MutationStoreBuilder.clientId(...). If this store replaces the other one, " +
-                    "close the other one first."
+                    "journal. Give each store its own journal storage. If this store replaces the " +
+                    "other one, close the other one first."
             }
             others + held
         }

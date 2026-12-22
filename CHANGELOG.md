@@ -57,11 +57,12 @@ This release targets January 2027.
   store fails with `IllegalStateException` on its first read or write. In alpha01, `drain()` on one
   store could move the other store's writes to dead letters, and those writes never reached the
   server. Stores that don't set `clientId` share the ID in the journal, so give each store its own
-  journal or its own `clientId`. A store with a new journal or a new `clientId` does not send writes
-  that are already queued. To send those first, open one store at a time on the old journal and call
-  `drain(key)` for each of that store's own keys. Close it when `pending(key)` is empty for each of
-  them. Until every store has done this, don't set a new `clientId` on the old journal, and don't
-  call `drain()` there, because it moves the other stores' writes to dead letters.
+  journal. A different `clientId` for each store is safe only in the case that `STABILITY.md`
+  describes. A store with a new journal or a new `clientId` does not send writes that are already
+  queued. To send those first, open one store at a time on the old journal and call `drain(key)` for
+  each of that store's own keys. Close it when `pending(key)` is empty for each of them. Until every
+  store has done this, don't set a new `clientId` on the old journal, and don't call `drain()`
+  there, because it moves the other stores' writes to dead letters.
 * If your app replaces a store that uses `journalStorage`, close the old store before you use the new
   one. Store detects a second open store only in the same process. `STABILITY.md` lists the other
   cases that it misses.

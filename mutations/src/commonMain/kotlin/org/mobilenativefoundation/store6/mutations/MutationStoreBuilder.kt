@@ -167,8 +167,13 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      * A journal serves one open store for each client ID. While a store is open, a second store in
      * the process that uses the same journal and client ID fails on its first read or write with
      * [IllegalStateException]. Two stores that both leave [clientId] unset have the same client
-     * ID, because the second adopts the ID of the first. Give each store its own journal, or give
-     * each store a different [clientId].
+     * ID, because the second adopts the ID of the first. Give each store its own journal.
+     *
+     * Stores with different client IDs can share a journal only if they never use the same key,
+     * even after one of them closes. Two keys are the same when they have the same namespace and
+     * canonical ID. This includes the keys that the server redirects writes to. The journal keeps
+     * one record of deleted and redirected keys for all of its stores, so a write to a shared key
+     * can go to the other store's target key or block every later write in its namespace.
      *
      * To replace a store, close it before you use the new one. The new store needs the same
      * mutators and an equivalent key resolver, because a drain moves a write to dead letters when

@@ -236,7 +236,7 @@ class MutationClientIdentityTest {
         }
 
     @Test
-    fun openStoresWithDifferentClientIds_shareOneJournal() =
+    fun openStoresWithDifferentClientIdsAndKeys_shareOneJournal() =
         runTest(timeout = 25.seconds) {
             val fixture = IdentityFixture()
             val storage = InMemoryMutationJournalStorage()
@@ -245,7 +245,7 @@ class MutationClientIdentityTest {
             val second = fixture.open(storage, server, clientId = "install-second")
             try {
                 first.mutate(fixture.key, fixture.append, "+first")
-                second.mutate(fixture.key, fixture.append, "+second")
+                second.mutate(MutationsTestKey("other"), fixture.append, "+second")
                 second.drain()
                 assertEquals(listOf("install-second"), server.pushes.map { it.clientId })
                 first.drain()
