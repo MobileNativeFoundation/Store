@@ -145,8 +145,8 @@ private suspend fun attempt(send: suspend () -> Unit) {
 ```
 
 - It runs another pass only while the queue gets shorter or a new conflict appears, so it stops when the device is offline.
-- **`drain` can throw.** A failed push does not throw, but a fetch that fails after a conflict does. An uncaught exception in `appScope.launch { users.drain() }` crashes an Android app.
-- An exception can also end a `drain()` pass before it reaches writes in other namespaces. With `ignoreBackoff = true`, the function calls `drain(key)` for each key first, which still reaches them. With `false`, a write that failed before can wait for the next call that passes `true`.
+- **`drain` can throw.** A failed push does not throw. `drain(key)` throws when the fetch after a conflict fails, or when the source of truth can't read the key's current value. On `6.0.0-alpha01`, `drain()` throws in both cases too. A failed journal read or write can make either one throw. An uncaught exception in `appScope.launch { users.drain() }` crashes an Android app.
+- An exception ends a `drain()` pass before it reaches the remaining writes. With `ignoreBackoff = true`, the function calls `drain(key)` for each key first, which still reaches them. With `false`, a write that failed before can wait for the next call that passes `true`.
 - If the store has keys in more than one namespace, build each key with the same code as the `keyResolver`.
 - The store must stay open until the function returns. Before you close it, cancel the job that runs the function and wait for the job to end.
 
