@@ -116,4 +116,4 @@ Call `close()` when the Store is no longer needed. It is synchronous and idempot
 
 The published KMP artifact covers the canonical Store 6 targets, but it runs only on targets for which SQLDelight provides a synchronous driver. On JS and Wasm, this adapter compiles but does not run.
 
-Each write to the source of truth stamps the sidecar's write time and clears its stored ETag. If Store later needs to fetch, the conditional request therefore carries no ETag until a later successful fetch records one.
+Each write to the source of truth stamps the sidecar's write time and clears its stored ETag. The next successful fetch records the new ETag. Store does not reload an ETag from the sidecar, so the first fetch of a key after a restart or an eviction is not conditional.

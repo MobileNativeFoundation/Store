@@ -193,8 +193,7 @@ exception thrown inside a source mutation rolls back and propagates. See the `Ro
 KDoc for notification and backpressure.
 
 Bookkeeping transactions reject a caller that is already cancelled at entry, and they protect
-connection and transaction settlement after admission. Maintenance failures roll back and
-propagate. The operational calls `recordSuccess`, `recordFailure`, and `forget` retain the
-containment of storage failures that the Bookkeeper contract defines. They can absorb a
-cancellation exception thrown internally while the caller remains active. Status reads are
-fallible and remain cancellable.
+connection and transaction settlement after admission. Maintenance failures roll back and propagate.
+The operational calls `recordSuccess`, `recordFailure`, and `forget` do not throw storage failures.
+They can absorb a cancellation exception thrown internally while the caller remains active. Status
+reads are fallible and remain cancellable.

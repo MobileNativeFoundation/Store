@@ -212,8 +212,7 @@ you handle every case:
 - `Revalidated`: the server reported that nothing changed. Store emits this result with the age of
   the resident value instead of a redundant `Data` frame.
 - `Error`: Store could not produce or refresh a value, for example because a fetch or a persistence
-  operation failed. The read policy and the available freshness evidence determine whether Store
-  serves a resident value before the error.
+  operation failed. `servedStale` tells you whether Store served a stale value before the error.
 
 The `take(2)` call is what ends this program. `stream` is an unbounded flow that stays live for as
 long as you collect it. The example takes the first two frames, `Loading` and then `Data`, and
@@ -277,10 +276,10 @@ Two properties of a mutation store affect how you use it:
 - **`runtime()` returns `null` on a mutation store.** A mutation store withholds the raw write
   handle, so every write goes through the journal.
 - **A pending write has `origin == OVERLAY`, and `isStale` is not set.** Store never sets `isStale`
-  on an overlay frame. Drive a "saving…" indicator from the origin, and watch for the change from
-  `OVERLAY` to `SOT`. See
-  [the stability policy](../../STABILITY.md#9-reading-pending-writes-and-staleness). Also,
-  `get` is unprojected: overlays apply only to `stream`.
+  on an overlay frame. Show a "saving…" indicator while the origin is `OVERLAY`, and hide it on any
+  other origin. See [the stability
+  policy](../../STABILITY.md#9-reading-pending-writes-and-staleness). Also, `get` is unprojected:
+  overlays apply only to `stream`.
 
 Store records `ACKED` durably before it adopts the server echo, and then it retires the journal
 row after adoption and effects. Recovery from durable `ACKED` resumes those steps without another

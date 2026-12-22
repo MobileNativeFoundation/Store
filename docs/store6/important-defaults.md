@@ -48,22 +48,28 @@ the store lifecycle.
 
 - **By default, the source of truth and the bookkeeper are held in memory.** Nothing is written to
   disk until you install persistence.
-- **Idle residency is capped at 128 keys.** Quiescent engines park in an idle set bounded by that
-  cap, and the cap with zero configuration is the same as an explicit `maxIdleKeys(128)`
+- **Idle residency is capped at 128 keys.** An engine is quiescent when no collector, call, or fetch
+  uses its key. Quiescent engines park in an idle set bounded by that cap, and the cap with zero
+  configuration is the same as an explicit `maxIdleKeys(128)`
   (`defaultMaxIdleKeys_matchesExplicit128Cap`, `quiescentKeys_parkInIdle_boundedByMaxIdleKeys`).
 - **Eviction touches only quiescent engines.** A key with an active collector or a fetch in flight
   is never evicted, and the number of idle engines stays within the cap
   (`churn10kKeyCycles_neverEvictsHeldEngines_andResidencyStaysBounded`,
-  `activeCollector_pinsEngine_acrossChurn`).
-- **Eviction does not change what a later read observes.** Destroying and recreating an engine
-  preserves each key's stale mark and the namespace watermarks, and still triggers the refetch
-  (`evictedEngine_recreation_semanticallyInvisible`).
+  `activeCollector_pinsEngine_acrossChurn`,
+  `inFlightFetch_pinsEngine_acrossWaiterCancellation_andCommits`).
+- **Eviction does not lose staleness.** Destroying and recreating an engine preserves each key's
+  stale mark and the namespace watermarks, and still triggers the refetch
+  (`evictedEngine_recreation_semanticallyInvisible`). After an eviction, the first read reloads the
+  value from the source of truth, so its origin is `SOT` and not `MEMORY`, and the next fetch sends
+  no ETag.
 - **Invalidation watermarks survive eviction.** A watermark is the bookkeeper's record of a
   namespace or global invalidation. It also covers keys that the store has never read
   (`invalidateNamespace_watermarkIsObservedForKeyUnseenByFreshStore`). The default bookkeeper is
   held in memory, so install a durable bookkeeper if watermarks must survive a process restart.
-- **The memory cache never diverges from the source of truth**
-  (`memoryCache_neverDivergesFromDurableTruth`).
+  Without one, a stored value that survives a restart has no freshness metadata and reads as stale.
+- **Store keeps the memory cache equal to the source of truth for its own writes and clears**
+  (`memoryCache_neverDivergesFromDurableTruth`). A change made outside the store reaches the memory
+  cache only while a stream of that key is active. Until then, `get` can return the older value.
 
 ## Deduplication and single flight
 
@@ -105,9 +111,9 @@ kinds and origins.
 
 ## Reader grace
 
-If you subscribe again within a short window after the last collector leaves, the existing pipeline resumes
-and does not start over with a fresh `Loading` frame. The length of the window is an internal
-constant.
+Store keeps the source of truth reader open for a short time after the last collector leaves. A
+collector that arrives within that time reuses the open reader. The length of the window is an
+internal constant.
 
 ## What is *not* defaulted
 

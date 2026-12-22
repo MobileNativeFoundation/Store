@@ -221,8 +221,10 @@ Two affordances look similar but are different.
 
 `isStale` is **never set on an `OVERLAY` frame.** Overlay frames are stamped `age = Duration.ZERO`
 and `isStale = false` unconditionally. On an overlay frame, only `refreshing` is live. A spinner
-driven by `isStale` never fires for a pending write. Drive the indicator for a pending write from
-the origin, and watch for the change from `OVERLAY` to `SOT`.
+driven by `isStale` never fires for a pending write. Show the indicator for a pending write while
+the origin is `OVERLAY`. After Store adopts an acknowledgement, the next `Data` has the origin
+`SOT`. If the server wins a conflict or the intent parks, the next `Data` has another origin, such
+as `FETCHER`.
 
 **`Store.get` is unprojected.** Overlays apply only to `stream`, so an optimistic mutation is
 invisible to `get`. `get` reads the committed value. To observe your own optimistic write, observe

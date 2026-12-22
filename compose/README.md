@@ -6,8 +6,8 @@ The seam it consumes is a freeze candidate and is not frozen. See [STABILITY.md]
 ## Entry points
 
 - `Store.collectAsState(key, freshness)` returns `State<StoreResult<V>>`. It starts at `Loading`,
-  restarts only when the namespace, canonical ID, or freshness changes, and is available on every
-  target of the module.
+  restarts only when the store, namespace, canonical ID, or freshness changes, and is available on
+  every target of the module.
 - `Flow<StoreResult<V>>.collectAsStoreState(initial)` is the variant for a flow.
 - `Store.collectAsStateWithLifecycle(...)` and `collectAsStoreStateWithLifecycle(...)` gate
   collection on the lifecycle through `repeatOnLifecycle`, on all targets. They need a
@@ -28,9 +28,10 @@ module drops only consecutive `Data` frames that are structurally equal. To cons
 
 Strong skipping (default since Kotlin 2.0.20) compares unstable parameters by instance. This
 module's state holders keep instances stable across equal frames, so skipping works with no extra
-setup. To make store types compare as stable values instead, which lets the compiler skip
-on equal *content* instead of equal *instance*, add the shipped snippet
-(`stability/store6-stability.conf`, reproduced below) to your app module:
+setup. Store types use identity equality, so a composable still skips only when it receives the same
+instance. To make the compiler treat store types as stable, for example because strong skipping is
+off, add the shipped snippet (`stability/store6-stability.conf`, reproduced below) to your app
+module:
 
     composeCompiler {
         stabilityConfigurationFiles.add(

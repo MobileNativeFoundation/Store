@@ -1,10 +1,15 @@
 # Invalidate or clear
 
-- **`invalidate` marks a value stale.** Store keeps the value, serves it, and refreshes it.
+- **`invalidate` marks a value stale.** Store keeps the value and refetches it for active streams,
+  or on the next read.
 - **`clear` removes a value.** The next read starts from nothing.
 
 If you invalidate when you need to clear, the user sees content that is wrong to show. If you clear
 when you need to invalidate, the user sees a loading state where content could have stayed.
+
+This page describes the default `CachedOrFetch` policy, which serves the stale value until the
+refetch completes. `MaxAge` and `MustBeFresh` do not serve an invalidated value. Their streams emit
+`Loading`, and their `get` calls wait for the fetch.
 
 ## What invalidate does
 
@@ -12,12 +17,14 @@ when you need to invalidate, the user sees a loading state where content could h
 have been signaled and then observe refetched data, and the resident value keeps being served as
 stale in the meantime.
 
-Three properties make it safe to call:
+Three properties matter here:
 
 - **The stale mark lasts until a later successful fetch or revalidation clears it.** The bookkeeper
   holds the mark. With a durable bookkeeper, the mark also survives a process restart. The default
   bookkeeper is held in memory.
-- **An invalidation is never lost**, even when a fetch is in flight when you call `invalidate`.
+- **A fetch in flight satisfies an invalidation.** If that fetch succeeds, its result clears the
+  stale mark and Store does not fetch again, even if the server read the data before your change. If
+  that fetch fails, the value stays stale.
 - **A live collector observes the refetch**, not a gap. A burst of 10,000 invalidations converges
   without losing the final staleness.
 
@@ -68,8 +75,9 @@ includes the configured source of truth row and its freshness bookkeeping.
 
 Two properties matter here:
 
-- **A fetch in flight that started before the clear can no longer commit.** Its waiters observe
-  `StoreError.Missing`. A clear that races a fetch cannot resurrect the discarded value.
+- **A fetch in flight that started before the clear can no longer commit.** A `get` that waits for
+  it fails with `StoreError.Missing`, and an active `CachedOrFetch` stream fetches again. A clear
+  that races a fetch cannot resurrect the discarded value.
 - **A stream that starts after a clear never replays data from before the clear.** It starts absent
   or loading, so `clear` is safe for signing out.
 
@@ -133,7 +141,7 @@ suspend fun onOrganizationRevoked(
 | "This is no longer valid to show" | `clear` | Content disappears, then loads |
 | "Everything for this tenant is suspect" | `invalidateNamespace` | Each affected screen refreshes in place |
 | "Everything for this tenant is revoked" | `clearNamespace` | Each affected screen empties, then loads |
-| "Sign out" | `clearAll` | Every screen that reads this store empties |
+| "Sign out" | `clearAll` | Every screen that reads this store empties, then loads |
 
 To decide, ask whether it is wrong to show the old value until the refetch completes. If it is
 wrong, clear. If the value is only out of date, invalidate.

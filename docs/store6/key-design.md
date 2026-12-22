@@ -25,8 +25,8 @@ different things share one cache entry.
 it. `invalidateNamespace` also covers keys that the store has never read.
 
 Because identity is a `String`, the rule is: **the canonical ID must be stable for the lifetime of
-the key, and it must contain everything that makes the result different.** If two requests would
-return different data, their canonical IDs must differ.
+the key, and within its namespace it must contain everything that makes the result different.** If
+two requests in one namespace would return different data, their canonical IDs must differ.
 
 ## The smallest correct key
 
@@ -114,13 +114,13 @@ suspend fun onOrganizationChanged(
 With keys designed this way, you can use these operations:
 
 - `invalidate(key)` and `invalidateNamespace(namespace)` mark values stale without removing them.
-  Active streams are signaled on return and observe refetched data, and the resident value keeps
-  serving in the meantime.
+  Active streams are signaled on return and observe refetched data. Under the default
+  `CachedOrFetch` policy, the resident value keeps serving in the meantime.
 - `clear(key)`, `clearNamespace(namespace)`, and `clearAll()` destructively remove values.
 - The bookkeeper records a namespace or global invalidation as a watermark, which covers keys that
   are not currently resident. With a durable bookkeeper, watermarks also survive a process restart.
-  If you invalidate a namespace before a key has ever been fetched, that key's first read still
-  observes the invalidation.
+  If you invalidate a namespace while a key is not in memory, the next read of that key treats its
+  stored value as stale.
 
 Whether you want invalidate or clear is a separate decision with its own guide:
 [Invalidate or Clear](invalidate-vs-clear.md).
