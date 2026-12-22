@@ -103,13 +103,29 @@ After a push to `docs` passes every check, the `deploy` job in `docs-verify.yml`
 to the Vercel project `mattramotar/store6`. Vercel builds the site and serves it in production.
 Pull requests don't get a preview.
 
-The job signs in with a GitHub identity token, so the repository stores no Vercel token. An
-[OIDC policy](https://vercel.com/docs/cli/oidc) on the Vercel team lets only workflow runs on the
-`docs` branch of this repository deploy to the project. If the **Sign in to Vercel** step fails,
-check that policy first. The Vercel project also needs the `HEROUI_AUTH_TOKEN` environment variable.
+The job signs in with a GitHub identity token, so the repository stores no Vercel token. The Vercel
+team has an [OIDC policy](https://vercel.com/docs/cli/oidc) that accepts the token. The policy
+must have these values:
+
+| Field | Value |
+|---|---|
+| Issuer | `https://token.actions.githubusercontent.com` |
+| `aud` claim | `https://github.com/MobileNativeFoundation` |
+| `repository` claim | `MobileNativeFoundation/Store` |
+| `ref` claim | `refs/heads/docs` |
+| Project | `store6` |
+| Command | `deploy` |
+| Token lifetime | At least 30 minutes, because the job waits for the build on Vercel |
+
+If the **Sign in to Vercel** step fails, check the issuer and the claims. If the **Build and deploy
+on Vercel** step fails with a permissions error or an expired token, check the project, the command,
+and the token lifetime.
+
+The Vercel project also needs the `HEROUI_AUTH_TOKEN` environment variable.
 
 To deploy again without a new commit, rerun the `deploy` job of the latest run for a push to `docs`.
-GitHub allows reruns for 30 days after the first run.
+Rerunning an older run puts that older commit in production. GitHub allows reruns for 30 days after
+the first run.
 
 ## Required CSS configuration
 
