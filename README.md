@@ -147,19 +147,16 @@ screenshots from local runs stay in ignored artifact directories. CI run outputs
 artifacts. The `design-revision` and `sidebar-navigation` directories under `evidence/` are local
 run archives and are not required to build or verify the site.
 
-Claim verification also needs an explicit checkout of
-[`store-agent-skills`](https://github.com/matt-ramotar/store-agent-skills), which owns
-the Store6 retrieval helper:
+Check the claims against a checkout of the Store 6 source:
 
 ```sh
-node scripts/check-claims.mjs --source-root ../Store6 --skills-root ../store-agent-skills
+node scripts/check-claims.mjs --source-root ../Store6
 ```
 
-The re-pin helper runs claim verification too. Pass the same skill checkout when
-updating the Store6 source revision:
+The script that updates the pinned source revision runs the same check:
 
 ```sh
-node scripts/repin-store6-lock.mjs --source-root ../Store6 --skills-root ../store-agent-skills
+node scripts/repin-store6-lock.mjs --source-root ../Store6
 ```
 
 Store6 anchors are checked against the pinned source revision and checkout bytes.
@@ -176,9 +173,5 @@ checkout, fetch a missing pin before running the checks:
 git -C ../Store6 fetch origin b123c95a373f3629c23e797cb97e2bca18bb260a
 ```
 
-Site and skill anchors are checked against the whole-file hashes recorded in the
-claims ledger. A skill change requires claim review before explicitly reconciling
-its hash. Both CI workflows check out the skill repository at
-`1aadb4a8ba816cfb90129b30db5f5eebc5446848`; update that pin together with any reviewed
-skill-anchor hash changes. Publish this skill commit before landing the
-corresponding documentation change.
+Each site anchor is checked against a hash of the whole file, which the claims
+ledger records.

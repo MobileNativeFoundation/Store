@@ -123,14 +123,14 @@ export function AgentPageActions({
                 <AgentBrandLogo brand="cursor" followsTheme />
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                   <Label className="text-sm font-medium">Set up in Cursor</Label>
-                  <Description className="text-muted text-xs leading-[1.125rem]">Store6 skill setup guide</Description>
+                  <Description className="text-muted text-xs leading-[1.125rem]">Install the Store 6 skills</Description>
                 </div>
               </Dropdown.Item>
               <Dropdown.Item aria-label="Set up in VS Code" className="gap-3 px-3 py-2" id="vscode-setup" textValue="Set up in VS Code" href="/docs/store6/agents/agent-skills#vs-code">
                 <AgentBrandLogo brand="vscode" />
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                   <Label className="text-sm font-medium">Set up in VS Code</Label>
-                  <Description className="text-muted text-xs leading-[1.125rem]">Store6 skill setup for Copilot</Description>
+                  <Description className="text-muted text-xs leading-[1.125rem]">Install the Store 6 skills for Copilot</Description>
                 </div>
               </Dropdown.Item>
               <Dropdown.Item aria-label="Open in ChatGPT" className="gap-3 px-3 py-2" id="open-chatgpt" textValue="Open in ChatGPT" href={createAgentChatUrl("chatgpt", markdownUrl)} target="_blank" rel="noopener noreferrer">

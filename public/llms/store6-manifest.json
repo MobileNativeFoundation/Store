@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "bundleId": "sha256:e04e52bdfe90393727f790398a766606e1c5b9c0e42d9afff1ee8d3775ad47a7",
+  "bundleId": "sha256:162f363a0e2b52b539b01d43fb9adf25b0a617a983ae4627a49af2459aa0b08b",
   "origin": "https://store.mobilenativefoundation.org",
   "sourceRevision": "232eb2c08664f907276442957b58d531ebe25e90",
   "verifiedArtifacts": [],
@@ -10,12 +10,12 @@
       "title": "Agent skills",
       "canonicalUrl": "https://store.mobilenativefoundation.org/docs/store6/agents/agent-skills",
       "markdownUrl": "https://store.mobilenativefoundation.org/llms/store6/agents/agent-skills.md",
-      "sha256": "9899014d8392df176aa7e3553e98614243f9a950a9657c5c9e31d4fab47d6e39",
+      "sha256": "5fb593fffd89b418f0d01dc155f5fa614a85507728117afd5cbf5e8b5d265888",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/agents/agent-skills.mdx",
         "sourceRevision": null,
-        "sourceSha256": "2e46c637f67ed36e9593063fee329c0f474461822ffb52cdfbc17c7f03713f69",
+        "sourceSha256": "abe3f8ef9bdb8017f24697e7100b5dd7d63a7c7c0bda3c073084520a27cd57ef",
         "recordedAttribution": null
       }
     },
@@ -24,12 +24,12 @@
       "title": "LLM context",
       "canonicalUrl": "https://store.mobilenativefoundation.org/docs/store6/agents/llm-context",
       "markdownUrl": "https://store.mobilenativefoundation.org/llms/store6/agents/llm-context.md",
-      "sha256": "97cf9a8d5f65c8f986480b49cfa4e6e0666fdca737b40d7f404c238cc7ba05a3",
+      "sha256": "81e14ba6d45db9248e2adacb3904a3dc7edd6db8cd8a3c8a5df70e4e3a018b12",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/agents/llm-context.mdx",
         "sourceRevision": null,
-        "sourceSha256": "fb2bcf1cf53a2d08eb24625dce76405dc16809988fb8e525ac47eeb911803c2e",
+        "sourceSha256": "95a2cfa00c4dc40fe0d29905bc6bbc066f693a954de341f2939747d66e8872a6",
         "recordedAttribution": null
       }
     },
@@ -38,12 +38,12 @@
       "title": "Agents and LLMs",
       "canonicalUrl": "https://store.mobilenativefoundation.org/docs/store6/agents/overview",
       "markdownUrl": "https://store.mobilenativefoundation.org/llms/store6/agents/overview.md",
-      "sha256": "38a73896ffa6b872fa058a5a08555111bab809b077833717df6e273b1295a6e5",
+      "sha256": "9b41c97c0230e4a6859021d29c45f8a3abf54144925bd0768ec72636eddf960c",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/agents/overview.mdx",
         "sourceRevision": null,
-        "sourceSha256": "557353af723c61936c209dcd583dccc96915c672eb8b1557f7c452847774bf35",
+        "sourceSha256": "c8de76979ed6def28236daf631e60a804fdfe839ee39951cb64cf73bb44e69e5",
         "recordedAttribution": null
       }
     },
@@ -528,12 +528,12 @@
       "title": "Introduction",
       "canonicalUrl": "https://store.mobilenativefoundation.org/docs/store6/overview",
       "markdownUrl": "https://store.mobilenativefoundation.org/llms/store6/overview.md",
-      "sha256": "1335bc35ab337d827735f9c09db92912f7c080199f7358ef5bde15dba802e68e",
+      "sha256": "3a1bb4890a5ae912364a12f15fa40890487d2c1549406f406c42c68c26d61d24",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/overview.mdx",
         "sourceRevision": null,
-        "sourceSha256": "1728a7a5ef77a5cb7ade56d96b59c49a6b1a920921fa2eb875467b650f591b44",
+        "sourceSha256": "bd1b80e42df0ade98a501892b457b64ed0129e0add434c7ecd81072c0dfccb9f",
         "recordedAttribution": null
       }
     },

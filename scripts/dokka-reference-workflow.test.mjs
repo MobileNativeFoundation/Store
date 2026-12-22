@@ -242,16 +242,12 @@ test("release tags regenerate even at the pinned SHA and require same-PR editori
   );
 });
 
-test("drift checks out the pinned skill once before re-pin and reuses it for claims", () => {
+test("drift re-pins the source before it checks claims", () => {
   const generator = workflowJob(readWorkflow(), "dokka-reference", "publish");
-  const clone = "git clone --no-checkout https://github.com/matt-ramotar/store-agent-skills ../store-agent-skills";
-  const checkout = "git -C ../store-agent-skills checkout --detach 1aadb4a8ba816cfb90129b30db5f5eebc5446848";
-  const repin = "node scripts/repin-store6-lock.mjs --source-root ../Store6 --skills-root ../store-agent-skills";
-  const claims = "node scripts/check-claims.mjs --source-root ../Store6 --skills-root ../store-agent-skills";
-  assert.equal(generator.split(clone).length - 1, 1);
-  assert.ok(requiredIndex(generator, clone) < requiredIndex(generator, checkout));
-  assert.ok(requiredIndex(generator, checkout) < requiredIndex(generator, repin));
+  const repin = "node scripts/repin-store6-lock.mjs --source-root ../Store6";
+  const claims = "node scripts/check-claims.mjs --source-root ../Store6";
   assert.ok(requiredIndex(generator, repin) < requiredIndex(generator, claims));
+  assert.doesNotMatch(generator, /skills-root|store-agent-skills/);
 });
 
 test("generator emits only an allowlisted binary patch plus bounded verified metadata", () => {
@@ -286,6 +282,7 @@ test("agent exports are checked before build and drift uses trusted base targets
   const verify = readFileSync(resolve(ROOT, ".github/workflows/docs-verify.yml"), "utf8");
   assert.ok(requiredIndex(verify, "node scripts/build-agent-docs.mjs --check") < requiredIndex(verify, "run: pnpm build"));
   assert.match(verify, /node scripts\/verify-agent-docs\.mjs --base-url http:\/\/127\.0\.0\.1:3222/);
+  assert.doesNotMatch(verify, /skills-root|store-agent-skills/);
   const workflow = readWorkflow();
   const generator = workflowJob(workflow, "dokka-reference", "publish");
   const publisher = workflowJob(workflow, "publish");
