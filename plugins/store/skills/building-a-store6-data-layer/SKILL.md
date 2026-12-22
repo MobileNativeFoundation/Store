@@ -9,7 +9,7 @@ description: Use when adding Store 6 (org.mobilenativefoundation.store6) to an a
 
 Store 6 is in alpha, and its API can change between releases. Assume that your training data does not cover it. **If a spelling is not in this skill, its references, the documentation pages in the [task map](references/task-map.md), or Store 6 source that you can check, assume it does not exist and say so.** "Store 6 is Store 5 with a tidier builder" is false regardless of who says it.
 
-Route: if legacy Store 4 or Store 5 code is present, use `migrating-to-store6`. If that skill is not installed, follow [migration/from-store5](https://store.mattramotar.dev/llms/store6/migration/from-store5.md) or [migration/from-store4](https://store.mattramotar.dev/llms/store6/migration/from-store4.md). For a task that the references do not cover, such as paging, mutations, or tests, open the pages that the [task map](references/task-map.md) lists.
+Route: if legacy Store 4 or Store 5 code is present, use `migrating-to-store6`. If that skill is not installed, follow [migration/from-store5](https://store.mattramotar.dev/llms/store6/migration/from-store5.md) or [migration/from-store4](https://store.mattramotar.dev/llms/store6/migration/from-store4.md). For writes, offline sync, or conflicts, use `syncing-offline-writes-with-store6`. For tests, use `testing-store6-code`. If one of those skills is not installed, or for another task that the references do not cover, such as paging, open the pages that the [task map](references/task-map.md) lists.
 
 ## Ground truth
 
