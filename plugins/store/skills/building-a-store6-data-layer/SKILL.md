@@ -31,7 +31,7 @@ Route: if legacy Store 4 or Store 5 code is present, use `migrating-to-store6`. 
 4. **Choose `Freshness` for each read at its call site.** Offline first → default `CachedOrFetch`. Bounded trust → `MaxAge`. Refresh forced by the user → `MustBeFresh`. Tolerance of a flaky network → `StaleIfError`. Never fetch → `LocalOnly`.
 5. **Place the code.** Keys, models, and the `store { }` definition live in the shared module's `commonMain`. Inject the inputs that the platform constructs (Room database instance, SQLDelight driver) from platform source sets. Android and iOS share one store instance. Room 3 KMP: common `@Database` + `@ConstructedBy` + platform `Room.databaseBuilder` actuals.
 6. **Wire consumption** per platform. See [references/compose.md](references/compose.md) and [references/swift.md](references/swift.md).
-7. **Assign a lifecycle owner** that calls `close()`.
+7. **Assign a lifecycle owner** that calls `close()`. From `6.0.0-alpha02`, you can instead pass `parentScope(scope)` to the builder, and cancelling the scope closes the store.
 8. **Wire maintenance.** Stale but not wrong → `invalidate*`. Wrong to show → `clear*`. Sign out → `clearAll()`. Staleness driven by push → `invalidate(key)`.
 
 ## Common mistakes
@@ -45,7 +45,7 @@ Route: if legacy Store 4 or Store 5 code is present, use `migrating-to-store6`. 
 | Sign out through `invalidateAll` / `Store.clear()` | `clearAll()`. Staleness driven by push is `invalidate(key)`, not an `isStale` column on a user table. |
 | `RoomPersister` / mutating user columns for Store metadata | `RoomSourceOfTruth` + `RoomBookkeeper`. Add sidecar entities and leave user tables untouched. |
 | `Read` / `ReadResult` / a `when` over three kinds | `stream(key, freshness)` / `get(key, freshness)` and four `StoreResult` kinds including `Revalidated`. |
-| Forgetting to opt in or to call `close()` | Persistence and adapters need `@OptIn(ExperimentalStoreApi::class)`. Someone must call `close()`. |
+| Forgetting to opt in or to call `close()` | Persistence and adapters need `@OptIn(ExperimentalStoreApi::class)`. Someone must call `close()` or cancel the store's `parentScope`. |
 
 ## Red flags: stop and open a reference
 
@@ -61,4 +61,4 @@ About to type `StoreBuilder.from`, `Store.Builder`, `Fetcher.of`, `SourceOfTruth
 
 ---
 
-Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). Verify spellings again if you target another release.
+Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`), except `parentScope`, which `6.0.0-alpha02` adds. Verify spellings again if you target another release.

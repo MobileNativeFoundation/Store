@@ -131,9 +131,9 @@ internal class KeyRegistry<K : StoreKey, V : Any>(
 
     /**
      * Drops residency state at close. Every critical section is non-suspending, so the lock is
-     * effectively always free here; the caller also re-invokes this from the store job's
-     * completion handler. Present behavior: if a concurrent non-suspending section holds the lock
-     * at both attempts, the maps are released when the store becomes unreachable — entries are
+     * usually free here. The store also invokes this when its close signal fires and when its job
+     * completes. Present behavior: if a concurrent non-suspending section holds the lock
+     * at every attempt, the maps are released when the store becomes unreachable — entries are
      * bounded by resident engines at close and every engine scope is already cancelled.
      */
     internal fun clearOnClose() {

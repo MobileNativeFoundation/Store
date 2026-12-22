@@ -48,4 +48,4 @@ Name collision: Store 6 core also has a type named `Bookkeeper`, but it records 
 
 ## Not components in Store 6
 
-Memory cache configuration: `maxIdleKeys` (default 128) bounds quiescent engine residency for each key. Eviction discards derived engine state, never durable rows, metadata, stale marks, or watermarks. Builder `scope(...)`: no counterpart. Stores own their work and release it through `close()`.
+Memory cache configuration: `maxIdleKeys` (default 128) bounds quiescent engine residency for each key. Eviction discards derived engine state, never durable rows, metadata, stale marks, or watermarks. Builder `scope(...)`: from `6.0.0-alpha02`, `parentScope(scope)` closes the store when the scope is cancelled, and `dispatcher(dispatcher)` sets where fetches run. In `6.0.0-alpha01` there is no counterpart, and `close()` releases the store.

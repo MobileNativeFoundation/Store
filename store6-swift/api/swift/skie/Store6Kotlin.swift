@@ -1806,6 +1806,12 @@ public enum Skie {
 
         }
 
+        public enum Runnable {
+
+            public typealias __Kotlin = Store6Kotlin.Kotlinx_coroutines_coreRunnable
+
+        }
+
         public enum StateFlow {
 
             public typealias __Kotlin = Store6Kotlin.Kotlinx_coroutines_coreStateFlow
@@ -1827,12 +1833,6 @@ public enum Skie {
         public enum MutableStateFlow {
 
             public typealias __Kotlin = Store6Kotlin.Kotlinx_coroutines_coreMutableStateFlow
-
-        }
-
-        public enum Runnable {
-
-            public typealias __Kotlin = Store6Kotlin.Kotlinx_coroutines_coreRunnable
 
         }
 
