@@ -37,7 +37,12 @@ public sealed interface FetcherResult<out V : Any> {
         public val etag: String? = null,
     ) : FetcherResult<Nothing>
 
-    /** A fetch failure equivalent to throwing `cause` from the fetcher. */
+    /**
+     * A fetch failure equivalent to throwing `cause` from the fetcher.
+     *
+     * If `cause` is a `CancellationException`, the callers that wait for the fetch are cancelled and
+     * receive no [StoreError.Fetch]. See [Fetcher].
+     */
     public class Error(
         public val cause: Throwable,
     ) : FetcherResult<Nothing>

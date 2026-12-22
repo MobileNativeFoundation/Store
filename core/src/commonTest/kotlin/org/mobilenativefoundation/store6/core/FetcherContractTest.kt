@@ -2,7 +2,14 @@ package org.mobilenativefoundation.store6.core
 
 import app.cash.turbine.test
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.mobilenativefoundation.store6.core.internal.InMemoryBookkeeper
 import org.mobilenativefoundation.store6.core.seam.FetcherResult
 import kotlin.test.Test
@@ -48,6 +55,98 @@ class FetcherContractTest {
         } finally {
             richStore.close()
             plainStore.close()
+        }
+    }
+
+    @Test
+    fun fetcherTimeout_cancelsEveryWaiterWithoutErrorResult() = runTest {
+        val fetchStarted = CompletableDeferred<Unit>()
+        val releaseFetch = CompletableDeferred<Unit>()
+        val store = store<TestKey, String> {
+            fetcher {
+                fetchStarted.complete(Unit)
+                releaseFetch.await()
+                withTimeout(1L) { awaitCancellation() }
+            }
+        }
+        val key = TestKey("1")
+
+        try {
+            val getters = List(5) { async { runCatching { store.get(key) } } }
+            val results = List(5) { mutableListOf<StoreResult<String>>() }
+            val collectors =
+                results.map { received ->
+                    async { runCatching { store.stream(key).collect { received += it } } }
+                }
+            fetchStarted.await()
+            releaseFetch.complete(Unit)
+
+            (getters.awaitAll() + collectors.awaitAll()).forEach { outcome ->
+                assertIs<TimeoutCancellationException>(outcome.exceptionOrNull())
+            }
+            // The cancellation can arrive before a collector receives Loading.
+            assertTrue(results.flatten().all { it is StoreResult.Loading })
+            assertTrue(isActive)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun fetcherTimeoutDuringRefresh_cancelsStreamThatServedValue() = runTest {
+        var calls = 0
+        val store = store<TestKey, String> {
+            fetcher {
+                if (++calls == 1) "v1" else withTimeout(1L) { awaitCancellation() }
+            }
+        }
+        val key = TestKey("1")
+
+        try {
+            assertEquals("v1", store.get(key))
+
+            val results = mutableListOf<StoreResult<String>>()
+            assertFailsWith<TimeoutCancellationException> {
+                store.stream(key).collect { result ->
+                    results += result
+                    if (results.size == 1) store.invalidate(key)
+                }
+            }
+            assertEquals("v1", assertIs<StoreResult.Data<String>>(results.first()).value)
+            assertTrue(results.none { it is StoreResult.Error })
+            assertEquals(2, calls)
+            assertTrue(isActive)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun fetcherTimeout_wrappedInOtherException_reportsFetchFailure() = runTest {
+        val store = store<TestKey, String> {
+            fetcher {
+                try {
+                    withTimeout(1L) { awaitCancellation() }
+                } catch (timeout: TimeoutCancellationException) {
+                    throw IllegalStateException("fetch timed out", timeout)
+                }
+            }
+        }
+        val key = TestKey("1")
+
+        try {
+            val getFailure = assertFailsWith<StoreException> { store.get(key) }
+            assertIs<IllegalStateException>(assertIs<StoreError.Fetch>(getFailure.error).cause)
+
+            store.stream(key).test {
+                assertIs<StoreResult.Loading>(awaitItem())
+                val failure = assertIs<StoreResult.Error>(awaitItem())
+                assertIs<IllegalStateException>(assertIs<StoreError.Fetch>(failure.error).cause)
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
         }
     }
 
