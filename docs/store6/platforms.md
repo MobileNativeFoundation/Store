@@ -58,7 +58,7 @@ XCFramework declares `iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`
 [Swift package](../../store6-swift/Package.swift) supports iOS 15 and macOS 12 or later. It declares no watchOS
 or tvOS product.
 
-Some raw Kotlin maintenance failures, acknowledgement/status failures, and failures on a closed
-Store lack declared Swift error conversion and can terminate the process. Swift `async throws`
-alone does not make them catchable. See the facade's
+Some raw Kotlin maintenance failures, acknowledgement and status failures, and failures on a closed
+Store lack declared Swift error conversion and can terminate the process. Swift `async throws` alone
+does not make them catchable. See the facade's
 [boundaries](../../store6-swift/README.md#boundaries).

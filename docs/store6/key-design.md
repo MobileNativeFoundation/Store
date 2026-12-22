@@ -1,7 +1,6 @@
 # Keys and namespaces
 
-Store has a default for everything except the key. You design the key, because only you know how
-your data is shaped.
+You design the key for each store, because only you know how your data is shaped.
 
 A `StoreKey` does two jobs: identity and bulk operations.
 
@@ -18,17 +17,16 @@ public interface StoreKey {
 
 **`canonicalId()` is identity.** Two keys with the same namespace and the same canonical ID are the
 same key: they share one fetch in flight, one resident value, and one stale mark. Two keys with
-different canonical IDs share nothing. This is the lever that controls deduplication. Make it too
-narrow and you fetch the same thing twice under two names. Make it too wide and two different things
-collide on one cache entry.
+different canonical IDs share nothing. The canonical ID therefore controls deduplication. If it
+includes too much, Store fetches the same thing twice under two IDs. If it includes too little, two
+different things share one cache entry.
 
-**`namespace` is the unit of bulk operations.** `invalidateNamespace` and `clearNamespace`
-act on it, and the durable watermark it carries covers keys the store has never seen. This is the
-lever that controls how much you can invalidate in one call.
+**`namespace` is the unit of bulk operations.** `invalidateNamespace` and `clearNamespace` act on
+it. `invalidateNamespace` also covers keys that the store has never read.
 
-Because identity is a `String`, the rule is: **the canonical ID must be stable for the
-lifetime of the key, and it must contain everything that makes the result different.** If two
-requests would return different bytes, their canonical IDs must differ.
+Because identity is a `String`, the rule is: **the canonical ID must be stable for the lifetime of
+the key, and within its namespace it must contain everything that makes the result different.** If
+two requests in one namespace would return different data, their canonical IDs must differ.
 
 ## The smallest correct key
 
@@ -45,8 +43,8 @@ class UserKey(val id: String) : StoreKey {
 }
 ```
 
-Use one namespace per record type and the record's own identifier as the canonical ID. Start here. Most
-keys never need more than this.
+Use one namespace per record type and the record's own identifier as the canonical ID. Start here,
+and add to the ID only for the case in the next section.
 
 ## When the ID needs more than an identifier
 
@@ -71,19 +69,19 @@ class UserKey(
 }
 ```
 
-Avoid two things here. Do not put anything in the canonical ID that changes between two requests
-you *want* deduplicated, such as a timestamp, a request ID, or a nonce. Do not put a secret in
-it, because the canonical ID is a cache key and it is written to your source of truth.
+Avoid two things here. Do not put anything in the canonical ID that changes between two requests you
+*want* deduplicated, such as a timestamp, a request ID, or a nonce. Do not put a secret in it,
+because your source of truth and bookkeeper can write the canonical ID to disk.
 
 ## Choosing namespaces
 
-Namespaces are cheap. Use one per record type as the default, and split further when you want a
-smaller blast radius for bulk invalidation.
+Use one namespace per record type as the default. Split further when you want a bulk invalidation to
+affect fewer keys.
 
-The question to ask is: *what do I want to invalidate together?* A pull to refresh on a user's
-profile screen should invalidate the user, not everything. Signing out should clear everything. A
-"this organization's data changed" push notification is the case for a namespace per organization,
-because it lets one call invalidate the right subset and not all of it.
+Ask which records you want to invalidate together. A pull to refresh on a user's profile screen
+should invalidate the user, not everything. Signing out should clear everything. A "this
+organization's data changed" push notification is the case for a namespace per organization, because
+it lets one call invalidate the right subset and not all of it.
 
 <!-- recipe: shapes from core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt:84-147 (the landed invalidate/clear signatures); namespace-watermark behavior per StoreInvalidationConformanceTest and StoreDurableMaintenanceConformanceTest -->
 
@@ -111,17 +109,18 @@ suspend fun onOrganizationChanged(
 }
 ```
 
-## The payoff
+## Invalidate and clear a namespace
 
-With keys designed this way, you can use the operations at the namespace level:
+With keys designed this way, you can use these operations:
 
 - `invalidate(key)` and `invalidateNamespace(namespace)` mark values stale without removing them.
-  Active streams are signaled on return and observe refetched data, and the resident value keeps
-  serving in the meantime.
+  Active streams are signaled on return and observe refetched data. Under the default
+  `CachedOrFetch` policy, the resident value keeps serving in the meantime.
 - `clear(key)`, `clearNamespace(namespace)`, and `clearAll()` destructively remove values.
-- The namespace and global watermarks are **durable**, so they cover keys that are not currently
-  resident and survive process restart. If you invalidate a namespace before a key has ever been fetched,
-  that key's first read still observes the invalidation.
+- The bookkeeper records a namespace or global invalidation as a watermark, which covers keys that
+  are not currently resident. With a durable bookkeeper, watermarks also survive a process restart.
+  If you invalidate a namespace while a key is not in memory, the next read of that key treats its
+  stored value as stale.
 
 Whether you want invalidate or clear is a separate decision with its own guide:
 [Invalidate or Clear](invalidate-vs-clear.md).
@@ -137,7 +136,7 @@ namespace in both.
 
 ## One store or many
 
-Namespaces partition the maintenance blast radius within one store. Use them when records share a
+Namespaces limit which keys a bulk operation affects within one store. Use them when records share a
 typed Store boundary but need separate `invalidateNamespace` or `clearNamespace` scopes.
 
 Freshness does not depend on store topology. Each `stream` or `get` call selects its own `Freshness`

@@ -1,19 +1,19 @@
-# Store6 Room
+# Store 6 Room
 
-`room` connects Store6 to an existing Room database. Your DAO remains the
+`room` connects Store 6 to an existing Room database. Your DAO remains the
 source of truth for application values. The adapter adds two sidecar tables for
 freshness metadata and durable invalidation.
 
-The Store6 seam is a freeze candidate and is not frozen. See [STABILITY.md](../STABILITY.md).
+The Store 6 seam is a freeze candidate and is not frozen. See [STABILITY.md](../STABILITY.md).
 
-## Add Store6 to an existing database
+## Add Store 6 to an existing database
 
 The runnable sample starts with a database at version 1 that contains only a
-`users` table. It seeds a row and closes the database before it adds Store6.
+`users` table. It seeds a row and closes the database before it adds Store 6.
 
 ### 1. Add the dependencies
 
-Store6 is on Maven Central. Import the BOM so `core`, `room`, and `testing` stay on one
+Store 6 is on Maven Central. Import the BOM so `core`, `room`, and `testing` stay on one
 version:
 
 ```kotlin
@@ -72,7 +72,7 @@ abstract class AppDatabase : RoomDatabase() {
 }
 ```
 
-Store6 changes no columns or constraints in your tables. It adds two sidecar
+Store 6 changes no columns or constraints in your tables. It adds two sidecar
 tables, which requires one bump of the database version and one migration.
 
 ### 3. Add the migration
@@ -93,7 +93,7 @@ Room.databaseBuilder<AppDatabase>(name = databasePath)
 `Store6RoomSchema.createTables` creates `store6_bookkeeping` and
 `store6_watermarks`. It does not alter `users`.
 
-### 4. Wire Store6 to your DAO
+### 4. Wire Store 6 to your DAO
 
 ```kotlin
 @file:OptIn(ExperimentalStoreApi::class)
@@ -193,8 +193,7 @@ exception thrown inside a source mutation rolls back and propagates. See the `Ro
 KDoc for notification and backpressure.
 
 Bookkeeping transactions reject a caller that is already cancelled at entry, and they protect
-connection and transaction settlement after admission. Maintenance failures roll back and
-propagate. The operational calls `recordSuccess`, `recordFailure`, and `forget` retain the
-containment of storage failures that the Bookkeeper contract defines. They can absorb a
-cancellation exception thrown internally while the caller remains active. Status reads are
-fallible and remain cancellable.
+connection and transaction settlement after admission. Maintenance failures roll back and propagate.
+The operational calls `recordSuccess`, `recordFailure`, and `forget` do not throw storage failures.
+They can absorb a cancellation exception thrown internally while the caller remains active. Status
+reads are fallible and remain cancellable.

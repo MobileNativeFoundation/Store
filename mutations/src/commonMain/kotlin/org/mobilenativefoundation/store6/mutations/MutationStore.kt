@@ -256,7 +256,8 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * Runs one idempotent, scheduler-agnostic foreground pass for the terminal canonical
      * identity of [key]: the engine captures the unprojected confirmed base through the ordered
      * `status -> LocalOnly` loop and pushes the pending FIFO prefix once, with no
-     * retry or backoff. This pass never fetches. A terminal pre-transport identity, codec, or
+     * retry or backoff. This pass fetches only to resume an intent in conflict, through a
+     * `MustBeFresh` read of its key. A terminal pre-transport identity, codec, or
      * projection failure durably parks and removes the affected head; push failure remains
      * retryable and stops normally; adoption failure propagates; an alias-protocol violation
      * records a normalized `PROTOCOL` carrier until its later acknowledgement-validation rung.

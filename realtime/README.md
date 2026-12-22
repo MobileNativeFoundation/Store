@@ -36,9 +36,8 @@ kotlin {
 Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-realtime:6.0.0-alpha01`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
-The module uses the full Store6 convention of 12 targets: Android, JVM, `iosArm64`,
-`iosSimulatorArm64`, `iosX64`, `macosArm64`, `watchosArm64`, `tvosArm64`, JS, WasmJS,
-`linuxX64`, and `mingwX64`.
+The module supports the same 12 targets as `core`: Android, JVM, `iosArm64`, `iosSimulatorArm64`,
+`iosX64`, `macosArm64`, `watchosArm64`, `tvosArm64`, JS, WasmJS, `linuxX64`, and `mingwX64`.
 
 ## Entry points
 
@@ -98,9 +97,10 @@ operation is in flight. It preserves order across keys. Failures propagate as a 
 already applied stay applied.
 
 An adopting `Upsert` commits the value and resident ETag under one engine writer lock. Freshness
-depends on evidence captured before that operation. A later key, namespace, or global invalidation
-remains stale. The binding does not cancel a fetch that is already in flight. If that fetch commits
-afterward, its value and metadata become the later authority in the source of truth.
+depends on evidence captured before that operation. A key, namespace, or global invalidation that
+arrives after that capture leaves the value stale. The binding does not cancel a fetch that is
+already in flight. If that fetch commits afterward, its value replaces the adopted value in the
+source of truth, and its metadata replaces the adopted metadata in the bookkeeper.
 
 A custom write handle that inherits the default `applyAcknowledgement` marks the key stale and
 applies the value without claiming freshness. Implementations need their own writer and freshness

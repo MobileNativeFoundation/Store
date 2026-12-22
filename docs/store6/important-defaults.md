@@ -1,8 +1,8 @@
 # Important defaults
 
-A `store { fetcher { … } }` with no other configuration (see the [Quickstart](quickstart.md)) already makes many
-decisions for you. This page names each of them. Each item ends with the conformance test that
-guarantees it.
+This page lists how a `store { fetcher { … } }` with no other configuration behaves (see the
+[Quickstart](quickstart.md)). Where an item names a test in parentheses, that conformance test
+guarantees the behavior.
 
 > **Zero configuration and explicit expert configuration are identical in behavior.** Setting
 > the defaults by hand changes nothing observable. Both sides produce the same trace and the same
@@ -20,27 +20,25 @@ See [Freshness policies](/docs/store6/concepts/freshness) for the complete polic
   (`maxAgeWithinBoundServesResidentWithoutSecondFetch`).
 - **`MustBeFresh` always fetches**, even against a fresh resident value
   (`mustBeFreshRefetchesFreshResident`).
-- **`LocalOnly` never fetches.** It serves what is resident
-  (`localOnlyResidentIgnoresInvalidationForGetAndStream`), and when nothing is resident it fails
-  `Missing` without a `Loading` frame and without calling the fetcher
-  (`localOnlyWithoutResidentReportsMissingWithoutLoadingOrFetcherCall`).
-- **Every refresh has the stale while revalidate shape.** A stale value is served immediately and
-  the refresh produces **exactly one** terminal outcome: one fresh `Data`, or one `Error` with the
-  stale value already served, or one `Revalidated`. It never produces two
-  (`ac1a_staleWhileRevalidate_successEmitsStaleThenExactlyOneFreshData`, and its `ac1b`/`ac1c`/`ac1d`
-  siblings). A `get` on a stale resident value serves the stale value and refetches in the
-  background (`getOnStaleResident_servesStaleThenRefetchesInBackground`).
+- **`LocalOnly` never fetches.** It serves the resident value
+  (`localOnlyResidentIgnoresInvalidationForGetAndStream`), or the source of truth row when no value
+  is resident. When neither exists, it fails with `Missing`, without a `Loading` frame and without
+  calling the fetcher (`localOnlyWithoutResidentReportsMissingWithoutLoadingOrFetcherCall`).
+- **`CachedOrFetch` serves a stale value while it revalidates.** Store serves the stale value
+  immediately, and the refresh produces **exactly one** terminal outcome: one fresh `Data`, or one
+  `Error` with the stale value already served, or one `Revalidated`. It never produces two
+  (`ac1a_staleWhileRevalidate_successEmitsStaleThenExactlyOneFreshData`, and its
+  `ac1b`/`ac1c`/`ac1d` siblings). A `get` on a stale resident value serves the stale value and
+  refetches in the background (`getOnStaleResident_servesStaleThenRefetchesInBackground`).
 
 ## Retry
 
-- **The engine does not retry your fetcher. With zero configuration, there are zero retries and zero backoff.** One
-  demand cycle invokes the fetcher exactly once, and a failure schedules no background retry. That holds on
-  the terminalizing `get` path and on a live `stream` collector that survives the failure. A later
-  call is new demand and does not continue the failed one
-  (`fetcherFailure_isNotRetried_zeroConfig`, which pins all three). If you want retries, put them
+- **The engine does not retry your fetcher or back off.** A failed fetch schedules no background
+  retry, whether the caller is a `get` or a live `stream` collector that survives the failure. A
+  later call is new demand (`fetcherFailure_isNotRetried_zeroConfig`). If you want retries, put them
   in your fetcher, where you control the policy.
 - **The source of truth reader subscription heals itself.** If the reader pipeline drops, the engine
-  subscribes again after a fixed internal delay. You cannot configure this behavior. The delay is internal and not part
+  subscribes again after a fixed internal delay. You cannot configure the delay, and it is not part
   of the contract.
 
 ## Cache and memory
@@ -48,22 +46,31 @@ See [Freshness policies](/docs/store6/concepts/freshness) for the complete polic
 See [Memory and lifecycle](/docs/store6/concepts/memory-and-lifecycle) for guidance on eviction and
 the store lifecycle.
 
-- **By default, the source of truth and the bookkeeper are held in memory.** Nothing is written to disk
-  until you install persistence.
-- **Idle residency is capped at 128 keys.** Quiescent engines park in an idle set bounded by that
-  cap, and the cap with zero configuration is the same as an explicit `maxIdleKeys(128)`
+- **By default, the source of truth and the bookkeeper are held in memory.** Nothing is written to
+  disk until you install persistence.
+- **Idle residency is capped at 128 keys.** An engine is quiescent when no collector, call, or fetch
+  uses its key. Quiescent engines park in an idle set bounded by that cap, and the cap with zero
+  configuration is the same as an explicit `maxIdleKeys(128)`
   (`defaultMaxIdleKeys_matchesExplicit128Cap`, `quiescentKeys_parkInIdle_boundedByMaxIdleKeys`).
 - **Eviction touches only quiescent engines.** A key with an active collector or a fetch in flight
-  is never evicted, and residency stays bounded under churn
+  is never evicted, and the number of idle engines stays within the cap
   (`churn10kKeyCycles_neverEvictsHeldEngines_andResidencyStaysBounded`,
-  `activeCollector_pinsEngine_acrossChurn`).
-- **Eviction is semantically invisible.** Destroying and recreating an engine preserves each key's
-  stale mark and the namespace watermarks, and still drives the refetch you would have gotten
-  (`evictedEngine_recreation_semanticallyInvisible`).
-- **Invalidation watermarks survive restart and eviction.** A namespace or global invalidation is
-  observed by a key a fresh store has never seen
-  (`invalidateNamespace_watermarkIsObservedForKeyUnseenByFreshStore`).
-- **The memory cache never diverges from durable truth** (`memoryCache_neverDivergesFromDurableTruth`).
+  `activeCollector_pinsEngine_acrossChurn`,
+  `inFlightFetch_pinsEngine_acrossWaiterCancellation_andCommits`).
+- **Eviction does not lose staleness.** Destroying and recreating an engine preserves each key's
+  stale mark and the namespace watermarks, and still triggers the refetch
+  (`evictedEngine_recreation_semanticallyInvisible`). After an eviction, the first read reloads the
+  value from the source of truth, so its origin is `SOT` and not `MEMORY`, and the next fetch sends
+  no ETag.
+- **Invalidation watermarks survive eviction.** A watermark is the bookkeeper's record of a
+  namespace or global invalidation. It also covers keys that the store has never read
+  (`invalidateNamespace_watermarkIsObservedForKeyUnseenByFreshStore`). The default bookkeeper is
+  held in memory, so install a durable bookkeeper if watermarks must survive a process restart.
+  Without one, a stored value that survives a restart has no freshness metadata and reads as stale.
+- **Store keeps the memory cache equal to the source of truth for its own writes and clears**
+  (`memoryCache_neverDivergesFromDurableTruth`). A change made outside the store reaches the memory
+  cache through an active stream of that key, or when Store reloads the key after an eviction. Until
+  then, `get` can return the older value.
 
 ## Deduplication and single flight
 
@@ -105,16 +112,16 @@ kinds and origins.
 
 ## Reader grace
 
-If you subscribe again within a short window after the last collector leaves, the existing pipeline resumes
-and does not start over with a fresh `Loading` frame. The length of the window is an internal
-constant.
+Store keeps the source of truth reader open for a short time after the last collector leaves. A
+collector that arrives within that time reuses the open reader. The length of the window is an
+internal constant.
 
 ## What is *not* defaulted
 
 - **A fetcher is required**, and installing a source of truth does not substitute for one.
-  `store<K, V> { }` without `fetcher { }`, `fetcherOfResult { }`, or `fetcher(Fetcher)` fails at
-  build time with a message that says so.
-- **Telemetry is unset**, and the engine takes a null fast path and does not pay for a sink that does nothing.
+  `store<K, V> { }` without `fetcher { }`, `fetcherOfResult { }`, or `fetcher(Fetcher)` throws
+  `IllegalArgumentException` with a message that says so.
+- **Telemetry is unset.** The engine makes no telemetry calls.
 - **Overlay is unset.** With no overlay installed, nothing is projected onto reads.
 
 ---

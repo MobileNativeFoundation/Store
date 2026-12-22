@@ -1,10 +1,10 @@
-# Store6 SQLDelight adapter
+# Store 6 SQLDelight adapter
 
-`sqldelight` persists Store6 values and durable freshness metadata in one SQLDelight database. The adapter leaves your generated schema unchanged and creates its own four `store6_meta*` sidecar tables when it is constructed.
+`sqldelight` persists Store 6 values and durable freshness metadata in one SQLDelight database. The adapter leaves your generated schema unchanged and creates its own four `store6_meta*` sidecar tables when it is constructed.
 
-The Store6 seam is a freeze candidate and is not frozen. See [STABILITY.md](../STABILITY.md).
+The Store 6 seam is a freeze candidate and is not frozen. See [STABILITY.md](../STABILITY.md).
 
-## Add Store6 to an existing schema
+## Add Store 6 to an existing schema
 
 ### 0. Prerequisites
 
@@ -14,7 +14,7 @@ On Linux, native executables also require the SQLite development package and `pk
 
 ### 1. Add the adapter
 
-Keep the SQLDelight plugin and the driver for your platform, then add the Store6 adapter from Maven Central. The BOM keeps it on the same version as `store6-core`:
+Keep the SQLDelight plugin and the driver for your platform, then add the Store 6 adapter from Maven Central. The BOM keeps it on the same version as `store6-core`:
 
 ```kotlin
 repositories {
@@ -34,7 +34,7 @@ builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-buil
 
 ### 2. Keep your existing schema
 
-No Store6 columns, queries, or migrations belong in your `.sq` files. The sample starts with this ordinary user table:
+No Store 6 columns, queries, or migrations belong in your `.sq` files. The sample starts with this ordinary user table:
 
 ```sql
 CREATE TABLE user (
@@ -58,7 +58,7 @@ DELETE FROM user;
 
 Create or migrate that schema as usual, then construct the adapter. It idempotently creates `store6_meta_schema`, `store6_meta_sequence`, `store6_meta`, and `store6_meta_watermark` itself. The executable sample probes `sqlite_master` and calls `SampleDatabase.Schema.create(driver)` only for a new database.
 
-### 3. Wire generated queries to Store6
+### 3. Wire generated queries to Store 6
 
 For this schema, `UserKey` implements `StoreKey`, uses `StoreNamespace("users")`, and returns its `id` from `canonicalId()`. `fakeApi` represents your network source, and `fetches` is only a counter for the restart demonstration.
 
@@ -78,7 +78,7 @@ val store = store<UserKey, User> {
 }
 ```
 
-Three rules keep the boundary sound:
+Follow three rules:
 
 1. **Round trip:** after `writeRow(key, value)` returns, `readQuery(key)` must return the equivalent `value`.
 2. **One driver:** `driver`, `transacter`, every generated query, every mutation callback, and `SqlDelightBookkeeper` must address the same database through the same `SqlDriver`. Sharing one driver is what makes each update of a value and its metadata atomic. Construct both adapters before you expose the driver to concurrent work, because sidecar schema setup is synchronous. Afterward, adapter reads and transactions that share that driver are serialized.
@@ -114,6 +114,6 @@ Call `close()` when the Store is no longer needed. It is synchronous and idempot
 | JVM desktop/server | `app.cash.sqldelight:sqlite-driver:2.1.0` | `JdbcSqliteDriver` | Supported |
 | JS and Wasm | `app.cash.sqldelight:web-worker-driver:2.1.0` | web worker driver | Not yet supported. This adapter currently requires synchronous drivers. |
 
-The published KMP artifact covers the canonical Store6 targets, but it runs only on targets for which SQLDelight provides a synchronous driver. On JS and Wasm, this adapter compiles but does not run.
+The published KMP artifact covers the canonical Store 6 targets, but it runs only on targets for which SQLDelight provides a synchronous driver. On JS and Wasm, this adapter compiles but does not run.
 
-Each write to the source of truth stamps the sidecar's write time and clears its stored ETag. If Store later needs to fetch, the conditional request therefore carries no ETag until a later successful fetch records one.
+Each write to the source of truth stamps the sidecar's write time and clears its stored ETag. The next successful fetch records the new ETag. Store does not reload an ETag from the sidecar, so the first fetch of a key after a restart or an eviction is not conditional.

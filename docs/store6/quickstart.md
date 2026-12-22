@@ -4,10 +4,10 @@
 > before the beta01 freeze candidate.
 
 Store needs two things from you: a key that identifies what you want, and a fetcher that knows how
-to fetch it. Store shares requests that are in flight, serves resident values, and tracks
-staleness. `maxIdleKeys` bounds idle engine residency. The default source of truth and bookkeeper
-keep their entries in memory, and they retain the entries for distinct keys for the lifetime of the
-Store. Configure persistent implementations when key cardinality can grow without limit.
+to fetch it. Store shares requests that are in flight, serves resident values, and tracks staleness.
+`maxIdleKeys` bounds idle engine residency. The default source of truth and bookkeeper keep their
+entries in memory, and they retain the entries for distinct keys for the lifetime of the Store.
+Configure persistent implementations when the number of distinct keys can grow without limit.
 
 ## Install
 
@@ -81,7 +81,7 @@ The 6.0.0-alpha01 BOM covers these 15 libraries. The artifact table in
 | `store6-mutations` | The write path: journal, optimistic overlays, and push. |
 | `store6-mutations-testing` | Contract kits for journal storage and mutator purity. |
 | `store6-mutations-sqldelight` | SQLDelight storage for the durable mutation journal. |
-| `store6-mutations-conflicts` | Canned conflict merge policies. |
+| `store6-mutations-conflicts` | Ready made conflict merge policies. |
 | `store6-paging-androidx` | AndroidX Paging 3 interop. |
 | `store6-opentelemetry` | OpenTelemetry telemetry sink (JVM and Android). |
 | `store6-ktor` | Ktor HTTP fetcher kit. |
@@ -106,7 +106,7 @@ repositories {
 
 ## Create a store in five lines
 
-The following five lines show the whole idea.
+These five lines create a store and read from it.
 
 <!-- display: store block verbatim from quickstart/src/main/kotlin/org/mobilenativefoundation/store6/quickstart/Main.kt:50-52, dedent 8 (parity-checked); the stream and get lines are display forms, shapes from Main.kt:55-65, NOT parity-checked -->
 
@@ -206,13 +206,13 @@ public fun main(): Unit =
 `stream` emits `StoreResult` values, and there are exactly four kinds. When you handle all four,
 you handle every case:
 
-- `Loading`: Store has registered demand, and no value is available yet.
-- `Data`: a value. Its `origin` (`FETCHER`, `SOT`, `MEMORY`, or `OVERLAY`) tells you where the
-  value came from. `Data` also tells you whether the value is stale or refreshing.
+- `Loading`: Store has no value yet that it can serve under the read policy.
+- `Data`: a value. Its `origin` (`FETCHER`, `SOT`, `MEMORY`, or `OVERLAY`) tells you where the value
+  came from. `Data` also tells you whether the value is stale or refreshing.
 - `Revalidated`: the server reported that nothing changed. Store emits this result with the age of
   the resident value instead of a redundant `Data` frame.
-- `Error`: a fetch or persistence operation failed. The read policy and the available freshness
-  evidence determine whether Store serves a resident value before the error.
+- `Error`: Store could not produce or refresh a value, for example because a fetch or a persistence
+  operation failed. `servedStale` tells you whether Store served a stale value before the error.
 
 The `take(2)` call is what ends this program. `stream` is an unbounded flow that stays live for as
 long as you collect it. The example takes the first two frames, `Loading` and then `Data`, and
@@ -276,10 +276,10 @@ Two properties of a mutation store affect how you use it:
 - **`runtime()` returns `null` on a mutation store.** A mutation store withholds the raw write
   handle, so every write goes through the journal.
 - **A pending write has `origin == OVERLAY`, and `isStale` is not set.** Store never sets `isStale`
-  on an overlay frame. Drive a "saving…" indicator from the origin, and watch for the change from
-  `OVERLAY` to `SOT`. See
-  [the stability policy](../../STABILITY.md#9-reading-pending-writes-and-staleness). Also,
-  `get` is unprojected: overlays apply only to `stream`.
+  on an overlay frame. Show a "saving…" indicator while the origin is `OVERLAY`, and hide it on any
+  other origin. A pending delete emits `Loading` instead of `Data`. See [the stability
+  policy](../../STABILITY.md#9-reading-pending-writes-and-staleness). Also, `get` is unprojected:
+  overlays apply only to `stream`.
 
 Store records `ACKED` durably before it adopts the server echo, and then it retires the journal
 row after adoption and effects. Recovery from durable `ACKED` resumes those steps without another

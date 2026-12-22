@@ -1,26 +1,27 @@
 # Store 6 roadmap
 
-This page lists what each Store 6 release contains and when it is planned. Dates are targets. For
-API tiers, the deprecation cycle, and the release cadence, see [STABILITY.md](./STABILITY.md).
+This page lists what each Store 6 release contains and when it is planned. Dates are targets, except
+for a release marked as released. For API tiers, the deprecation cycle, and the release cadence, see
+[STABILITY.md](./STABILITY.md).
 
 ## Release train
 
 | Release | Target | Contents |
 |---|---|---|
-| 6.0.0-alpha01 | Q4 2026 | The read core, mutations, and the first adapters and integrations. |
+| 6.0.0-alpha01 | Released 2026-12-21 | The read core, mutations, and the first adapters and integrations. |
 | 6.0.0-beta01 | Q1 to Q2 2027 | Core API freeze candidate, the Swift facade, and Store 5 interop. |
 | 6.0.0 | Q3 2027 | Stable core, testing, adapters, Store 5 interop, and BOM. |
 | 6.1 | After 6.0.0 | First review of mutations for graduation to stable. |
 | 6.3 | After 6.0.0 | Target for mutations graduation to stable. |
 
-### 6.0.0-alpha01: target Q4 2026
+### 6.0.0-alpha01: released 2026-12-21
 
 | Artifact | Contents |
 |---|---|
 | `store6-core`, `store6-testing` | The engine and its conformance kit. |
 | `store6-mutations` | The write path: journal, drain, rebase, conflict stack, restart replay. |
 | `store6-mutations-sqldelight`, `store6-mutations-testing` | Journal storage backed by SQLDelight, and the journal and mutator contract kits. |
-| `store6-mutations-conflicts` | A pack of conflict strategies. |
+| `store6-mutations-conflicts` | Ready made conflict merge policies. |
 | `store6-sqldelight`, `store6-room`, `store6-compose` | Persistence and UI adapters. |
 | `store6-graphql`, `store6-realtime` | GraphQL fetcher integration and bindings from server messages onto stores. |
 | `store6-paging-androidx` | Paging 3 interop. |

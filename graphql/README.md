@@ -130,9 +130,10 @@ construction. Signed zero normalizes to positive zero, and floats with whole num
 a decimal point or exponent so that their canonical identity differs from an integer with the same
 magnitude.
 
-Persisted identities change for negative zero floats and for floats with whole number values that
-were previously rendered without a decimal point or exponent. Rotate the persisted GraphQL
-namespace or discard affected records before reuse. Rebuild keys only from the original typed
-variables: legacy JavaScript keys for an integer and for a float with a whole number value can be
-identical, so textual renaming cannot recover their types. Marking records stale alone does not
-remove those aliases.
+Some `6.0.0-SNAPSHOT` builds before 6.0.0-alpha01 kept the sign of negative zero and, on targets
+such as JavaScript, rendered a float with a whole number value without a decimal point or exponent.
+If such a build persisted keys with those values, rotate the persisted GraphQL namespace or discard
+the affected records before reuse. Rebuild keys only from the original typed variables: legacy
+JavaScript keys for an integer and for a float with a whole number value can be identical, so
+textual renaming cannot recover their types. Marking records stale alone does not remove those
+aliases.
