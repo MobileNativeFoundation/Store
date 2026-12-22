@@ -4,7 +4,7 @@
   "version_property": "VERSION_NAME",
   "group_property": "GROUP",
   "artifact_prefix": "store6-",
-  "artifacts": ["store6-core", "store6-testing", "store6-sqldelight", "store6-room", "store6-compose", "store6-graphql", "store6-realtime", "store6-mutations", "store6-mutations-testing", "store6-mutations-sqldelight", "store6-paging-androidx", "store6-opentelemetry", "store6-ktor", "store6-file", "store6-mutations-conflicts", "store6-devtools", "store6-devtools-inspector", "store6-bom"],
+  "artifacts": ["store6-core", "store6-testing", "store6-sqldelight", "store6-room", "store6-compose", "store6-graphql", "store6-realtime", "store6-mutations", "store6-mutations-testing", "store6-mutations-sqldelight", "store6-paging-androidx", "store6-opentelemetry", "store6-ktor", "store6-file", "store6-mutations-conflicts", "store6-devtools", "store6-devtools-inspector", "store6-mutations-drain", "store6-mutations-drain-meeseeks", "store6-bom"],
   "release_jobs": ["build-and-test", "release-matrix", "release-full-suite", "workflow-fixtures"],
   "matrix_jobs": ["linux-build-test", "apple-tests", "swift-dumps", "swift-facade", "klib-publication-check", "native-stress"],
   "full_suite_jobs": ["full-mutations-jvm", "lincheck"],

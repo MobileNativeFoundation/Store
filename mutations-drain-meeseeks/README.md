@@ -6,30 +6,36 @@ BGTaskScheduler, Quartz, and the Meeseeks JS runner through
 (`dev.mattramotar.meeseeks:runtime:1.1.2`).
 
 This artifact never calls `Meeseeks.initialize`. The host owns the manager, the
-`register<StoreDrainPayload>` worker line, the WorkManager factory, and the iOS
+`register<StoreDrainPayload>` worker line, the WorkManager factory and manifest entry, and the iOS
 Info.plist identifiers.
 
 Every public entry point is `@ExperimentalStoreApi`.
 
 ## Install
 
-`store6-mutations-drain-meeseeks` is deferred from 6.0.0-alpha01 and is not on Maven Central. See the
-artifact table in [STABILITY.md](../STABILITY.md). The following coordinates resolve only from a
-local publication of `store6`.
+`store6-mutations-drain-meeseeks` is on Maven Central starting with 6.0.0-alpha02. Import the BOM
+to keep it on the same version as `store6-core`:
+
+```kotlin
+repositories {
+    mavenCentral()
+    google()
+}
+```
 
 ```kotlin
 kotlin {
     sourceSets {
-        val commonMain by getting {
-            dependencies {
-                implementation(
-                    "org.mobilenativefoundation.store:store6-mutations-drain-meeseeks:6.0.0-SNAPSHOT",
-                )
-            }
+        commonMain.dependencies {
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
+            implementation("org.mobilenativefoundation.store:store6-mutations-drain-meeseeks")
         }
     }
 }
 ```
+
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-mutations-drain-meeseeks:6.0.0-alpha02`.
+For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
 This artifact publishes Android, JVM, `iosArm64`, `iosSimulatorArm64`, `iosX64`, and JS.
 Depend on it from a source set that participates in that matrix. A `commonMain` that declares
@@ -38,6 +44,34 @@ all 12 targets cannot resolve the missing targets.
 Meeseeks publishes Java 17 bytecode and a public inline API. JVM compilation and
 tests that consume this artifact require a Java 17 toolchain. This module sets
 `jvmToolchain(17)`.
+
+An Android app that includes this artifact, directly or through a library module, needs these
+settings:
+
+- Set `compileSdk` to 35 or later. WorkManager 2.10.0, which Meeseeks depends on, requires it.
+- Compile Java and Kotlin for Java 17 or later in the module that calls
+  `register<StoreDrainPayload>`. The call doesn't compile with a lower Kotlin `jvmTarget`.
+- Enable core library desugaring with `desugar_jdk_libs` 2.1.3 or later. Meeseeks requires it at any
+  `minSdk`.
+
+```kotlin
+android {
+    compileSdk = 36
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+}
+```
 
 ## Host wiring
 
@@ -84,12 +118,17 @@ Desktop hosts that do not already run Meeseeks should use `InProcessDrainSchedul
 
 ### Android
 
-This block is adapted from the Meeseeks
-[Android guide](https://github.com/matt-ramotar/meeseeks/blob/main/docs/platforms/android.md).
 On Android, the Meeseeks `AppContext` is `Context`. Android supports network and charging
 constraints, so the default `DrainPolicy` is valid.
 
+`Meeseeks.initialize` calls `WorkManager.getInstance`, which reads `workManagerConfiguration` if
+WorkManager isn't initialized yet. Don't read `bgTaskManager` while you build that configuration,
+because the two calls then repeat until the stack overflows. The worker factory in this block reads
+it only when WorkManager creates a worker. If your app has its own worker factory, add both to a
+`DelegatingWorkerFactory`.
+
 ```kotlin
+@OptIn(ExperimentalStoreApi::class)   // required: the whole module is experimental
 class App : Application(), Configuration.Provider {
     val drainScheduler = MeeseeksDrainScheduler(manager = { bgTaskManager })
 
@@ -112,12 +151,33 @@ class App : Application(), Configuration.Provider {
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(
-                DelegatingWorkerFactory().apply {
-                    addFactory(MeeseeksWorkerFactory(bgTaskManager))
+                object : androidx.work.WorkerFactory() {
+                    override fun createWorker(
+                        appContext: Context,
+                        workerClassName: String,
+                        workerParameters: WorkerParameters,
+                    ): ListenableWorker? =
+                        MeeseeksWorkerFactory(bgTaskManager)
+                            .createWorker(appContext, workerClassName, workerParameters)
                 },
             )
             .build()
 }
+```
+
+Remove the default WorkManager initializer in `AndroidManifest.xml`. Otherwise WorkManager starts
+with its default configuration and ignores `workManagerConfiguration`. Put this entry inside
+`<application>`, and declare `xmlns:tools="http://schemas.android.com/tools"` on `<manifest>`.
+
+```xml
+<provider
+    android:name="androidx.startup.InitializationProvider"
+    android:authorities="${applicationId}.androidx-startup"
+    tools:node="merge">
+    <meta-data
+        android:name="androidx.work.WorkManagerInitializer"
+        tools:node="remove" />
+</provider>
 ```
 
 ### iOS

@@ -33,6 +33,8 @@ dependencies {
         api("$group:store6-mutations-conflicts:$version")
         api("$group:store6-devtools:$version")
         api("$group:store6-devtools-inspector:$version")
+        api("$group:store6-mutations-drain:$version")
+        api("$group:store6-mutations-drain-meeseeks:$version")
     }
 }
 

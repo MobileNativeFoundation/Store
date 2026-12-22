@@ -24,17 +24,16 @@ The **full set** contains 12 Kotlin targets: `android`, `jvm`, `iosX64`, `iosArm
 | [mutations-sqldelight](../../mutations-sqldelight/build.gradle.kts) | alpha01 | Full set |
 | [devtools](../../devtools/build.gradle.kts) | alpha02 | Full set |
 | [devtools-inspector](../../devtools-inspector/build.gradle.kts) | alpha02 | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `js` (Node), `wasmJs` (browser) |
-| [mutations-drain](../../mutations-drain/build.gradle.kts) | Not released | Full set |
-| [mutations-drain-meeseeks](../../mutations-drain-meeseeks/build.gradle.kts) | Not released | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `js` (Node) |
+| [mutations-drain](../../mutations-drain/build.gradle.kts) | alpha02 | Full set |
+| [mutations-drain-meeseeks](../../mutations-drain-meeseeks/build.gradle.kts) | alpha02 | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `js` (Node) |
 | [mutations-conflicts](../../mutations-conflicts/build.gradle.kts) | alpha01 | Full set |
 | [paging-androidx](../../paging-androidx/build.gradle.kts) | alpha01 | Full set except `iosX64` |
 | [file](../../file/build.gradle.kts) | alpha01 | Full set |
 | [ktor](../../ktor/build.gradle.kts) | alpha01 | Full set |
 | [opentelemetry](../../opentelemetry/build.gradle.kts) | alpha01 | `android`, `jvm` |
 
-Starting with 6.0.0-alpha02, the [BOM](../../bom/build.gradle.kts) constrains the 17 libraries that
-have a first release in this table. The BOM has no target of its own. `mutations-drain` and
-`mutations-drain-meeseeks` are not on Maven Central.
+Starting with 6.0.0-alpha02, the [BOM](../../bom/build.gradle.kts) constrains the 19 libraries in
+this table. The BOM has no target of its own.
 
 ## Limitations
 
@@ -49,7 +48,9 @@ have a first release in this table. The BOM has no target of its own. `mutations
 
 The libraries are built with Kotlin 2.3.20. The Android artifacts use `minSdk = 24` and Java 11
 bytecode. `mutations-drain-meeseeks` requires a Java 17 toolchain on the JVM because of its
-Meeseeks dependency.
+Meeseeks dependency. An Android app that uses it also needs `compileSdk` 35 or later, `jvmTarget` 17
+or later, and core library desugaring. See its
+[install section](../../mutations-drain-meeseeks/README.md#install).
 
 ## Swift
 

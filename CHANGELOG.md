@@ -15,12 +15,20 @@ This release targets January 2027.
 * `store6-devtools-inspector` is on Maven Central. It shows the keys, timeline, and events of a
   `StoreDevtoolsMonitor` in a Compose Multiplatform UI inside your app. The artifact is
   experimental. See the [devtools-inspector README](devtools-inspector/README.md).
-* `store6-bom` also pins `store6-devtools` and `store6-devtools-inspector`, for a total of 17
-  libraries.
+* `store6-mutations-drain` is on Maven Central. Register a store and launch `watch`, and the
+  coordinator runs a drain pass when a new write arrives or when a scheduler activates it.
+  `InProcessDrainScheduler` schedules passes while the process is alive. The artifact is
+  experimental. See the [mutations-drain README](mutations-drain/README.md).
 * `store6-mutations-drain` has two optional iOS helpers. `watchForegroundReconnects()` runs a drain
   pass for each registered store when the network returns while the app is in the foreground.
   `backgroundTaskPassProtection()` holds a background task for each pass that starts in the
   foreground, so the pass can continue when the app moves to the background. iOS limits that time.
+* `store6-mutations-drain-meeseeks` is on Maven Central. It schedules drain passes through
+  [Meeseeks](https://github.com/matt-ramotar/meeseeks), which uses WorkManager on Android and
+  BGTaskScheduler on iOS. It also supports the JVM and JS. The artifact is experimental. See the
+  [mutations-drain-meeseeks README](mutations-drain-meeseeks/README.md).
+* `store6-bom` also pins `store6-devtools`, `store6-devtools-inspector`, `store6-mutations-drain`,
+  and `store6-mutations-drain-meeseeks`, for a total of 19 libraries.
 * `MutationStore.drain(overrideBackoff = true)` also attempts writes whose retry backoff is still
   open. `drain()` still skips those writes.
 
