@@ -6,9 +6,11 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.StoreError
@@ -181,6 +183,74 @@ class ConflateLatestDataTest {
     }
 
     @Test
+    fun blockedCollector_getsRepeatedOptimisticDataOnBothSidesOfError() = runTest {
+        val received =
+            receivedAfterBlocking {
+                emit(data(1, Origin.OVERLAY))
+                repeat(3) {
+                    emit(fetchError())
+                    emit(data(1, Origin.OVERLAY))
+                }
+            }
+
+        assertEquals(listOf("data:1", "error", "data:1"), received.map(::label))
+    }
+
+    @Test
+    fun blockedCollector_getsOnlyLatestDataWhenValueOrOriginDiffersAcrossError() = runTest {
+        val edited =
+            receivedAfterBlocking {
+                emit(data(1, Origin.OVERLAY))
+                emit(fetchError())
+                emit(data(2, Origin.OVERLAY))
+            }
+        val confirmed =
+            receivedAfterBlocking {
+                emit(data(1, Origin.MEMORY))
+                emit(fetchError())
+                emit(data(1, Origin.MEMORY))
+            }
+
+        assertEquals(listOf("error", "data:2"), edited.map(::label))
+        assertEquals(listOf("error", "data:1"), confirmed.map(::label))
+    }
+
+    /** Returns what a collector receives after [emissions] queue while it handles an earlier result. */
+    private suspend fun TestScope.receivedAfterBlocking(
+        emissions: suspend FlowCollector<StoreResult<Int>>.() -> Unit,
+    ): List<StoreResult<Int>> {
+        val collectorBlocked = CompletableDeferred<Unit>()
+        val releaseCollector = CompletableDeferred<Unit>()
+        val upstreamCompleted = CompletableDeferred<Unit>()
+        val received = mutableListOf<StoreResult<Int>>()
+        val collector = backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            flow {
+                emit(StoreResult.Loading())
+                collectorBlocked.await()
+                emissions()
+                upstreamCompleted.complete(Unit)
+            }.conflateLatestData().collect { result ->
+                if (collectorBlocked.complete(Unit)) {
+                    releaseCollector.await()
+                } else {
+                    received += result
+                }
+            }
+        }
+
+        upstreamCompleted.await()
+        releaseCollector.complete(Unit)
+        collector.join()
+        return received
+    }
+
+    private fun fetchError(): StoreResult.Error =
+        StoreResult.Error(
+            error = StoreError.Fetch(message = "fetch failed", cause = null),
+            servedStale = false,
+        )
+
+    @Test
     fun immediateCollector_getsEverySynchronousDataEmission() = runTest {
         val received = mutableListOf<StoreResult<Int>>()
 
@@ -346,10 +416,13 @@ class ConflateLatestDataTest {
         )
     }
 
-    private fun data(value: Int): StoreResult.Data<Int> =
+    private fun data(
+        value: Int,
+        origin: Origin = Origin.MEMORY,
+    ): StoreResult.Data<Int> =
         StoreResult.Data(
             value = value,
-            origin = Origin.MEMORY,
+            origin = origin,
             age = Duration.ZERO,
             isStale = false,
             refreshing = false,

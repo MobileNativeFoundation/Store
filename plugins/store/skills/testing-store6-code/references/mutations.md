@@ -192,7 +192,7 @@ If the store has a merge policy, change the last test to expect the merged value
 - **Wait for the overlay in `stream`.** A new collector can receive the confirmed value first, so a test that takes the first `Data` fails now and then.
 - **Use `drain(key)` to retry in a test.** `drain()` skips a write whose backoff is open, so a second `drain()` right after a failure or a conflict can do nothing.
 - **Use two keys in one namespace in the reconnect test.** A failed write blocks the other keys in its namespace, so a test with one key cannot show that the app sends the rest.
-- **A second store over the same `InMemoryMutationJournalStorage` object is only a simulated restart.** To test the real file, open `SqlDelightMutationJournalStorage` twice over one database file.
+- **A second store over the same `InMemoryMutationJournalStorage` object is only a simulated restart.** To test the real file, open `SqlDelightMutationJournalStorage` twice over one database file. Close the first store before you use the second one. From `6.0.0-alpha02`, the second store throws `IllegalStateException` while the first is open.
 - **Assert on `pendingWrites()` and `deadLetters()`**, not on `events`. Events can be dropped.
 - **Test each merge policy as a plain function too**, for example `MutationMerges.lastWriteWins { it.updatedAtEpochMillis }`, including the cases where one side is `MutationPresence.Absent`.
 

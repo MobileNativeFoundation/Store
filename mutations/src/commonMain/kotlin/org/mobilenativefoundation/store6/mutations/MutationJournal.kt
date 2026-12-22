@@ -213,6 +213,10 @@ internal open class StorageBackedMutationJournal<V : Any>(
     // public factory passes null unless the builder supplied an ID.
     clientId: String? = DIRECT_CONSTRUCTION_CLIENT_ID,
     internal val hydrateOnFirstUse: Boolean = false,
+    // The same object as [storage] when another store can reach the journal. Held from the first
+    // durable read until the store closes. Direct construction in module tests leaves it null,
+    // because those tests reopen storage without a close.
+    private val lease: MutationJournalLease? = null,
 ) : MutationJournal<V> {
     internal val runtimeState = MutationRuntimeState<V>()
 
@@ -435,6 +439,8 @@ internal open class StorageBackedMutationJournal<V : Any>(
      *
      * An unconfigured journal resolves its client ID in the same transaction; over storage with no
      * client row that inserts a new row stamped with [nowEpochMillis].
+     *
+     * @throws IllegalStateException if another open store uses the resolved client's rows
      */
     internal suspend fun readDurableSnapshot(nowEpochMillis: Long = 0L): DurableJournalSnapshot {
         var snapshotClientId: String? = null
@@ -442,6 +448,9 @@ internal open class StorageBackedMutationJournal<V : Any>(
             storage.transaction { transaction ->
                 val clientId =
                     resolveClientIdIn(transaction, nowEpochMillis).also { snapshotClientId = it }
+                // Taken in the transaction that reads the rows, so they include the last write of a
+                // store that held them earlier through the same storage object.
+                lease?.acquire(clientId)
                 DurableJournalSnapshot(
                     client = transaction.client(clientId),
                     intents = transaction.intents(clientId),
@@ -456,6 +465,11 @@ internal open class StorageBackedMutationJournal<V : Any>(
             }
         publishResolvedClientId(checkNotNull(snapshotClientId))
         return snapshot
+    }
+
+    /** Lets another store open this client's rows. */
+    internal fun releaseLease() {
+        lease?.release()
     }
 
     /** Atomically replaces projection membership and alias routing after successful hydration. */

@@ -11,13 +11,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
+import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.StoreResult
 
 /**
  * Decouples Store result production from collection with a kind-bounded pending queue.
  *
- * The queue holds at most one pending element per [StoreResult] kind (≤ 4). The latest occurrence
- * wins for each kind, and delivery order is the relative order of those latest occurrences.
+ * The queue holds at most one pending element per [StoreResult] kind, plus one optimistic
+ * [StoreResult.Data] (≤ 5). The latest occurrence wins for each kind, and delivery order is the
+ * relative order of those latest occurrences. The extra element exists because a stream emits an
+ * optimistic value again after an error. The earlier one stays queued, so a collector that takes
+ * the first result after Loading receives the value and not the error.
  * When pending results drain before the next same-kind emission, every emission is delivered. A
  * blocked collector instead receives at least the latest pending result per kind. This realizes
  * an O(1)-per-collector bound that covers lifecycle signals as well as data.
@@ -42,7 +46,10 @@ internal fun <V> Flow<StoreResult<V>>.conflateLatestData(): Flow<StoreResult<V>>
             try {
                 this@conflateLatestData.collect { result ->
                     mutex.withLock {
-                        pending.removeAll { queued -> sameKind(queued, result) }
+                        val kept = pending.optimisticDataBeforeError(result)
+                        pending.removeAll { queued ->
+                            queued !== kept && sameKind(queued, result)
+                        }
                         pending.addLast(result)
                         wakeVersion.value += 1
                     }
@@ -92,6 +99,22 @@ internal fun <V> Flow<StoreResult<V>>.conflateLatestData(): Flow<StoreResult<V>>
     }
 
     terminalFailure?.let { throw it }
+}
+
+/** Finds the queued optimistic value that [result] repeats after a queued error. */
+private fun <V> List<StoreResult<V>>.optimisticDataBeforeError(
+    result: StoreResult<V>,
+): StoreResult<V>? {
+    if (result !is StoreResult.Data || result.origin != Origin.OVERLAY) return null
+    val index =
+        indexOfFirst { queued ->
+            queued is StoreResult.Data &&
+                queued.origin == Origin.OVERLAY &&
+                queued.value == result.value
+        }
+    if (index < 0) return null
+    val errorFollows = drop(index + 1).any { queued -> queued is StoreResult.Error }
+    return if (errorFollows) this[index] else null
 }
 
 /** Two results share a kind when a newer one supersedes the older for a blocked collector. */

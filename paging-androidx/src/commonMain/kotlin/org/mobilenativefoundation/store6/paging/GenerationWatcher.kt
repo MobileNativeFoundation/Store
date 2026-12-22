@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.mobilenativefoundation.store6.core.Freshness
+import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.Store
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreResult
@@ -93,18 +94,28 @@ internal class GenerationWatcher<K : StoreKey, V : Any>(
             entry.job =
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     var baselineObserved = false
+                    var optimisticBaseline: StoreResult.Data<V>? = null
                     try {
                         store.stream(key, freshness).collect { result ->
                             if (!baselineObserved) {
                                 if (result is StoreResult.Loading) return@collect
                                 baselineObserved = true
+                                optimisticBaseline =
+                                    (result as? StoreResult.Data<V>)
+                                        ?.takeIf { it.origin == Origin.OVERLAY }
                                 entry.baseline.complete(BaselineResult.Frame(result, entry))
                                 entry.armed.await()
                             } else {
                                 when (result) {
-                                    is StoreResult.Data,
-                                    is StoreResult.Loading,
-                                    -> requestInvalidation()
+                                    is StoreResult.Data -> {
+                                        // A stream emits an unchanged optimistic value again after
+                                        // an error. A new generation would fetch, fail, and repeat.
+                                        val unchanged =
+                                            result.origin == Origin.OVERLAY &&
+                                                result.value == optimisticBaseline?.value
+                                        if (!unchanged) requestInvalidation()
+                                    }
+                                    is StoreResult.Loading -> requestInvalidation()
                                     is StoreResult.Error,
                                     is StoreResult.Revalidated,
                                     -> Unit

@@ -53,6 +53,23 @@ This release targets January 2027.
   Don't call them inside `runBlocking` on the main thread. That call can deadlock with another
   pending call on the same store. The first call on a store also reads the journal. Until that
   read finishes, this applies to `get`, `stream`, and `pending` too.
+* Two open mutation stores can no longer use the same journal with the same client ID. The second
+  store fails with `IllegalStateException` on its first read or write. In alpha01, `drain()` on one
+  store could move the other store's writes to dead letters, and those writes never reached the
+  server. Stores that don't set `clientId` share the ID in the journal, so give each store its own
+  journal. A different `clientId` for each store is safe only in the case that `STABILITY.md`
+  describes. A store with a new journal or a new `clientId` does not send writes that are already
+  queued. To send those first, open one store at a time on the old journal and call `drain(key)` for
+  each of that store's own keys. Close it when `pending(key)` is empty for each of them. Until every
+  store has done this, don't set a new `clientId` on the old journal, and don't call `drain()`
+  there, because it moves the other stores' writes to dead letters.
+* If your app replaces a store that uses `journalStorage`, close the old store before you use the new
+  one. Store detects a second open store only in the same process. `STABILITY.md` lists the other
+  cases that it misses.
+* After `close()`, a `MutationStore` that sets `journalStorage` starts no more journal transactions.
+  A `mutate` or `drain` call that is in progress at that time can throw `IllegalStateException`. If
+  the server accepts a write after the store closes, the next store on that journal sends the write
+  again with the same idempotency key.
 
 **Bug fixes**
 
@@ -71,8 +88,20 @@ This release targets January 2027.
 * A `MutationKeyResolver` can now call `drain` on the same store. In alpha01, that call could
   deadlock when a drain pass invoked the resolver. That call can invoke the resolver again, so a
   resolver that calls `drain` every time can recurse without end.
+* `drain()` and `drain(key)` no longer throw `Namespace authority owner N has no current attempt` at
+  random when another `drain` call runs on the same store. No write was lost when they did.
+* `drain()` no longer throws when it can't finish an acknowledged write that a concurrent
+  `drain(key)` call then completes. The exception ended the pass before it reached the remaining
+  namespaces.
 * If the store can't decode a value that the server acknowledged, the failure kind is now `CODEC`.
   In alpha01, the kind was `ADOPTION` unless the store found the problem while it loaded the journal.
+* A stream that shows an optimistic create now keeps showing it when a fetch or a source of truth
+  read fails, or when the fetcher returns `FetcherResult.Deleted`. The stream emits `Error` and then
+  the `OVERLAY` value again. In alpha01, the last result was `Error` or `Loading` while the create
+  was still queued. A refetch no longer replaces the value with `Loading`. A `MustBeFresh` stream
+  whose first fetch fails still ends with `Error`.
+* A paging source from `store6-paging-androidx` no longer refetches without end when a page has only
+  an optimistic value and the fetcher returns `FetcherResult.Deleted`.
 
 **Community issues**
 

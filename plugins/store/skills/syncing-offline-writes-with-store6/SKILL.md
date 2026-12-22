@@ -155,7 +155,7 @@ private suspend fun attempt(send: suspend () -> Unit) {
 - Collect `stream`. A pending write appears there as `StoreResult.Data` with `origin == Origin.OVERLAY`. The origin stays the confirmed one when the pending value equals the confirmed value. Show "Saving" from that origin and never from `isStale`, which is `false` on such a frame.
 - `get` returns only the confirmed value. It never includes a pending write.
 - An optimistic delete appears as `Loading`, not as an error. Remove the value from the screen. In a mutation store, don't keep the old value on `Loading`. After the server confirms the delete, the default policy fetches again and emits `Error` with `StoreError.Missing`. Show that as a deleted value and not as a failure.
-- For a value that exists only on this device, collect `stream(key, Freshness.LocalOnly)`. With the default policy, the store also asks the server for the value. When the server answers that it does not exist, the stream emits `Error` and then `Loading` after the optimistic value, while the create is still queued.
+- For a value that exists only on this device, collect `stream(key, Freshness.LocalOnly)`. With the default policy, the store also asks the server for the value. When the server answers that it does not exist, or the fetch fails, the stream emits `Error`. From `6.0.0-alpha02`, the stream then emits the optimistic value again, so render the latest result and don't treat that `Error` as a failed create. On `6.0.0-alpha01`, the last result is `Error` or `Loading` while the create is still queued.
 - For counts or a list of unsent changes, read `pendingWrites()` again after each change. It is a snapshot and not a flow.
 
 ## Common mistakes
@@ -166,7 +166,8 @@ private suspend fun attempt(send: suspend () -> Unit) {
 | `while (pendingWrites().isNotEmpty()) drain()` | A failed write stays queued and `drain()` skips it during backoff, so this loop spins. Use [`sendQueuedWrites`](#send-queued-writes), which stops when a pass makes no progress. |
 | One `drain()` for each trigger | After a failure, one pass sends one key in the namespace, and the other keys wait for the next trigger. |
 | A durable journal without a durable source of truth | After a restart, `update` finds no value to change. The write stays queued and blocks later writes to that key until something fetches the value. |
-| One journal shared by two mutation stores | A global drain in one store moves the other store's writes to `deadLetters()`. Use one database for each store. |
+| One journal shared by two mutation stores | On `6.0.0-alpha01`, a global drain in one store moves the other store's writes to `deadLetters()`. From `6.0.0-alpha02`, the second open store throws `IllegalStateException` on its first read or write. Use one database for each store. |
+| Creating a new store on a journal without closing the old store | From `6.0.0-alpha02`, the new store throws `IllegalStateException` until the old one closes. Keep one store for each journal, and call `close()` before you replace it. |
 | `withTimeout` inside `push` | Its timeout is a `CancellationException`, so it cancels the whole drain. Use `withTimeoutOrNull` and throw another exception on `null`. |
 | Throwing any exception for HTTP 409 or 412 | Only `StoreResults.exception(StoreResults.conflict(...))` is a conflict. Any other exception is a transport failure, and the store sends the same write again. |
 | Expecting one drain to resolve a conflict | The first pass records it and stops. A later pass fetches the server's value and then merges. `drain()` waits for the backoff first, and `drain(key)` does not. |
@@ -190,4 +191,4 @@ The pages describe the release that the [quickstart](https://store.mattramotar.d
 
 ---
 
-Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). Parts marked `6.0.0-alpha02` were verified against commit `ac69c54d`, before that release. Verify spellings again if you target another release.
+Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). Parts marked `6.0.0-alpha02` were verified before that release: what `stream` emits after an error against commit `31c5ac2c` with the fix for that behavior applied, and the rest against commit `ac69c54d`. Verify spellings again if you target another release.
