@@ -12,7 +12,7 @@ against `docs`.
 
 | Workflow | Starts on | Purpose |
 |---|---|---|
-| `docs-verify.yml` | Pull requests to `docs` and pushes to `docs` | Builds and tests the site |
+| `docs-verify.yml` | Pull requests to `docs` and pushes to `docs` | Builds and tests the site. After a push passes, deploys it to Vercel |
 | `docs-drift.yml` | Manual run after a Store 6 release | Moves the Store 6 pages and API reference to the release and opens a pull request |
 
 GitHub offers manual runs only for workflows on the default branch. A file named `docs-drift.yml`
@@ -96,6 +96,37 @@ node scripts/verify-agent-readiness.mjs http://127.0.0.1:3222
 The same verifier accepts a deployment URL. Run it against the matching deployed
 build to verify CDN content negotiation and cache headers before rerunning an
 agent-readiness audit.
+
+## Deployment
+
+After a push to `docs` passes every check, the `deploy` job in `docs-verify.yml` uploads the source
+to the Vercel project `mattramotar/store6`. Vercel builds the site and serves it in production.
+Pull requests don't get a preview.
+
+The job signs in with a GitHub identity token, so the repository stores no Vercel token. The Vercel
+team has an [OIDC policy](https://vercel.com/docs/cli/oidc) that accepts the token. The policy
+must have these values:
+
+| Field | Value |
+|---|---|
+| Issuer | `https://token.actions.githubusercontent.com` |
+| `aud` claim | `https://github.com/MobileNativeFoundation` |
+| `sub` claim | `repo:MobileNativeFoundation/Store:ref:refs/heads/docs` |
+| `repository` claim | `MobileNativeFoundation/Store` |
+| `ref` claim | `refs/heads/docs` |
+| Project | `store6` |
+| Command | `deploy` |
+| Token lifetime | At least 30 minutes, because the job waits for the build on Vercel |
+
+If the **Sign in to Vercel** step fails, check the issuer and the claims. If the **Build and deploy
+on Vercel** step fails with a permissions error or an expired token, check the project, the command,
+and the token lifetime.
+
+The Vercel project also needs the `HEROUI_AUTH_TOKEN` environment variable.
+
+To deploy again without a new commit, rerun the `deploy` job of the latest run for a push to `docs`.
+Rerunning an older run puts that older commit in production. GitHub allows reruns for 30 days after
+the first run.
 
 ## Required CSS configuration
 
