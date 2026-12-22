@@ -52,7 +52,9 @@ kotlinxBenchmark = "0.4.17"
 # TEST-3 JVM-only model checking; 2.39 uses dynamic instrumentation and needs no module opens.
 lincheck = "2.39"
 ktor = "3.5.2"
-meeseeks = "1.1.1"
+meeseeks = "1.1.2"
+# Test-scoped only: matches the Quartz version that Meeseeks uses on the JVM.
+quartz = "2.3.2"
 
 [libraries]
 android-gradle-plugin = { group = "com.android.tools.build", name = "gradle", version.ref = "androidGradlePlugin" }
@@ -113,6 +115,7 @@ ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
 ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 meeseeks-runtime = { module = "dev.mattramotar.meeseeks:runtime", version.ref = "meeseeks" }
+quartz = { module = "org.quartz-scheduler:quartz", version.ref = "quartz" }
 
 [plugins]
 ktlint = {id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle"}

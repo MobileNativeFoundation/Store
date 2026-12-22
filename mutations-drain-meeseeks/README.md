@@ -2,8 +2,8 @@
 
 This artifact maps [`mutations-drain`](../mutations-drain/README.md) activations onto WorkManager,
 BGTaskScheduler, Quartz, and the Meeseeks JS runner through
-[Meeseeks](https://github.com/matt-ramotar/meeseeks) 1.1.1
-(`dev.mattramotar.meeseeks:runtime:1.1.1`).
+[Meeseeks](https://github.com/matt-ramotar/meeseeks) 1.1.2
+(`dev.mattramotar.meeseeks:runtime:1.1.2`).
 
 This artifact never calls `Meeseeks.initialize`. The host owns the manager, the
 `register<StoreDrainPayload>` worker line, the WorkManager factory, and the iOS
@@ -35,7 +35,7 @@ This artifact publishes Android, JVM, `iosArm64`, `iosSimulatorArm64`, `iosX64`,
 Depend on it from a source set that participates in that matrix. A `commonMain` that declares
 all 12 targets cannot resolve the missing targets.
 
-Meeseeks 1.1.1 publishes Java 17 bytecode and a public inline API. JVM compilation and
+Meeseeks publishes Java 17 bytecode and a public inline API. JVM compilation and
 tests that consume this artifact require a Java 17 toolchain. This module sets
 `jvmToolchain(17)`.
 
@@ -166,7 +166,7 @@ scope.launch { coordinator.runActivation("com.example.users") }
 |---|---|---|---|
 | Android | WorkManager (`BGTaskCoroutineWorker` and `MeeseeksWorkerFactory`) | network, charging | Work whose constraints are met runs in the foreground or background, subject to Doze, App Standby buckets, and background restrictions. Deferral by hours is possible on idle devices. The adapter does not request expedited dispatch. Requests survive process death and reboot in WorkManager's store. |
 | iOS | BGTaskScheduler (`BGAppRefreshTask` or `BGProcessingTask` under the Meeseeks identifiers) | network, charging | The OS manages wakes, and they are best effort. Activations do not fire while the app is in the foreground. A force quit suppresses launches until the user next opens the app. Meeseeks states that its database is the source of truth and that platform task requests are hints to the OS. The mutation journal is the drain source of truth. |
-| JVM | Quartz | none (Meeseeks fails fast on constraints) | Registration with default constraints fails at `validate`. The message names the fix: `DrainConstraints(requiresNetwork = false, requiresCharging = false)` or `InProcessDrainScheduler`. Meeseeks 1.1.1 initializes but does not execute scheduled tasks with its bundled Quartz store. See [JVM scheduling](#jvm-scheduling). Desktop hosts should use `InProcessDrainScheduler` from `mutations-drain` until upstream fixes ship. |
+| JVM | Quartz | none (Meeseeks fails fast on constraints) | Registration with default constraints fails at `validate`. The message names the fix: `DrainConstraints(requiresNetwork = false, requiresCharging = false)` or `InProcessDrainScheduler`. Scheduled drains run while the process is alive. See [JVM scheduling](#jvm-scheduling). |
 | JS | Meeseeks runner | none | Same `validate` behavior as JVM. Browser and Node hosts should prefer `InProcessDrainScheduler`. There is no background execution beyond the live page or process. |
 
 ## Constraint validation
@@ -180,19 +180,20 @@ and no silent downgrade. The adapter surfaces that failure at `register` through
 
 ## JVM scheduling
 
-Meeseeks 1.1.1 fixes the 1.1.0 initialization failure: `Meeseeks.initialize` completes on
-a stock classpath. Scheduled tasks still do not execute. The bundled Quartz configuration
-pairs the JDBC job store's stock delegate (`StdJDBCDelegate`) with the SQLite driver,
-which does not implement JDBC features that the delegate requires. Trigger operations fail
-with `SQLFeatureNotSupportedException` (surfaced as `JobPersistenceException`), and
-scheduled work never fires. A `quartz.properties` file that the host supplies at the root of the
-classpath cannot switch to a store that does not use JDBC, because the Meeseeks factory requires
-`org.quartz.jobStore.dataSource`. Separately, `listTasks` throws
-`IllegalArgumentException` ("Unknown payload type id") when the Meeseeks database holds a
-payload type that the current process has not registered, so the adapter's recovery scan
-cannot survive foreign rows.
+Meeseeks saves tasks in SQLite files in the working directory of the process. A task that is pending
+when the process exits runs after the next `Meeseeks.initialize` from the same directory. Nothing
+runs while the process is down.
 
-Track the upstream items in [Meeseeks](https://github.com/matt-ramotar/meeseeks).
+## Tasks from other workers
+
+The Meeseeks database can hold tasks whose payload type the current process hasn't registered, for
+example after an app update removes a worker. The adapter ignores those tasks when it looks for a
+drain that is already scheduled.
+
+## Finished tasks
+
+Meeseeks keeps the row of every task that finishes or is cancelled. Drain activations add rows, so
+the Meeseeks database grows over the life of an installation.
 
 ## Delivery and platform gaps
 

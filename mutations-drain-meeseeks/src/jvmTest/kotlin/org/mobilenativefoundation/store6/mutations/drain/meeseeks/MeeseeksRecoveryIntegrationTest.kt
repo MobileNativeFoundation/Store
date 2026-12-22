@@ -58,6 +58,7 @@ class MeeseeksRecoveryIntegrationTest {
 
     @AfterTest
     fun clearMeeseeksDatabaseAfterTest() {
+        shutDownMeeseeksScheduler()
         databaseFiles.forEach { path ->
             runCatching { Files.deleteIfExists(path) }
         }
