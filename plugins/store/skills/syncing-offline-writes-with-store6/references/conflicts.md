@@ -9,7 +9,7 @@ A conflict starts only when `push` throws `StoreResults.exception(StoreResults.c
 3. With no merge policy, the server wins. The write leaves the queue without being sent again, and nothing appears in `deadLetters()`.
 4. With a merge policy, the result is either `ServerWins` or `Retry(value)`. `Retry` sends a new version of the write with a new idempotency key, in the same pass.
 
-The coordinator in [background-drain.md](background-drain.md) schedules the later pass. Without it, use the function in [SKILL.md](../SKILL.md#send-queued-writes).
+The coordinator in [background-drain.md](background-drain.md) schedules the later pass. iOS does not run that pass while the app is open, so follow the [iOS](background-drain.md#ios) section there. Without the coordinator, use the function in [SKILL.md](../SKILL.md#send-queued-writes).
 
 If a merge returns `Retry` and the server reports three conflicts in a row with the same metadata, the write moves to `deadLetters()`. Pass the server's current metadata in `serverMeta` when you have it, so that a real change resets the count. `StoreMeta` is an interface with `writtenAtEpochMillis` and `etag`, and your app implements it. Take both from the server's record. If you use the time of the response, every conflict looks new, and the limit is never reached.
 
