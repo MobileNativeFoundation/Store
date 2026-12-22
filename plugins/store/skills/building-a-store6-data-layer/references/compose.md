@@ -1,6 +1,6 @@
 # compose
 
-Every spelling below is verified against Store `main` @ `6790606d`. Package `org.mobilenativefoundation.store6.compose`. Callers need `@OptIn(ExperimentalStoreApi::class)`.
+Every spelling below is verified against the `v6.0.0-alpha01` tag. Package `org.mobilenativefoundation.store6.compose`. Callers need `@OptIn(ExperimentalStoreApi::class)`.
 
 ## Entry points
 
@@ -28,17 +28,24 @@ Never merge kinds. Handle every `StoreResult` kind. `Success`, `Failure`, and `R
 | --- | --- | --- |
 | `Loading` | none | no servable value yet |
 | `Data` | `value`, `origin`, `age`, `isStale`, `refreshing` | render the value |
-| `Revalidated` | `age` | lifecycle signal: value confirmed fresh, nothing new to render |
-| `Error` | `error`, `servedStale` | error UI |
+| `Revalidated` | `age` | keep the value on screen |
+| `Error` | `error`, `servedStale` | show the error over the value, or alone if there is none |
 
 ```kotlin
 when (result) {
     is StoreResult.Loading -> { /* placeholder */ }
     is StoreResult.Data -> { /* value, origin, isStale, refreshing */ }
-    is StoreResult.Revalidated -> { /* still fresh; nothing new to render */ }
+    is StoreResult.Revalidated -> { /* keep the value on screen */ }
     is StoreResult.Error -> { /* error, servedStale */ }
 }
 ```
+
+A `State` can drop frames, so do not remember the last `Data` from it. An `Error` that arrives in the same UI frame as `Data` hides that `Data`, and a quick failure after a clear hides the `Loading` that removed the value. Fold the `Flow` into your own UI state with `runningFold`, build that flow once in a view model or in `remember`, and collect it:
+
+- `Data`: keep the value and clear any error.
+- `Loading`: forget the value. The policy withholds it or it was removed, and the result does not say which.
+- `Revalidated`: keep the value and clear any error. It confirms the current value and does not carry it. If you hold no value, because `MaxAge` or `MustBeFresh` withheld it, read it with `get(key, Freshness.LocalOnly)`. Treat a `StoreException` from that call as no value. Skip this read in a mutation store, where no value means a pending delete.
+- `Error`: keep the value and show the error over it. If you hold no value, show the error alone.
 
 ## Skipping equal `Data`
 
@@ -68,7 +75,7 @@ composeCompiler {
 }
 ```
 
-What it changes: those packages compare as stable values (equal content, not equal instance). Strong skipping still works without it.
+What it changes: the Compose compiler treats those types as stable, for example when strong skipping is off. `StoreResult` keeps identity equality, so a composable that receives one still skips only for the same instance. Strong skipping works without the snippet.
 
 ## Flow vs State
 

@@ -5,10 +5,10 @@ Store 5 documents eight components: Store, Fetcher, SourceOfTruth, Converter, Va
 | Store 5 component | Store 6 replacement |
 | --- | --- |
 | `Store` | `Store<K, V>` with `stream(key, freshness)`, suspending `get(key, freshness)`, `invalidate*`/`clear*` operations that are aware of namespaces, and explicit `close()` |
-| `Fetcher` | `fetcher { }`, `fetcherOfResult { }`, or the experimental seam `Fetcher` (receives ETags for conditional requests). Last registration wins across all three. |
+| `Fetcher` | `fetcher { }`, `fetcherOfResult { }`, or the experimental seam `Fetcher` (receives ETags for conditional requests). Last registration wins across all three. Only the `fetcher { }` lambda works without `@OptIn(ExperimentalStoreApi::class)`. |
 | `SourceOfTruth` | The seam `SourceOfTruth<K, V>` installed through `persistence(...)`, or a `room`/`sqldelight` adapter |
 | `Converter` | **No direct analog.** Mapping lives in fetcher and persistence callbacks. |
-| `Validator` | Native `Freshness` on each call, durable invalidation, and the expert `FreshnessValidator` seam for read planning |
+| `Validator` | Native `Freshness` on each call, `invalidate*`, and the expert `FreshnessValidator` seam for read planning |
 | `MutableStore` + `Updater` | `mutationStore` plus typed `mutate`. **Updater has no direct analog:** its transport job moves to a `MutationServer` that the app owns and that foreground `drain` invokes. See [mutations.md](mutations.md). |
 | `Bookkeeper` for failed sync | **No direct analog.** Durable mutation journal records and inspection replace the job. |
 
@@ -20,7 +20,7 @@ Store 5 centers reads on `stream(StoreReadRequest)`. Store 6 uses `stream(key, f
 
 ## Fetcher → fetcher, fetcherOfResult, or the seam
 
-Store 5's `FetcherResult.Data` and three error shapes become `FetcherResult.Success(value, etag)` and `FetcherResult.Error(cause)`. Store 6 adds `NotModified(etag)`, which produces one `StoreResult.Revalidated`, and `Deleted`, which clears the resident value without an automatic refetch.
+Store 5's `FetcherResult.Data` and three error shapes become `FetcherResult.Success(value, etag)` and `FetcherResult.Error(cause)`. Store 6 adds `NotModified(etag)`, which produces one `StoreResult.Revalidated` (or `StoreError.Missing` when there is no local value), and `Deleted`, which clears the resident value without an automatic refetch.
 
 The engine has no fallback chain. Store performs zero retries. Compose retry, backoff, or fallback endpoints inside your fetcher.
 

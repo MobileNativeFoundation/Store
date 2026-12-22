@@ -10,7 +10,7 @@ Store 5's `MutableStore.write(...)` and `Updater.post(...)` move into one journa
 
 1. Register named, typed write shapes once in a `MutatorRegistry` (`mutator`, `update`, `create`, `delete`, or `upsert`). No closure at a call site becomes a durable intent. `update` declines when the confirmed base is absent, `delete` always applies absence, and `upsert` cannot decline.
 2. Enqueue with `mutate(key, ref, args)`. It returns an opaque mutation id and does not push.
-3. Push one foreground pass with `drain(key)` or `drain()`. A drain performs no retry or backoff and never fetches.
+3. Push one foreground pass with `drain(key)` or `drain()`. A pass attempts each selected write at most once and does not wait for backoff. `drain()` skips writes whose backoff window is still open, and `drain(key)` does not. A pass fetches only to resume a write in conflict.
 4. Implement the `MutationServer` transport contract, which the app owns: exactly two methods, `push(request): MutationAck` and `retire(request): MutationRetirementAck`.
 5. Inspect durable truth with `pending(key)`, `pendingWrites()`, and `deadLetters()`.
 

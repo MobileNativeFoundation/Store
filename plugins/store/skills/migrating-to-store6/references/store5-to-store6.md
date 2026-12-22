@@ -1,6 +1,6 @@
 # Store 5 to Store 6 translation tables
 
-Every spelling below is verified against Store `main` @ `c67a94ed`, except those marked `6.0.0-alpha02`. Rows marked "nearest translation" are intent translations, not behavioral equivalents. The differences are stated in the row.
+Every spelling below is verified against the `v6.0.0-alpha01` tag, except those marked `6.0.0-alpha02`. Rows marked "nearest translation" are intent translations, not behavioral equivalents. The differences are stated in the row.
 
 ## Imports
 
@@ -30,9 +30,9 @@ val store = store<UserKey, User> {
 | Store 5 builder setting | Store 6 |
 | --- | --- |
 | `Fetcher.of { }` | `fetcher { key -> value }` (sugar that returns the value or throws) |
-| `Fetcher.ofResult { }` | `fetcherOfResult { key -> FetcherResult }` with the full result vocabulary: `Success(value, etag)`, `Error(cause)`, `NotModified(etag)` (emits `Revalidated`), `Deleted` (clears without refetch) |
+| `Fetcher.ofResult { }` | `fetcherOfResult { key -> FetcherResult }` with the full result vocabulary: `Success(value, etag)`, `Error(cause)`, `NotModified(etag)` (emits `Revalidated`, or `StoreError.Missing` when there is no local value), `Deleted` (clears without refetch). Needs `@OptIn(ExperimentalStoreApi::class)`, because `FetcherResult` is experimental. |
 | Fallback fetcher chains | No engine support. Store performs zero retries and no fallback chain. Compose them inside your fetcher. |
-| `sourceOfTruth = SourceOfTruth.of(reader, writer, delete, deleteAll)` | `persistence(sot)` where `sot` implements the seam interface `SourceOfTruth<K, V>` (`reader(key): Flow<V?>`, `write(key, value)`, `delete(key)`, `deleteNamespace(namespace)`, `deleteAll()`). `persistence` and the interface are `@ExperimentalStoreApi`, and implementing the interface additionally requires that you opt in to `DelicateStoreApi`. Prefer the `room`/`sqldelight` adapters. |
+| `sourceOfTruth = SourceOfTruth.of(reader, writer, delete, deleteAll)` | `persistence(sot)` where `sot` implements the seam interface `SourceOfTruth<K, V>` (`reader(key): Flow<V?>`, `write(key, value)`, `delete(key)`, `deleteNamespace(namespace)`, `deleteAll()`). `persistence` and the interface are `@ExperimentalStoreApi`, and implementing the interface additionally requires that you opt in to `DelicateStoreApi`. Prefer the `store6-room` or `store6-sqldelight` adapter. |
 | `validator(Validator.by { ... })` | No validity hook for each item. Use `Freshness` on each call (usually `MaxAge`) plus `invalidate*`. The experimental `FreshnessValidator` seam is a read planner, not a validity check. |
 | `scope(...)` | From `6.0.0-alpha02`, `parentScope(scope)` closes the store when `scope` is cancelled. Unlike Store 5, the store does not use the scope's dispatcher. Set `dispatcher(...)`, which defaults to `Dispatchers.Default`. In `6.0.0-alpha01` there is no counterpart. In both, `close()` releases the store. After close, operations fail with `IllegalStateException("Store is closed.")`. |
 | `cachePolicy(...)` / `disableCache()` | No TTL cache policy. `maxIdleKeys(count)` (default 128) bounds quiescent engine residency for each key, and `0` destroys each engine at quiescence. Eviction discards derived state only. Durable rows, stale marks, and watermarks survive. |
@@ -66,8 +66,8 @@ Store 5 puts cache and fetch choices in `StoreReadRequest`. Store 6 puts a `Fres
 | `Initial` / `Loading` | `Loading`: emitted when demand exists and no value is servable. No separate `Initial` kind. |
 | `Data(value, origin)` | `Data(value, origin, age, isStale, refreshing)` |
 | `NoNewData` | No analog (it meant a Store 5 fetcher flow completed without data). |
-| `Error.Exception` / `Error.Message` / `Error.Custom` | `Error(error: StoreError, servedStale)`. `StoreError` has six variants: `Fetch`, `Persistence`, `Conversion`, `FreshnessUnsatisfiable`, `Conflict`, `Missing`. Each variant carries a `message` and the sealed base does not, so match exhaustively. `servedStale` is true when a stale resident was served and its refresh then failed under a policy that tolerates stale data. |
-| No analog | `Revalidated(age)`: the result of a conditional fetch that reports not modified. Clears staleness without emitting redundant `Data`. Handle it in every exhaustive `when`. |
+| `Error.Exception` / `Error.Message` / `Error.Custom` | `Error(error: StoreError, servedStale)`. `StoreError` has six variants: `Fetch`, `Persistence`, `Conversion`, `FreshnessUnsatisfiable`, `Conflict`, `Missing`. Each variant carries a `message` and the sealed base does not, so match exhaustively. `servedStale` is true when a stale resident was served and its refresh then failed under a policy that tolerates stale data, or when a source of truth read failed while a stale value was served. |
+| No analog | `Revalidated(age)`: the result of a conditional fetch that reports not modified. Clears staleness without emitting redundant `Data`. Handle it in every exhaustive `when`. `Revalidated` confirms the current value and does not carry it. Keep the value that is on screen. If no value is on screen, `MaxAge` or `MustBeFresh` withheld it, even if this collector received `Data` earlier. Read it with `get(key, Freshness.LocalOnly)`. Do not do this in a mutation store, where no value means a pending delete. |
 
 Origins:
 
@@ -87,7 +87,7 @@ Helpers `requireData()`, `dataOrNull()`, and `throwIfError()` do not carry over.
 
 | Store 5 | Store 6 |
 | --- | --- |
-| `clear(key)` used to force a refresh | `invalidate(key)`: marks stale, keeps the value visible, triggers exactly one refresh for live streams. Also `invalidateNamespace(namespace)`, `invalidateAll()`. Stale marks are durable across restarts and do not require a resident value: a key is durably stale when its mark or a namespace or global watermark is newer than its last successful fetch, so invalidating a key that has not been fetched yet is valid and applies to future reads. |
+| `clear(key)` used to force a refresh | `invalidate(key)`: marks stale, keeps the value, and triggers a refetch for live streams, except `LocalOnly` streams. A fetch already in flight satisfies it. Default `CachedOrFetch` reads show the stale value until the refetch completes. `MaxAge` and `MustBeFresh` withhold it. Also `invalidateNamespace(namespace)`, `invalidateAll()`. Stale marks survive a restart only with a durable bookkeeper, such as the `room` or `sqldelight` one. They do not require a resident value: a key is durably stale when its mark or a namespace or global watermark is newer than its last successful fetch, so invalidating a key that has not been fetched yet is valid and applies to future reads. |
 | `clear(key)` / `clearAll()` used to remove data | `clear(key)`, `clearNamespace(namespace)`, `clearAll()`: destructively remove values and the freshness records for each key. A stream that starts after the clear never replays data from before the clear. |
 | (no counterpart) | `close()`: releases the store. Subsequent operations throw `IllegalStateException`. |
 
@@ -171,6 +171,8 @@ class UserRepository(api: UserApi, dao: UserDao) {
     @OptIn(ExperimentalStoreApi::class)
     private val store = store<UserKey, User> {
         fetcher { key -> api.fetchUser(key.id) }   // retries and fallbacks belong inside this block
+        // The default bookkeeper is in memory. After a restart, MaxAge withholds every persisted row
+        // until a fetch succeeds. Add a durable bookkeeper(...) so that recent rows load offline.
         persistence(UserDaoSourceOfTruth(dao))
     }
 
@@ -186,7 +188,8 @@ class UserRepository(api: UserApi, dao: UserDao) {
                         user = result.value,
                         fromCache = result.origin == Origin.MEMORY,
                     )
-                    // The conditional fetch confirmed the current value is fresh; nothing new to render.
+                    // This fetcher never returns NotModified, so this store never emits Revalidated.
+                    // If you add conditional requests, see the Revalidated row above.
                     is StoreResult.Revalidated -> null
                     is StoreResult.Error -> UserUiState.Failed(result.error.describe())
                 }
