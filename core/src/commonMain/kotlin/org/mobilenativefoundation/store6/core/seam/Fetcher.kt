@@ -1,8 +1,11 @@
 package org.mobilenativefoundation.store6.core.seam
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
+import org.mobilenativefoundation.store6.core.StoreResult
 
 /**
  * Retrieves remote values for a [StoreKey] without mutating Store state.
@@ -11,6 +14,14 @@ import org.mobilenativefoundation.store6.core.StoreKey
  * residence, persistence, or bookkeeping directly. The engine supplies a non-null `etag` if and
  * only if it selected [FetchPlan.Conditional]; return [FetcherResult.NotModified] to confirm that
  * the resident value is still current.
+ *
+ * A [CancellationException] from [fetch] cancels every `get` call and `stream` collector that waits
+ * for the fetch, even when the coroutine of that caller is still active. `get` and `collect` throw
+ * the exception, and the stream emits no [StoreResult.Error]. A `withTimeout` timeout inside
+ * [fetch] has this effect, because [TimeoutCancellationException] is a [CancellationException].
+ * [FetcherResult.Error] with a [CancellationException] as its cause does too. To report a timeout
+ * as a fetch failure, catch [TimeoutCancellationException] and return [FetcherResult.Error] with a
+ * different exception as its cause.
  *
  * @param K the key type accepted by the fetcher
  * @param V the non-null value type produced by the fetcher

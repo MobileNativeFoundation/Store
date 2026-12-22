@@ -22,44 +22,44 @@
 
 ## Concepts
 
-- [The read contract](/docs/store6/concepts/read-contract): what `stream`, `get`, and the four `StoreResult` kinds guarantee.
-- [Freshness](/docs/store6/concepts/freshness): the freshness policies, the conditional fetch boundary, and how Store serves a stale value while it revalidates.
-- [Errors](/docs/store6/concepts/errors): the six `StoreError` categories, the boundary where errors become values, cancellation, and retry ownership.
-- [Memory and lifecycle](/docs/store6/concepts/memory-and-lifecycle): residency, bounds on idle keys, Store lifetime, and persistence choices.
-- [API tiers](/docs/store6/concepts/api-tiers): the stable track, experimental, and delicate surfaces, and the rules for opting in to each.
+- [The read contract](https://store.mattramotar.dev/docs/store6/concepts/read-contract): what `stream`, `get`, and the four `StoreResult` kinds guarantee.
+- [Freshness](https://store.mattramotar.dev/docs/store6/concepts/freshness): the freshness policies, the conditional fetch boundary, and how Store serves a stale value while it revalidates.
+- [Errors](https://store.mattramotar.dev/docs/store6/concepts/errors): the six `StoreError` categories, the boundary where errors become values, cancellation, and retry ownership.
+- [Memory and lifecycle](https://store.mattramotar.dev/docs/store6/concepts/memory-and-lifecycle): residency, bounds on idle keys, Store lifetime, and persistence choices.
+- [API tiers](https://store.mattramotar.dev/docs/store6/concepts/api-tiers): the stable track, experimental, and delicate surfaces, and the rules for opting in to each.
 
 ## Guides
 
-- [Fetchers](/docs/store6/guides/fetchers): lambda fetchers, fetchers that return a result, and seam fetchers, including conditional requests and retry composition.
-- [Persistence](/docs/store6/guides/persistence): the SourceOfTruth and Bookkeeper contracts and how to choose or certify an adapter.
-- [Testing](/docs/store6/guides/testing): fakes, contract kits, policy tests, and deterministic time.
-- [Devtools and observability](/docs/store6/guides/devtools): logging, telemetry, inspection hosts, and the runnable demo.
-- [Extending Store](/docs/store6/guides/extending): decorators, runtime capabilities, key events, overlay projection, and wall time.
-- [Performance](/docs/store6/guides/performance): measurement commands and benchmark scope.
-- [Swift](/docs/store6/guides/swift): Objective-C export, SKIE, coroutine bridges, duration representation, and target coverage.
-- [Room adapter](/docs/store6/room): connect Store to an existing `androidx.room3` database and its sidecar metadata.
-- [SQLDelight adapter](/docs/store6/sqldelight): connect an existing SQLDelight schema with atomic value and metadata transactions.
-- [Compose integration](/docs/store6/compose): collect Store streams as Compose state without unstable recomposition.
+- [Fetchers](https://store.mattramotar.dev/docs/store6/guides/fetchers): lambda fetchers, fetchers that return a result, and seam fetchers, including conditional requests and retry composition.
+- [Persistence](https://store.mattramotar.dev/docs/store6/guides/persistence): the SourceOfTruth and Bookkeeper contracts and how to choose or certify an adapter.
+- [Testing](https://store.mattramotar.dev/docs/store6/guides/testing): fakes, contract kits, policy tests, and deterministic time.
+- [Devtools and observability](https://store.mattramotar.dev/docs/store6/guides/devtools): logging, telemetry, inspection hosts, and the runnable demo.
+- [Extending Store](https://store.mattramotar.dev/docs/store6/guides/extending): decorators, runtime capabilities, key events, overlay projection, and wall time.
+- [Performance](https://store.mattramotar.dev/docs/store6/guides/performance): measurement commands and benchmark scope.
+- [Swift](https://store.mattramotar.dev/docs/store6/guides/swift): Objective-C export, SKIE, coroutine bridges, duration representation, and target coverage.
+- [Room adapter](https://store.mattramotar.dev/docs/store6/room): connect Store to an existing `androidx.room3` database and its sidecar metadata.
+- [SQLDelight adapter](https://store.mattramotar.dev/docs/store6/sqldelight): connect an existing SQLDelight schema with atomic value and metadata transactions.
+- [Compose integration](https://store.mattramotar.dev/docs/store6/compose): collect Store streams as Compose state without unstable recomposition.
 
 ## Mutations
 
-- [Mutations overview](/docs/store6/mutations): the journaled write path, its experimental status, and the adoption sequence.
-- [Mutations quickstart](/docs/store6/mutations/quickstart): register a typed intent, project it optimistically, push it, and observe the acknowledgement.
-- [Authoring mutators](/docs/store6/mutations/mutators): the five registration shapes, codecs, purity, and invalidation effects.
-- [Pending write UI](/docs/store6/mutations/pending-write-ui): render optimistic overlay state without confusing it with staleness.
-- [MutationServer](/docs/store6/mutations/server): implement push, idempotency, acknowledgement, conflict, and retirement transport.
-- [Conflict resolution](/docs/store6/mutations/conflicts): select preconditions, merge into a new generation, or let the server win.
-- [Aliases and canonical rekeying](/docs/store6/mutations/aliases): move a provisional identity to the canonical key that the server assigns.
-- [Draining and restart](/docs/store6/mutations/drain-and-restart): keyed and global drain behavior, backoff, hydration, and replay.
-- [Journal storage](/docs/store6/mutations/journal-storage): choose the default storage in memory, SQLDelight, or a custom storage seam.
-- [Inspection and observability](/docs/store6/mutations/inspection): read pending and dead letter mutations from the journal, and use event flows only as advisory signals.
-- [Testing mutations](/docs/store6/mutations/testing): certify journal storage, crash boundaries, and projector purity.
+- [Mutations overview](https://store.mattramotar.dev/docs/store6/mutations): the journaled write path, its experimental status, and the adoption sequence.
+- [Mutations quickstart](https://store.mattramotar.dev/docs/store6/mutations/quickstart): register a typed intent, project it optimistically, push it, and observe the acknowledgement.
+- [Authoring mutators](https://store.mattramotar.dev/docs/store6/mutations/mutators): the five registration shapes, codecs, purity, and invalidation effects.
+- [Pending write UI](https://store.mattramotar.dev/docs/store6/mutations/pending-write-ui): render optimistic overlay state without confusing it with staleness.
+- [MutationServer](https://store.mattramotar.dev/docs/store6/mutations/server): implement push, idempotency, acknowledgement, conflict, and retirement transport.
+- [Conflict resolution](https://store.mattramotar.dev/docs/store6/mutations/conflicts): select preconditions, merge into a new generation, or let the server win.
+- [Aliases and canonical rekeying](https://store.mattramotar.dev/docs/store6/mutations/aliases): move a provisional identity to the canonical key that the server assigns.
+- [Draining and restart](https://store.mattramotar.dev/docs/store6/mutations/drain-and-restart): keyed and global drain behavior, backoff, hydration, and replay.
+- [Journal storage](https://store.mattramotar.dev/docs/store6/mutations/journal-storage): choose the default storage in memory, SQLDelight, or a custom storage seam.
+- [Inspection and observability](https://store.mattramotar.dev/docs/store6/mutations/inspection): read pending and dead letter mutations from the journal, and use event flows only as advisory signals.
+- [Testing mutations](https://store.mattramotar.dev/docs/store6/mutations/testing): certify journal storage, crash boundaries, and projector purity.
 
 ## Migration
 
-- [Migrate from Store 5](/docs/store6/migration/from-store5): map Store 5 concepts and APIs to Store 6, including adoption alongside Store 5 and rollback boundaries.
-- [Component map](/docs/store6/migration/component-map): translate Store 5 components, policies, and extension points to their Store 6 equivalents.
-- [Migrate from Store 4](/docs/store6/migration/from-store4): move through Store 5 or adopt Store 6 directly, with explicit compatibility and validation checkpoints.
+- [Migrate from Store 5](https://store.mattramotar.dev/docs/store6/migration/from-store5): map Store 5 concepts and APIs to Store 6, including adoption alongside Store 5 and rollback boundaries.
+- [Component map](https://store.mattramotar.dev/docs/store6/migration/component-map): translate Store 5 components, policies, and extension points to their Store 6 equivalents.
+- [Migrate from Store 4](https://store.mattramotar.dev/docs/store6/migration/from-store4): move through Store 5 or adopt Store 6 directly, with explicit compatibility and validation checkpoints.
 
 ## Project
 

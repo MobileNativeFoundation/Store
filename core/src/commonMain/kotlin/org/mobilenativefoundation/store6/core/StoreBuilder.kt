@@ -70,6 +70,11 @@ public class StoreBuilder<K : StoreKey, V : Any> internal constructor() {
      * path. The last registration wins across this function, [fetcherOfResult], and the regular-
      * interface [fetcher] overload.
      *
+     * A `CancellationException` from [fetch], which includes a `withTimeout` timeout, is not a fetch
+     * failure. It cancels every `get` call and `stream` collector that waits for the fetch. To
+     * report a timeout as a fetch failure, catch `TimeoutCancellationException` in [fetch] and throw
+     * a different exception.
+     *
      * @param fetch the function that retrieves and returns a value for the supplied key
      */
     public fun fetcher(fetch: suspend (K) -> V) {

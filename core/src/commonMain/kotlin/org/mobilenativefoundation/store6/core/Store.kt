@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.Flow
  *
  * Create stores through the [store] DSL. Implementing this interface directly is a delicate
  * operation: implementations must uphold every documented semantic, including the one-failure-
- * channel rule ([stream] emits and never throws; [get] throws and never emits) and the
- * completion postconditions of the maintenance operations.
+ * channel rule ([stream] emits retrieval failures and never throws them, while [get] throws and
+ * never emits) and the completion postconditions of the maintenance operations.
  *
  * @param K the key type accepted by this store
  * @param V the non-null value type produced by this store
@@ -22,9 +22,10 @@ public interface Store<K : StoreKey, out V : Any> {
      * [StoreResult.Error] values rather than thrown to the collector. A
      * [Freshness.MustBeFresh] initial-cycle fetch or revalidation failure emits one error and
      * completes the flow; every other failure leaves the flow live. Otherwise, the flow remains
-     * active until its collector is cancelled or the store is closed, and continues to report
-     * later values, including refetches triggered by invalidation and the absent-value transition
-     * after a clear. Concurrent collectors and callers for one key share a single fetch.
+     * active until its collector is cancelled, the store is closed, or a fetch that it waits for
+     * throws a `CancellationException`, and continues to report later values, including refetches
+     * triggered by invalidation and the absent-value transition after a clear. Concurrent
+     * collectors and callers for one key share a single fetch.
      *
      * [Freshness.CachedOrFetch] serves a resident value and refreshes it after invalidation;
      * [Freshness.MaxAge] withholds an invalidated or over-age resident until a fetch succeeds;

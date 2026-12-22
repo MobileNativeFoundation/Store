@@ -12,7 +12,7 @@ guarantees the behavior.
 
 ## Freshness
 
-See [Freshness policies](/docs/store6/concepts/freshness) for the complete policy contract for each call.
+See [Freshness policies](https://store.mattramotar.dev/docs/store6/concepts/freshness) for the complete policy contract for each call.
 
 - **The default is `Freshness.CachedOrFetch`.** An absent key fetches. A resident fresh value is
   served without a second fetch (`defaultFreshness_isCachedOrFetch_zeroConfig`).
@@ -37,13 +37,58 @@ See [Freshness policies](/docs/store6/concepts/freshness) for the complete polic
   retry, whether the caller is a `get` or a live `stream` collector that survives the failure. A
   later call is new demand (`fetcherFailure_isNotRetried_zeroConfig`). If you want retries, put them
   in your fetcher, where you control the policy.
+- **A `CancellationException` from your fetcher is not a fetch failure.** It cancels every `get` call
+  and `stream` collector that waits for the fetch, even when the caller's coroutine is still active.
+  A `withTimeout` timeout in the fetcher has this effect. See
+  [Time out a fetch](#time-out-a-fetch).
 - **The source of truth reader subscription heals itself.** If the reader pipeline drops, the engine
   subscribes again after a fixed internal delay. You cannot configure the delay, and it is not part
   of the contract.
 
+### Time out a fetch
+
+`withTimeout` throws `TimeoutCancellationException`, which is a `CancellationException`. If your
+fetcher lets it through, every `get` and `collect` that waits for the fetch throws it, and the stream
+ends without a `StoreResult.Error` (`fetcherTimeout_cancelsEveryWaiterWithoutErrorResult`).
+
+- A stream that has already served a value also ends when its refresh times out
+  (`fetcherTimeoutDuringRefresh_cancelsStreamThatServedValue`).
+- A `get` with `Freshness.StaleIfError` that waits for the fetch throws the exception. It does not
+  fall back to the stale value.
+- A `get` with `Freshness.CachedOrFetch` that finds a stale value still returns it, because it does
+  not wait for the refresh.
+
+To report the timeout as a fetch failure, catch `TimeoutCancellationException` in the fetcher and
+throw an exception that is not a `CancellationException`:
+
+```kotlin
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.seconds
+
+val users = store<UserKey, User> {
+    fetcher { key ->
+        try {
+            withTimeout(10.seconds) { api.getUser(key.id) }
+        } catch (timeout: TimeoutCancellationException) {
+            throw IllegalStateException("The user request timed out", timeout)
+        }
+    }
+}
+```
+
+Store then handles the timeout like any other fetch failure. `stream` emits `StoreResult.Error`, and
+`get` throws `StoreException` unless its freshness policy lets it return a stale value
+(`fetcherTimeout_wrappedInOtherException_reportsFetchFailure`,
+`staleIfErrorAfterInvalidationWaitsForFailureThenReturnsResident`).
+
+In a `fetcherOfResult` fetcher, return `FetcherResult.Error` with the new exception. If you pass the
+`TimeoutCancellationException` itself to `FetcherResult.Error`, Store cancels the waiting callers
+(`fetcherResultError_cancellationIsEquivalentToThrowingCancellation`).
+
 ## Cache and memory
 
-See [Memory and lifecycle](/docs/store6/concepts/memory-and-lifecycle) for guidance on eviction and
+See [Memory and lifecycle](https://store.mattramotar.dev/docs/store6/concepts/memory-and-lifecycle) for guidance on eviction and
 the store lifecycle.
 
 - **By default, the source of truth and the bookkeeper are held in memory.** Nothing is written to
@@ -85,7 +130,7 @@ the store lifecycle.
 
 ## Emission
 
-See [the read contract](/docs/store6/concepts/read-contract) for the complete semantics of result
+See [the read contract](https://store.mattramotar.dev/docs/store6/concepts/read-contract) for the complete semantics of result
 kinds and origins.
 
 - **Attribution reports the real origin.** A network commit is `Origin.FETCHER`
