@@ -50,9 +50,9 @@ The module uses the full Store6 convention of 12 targets: Android, JVM, `iosArm6
   `CancellationException`.
 - `runActivation(storeName)`: runs one activation pass. This function is the manual trigger,
   and it is the host hook for a reachability signal or a signal that the app is active. Do not
-  call it from a `MutationServer`, mutator, conflict policy, or `SourceOfTruth` implementation,
-  or from a watch event handler. Those call sites sit on the drain stack and deadlock. The pass
-  skips a write whose retry backoff is still open.
+  call it from a `MutationServer`, `MutationKeyResolver`, mutator, conflict policy, or
+  `SourceOfTruth` implementation, or from a watch event handler. Those call sites sit on the drain
+  stack and deadlock. The pass skips a write whose retry backoff is still open.
 - `reconcile()`: runs one unconditional pass for each registered store, and skips a store that
   is already in the middle of a pass. It is safe to call repeatedly or concurrently with
   activation passes.

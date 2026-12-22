@@ -59,7 +59,8 @@ This release targets January 2027.
   write stays pending for a later pass, and the store emits `MutationFailed` with the kind
   `TRANSPORT`. `drain(key)` still throws the exception.
 * A `MutationKeyResolver` can now call `drain` on the same store. In alpha01, that call could
-  deadlock when a drain pass invoked the resolver.
+  deadlock when a drain pass invoked the resolver. The nested pass can invoke the resolver again, so
+  don't call `drain()` on every invocation.
 * If the store can't decode a value that the server acknowledged, the failure kind is now `CODEC`.
   In alpha01, the kind was `ADOPTION` unless the store found the problem while it loaded the journal.
 

@@ -16,8 +16,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.mobilenativefoundation.store6.core.seam.StoreWriteHandle
 import org.mobilenativefoundation.store6.mutations.storage.InMemoryMutationJournalStorage
 import org.mobilenativefoundation.store6.testing.TestWallClock
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -102,6 +104,74 @@ class MutationResolverReentryTest {
     }
 
     @Test
+    fun globalDrain_honorsBackoffRecordedDuringResolution() = runTest {
+        val fixture = ReentryFixture(backoffRandom = LongestBackoff)
+        fixture.engine.mutate(MutationsTestKey("entity"), fixture.set, "value")
+        fixture.engine.clearLiveKeyCache()
+        fixture.backend.pushBehavior = { _, _ -> error("transport offline") }
+        fixture.onResolve = { fixture.engine.drain() }
+
+        fixture.assertCompletes { fixture.engine.drain() }
+
+        assertEquals(1, fixture.backend.receivedPushes.size)
+        assertEquals(1, fixture.engine.pendingWrites().single().attempt)
+    }
+
+    @Test
+    fun pushHandlerDrainOfWaitingKey_returnsWithoutDeadlock() = runTest {
+        val fixture = ReentryFixture()
+        val waiting = MutationsTestKey("entity")
+        val other = MutationsTestKey("other")
+        fixture.engine.mutate(waiting, fixture.set, "value")
+        fixture.engine.mutate(other, fixture.set, "other-value")
+        fixture.engine.clearLiveKeyCache()
+        val releaseOther = CompletableDeferred<Unit>()
+        fixture.backend.pushBehavior = { key, value ->
+            if (key.identity() == other.identity()) {
+                releaseOther.await()
+                fixture.engine.drain(waiting)
+            }
+            MutationPresentAck(value, "etag", null)
+        }
+        fixture.onResolve = {
+            backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                fixture.engine.drain(other)
+            }
+        }
+        val globalPass = backgroundScope.launch { fixture.engine.drain() }
+        testScheduler.runCurrent()
+
+        releaseOther.complete(Unit)
+        testScheduler.runCurrent()
+
+        assertTrue(globalPass.isCompleted)
+        assertEquals(listOf("other-value", "value"), fixture.backend.pushedValues)
+        assertEquals(emptyList(), fixture.engine.pendingWrites())
+    }
+
+    @Test
+    fun acknowledgedRedirect_failedResolutionIsIgnoredAfterAnotherPassFinishes() = runTest {
+        val fixture = ReentryFixture()
+        val provisional = MutationsTestKey("provisional")
+        fixture.stageUnadoptedRedirect(provisional, canonical = "canonical")
+        fixture.onResolve = {
+            fixture.engine.drain(provisional)
+            fixture.engine.clearLiveKeyCache()
+            error("lookup offline")
+        }
+
+        fixture.assertCompletes { fixture.engine.drain(provisional) }
+
+        assertEquals(listOf("canonical"), fixture.handle.applied)
+        assertTrue(
+            fixture.engine.drainFailuresForInspection().none { failure ->
+                failure.kind == MutationFailureKind.IDENTITY
+            },
+        )
+        assertEquals(emptyList(), fixture.engine.pendingWrites())
+    }
+
+    @Test
     fun keyedDrainThroughAlias_resolverReentersDrainOfSameKey() = runTest {
         val fixture = ReentryFixture()
         val provisional = MutationsTestKey("provisional")
@@ -122,14 +192,7 @@ class MutationResolverReentryTest {
     fun acknowledgedRedirect_resolverReentersDrainOfSameKey() = runTest {
         val fixture = ReentryFixture()
         val provisional = MutationsTestKey("provisional")
-        fixture.redirect(from = "provisional", to = "canonical")
-        fixture.engine.mutate(provisional, fixture.set, "created")
-        fixture.handle.beforeApply = {
-            fixture.handle.beforeApply = null
-            error("adoption offline")
-        }
-        assertNotNull(runCatching { fixture.engine.drain(provisional) }.exceptionOrNull())
-        fixture.engine.clearLiveKeyCache()
+        fixture.stageUnadoptedRedirect(provisional, canonical = "canonical")
         fixture.onResolve = { fixture.engine.drain(provisional) }
 
         fixture.assertCompletes { fixture.engine.drain(provisional) }
@@ -158,6 +221,7 @@ class MutationResolverReentryTest {
 
 private class ReentryFixture(
     staleKeys: Set<MutationsTestKey> = emptySet(),
+    backoffRandom: Random = Random.Default,
 ) {
     lateinit var set: MutatorRef<MutationsTestKey, String, String>
     val backend = FakeBackend()
@@ -200,6 +264,7 @@ private class ReentryFixture(
             valueCodec = FixtureStringArgsCodec,
             baseReader = { "base" },
             wallClock = TestWallClock(100L),
+            backoffRandom = backoffRandom,
         ).also { it.bind(handle) }
 
     fun redirect(
@@ -211,12 +276,34 @@ private class ReentryFixture(
         }
     }
 
+    /** Leaves an acknowledged redirect whose adoption failed and whose target has no live key. */
+    suspend fun stageUnadoptedRedirect(
+        provisional: MutationsTestKey,
+        canonical: String,
+    ) {
+        redirect(from = provisional.canonicalId(), to = canonical)
+        engine.mutate(provisional, set, "created")
+        handle.beforeApply = {
+            handle.beforeApply = null
+            error("adoption offline")
+        }
+        assertFailsWith<IllegalStateException> { engine.drain(provisional) }
+        engine.clearLiveKeyCache()
+    }
+
     suspend fun assertCompletes(drain: suspend () -> Unit) {
         assertNotNull(
             withTimeoutOrNull(5.seconds) { drain() },
             "drain never returned after its resolver re-entered drain",
         )
     }
+}
+
+/** Draws the longest backoff that the engine can choose. */
+private object LongestBackoff : Random() {
+    override fun nextBits(bitCount: Int): Int = 0
+
+    override fun nextLong(until: Long): Long = until - 1L
 }
 
 private class ReentryHandle : StoreWriteHandle<MutationsTestKey, String> {

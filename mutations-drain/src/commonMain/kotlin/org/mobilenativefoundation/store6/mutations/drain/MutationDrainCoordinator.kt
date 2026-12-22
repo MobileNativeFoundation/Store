@@ -169,8 +169,8 @@ public class MutationDrainCoordinator internal constructor(
      * successfully persisted safety activation as the wake-up hint.
      *
      * Passes for one name use a non-reentrant mutex. Never call this function from code already on
-     * the drain stack, including `MutationServer`, mutator, conflict-policy, or `SourceOfTruth`
-     * implementations, or from a watch event handler. Doing so deadlocks.
+     * the drain stack, including `MutationServer`, `MutationKeyResolver`, mutator, conflict-policy,
+     * or `SourceOfTruth` implementations, or from a watch event handler. Doing so deadlocks.
      *
      * An unknown name, a closed store, or a closed coordinator returns
      * [DrainPassOutcome.Unavailable] and emits [DrainPassFailed] instead of throwing.

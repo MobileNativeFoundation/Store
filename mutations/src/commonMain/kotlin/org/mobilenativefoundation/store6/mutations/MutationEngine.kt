@@ -830,10 +830,12 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                         ensureOpen = ensureOpen,
                         resolveKey = resolveKey,
                     )
-                } catch (failure: RetainedOwnerFailure) {
-                    if (!retainsDurableOwner(failure)) {
+                } catch (failure: RetryablePostAckFailure) {
+                    if (!retainsRetryablePostAckOwner(failure)) {
                         throw failure.exposed
                     }
+                } catch (_: RetryableConflictRefreshFailure) {
+                    // Already published. The intent is retryable, or another pass has advanced it.
                 }
             }
         } finally {
@@ -1605,9 +1607,9 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * when it started, selecting the lowest pending sequence at the CURRENT effective identity
      * each step. When a Present acknowledgement's redirect activates mid-pass, the pass re-homes
      * to the canonical key and continues the sequence-merged siblings there. An acknowledgement
-     * that fails alias-protocol validation records one normalized `PROTOCOL` carrier, returns
-     * the intent to `READY` with a completed-attempt fact, performs no adoption, and halts this
-     * key's pass.
+     * that fails alias-protocol validation performs no adoption. A durable engine parks the intent
+     * with one normalized `PROTOCOL` failure. A codec-less engine returns it to `READY` with a
+     * completed-attempt fact and halts this key's pass.
      */
     private suspend fun drainGlobalIdentity(
         initialIdentity: KeyIdentity,
@@ -1618,6 +1620,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     ) {
         var lockIdentity = initialIdentity
         var selectedEntry: JournalEntry<V>? = null
+        var selectedExecution: MutationExecutionRecord? = null
         var attempted: TerminalKeyResolution<K>? = null
         var resuming = false
         while (true) {
@@ -1635,13 +1638,17 @@ internal class MutationEngine<K : StoreKey, V : Any>(
 
                     // Eligibility is checked while holding the effective-identity lease and
                     // before resolver work. The selected entry carries this pass's single jitter
-                    // draw into the resolved path.
+                    // draw into the resolved path, unless another pass changed its execution while
+                    // the resolver ran.
                     val head =
                         nextEligibleHead(
                             identity = lockIdentity,
                             sequenceBound = sequenceBound,
                             overrideBackoff = overrideBackoff,
-                            initialEntry = selectedEntry,
+                            initialEntry =
+                                selectedEntry?.takeIf { selected ->
+                                    durableExecutions[selected.mutationId] === selectedExecution
+                                },
                         ) ?: return@withIdentity
                     val entry = head.entry
                     val resolution =
@@ -1651,6 +1658,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                     when (resolution) {
                         null -> {
                             selectedEntry = entry
+                            selectedExecution = durableExecutions[entry.mutationId]
                             needsResolution = true
                         }
                         is TerminalKeyResolution.Resolved -> {
@@ -1696,6 +1704,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             if (terminal != null) {
                 lockIdentity = terminal
                 selectedEntry = null
+                selectedExecution = null
                 attempted = null
                 continue
             }
@@ -1848,6 +1857,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         when (val resolution = resolveKey(terminal)) {
             is TerminalKeyResolution.Resolved -> return resolution.key
             is TerminalKeyResolution.Failed -> {
+                cachedLiveKey(terminal)?.let { live -> return live }
                 if (durableJournal == null || postAckEntry == null) {
                     resolution.cause?.let { throw it }
                     throw IllegalStateException(resolution.message)
@@ -2739,7 +2749,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                     failure = normalized,
                 ),
             )
-            throw RetryableConflictRefreshFailure(exposed = failure, mutationId = entry.mutationId)
+            throw RetryableConflictRefreshFailure(failure)
         }
 
     /** Persists g+1 and READY atomically before the caller may mark it INFLIGHT or send it. */
@@ -3639,9 +3649,14 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         }
 
     /** Global continuation is legal only while the same unparked durable owner remains held. */
-    private fun retainsDurableOwner(failure: RetainedOwnerFailure): Boolean {
+    private fun retainsRetryablePostAckOwner(failure: RetryablePostAckFailure): Boolean {
         val execution = durableExecutions[failure.mutationId] ?: return false
-        return execution.phase == failure.retainedPhase && execution.activeFailureId == null
+        return execution.phase == failure.retainedPhase &&
+            execution.activeFailureId == null &&
+            (
+                execution.phase == StoredExecutionPhase.ACKED ||
+                    execution.phase == StoredExecutionPhase.EFFECTS_PENDING
+            )
     }
 
     /**
@@ -5077,25 +5092,22 @@ private class DrainHead<V : Any>(
 )
 
 /**
- * Private control-flow marker for a published failure whose durable owner stays in
- * [retainedPhase]. Keyed callers always receive [exposed] verbatim.
+ * Private control-flow marker for a published failure that leaves its intent to a later pass.
+ * Keyed callers always receive [exposed] verbatim.
  */
 private sealed class RetainedOwnerFailure(
     val exposed: Throwable,
-    val mutationId: String,
-    val retainedPhase: StoredExecutionPhase,
 ) : RuntimeException(exposed.message, exposed)
 
 private class RetryablePostAckFailure(
     exposed: Throwable,
-    mutationId: String,
-    retainedPhase: StoredExecutionPhase,
-) : RetainedOwnerFailure(exposed, mutationId, retainedPhase)
+    val mutationId: String,
+    val retainedPhase: StoredExecutionPhase,
+) : RetainedOwnerFailure(exposed)
 
 private class RetryableConflictRefreshFailure(
     exposed: Throwable,
-    mutationId: String,
-) : RetainedOwnerFailure(exposed, mutationId, StoredExecutionPhase.REFRESH_REQUIRED)
+) : RetainedOwnerFailure(exposed)
 
 /** Rolls back a storage callback while preserving a raw durability/programming invariant. */
 private class NonRetryablePostAckInvariantFailure(
@@ -5136,11 +5148,11 @@ private class NamespaceDrainScheduler {
                         }
                     }
 
+                    // A match with a waiter must not wait. The holder can be running consumer code
+                    // that made this request.
                     waitForAnyHolder ||
-                        existing.users.any { user ->
-                            sameEffectiveIdentity(user, requestedIdentity)
-                        } -> {
-                        existing.users += requestedIdentity
+                        sameEffectiveIdentity(existing.holder, requestedIdentity) -> {
+                        existing.users += 1
                         existing
                     }
 
@@ -5151,6 +5163,7 @@ private class NamespaceDrainScheduler {
             if (!acquired) {
                 slot.mutex.lock()
                 acquired = true
+                guard.withLock { slot.holder = requestedIdentity }
             }
             block()
             return true
@@ -5160,8 +5173,9 @@ private class NamespaceDrainScheduler {
                     slot.mutex.unlock()
                 }
                 guard.withLock {
-                    check(slot.users.remove(requestedIdentity))
-                    if (slot.users.isEmpty()) {
+                    check(slot.users > 0)
+                    slot.users -= 1
+                    if (slot.users == 0) {
                         check(slots[namespace] === slot)
                         slots.remove(namespace)
                     }
@@ -5172,13 +5186,10 @@ private class NamespaceDrainScheduler {
 }
 
 private class NamespaceDrainSlot(
-    holder: KeyIdentity,
-) {
-    val mutex = Mutex(locked = true)
-
-    /** The holder and every waiter. */
-    val users = mutableListOf(holder)
-}
+    var holder: KeyIdentity,
+    val mutex: Mutex = Mutex(locked = true),
+    var users: Int = 1,
+)
 
 /**
  * Ref-counted per-effective-identity mutex registry. A slot remains reachable while either a

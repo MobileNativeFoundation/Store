@@ -261,12 +261,12 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * projection failure durably parks and removes the affected head; push failure remains
      * retryable and stops normally; adoption failure propagates, as does a failed `MustBeFresh`
      * read of an intent in conflict, which stays retryable; an alias-protocol violation
-     * records a normalized `PROTOCOL` carrier until its later acknowledgement-validation rung.
-     * Terminal resolution makes one attempt and returns normally after parking an affected
-     * pre-ack head. Once transport becomes possible or uncertain, that durable execution owns
-     * its client namespace until it parks or retires: a keyed drain for another key in that
-     * namespace returns without transport. Different namespaces remain eligible to progress,
-     * and alias activation re-homes the owning pass before canonical adoption continues.
+     * parks the intent with a `PROTOCOL` failure. Terminal resolution makes one attempt and returns
+     * normally after parking an affected pre-ack head. Once transport becomes possible or
+     * uncertain, that durable execution owns its client namespace until it parks or retires: a
+     * keyed drain for another key in that namespace returns without transport. Different
+     * namespaces remain eligible to progress, and alias activation re-homes the owning pass before
+     * canonical adoption continues.
      */
     @ExperimentalStoreApi
     public suspend fun drain(key: K) {
