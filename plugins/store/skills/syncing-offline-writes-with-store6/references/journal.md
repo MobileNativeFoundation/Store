@@ -55,7 +55,8 @@ Drivers for JS and Wasm are asynchronous, and this storage does not support them
 
 ## Rules
 
-- **One journal database for each mutation store.** `drain()` tries to send every write in its journal. If the journal also holds another store's writes, the resolver returns null for their keys, and they move to `deadLetters()` for good.
+- **One journal database for each mutation store.** On `6.0.0-alpha01`, `drain()` tries to send every write in its journal. If the journal also holds another store's writes, the resolver returns null for their keys, and they move to `deadLetters()` for good. From `6.0.0-alpha02`, the second open store throws `IllegalStateException` on its first read or write, and the first store's writes stay queued.
+- **To replace a store, close it before you use the new one.** From `6.0.0-alpha02`, the new store throws `IllegalStateException` until the old one closes. Give the new store the same mutators and an equivalent key resolver.
 - **One process for each journal.** Don't open it from an app extension or a second Android process.
 - **Give the journal its own driver.** If other code must use the same driver, no other database work can overlap a journal transaction.
 - **Construct the storage off the main thread when you can.** The constructor creates or checks the tables on the calling thread. If you register the store in `Application.onCreate`, as [background-drain.md](background-drain.md#android) shows, construct it there, on the main thread.

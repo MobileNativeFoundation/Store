@@ -164,6 +164,20 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      * mutations-owned [InMemoryMutationJournalStorage], so the journal stays in memory.
      * Reopening a store over the same durable instance enables restart hydration.
      *
+     * A journal serves one open store for each client ID. While a store is open, a second store in
+     * the process that uses the same journal and client ID fails on its first read or write with
+     * [IllegalStateException]. Two stores that both leave [clientId] unset have the same client
+     * ID, because the second adopts the ID of the first. Give each store its own journal, or give
+     * each store a different [clientId].
+     *
+     * To replace a store, close it before you use the new one. The new store needs the same
+     * mutators and an equivalent key resolver, because a drain moves a write to dead letters when
+     * the store can't resolve its key or doesn't have its mutator.
+     *
+     * Two storage objects over one database are not recognized as one journal when both stores set
+     * the same [clientId], or when the journal has the ID `client-0` from an early snapshot. Pass
+     * one storage object to both stores to detect that.
+     *
      * @param storage the journal storage instance owned by this mutation store
      */
     @ExperimentalStoreApi
@@ -179,7 +193,8 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      * Leave this unset to let the journal own the identity. An unset store adopts the single
      * client row already in its journal storage. Over storage with no client row it generates a
      * random UUID and writes its client row on first use, in the same transaction, so every later
-     * store opened over that storage adopts it. A journal that holds rows for more than one client
+     * store opened over that storage adopts it. Only one of those stores can be open at a time, as
+     * [journalStorage] describes. A journal that holds rows for more than one client
      * ID requires this door; without it, the store's first read or write fails.
      *
      * The ID must be unique per installation: a server that honors the idempotency contract
@@ -218,6 +233,10 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
             maxIdleKeys = maxIdleKeys,
             conflicts = conflicts,
             journalStorage = journalStorage ?: InMemoryMutationJournalStorage(),
+            journalLease =
+                journalStorage?.let { selected ->
+                    MutationJournalLease(delegate = selected, adoptsClientId = clientId == null)
+                },
             clientId = clientId,
         ).also { snapshot = it }
     }
@@ -327,6 +346,8 @@ internal class MutationStoreConfiguration<K : StoreKey, V : Any>(
     private val maxIdleKeys: Int?,
     internal val conflicts: MutationConflictRegistration<K, V>?,
     internal val journalStorage: MutationJournalStorage,
+    /** Null when the builder created [journalStorage], which no other store can reach. */
+    internal val journalLease: MutationJournalLease?,
     internal val clientId: String?,
 ) {
     internal fun applyCoreConfiguration(builder: StoreBuilder<K, V>) {

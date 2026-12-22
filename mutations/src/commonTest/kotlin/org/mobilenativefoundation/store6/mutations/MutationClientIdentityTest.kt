@@ -1,11 +1,19 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
+@file:OptIn(
+    org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
+    org.mobilenativefoundation.store6.core.DelicateStoreApi::class,
+)
 
 package org.mobilenativefoundation.store6.mutations
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.mutations.storage.InMemoryMutationJournalStorage
 import org.mobilenativefoundation.store6.mutations.storage.MutationClientRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationJournalStorage
+import org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction
 import org.mobilenativefoundation.store6.testing.FakeSourceOfTruth
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,20 +86,16 @@ class MutationClientIdentityTest {
         }
 
     @Test
-    fun twoStoresOpenedOverOneFreshJournal_shareOneGeneratedClientRow() =
+    fun storesOpenedInTurnOverOneFreshJournal_shareOneGeneratedClientRow() =
         runTest(timeout = 25.seconds) {
             val fixture = IdentityFixture()
             val storage = InMemoryMutationJournalStorage()
             val server = IdentityServer()
 
-            val first = fixture.open(storage, server)
-            val second = fixture.open(storage, server)
-            try {
-                assertEquals(emptyList(), first.pending(fixture.key))
-                assertEquals(emptyList(), second.pending(fixture.key))
-            } finally {
-                first.close()
-                second.close()
+            repeat(2) {
+                fixture.open(storage, server).use { store ->
+                    assertEquals(emptyList(), store.pending(fixture.key))
+                }
             }
             val generated = storage.transaction { it.clients() }.single().clientId
             assertTrue(UUID_PATTERN.matches(generated), generated)
@@ -106,6 +110,209 @@ class MutationClientIdentityTest {
                 storage.transaction { it.clients() }.map(MutationClientRecord::clientId),
             )
         }
+
+    @Test
+    fun secondOpenStoreOnOneJournal_failsAndLeavesTheFirstStoresWrites() =
+        runTest(timeout = 25.seconds) {
+            val fixture = IdentityFixture()
+            val storage = InMemoryMutationJournalStorage()
+            val server = IdentityServer()
+            val first = fixture.open(storage, server)
+            val second = fixture.open(storage, server)
+
+            first.mutate(fixture.key, fixture.append, "+first")
+            assertRejectsSharedJournal { second.drain() }
+            assertRejectsSharedJournal { second.mutate(fixture.key, fixture.append, "+second") }
+            assertRejectsSharedJournal { second.pendingWrites() }
+            assertRejectsSharedJournal { second.get(fixture.key, Freshness.LocalOnly) }
+            assertRejectsSharedJournal { second.stream(fixture.key, Freshness.LocalOnly).first() }
+
+            first.drain()
+            assertEquals(1, server.pushes.size)
+            assertEquals(emptyList(), first.pendingWrites())
+            assertEquals(emptyList(), first.deadLetters())
+
+            first.close()
+            second.use { store ->
+                store.mutate(fixture.key, fixture.append, "+second")
+                store.drain()
+                assertEquals(emptyList(), store.pendingWrites())
+            }
+            assertEquals(listOf(1L, 2L), server.pushes.map { it.clientSequence })
+            assertEquals(1, server.pushes.map { it.clientId }.toSet().size)
+        }
+
+    @Test
+    fun secondStorageObjectOverOneJournal_isTheSameJournal() =
+        runTest(timeout = 25.seconds) {
+            val fixture = IdentityFixture()
+            val storage = InMemoryMutationJournalStorage()
+            val server = IdentityServer()
+            val first = fixture.open(ForwardingJournalStorage(storage), server)
+            val adopting = fixture.open(ForwardingJournalStorage(storage), server)
+            try {
+                first.mutate(fixture.key, fixture.append, "+first")
+                assertRejectsSharedJournal { adopting.drain() }
+                val generated = storage.transaction { it.clients() }.single().clientId
+                val configured =
+                    fixture.open(ForwardingJournalStorage(storage), server, clientId = generated)
+                assertRejectsSharedJournal { configured.drain() }
+                configured.close()
+            } finally {
+                first.close()
+                adopting.close()
+            }
+        }
+
+    @Test
+    fun storeClosedDuringPush_leavesTheWriteToTheNextStore() =
+        runTest(timeout = 25.seconds) {
+            val fixture = IdentityFixture()
+            val storage = InMemoryMutationJournalStorage()
+            val server = IdentityServer()
+            val pushStarted = CompletableDeferred<Unit>()
+            val pushGate = CompletableDeferred<Unit>()
+            server.beforeAck = {
+                pushStarted.complete(Unit)
+                pushGate.await()
+            }
+            val first = fixture.open(storage, server)
+            first.mutate(fixture.key, fixture.append, "+first")
+            val interrupted = async { runCatching { first.drain() } }
+            pushStarted.await()
+
+            first.close()
+            fixture.open(storage, server).use { second ->
+                assertEquals(1, second.pendingWrites().size)
+                server.beforeAck = {}
+                pushGate.complete(Unit)
+                assertEquals(
+                    "Store is closed.",
+                    interrupted.await().exceptionOrNull()?.message,
+                )
+
+                second.mutate(fixture.key, fixture.append, "+second")
+                second.drain()
+                assertEquals(emptyList(), second.pendingWrites())
+                assertEquals(emptyList(), second.deadLetters())
+            }
+            assertEquals(listOf(1L, 1L, 2L), server.pushes.map { it.clientSequence })
+            assertEquals(server.pushes[0].idempotencyKey, server.pushes[1].idempotencyKey)
+        }
+
+    @Test
+    fun storeClosedDuringMutate_doesNotQueueTheWrite() =
+        runTest(timeout = 25.seconds) {
+            val fixture = IdentityFixture()
+            val storage = InMemoryMutationJournalStorage()
+            val server = IdentityServer()
+            val delayed = ForwardingJournalStorage(storage)
+            val first = fixture.open(delayed, server)
+            assertEquals(emptyList(), first.pendingWrites())
+            val transactionStarted = CompletableDeferred<Unit>()
+            val transactionGate = CompletableDeferred<Unit>()
+            delayed.beforeTransaction = {
+                transactionStarted.complete(Unit)
+                transactionGate.await()
+            }
+            val interrupted =
+                async { runCatching { first.mutate(fixture.key, fixture.append, "+first") } }
+            transactionStarted.await()
+
+            first.close()
+            fixture.open(storage, server).use { second ->
+                assertEquals(emptyList(), second.pendingWrites())
+                transactionGate.complete(Unit)
+                assertEquals(
+                    "Store is closed.",
+                    interrupted.await().exceptionOrNull()?.message,
+                )
+
+                second.mutate(fixture.key, fixture.append, "+second")
+                second.drain()
+                assertEquals(emptyList(), second.pendingWrites())
+            }
+            assertEquals(listOf(1L), server.pushes.map { it.clientSequence })
+        }
+
+    @Test
+    fun openStoresWithDifferentClientIds_shareOneJournal() =
+        runTest(timeout = 25.seconds) {
+            val fixture = IdentityFixture()
+            val storage = InMemoryMutationJournalStorage()
+            val server = IdentityServer()
+            val first = fixture.open(storage, server, clientId = "install-first")
+            val second = fixture.open(storage, server, clientId = "install-second")
+            try {
+                first.mutate(fixture.key, fixture.append, "+first")
+                second.mutate(fixture.key, fixture.append, "+second")
+                second.drain()
+                assertEquals(listOf("install-second"), server.pushes.map { it.clientId })
+                first.drain()
+                assertEquals(
+                    listOf("install-second", "install-first"),
+                    server.pushes.map { it.clientId },
+                )
+                for (store in listOf(first, second)) {
+                    assertEquals(emptyList(), store.pendingWrites())
+                    assertEquals(emptyList(), store.deadLetters())
+                }
+            } finally {
+                first.close()
+                second.close()
+            }
+        }
+
+    @Test
+    fun openStoresWithOneConfiguredClientId_cannotShareOneJournal() =
+        runTest(timeout = 25.seconds) {
+            val fixture = IdentityFixture()
+            val storage = InMemoryMutationJournalStorage()
+            val server = IdentityServer()
+            val first = fixture.open(storage, server, clientId = "install-1")
+            val second = fixture.open(storage, server, clientId = "install-1")
+            val otherJournal =
+                fixture.open(InMemoryMutationJournalStorage(), server, clientId = "install-1")
+            try {
+                first.pendingWrites()
+                assertRejectsSharedJournal { second.pendingWrites() }
+                assertEquals(emptyList(), otherJournal.pendingWrites())
+            } finally {
+                first.close()
+                second.close()
+                otherJournal.close()
+            }
+        }
+
+    @Test
+    fun openStoresOnSeparateLegacyJournals_keepTheLegacyId() =
+        runTest(timeout = 25.seconds) {
+            val fixture = IdentityFixture()
+            val server = IdentityServer()
+            val stores =
+                List(2) {
+                    val storage = InMemoryMutationJournalStorage()
+                    storage.insertClientRow(LEGACY_CLIENT_ID)
+                    fixture.open(storage, server)
+                }
+            try {
+                for (store in stores) assertEquals(emptyList(), store.pendingWrites())
+            } finally {
+                stores.forEach { it.close() }
+            }
+        }
+
+    @Test
+    fun releasedJournalLease_cannotAcquireOrBlockAnotherLease() {
+        val storage = InMemoryMutationJournalStorage()
+        val closed = MutationJournalLease(storage, adoptsClientId = true)
+        closed.release()
+        assertFailsWith<IllegalStateException> { closed.acquire("client") }
+
+        val open = MutationJournalLease(storage, adoptsClientId = true)
+        open.acquire("client")
+        open.release()
+    }
 
     @Test
     fun existingLegacyClientRow_isAdoptedWithoutConfiguration() =
@@ -222,6 +429,23 @@ class MutationClientIdentityTest {
 private fun Throwable.causeChainMentions(text: String): Boolean =
     generateSequence(this) { it.cause }.any { it.message.orEmpty().contains(text) }
 
+private suspend fun assertRejectsSharedJournal(block: suspend () -> Unit) {
+    val failure = assertFailsWith<IllegalStateException> { block() }
+    assertTrue(failure.causeChainMentions("Another open MutationStore"), failure.toString())
+}
+
+/** A second storage object over the journal in [delegate]. */
+private class ForwardingJournalStorage(
+    private val delegate: MutationJournalStorage,
+) : MutationJournalStorage {
+    var beforeTransaction: suspend () -> Unit = {}
+
+    override suspend fun <R> transaction(block: (MutationJournalTransaction) -> R): R {
+        beforeTransaction()
+        return delegate.transaction(block)
+    }
+}
+
 // The fixed ID earlier snapshots wrote for every journal; pinned literally as an upgrade contract.
 private const val LEGACY_CLIENT_ID: String = "client-0"
 
@@ -286,12 +510,14 @@ private class IdentityServer(
     var online: Boolean = true,
 ) : MutationServer<MutationsTestKey, String> {
     val pushes: MutableList<MutationPush<MutationsTestKey, String>> = mutableListOf()
+    var beforeAck: suspend () -> Unit = {}
 
     override suspend fun push(
         request: MutationPush<MutationsTestKey, String>,
     ): MutationAck<MutationsTestKey, String> {
         pushes += request
         check(online) { "server is offline" }
+        beforeAck()
         val mine = (request.mine as MutationPresence.Present).value
         return MutationPresentAck(
             authoritative = mine,

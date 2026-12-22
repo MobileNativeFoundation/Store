@@ -53,6 +53,22 @@ This release targets January 2027.
   Don't call them inside `runBlocking` on the main thread. That call can deadlock with another
   pending call on the same store. The first call on a store also reads the journal. Until that
   read finishes, this applies to `get`, `stream`, and `pending` too.
+* Two open mutation stores can no longer use the same journal with the same client ID. The second
+  store fails with `IllegalStateException` on its first read or write. In alpha01, `drain()` on one
+  store could move the other store's writes to dead letters, and those writes never reached the
+  server. Stores that don't set `clientId` share the ID in the journal, so give each store its own
+  journal or its own `clientId`. A store with a new journal or a new `clientId` does not send writes
+  that are already queued. To send those first, open one store at a time on the old journal and call
+  `drain(key)` for each of that store's own keys. Close it when `pending(key)` is empty for each of
+  them. Until every store has done this, don't set a new `clientId` on the old journal, and don't
+  call `drain()` there, because it moves the other stores' writes to dead letters.
+* If your app replaces a store that uses `journalStorage`, close the old store before you use the new
+  one. Store detects a second open store only in the same process. `STABILITY.md` lists the other
+  cases that it misses.
+* After `close()`, a `MutationStore` that sets `journalStorage` starts no more journal transactions.
+  A `mutate` or `drain` call that is in progress at that time can throw `IllegalStateException`. If
+  the server accepts a write after the store closes, the next store on that journal sends the write
+  again with the same idempotency key.
 
 **Bug fixes**
 
