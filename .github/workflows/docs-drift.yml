@@ -1,8 +1,9 @@
-name: Store6 drift
+name: Docs drift
+
+# Run this workflow by hand after a Store 6 release. GitHub offers manual runs only for workflows
+# on the default branch, so a file of the same name on main starts this one on the docs branch.
 
 on:
-  schedule:
-    - cron: "0 6 * * *"
   workflow_dispatch:
     inputs:
       store6_ref:
@@ -31,19 +32,19 @@ jobs:
       review_required: ${{ steps.artifact.outputs.review_required }}
       release_tag: ${{ steps.cadence.outputs.release_tag }}
     steps:
-      - name: Require main workflow ref
+      - name: Require docs workflow ref
         shell: bash
         run: |
-          [[ "$GITHUB_REF" == "refs/heads/main" ]] || {
-            echo "Store6 drift publication must run from refs/heads/main."
+          [[ "$GITHUB_REF" == "refs/heads/docs" ]] || {
+            echo "Store6 drift publication must run from refs/heads/docs."
             exit 1
           }
 
-      - name: Check out documentation main
+      - name: Check out the docs branch
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: main
+          ref: docs
           persist-credentials: false
 
       - name: Use Node.js 22
@@ -513,19 +514,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Require main workflow ref
+      - name: Require docs workflow ref
         shell: bash
         run: |
-          [[ "$GITHUB_REF" == "refs/heads/main" ]] || {
-            echo "Store6 drift publication must run from refs/heads/main."
+          [[ "$GITHUB_REF" == "refs/heads/docs" ]] || {
+            echo "Store6 drift publication must run from refs/heads/docs."
             exit 1
           }
 
-      - name: Check out documentation main
+      - name: Check out the docs branch
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: main
+          ref: docs
           persist-credentials: false
 
       - name: Use Node.js 22
@@ -550,12 +551,12 @@ jobs:
           RELEASE_TAG: ${{ needs.dokka-reference.outputs.release_tag }}
         shell: bash
         run: |
-          git fetch --force origin main:refs/remotes/origin/main
-          [[ "$(git rev-parse origin/main)" == "$EXPECTED_BASE" ]] || {
-            echo "Documentation main moved after artifact validation."
+          git fetch --force origin docs:refs/remotes/origin/docs
+          [[ "$(git rev-parse origin/docs)" == "$EXPECTED_BASE" ]] || {
+            echo "The docs branch moved after artifact validation."
             exit 1
           }
-          git switch -C docs-sync/repin origin/main
+          git switch -C docs-sync/repin origin/docs
           jq -e \
             '[.sources[].target] as $targets |
              ($targets | length > 0) and
@@ -669,11 +670,11 @@ jobs:
             cat "$ARTIFACT_DIR/snippets-report.txt"
             echo '```'
           } > "$body"
-          number="$(gh api --method GET repos/matt-ramotar/store-docs/pulls -f state=open -f head='matt-ramotar:docs-sync/repin' -f base='main' --jq '.[0].number')"
+          number="$(gh api --method GET repos/MobileNativeFoundation/Store/pulls -f state=open -f head='MobileNativeFoundation:docs-sync/repin' -f base='docs' --jq '.[0].number')"
           if [[ -n "$number" ]]; then
-            gh pr edit "$number" --repo matt-ramotar/store-docs --title "chore(docs): repin Store6 sources" --body-file "$body"
+            gh pr edit "$number" --repo MobileNativeFoundation/Store --title "chore(docs): repin Store6 sources" --body-file "$body"
           else
-            gh pr create --repo matt-ramotar/store-docs --base main --head docs-sync/repin --title "chore(docs): repin Store6 sources" --body-file "$body"
+            gh pr create --repo MobileNativeFoundation/Store --base docs --head docs-sync/repin --title "chore(docs): repin Store6 sources" --body-file "$body"
           fi
 
       - name: Fail when Store6 re-verification needs review

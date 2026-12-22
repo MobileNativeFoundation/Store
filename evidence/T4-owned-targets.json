@@ -224,7 +224,7 @@
       },
       {
         "path": "content/docs/community/overview.mdx",
-        "sha256": "ed3848d286c21fe050d59088d1ecca88f35faf51a1c824b588ceee708ef9ddb1"
+        "sha256": "7cca665a5ecc4d81f2fa22d7107b925873af14a991685eef57daa5915de03f2e"
       },
       {
         "path": "content/docs/concepts/store5/bookkeeper.mdx",
@@ -268,7 +268,7 @@
       },
       {
         "path": "content/docs/meet-store.mdx",
-        "sha256": "5dbdad8c87797cc38a7e65758ff7b6bf10f6c706bacffc3987bb4e505a03af46"
+        "sha256": "e4a3f9339d15b23a360cc4e82d4b71df7f086670dc3d35aa36a6ab5f2bc020fd"
       },
       {
         "path": "content/docs/quickstart.mdx",

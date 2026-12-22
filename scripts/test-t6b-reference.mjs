@@ -803,8 +803,10 @@ async function verifyIntegrationInvariants(repoRoot) {
   }
 
   const nextConfig = await readFile(path.join(repoRoot, "next.config.mjs"), "utf8");
+  // legacy-redirects.test.mjs checks that the previous site's redirects leave /reference alone.
+  const otherConfig = nextConfig.replace("async redirects() {\n    return legacyRedirects(previousUrls);\n  },", "");
   assert.equal(
-    /\bredirects\s*(?:\(|:)/.test(nextConfig),
+    /\bredirects\s*(?:\(|:)/.test(otherConfig),
     false,
     "reference integration must not add a redirect",
   );

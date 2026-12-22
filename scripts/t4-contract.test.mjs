@@ -1948,6 +1948,12 @@ function rewriteExpectedLiveUrl(rawTarget, pageUrl, asset) {
   const target = rawTarget.trim();
   if (!asset && (target.startsWith("#") || /^(?:mailto|tel):/i.test(target))) return target;
   const resolved = new URL(target, pageUrl);
+  const previousImage = resolved.href.match(/^https:\/\/mintcdn\.com\/mobilenativefoundation\/[^/]+\/images\/([^/?]+)/)?.[1];
+  if (asset && previousImage) {
+    const copy = [previousImage, previousImage.replace(/\.(?:avif|png)$/, ".jpg")]
+      .find((name) => existsSync(resolve(ROOT, "public/images/store5", name)));
+    if (copy) return `/images/store5/${copy}`;
+  }
   if (!asset && resolved.origin === LIVE_ORIGIN && resolved.pathname.startsWith("/docs/docs/")) {
     const candidate = `/docs/${resolved.pathname.slice("/docs/docs/".length)}`;
     if (inventory.includes(`${LIVE_ORIGIN}${candidate}`)) resolved.pathname = candidate;

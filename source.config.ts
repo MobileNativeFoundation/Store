@@ -10,7 +10,8 @@ export const docs = defineDocs({
 export default defineConfig({
   mdxOptions: {
     // Keep authored remote images; building documentation must not fetch CDN dimensions.
-    remarkImageOptions: { external: false },
+    // Keep the authored address of a local image too, so HTML and Markdown link to the same file.
+    remarkImageOptions: { external: false, useImport: false },
     // Fumadocs shallow-merges its rehype-code defaults (dual github themes +
     // `defaultColor: false`) under these options, and shiki prefers `themes`
     // over `theme` — so a bare `theme:` would be ignored. Overriding `themes`

@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { load } from "cheerio";
 
+import { legacyRedirects } from "../lib/legacy-redirects.mjs";
+
 const root = resolve(import.meta.dirname, "..");
 const origin = process.argv[2] ?? "http://127.0.0.1:3222";
 const routes = JSON.parse(await readFile(resolve(root, "lib/agent-routes.generated.json"), "utf8"));
@@ -76,12 +78,21 @@ await batch(routes.publicFiles, async (path) => {
     assert.match(response.headers.get("content-type"), /xml/);
     const $ = load(body, { xml: true });
     assert.equal($("urlset").attr("xmlns"), "http://www.sitemaps.org/schemas/sitemap/0.9");
-    assert.deepEqual($("loc").toArray().map((node) => $(node).text()), routes.markdown.map((page) => `https://store.mattramotar.dev${page}`));
+    assert.deepEqual($("loc").toArray().map((node) => $(node).text()), routes.markdown.map((page) => `https://store.mobilenativefoundation.org${page}`));
   }
-  if (path === "/robots.txt") assert.match(body, /Sitemap: https:\/\/store\.mattramotar\.dev\/sitemap\.xml/);
+  if (path === "/robots.txt") assert.match(body, /Sitemap: https:\/\/store\.mobilenativefoundation\.org\/sitemap\.xml/);
   if (path === "/openapi.json") {
     assert.match(response.headers.get("content-type"), /application\/json/);
     assert.equal(JSON.parse(body).openapi, "3.1.1");
+  }
+});
+
+const previousUrls = (await readFile(resolve(root, "evidence/live-url-inventory.txt"), "utf8")).trim().split(/\r?\n/);
+await batch(legacyRedirects(previousUrls), async ({ source, destination }) => {
+  for (const accept of ["text/html", "text/markdown", "*/*"]) {
+    const response = await get(source, { headers: { Accept: accept } });
+    assert.equal(response.status, 308, `${source} (${accept})`);
+    assert.equal(new URL(response.headers.get("location"), origin).href, new URL(destination, origin).href, source);
   }
 });
 

@@ -14,7 +14,7 @@ async function api() {
 test("unknown API paths return RFC 9457 JSON with recovery links", async () => {
   const { apiNotFound } = await api();
   for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
-    const response = apiNotFound(new Request("https://store.mattramotar.dev/api/missing?token=private", { method }));
+    const response = apiNotFound(new Request("https://store.mobilenativefoundation.org/api/missing?token=private", { method }));
     assert.equal(response.status, 404);
     assert.equal(response.headers.get("content-type"), "application/problem+json");
     assert.equal(response.headers.get("cache-control"), "no-store");
@@ -34,7 +34,7 @@ test("unknown API paths return RFC 9457 JSON with recovery links", async () => {
 
 test("HEAD on an unknown API path preserves error status and headers without a body", async () => {
   const { apiNotFound } = await api();
-  const response = apiNotFound(new Request("https://store.mattramotar.dev/api", { method: "HEAD" }));
+  const response = apiNotFound(new Request("https://store.mobilenativefoundation.org/api", { method: "HEAD" }));
   assert.equal(response.status, 404);
   assert.equal(response.headers.get("content-type"), "application/problem+json");
   assert.equal(await response.text(), "");
@@ -43,7 +43,7 @@ test("HEAD on an unknown API path preserves error status and headers without a b
 test("unsupported API search methods return 405 with an accurate Allow header", async () => {
   const { apiMethodNotAllowed } = await api();
   for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
-    const response = apiMethodNotAllowed(new Request("https://store.mattramotar.dev/api/search", { method }));
+    const response = apiMethodNotAllowed(new Request("https://store.mobilenativefoundation.org/api/search", { method }));
     assert.equal(response.status, 405);
     assert.equal(response.headers.get("allow"), "GET, HEAD, OPTIONS");
     assert.equal(response.headers.get("content-type"), "application/problem+json");
@@ -131,7 +131,7 @@ test("OpenAPI 3.1 describes the existing static search API and problem responses
   assert.equal(spec.openapi, "3.1.1");
   assert.equal(typeof spec.info.title, "string");
   assert.equal(typeof spec.info.version, "string");
-  assert.deepEqual(spec.servers, [{ url: "https://store.mattramotar.dev" }]);
+  assert.deepEqual(spec.servers, [{ url: "https://store.mobilenativefoundation.org" }]);
   assert.deepEqual(spec.security, []);
   assert.deepEqual(Object.keys(spec.paths), ["/api/search"]);
   const search = spec.paths["/api/search"];

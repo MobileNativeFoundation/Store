@@ -6,7 +6,7 @@
     "description": "The documentation site's public, read-only API exports its client search index. It does not provide a hosted Store data API. Unknown /api paths return HTTP 404; unsupported methods on /api/search return HTTP 405 with Allow: GET, HEAD, OPTIONS. API errors use RFC 9457 application/problem+json with code and resolution extensions, as defined in the response components. HEAD responses have no body. Read /llms.txt for the documentation index and /sitemap.xml for page discovery."
   },
   "servers": [
-    { "url": "https://store.mattramotar.dev" }
+    { "url": "https://store.mobilenativefoundation.org" }
   ],
   "security": [],
   "paths": {

@@ -21,6 +21,20 @@ const EXCLUDED_URL = `${LIVE_ORIGIN}/api/openapi.json`;
 const MIGRATION_DATE = "2026-08-09";
 const REDESIGNED_DECISION_PATH = "/docs/best-practices/store5/single-or-multiple-stores";
 const DECISION_REDESIGN_NOTE = "Authored diagram redesign (2026-09-07): replaced the remote decision image with two local, themed SVG figures; retained all seven questions and fourteen decision branches, omitted the Start marker, and replaced color-only instructions with explicit YES/NO guidance.";
+// Images that the previous site served from its host's CDN. The copies in public/images/store5
+// keep these pages working after that host is shut down. The host returned JPEG data for three
+// images whose names end in .avif or .png, so their copies end in .jpg.
+const PREVIOUS_IMAGE = /^https:\/\/mintcdn\.com\/mobilenativefoundation\/[^/]+\/images\/([^/?]+)/;
+const LOCAL_IMAGES = new Map([
+  ["hero-light.svg", "hero-light.svg"],
+  ["kotlin-foundation.png", "kotlin-foundation.png"],
+  ["mobile-native-foundation.png", "mobile-native-foundation.png"],
+  ["store-4-kotlin-conf-2019.png", "store-4-kotlin-conf-2019.png"],
+  ["store-5-droidcon-sf-2023.avif", "store-5-droidcon-sf-2023.jpg"],
+  ["store-5-talking-kotlin-2023.png", "store-5-talking-kotlin-2023.png"],
+  ["storex-paging-droidcon-nyc-2024.png", "storex-paging-droidcon-nyc-2024.jpg"],
+  ["storex-paging-droidcon-sf-2024.avif", "storex-paging-droidcon-sf-2024.jpg"],
+]);
 const OUTSIDE_ROUTE_TARGETS = new Map([
   ["/developer-newsletter/overview", "app/developer-newsletter/overview/page.tsx"],
   ["/release-notes/overview", "app/release-notes/overview/page.tsx"],
@@ -245,6 +259,10 @@ export function rewriteLiveUrl(rawTarget, pageUrl, asset) {
   }
   if (!allowedSchemes.has(resolved.protocol.slice(0, -1).toLowerCase())) {
     throw new Error(`${errorCode}: ${rawTarget}`);
+  }
+  if (asset) {
+    const image = resolved.href.match(PREVIOUS_IMAGE)?.[1];
+    if (LOCAL_IMAGES.has(image)) return `/images/store5/${LOCAL_IMAGES.get(image)}`;
   }
   if (resolved.origin !== LIVE_ORIGIN) return resolved.href;
   if (!asset) resolved = normalizeSameOriginDocsUrl(resolved);

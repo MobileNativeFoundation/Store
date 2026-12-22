@@ -20,9 +20,9 @@
   ],
   "workflowProposalFixture": {
     "fixture": "drift-reference-integration.patch",
-    "target": ".github/workflows/drift.yml",
+    "target": ".github/workflows/docs-drift.yml",
     "targetBaseSha256": "0d68c2e25cb951c06f29105e460bf7240794a8523350ae2cce0b72537b701b9e",
-    "sha256": "005c51611cb21384da537dc8b79614700e0e1dc06dc330662f49d5a375530a46",
+    "sha256": "6c975efe661117c44a03cbbaa8d2c4be85433958ccf18dcc9759816c9f72b6d5",
     "status": "proposal-only fixture; actual workflow remains unchanged pending source authority",
     "purpose": "Tests the proposed workflow in an isolated temporary directory without depending on transient evidence artifacts"
   }

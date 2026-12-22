@@ -9,7 +9,7 @@ import test from "node:test";
 const ROOT = resolve(import.meta.dirname, "..");
 const HELPER_PATH = resolve(ROOT, "scripts/dokka-reference-cadence.mjs");
 const HELPER_URL = pathToFileURL(HELPER_PATH).href;
-const WORKFLOW_PATH = resolve(ROOT, ".github/workflows/drift.yml");
+const WORKFLOW_PATH = resolve(ROOT, ".github/workflows/docs-drift.yml");
 const FIRST_RELEASE_TAG = "v6.0.0-alpha01";
 
 test("pre-alpha schedule and workflow dispatch process in main-tracking mode", async () => {
@@ -114,9 +114,9 @@ test("workflow parses as two least-privilege jobs on trusted documentation main"
   assert.match(publisher, /needs: dokka-reference/);
   assert.match(publisher, /permissions:\n      contents: write\n      pull-requests: write/);
   for (const job of [generator, publisher]) {
-    assert.match(job, /uses: actions\/checkout@v4[\s\S]*?ref: main[\s\S]*?persist-credentials: false/);
+    assert.match(job, /uses: actions\/checkout@v4[\s\S]*?ref: docs[\s\S]*?persist-credentials: false/);
   }
-  assert.ok(requiredIndex(generator, "Require main workflow ref") < requiredIndex(generator, "actions/checkout@v4"));
+  assert.ok(requiredIndex(generator, "Require docs workflow ref") < requiredIndex(generator, "actions/checkout@v4"));
 });
 
 test("Store6 checkout rejects refspecs before fetching origin tags", () => {
@@ -142,7 +142,7 @@ test("Store6 checkout rejects refspecs before fetching origin tags", () => {
 });
 
 test("pnpm install in CI receives HEROUI_AUTH_TOKEN from Actions secrets", () => {
-  for (const relative of [".github/workflows/verify.yml", ".github/workflows/drift.yml"]) {
+  for (const relative of [".github/workflows/docs-verify.yml", ".github/workflows/docs-drift.yml"]) {
     const workflow = readFileSync(resolve(ROOT, relative), "utf8");
     assert.match(
       workflow,
@@ -283,7 +283,7 @@ test("generator emits only an allowlisted binary patch plus bounded verified met
 });
 
 test("agent exports are checked before build and drift uses trusted base targets", () => {
-  const verify = readFileSync(resolve(ROOT, ".github/workflows/verify.yml"), "utf8");
+  const verify = readFileSync(resolve(ROOT, ".github/workflows/docs-verify.yml"), "utf8");
   assert.ok(requiredIndex(verify, "node scripts/build-agent-docs.mjs --check") < requiredIndex(verify, "run: pnpm build"));
   assert.match(verify, /node scripts\/verify-agent-docs\.mjs --base-url http:\/\/127\.0\.0\.1:3222/);
   const workflow = readWorkflow();
@@ -324,7 +324,7 @@ test("publisher validates base, artifact, indexed apply, allowlist, and residue 
   const apply = requiredIndex(publisher, "- name: Apply validated publication artifact");
   const publish = requiredIndex(publisher, "- name: Push and create or refresh the rolling re-pin pull request");
   const applyStep = publisher.slice(apply, publish);
-  const switchToBase = requiredIndex(applyStep, "git switch -C docs-sync/repin origin/main");
+  const switchToBase = requiredIndex(applyStep, "git switch -C docs-sync/repin origin/docs");
   const captureBaseTargets = requiredIndex(
     applyStep,
     'evidence/T4-store6-source-lock.json > "$BASE_TRUSTED_TARGETS"',
@@ -341,7 +341,7 @@ test("publisher validates base, artifact, indexed apply, allowlist, and residue 
 
   assert.match(publisher, /needs\.dokka-reference\.outputs\.process == 'true'/);
   assert.match(publisher, /needs\.dokka-reference\.outputs\.changed == 'true'/);
-  assert.match(publisher, /git fetch --force origin main:refs\/remotes\/origin\/main/);
+  assert.match(publisher, /git fetch --force origin docs:refs\/remotes\/origin\/docs/);
   assert.match(publisher, /needs\.dokka-reference\.outputs\.base_revision/);
   assert.match(
     applyStep,
@@ -388,11 +388,11 @@ test("token is isolated to final rolling branch publication with review-final-re
   assert.match(publishStep, /GH_TOKEN: \$\{\{ github\.token \}\}/);
   assert.match(publishStep, /gh auth setup-git/);
   assert.match(publishStep, /git push --force-with-lease origin HEAD:docs-sync\/repin/);
-  assert.match(publishStep, /gh api --method GET repos\/matt-ramotar\/store-docs\/pulls/);
-  assert.match(publishStep, /head='matt-ramotar:docs-sync\/repin'/);
-  assert.match(publishStep, /base='main'/);
-  assert.match(publishStep, /gh pr edit "\$number" --repo matt-ramotar\/store-docs/);
-  assert.match(publishStep, /gh pr create --repo matt-ramotar\/store-docs --base main --head docs-sync\/repin/);
+  assert.match(publishStep, /gh api --method GET repos\/MobileNativeFoundation\/Store\/pulls/);
+  assert.match(publishStep, /head='MobileNativeFoundation:docs-sync\/repin'/);
+  assert.match(publishStep, /base='docs'/);
+  assert.match(publishStep, /gh pr edit "\$number" --repo MobileNativeFoundation\/Store/);
+  assert.match(publishStep, /gh pr create --repo MobileNativeFoundation\/Store --base docs --head docs-sync\/repin/);
   assert.match(reviewStep, /needs\.dokka-reference\.outputs\.review_required == 'true'/);
   assert.match(reviewStep, /rolling re-pin PR was created/);
   assert.match(reviewStep, /exit 1/);
@@ -460,7 +460,7 @@ function runCli(checkout, eventName) {
 test("proposal-only strict reference workflow requires source customization before generation and publication", () => {
   const checkout = mkdtempSync(join(tmpdir(), "store-docs-reference-workflow-proposal-"));
   try {
-    const workflowPath = join(checkout, ".github/workflows/drift.yml");
+    const workflowPath = join(checkout, ".github/workflows/docs-drift.yml");
     mkdirSync(join(checkout, ".github/workflows"), { recursive: true });
     writeFileSync(workflowPath, readWorkflow());
     const patch = resolve(ROOT, "scripts/fixtures/reference-theme/drift-reference-integration.patch");

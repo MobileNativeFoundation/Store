@@ -226,7 +226,7 @@
         {
           "repository": "store-docs",
           "path": "content/docs/meet-store.mdx",
-          "sha256": "5dbdad8c87797cc38a7e65758ff7b6bf10f6c706bacffc3987bb4e505a03af46",
+          "sha256": "e4a3f9339d15b23a360cc4e82d4b71df7f086670dc3d35aa36a6ab5f2bc020fd",
           "lines": {
             "start": 10,
             "end": 10
@@ -243,7 +243,7 @@
         {
           "repository": "store-docs",
           "path": "content/docs/meet-store.mdx",
-          "sha256": "5dbdad8c87797cc38a7e65758ff7b6bf10f6c706bacffc3987bb4e505a03af46",
+          "sha256": "e4a3f9339d15b23a360cc4e82d4b71df7f086670dc3d35aa36a6ab5f2bc020fd",
           "lines": {
             "start": 26,
             "end": 26
@@ -262,7 +262,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
+          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
           "lines": {
             "start": 270,
             "end": 271
@@ -364,7 +364,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
+          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
           "lines": {
             "start": 266,
             "end": 267
@@ -451,7 +451,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
+          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
           "lines": {
             "start": 274,
             "end": 275
@@ -519,7 +519,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
+          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
           "lines": {
             "start": 222,
             "end": 223
@@ -536,7 +536,7 @@
         {
           "repository": "store-docs",
           "path": "content/docs/community/overview.mdx",
-          "sha256": "ed3848d286c21fe050d59088d1ecca88f35faf51a1c824b588ceee708ef9ddb1",
+          "sha256": "7cca665a5ecc4d81f2fa22d7107b925873af14a991685eef57daa5915de03f2e",
           "lines": {
             "start": 7,
             "end": 7
@@ -570,7 +570,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
+          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
           "lines": {
             "start": 226,
             "end": 227
@@ -621,7 +621,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
+          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
           "lines": {
             "start": 206,
             "end": 207
@@ -706,7 +706,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "87110ae063756e84544298b3a80b289a727e872abad6a2d5382f67bafb20199b",
+          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
           "lines": {
             "start": 210,
             "end": 211

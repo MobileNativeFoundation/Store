@@ -1,7 +1,36 @@
-# store-docs
+# Store documentation site
 
-This repository contains the standalone Store documentation site. It uses the
-Next.js 16 App Router, headless Fumadocs, and HeroUI v3.
+The `docs` branch holds the source of
+[store.mobilenativefoundation.org](https://store.mobilenativefoundation.org). It covers Store 5
+and Store 6. The site uses the Next.js 16 App Router, headless Fumadocs, and HeroUI v3.
+
+The library source is on other branches of this repository: `main` for Store 5 and `store6` for
+Store 6. This branch holds none of the library source. To change the site, open a pull request
+against `docs`.
+
+## Workflows
+
+| Workflow | Starts on | Purpose |
+|---|---|---|
+| `docs-verify.yml` | Pull requests to `docs` and pushes to `docs` | Builds and tests the site |
+| `docs-drift.yml` | Manual run after a Store 6 release | Moves the Store 6 pages and API reference to the release and opens a pull request |
+
+GitHub offers manual runs only for workflows on the default branch. A file named `docs-drift.yml`
+on `main` starts the workflow of the same name on this branch.
+
+Both workflows need the `HEROUI_AUTH_TOKEN` repository secret. GitHub doesn't share secrets with
+pull requests from forks, so `docs-verify.yml` fails at the build step for those pull requests. A
+maintainer can push the change to a branch in this repository to run the checks.
+
+`docs-drift.yml` also needs the repository setting **Allow GitHub Actions to create and approve
+pull requests**. GitHub holds the `docs-verify.yml` run for the pull request that it opens until a
+maintainer selects **Approve workflows to run**.
+
+## Redirects
+
+`lib/legacy-redirects.mjs` lists the addresses that the previous docs site served and this site
+doesn't. `evidence/live-url-inventory.txt` lists the pages in the previous site's sitemap. Every page
+in that list keeps its address.
 
 ## Package mode
 
