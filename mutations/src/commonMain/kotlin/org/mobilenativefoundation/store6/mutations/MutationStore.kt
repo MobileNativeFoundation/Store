@@ -387,6 +387,7 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
         // retry subscription.
         closed.value = true
         delegate.close()
+        engine.releaseJournal()
     }
 
     private fun checkOpen() {
@@ -528,10 +529,11 @@ public fun <K : StoreKey, V : Any> mutationStore(
             server = server,
             journal =
                 StorageBackedMutationJournal(
-                    storage = configuration.journalStorage,
+                    storage = configuration.journalLease ?: configuration.journalStorage,
                     registrations = registry.registrations,
                     clientId = configuration.clientId,
                     hydrateOnFirstUse = true,
+                    lease = configuration.journalLease,
                 ),
             keyResolver = keyResolver,
             valueCodecVersion = valueCodecVersion,

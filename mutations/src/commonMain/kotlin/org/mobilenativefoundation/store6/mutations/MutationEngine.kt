@@ -753,6 +753,11 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         return mutationId
     }
 
+    /** Gives up this store's exclusive use of its journal rows. The store accepts no later calls. */
+    internal fun releaseJournal() {
+        journal.releaseLease()
+    }
+
     internal fun bind(handle: StoreWriteHandle<K, V>) {
         check(!this::handle.isInitialized) {
             "Mutation engine is already bound."

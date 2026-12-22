@@ -166,7 +166,8 @@ private suspend fun attempt(send: suspend () -> Unit) {
 | `while (pendingWrites().isNotEmpty()) drain()` | A failed write stays queued and `drain()` skips it during backoff, so this loop spins. Use [`sendQueuedWrites`](#send-queued-writes), which stops when a pass makes no progress. |
 | One `drain()` for each trigger | After a failure, one pass sends one key in the namespace, and the other keys wait for the next trigger. |
 | A durable journal without a durable source of truth | After a restart, `update` finds no value to change. The write stays queued and blocks later writes to that key until something fetches the value. |
-| One journal shared by two mutation stores | A global drain in one store moves the other store's writes to `deadLetters()`. Use one database for each store. |
+| One journal shared by two mutation stores | On `6.0.0-alpha01`, a global drain in one store moves the other store's writes to `deadLetters()`. From `6.0.0-alpha02`, the second open store throws `IllegalStateException` on its first read or write. Use one database for each store. |
+| Creating a new store on a journal without closing the old store | From `6.0.0-alpha02`, the new store throws `IllegalStateException` until the old one closes. Keep one store for each journal, and call `close()` before you replace it. |
 | `withTimeout` inside `push` | Its timeout is a `CancellationException`, so it cancels the whole drain. Use `withTimeoutOrNull` and throw another exception on `null`. |
 | Throwing any exception for HTTP 409 or 412 | Only `StoreResults.exception(StoreResults.conflict(...))` is a conflict. Any other exception is a transport failure, and the store sends the same write again. |
 | Expecting one drain to resolve a conflict | The first pass records it and stops. A later pass fetches the server's value and then merges. `drain()` waits for the backoff first, and `drain(key)` does not. |
