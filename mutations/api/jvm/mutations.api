@@ -261,6 +261,7 @@ public final class org/mobilenativefoundation/store6/mutations/MutationStore : o
 	public final fun deadLetters (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun drain (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun drain (Lorg/mobilenativefoundation/store6/core/StoreKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun drain (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun get (Lorg/mobilenativefoundation/store6/core/StoreKey;Lorg/mobilenativefoundation/store6/core/Freshness;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getEvents ()Lkotlinx/coroutines/flow/SharedFlow;
 	public final fun getKeyEvents ()Lkotlinx/coroutines/flow/Flow;

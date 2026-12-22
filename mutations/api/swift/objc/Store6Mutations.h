@@ -1361,6 +1361,14 @@ __attribute__((swift_name("MutationStore")))
 - (void)drainKey:(K)key completionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("drain(key:completionHandler:)")));
 
 /**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+ * @note This method converts instances of CancellationException to errors.
+ * Other uncaught Kotlin exceptions are fatal.
+*/
+- (void)drainOverrideBackoff:(BOOL)overrideBackoff completionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("drain(overrideBackoff:completionHandler:)")));
+
+/**
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */

@@ -53,7 +53,10 @@ public class DrainPassCompleted internal constructor(
     public val deadLetters: Int,
 ) : DrainSchedulerEvent
 
-/** The pass itself failed because draining threw or its store was closed or unregistered. */
+/**
+ * The pass itself failed because draining threw, its [DrainPassProtection] expired, or its store was
+ * closed or unregistered.
+ */
 @ExperimentalStoreApi
 public class DrainPassFailed internal constructor(
     @ExperimentalStoreApi

@@ -17,6 +17,12 @@ This release targets January 2027.
   experimental. See the [devtools-inspector README](devtools-inspector/README.md).
 * `store6-bom` also pins `store6-devtools` and `store6-devtools-inspector`, for a total of 17
   libraries.
+* `store6-mutations-drain` has two optional iOS helpers. `watchForegroundReconnects()` runs a drain
+  pass for each registered store when the network returns while the app is in the foreground.
+  `backgroundTaskPassProtection()` holds a background task for each pass that starts in the
+  foreground, so the pass can continue when the app moves to the background. iOS limits that time.
+* `MutationStore.drain(overrideBackoff = true)` also attempts writes whose retry backoff is still
+  open. `drain()` still skips those writes.
 
 **Behavior**
 

@@ -1,5 +1,6 @@
 // Klib ABI Dump
 // Targets: [iosArm64, iosSimulatorArm64, iosX64, js, linuxX64, macosArm64, mingwX64, tvosArm64, wasmJs, watchosArm64]
+// Alias: ios => [iosArm64, iosSimulatorArm64, iosX64]
 // Rendering settings:
 // - Signature version: 2
 // - Show manifest properties: true
@@ -43,6 +44,8 @@ sealed interface org.mobilenativefoundation.store6.mutations.drain/DrainSchedule
     abstract val storeName // org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent.storeName|{}storeName[0]
         abstract fun <get-storeName>(): kotlin/String // org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent.storeName.<get-storeName>|<get-storeName>(){}[0]
 }
+
+abstract class org.mobilenativefoundation.store6.mutations.drain/DrainPassProtection // org.mobilenativefoundation.store6.mutations.drain/DrainPassProtection|null[0]
 
 final class org.mobilenativefoundation.store6.mutations.drain/DrainActivationCancelled : org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent { // org.mobilenativefoundation.store6.mutations.drain/DrainActivationCancelled|null[0]
     final val occurredAtEpochMillis // org.mobilenativefoundation.store6.mutations.drain/DrainActivationCancelled.occurredAtEpochMillis|{}occurredAtEpochMillis[0]
@@ -161,4 +164,10 @@ final class org.mobilenativefoundation.store6.mutations.drain/MutationDrainCoord
     final suspend fun watch(kotlin/String): kotlin/Nothing // org.mobilenativefoundation.store6.mutations.drain/MutationDrainCoordinator.watch|watch(kotlin.String){}[0]
 }
 
-final fun org.mobilenativefoundation.store6.mutations.drain/mutationDrainCoordinator(org.mobilenativefoundation.store6.mutations.drain/DrainScheduler, org.mobilenativefoundation.store6.core.seam/WallClock = ...): org.mobilenativefoundation.store6.mutations.drain/MutationDrainCoordinator // org.mobilenativefoundation.store6.mutations.drain/mutationDrainCoordinator|mutationDrainCoordinator(org.mobilenativefoundation.store6.mutations.drain.DrainScheduler;org.mobilenativefoundation.store6.core.seam.WallClock){}[0]
+final fun org.mobilenativefoundation.store6.mutations.drain/mutationDrainCoordinator(org.mobilenativefoundation.store6.mutations.drain/DrainScheduler, org.mobilenativefoundation.store6.core.seam/WallClock = ..., org.mobilenativefoundation.store6.mutations.drain/DrainPassProtection? = ...): org.mobilenativefoundation.store6.mutations.drain/MutationDrainCoordinator // org.mobilenativefoundation.store6.mutations.drain/mutationDrainCoordinator|mutationDrainCoordinator(org.mobilenativefoundation.store6.mutations.drain.DrainScheduler;org.mobilenativefoundation.store6.core.seam.WallClock;org.mobilenativefoundation.store6.mutations.drain.DrainPassProtection?){}[0]
+
+// Targets: [ios]
+final fun org.mobilenativefoundation.store6.mutations.drain/backgroundTaskPassProtection(): org.mobilenativefoundation.store6.mutations.drain/DrainPassProtection // org.mobilenativefoundation.store6.mutations.drain/backgroundTaskPassProtection|backgroundTaskPassProtection(){}[0]
+
+// Targets: [ios]
+final suspend fun (org.mobilenativefoundation.store6.mutations.drain/MutationDrainCoordinator).org.mobilenativefoundation.store6.mutations.drain/watchForegroundReconnects(): kotlin/Nothing // org.mobilenativefoundation.store6.mutations.drain/watchForegroundReconnects|watchForegroundReconnects@org.mobilenativefoundation.store6.mutations.drain.MutationDrainCoordinator(){}[0]
