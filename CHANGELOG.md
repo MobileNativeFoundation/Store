@@ -22,6 +22,13 @@ This release targets January 2027.
   pending call on the same store. The first call on a store also reads the journal. Until that
   read finishes, this applies to `get`, `stream`, and `pending` too.
 
+**Bug fixes**
+
+* `RoomSourceOfTruth` readers in `store6-room` no longer emit a deleted or replaced value when a
+  query result arrives after a later write or delete.
+* `RoomSourceOfTruth` readers no longer miss a database change made outside the adapter
+  when it arrives while a write or delete for the same key is in progress.
+
 ## [6.0.0-alpha01] (2026-12-21)
 
 This is the first Store 6 alpha. Store 6 is the next major line. It is a Kotlin Multiplatform
