@@ -2,7 +2,7 @@
 
 # Store6
 
-[![codecov](https://codecov.io/gh/matt-ramotar/Store6/branch/store6/graph/badge.svg?token=OUZ4TB2VXW)](https://app.codecov.io/gh/matt-ramotar/Store6/tree/store6)
+[![codecov](https://codecov.io/gh/MobileNativeFoundation/Store/branch/store6/graph/badge.svg)](https://app.codecov.io/gh/MobileNativeFoundation/Store/tree/store6)
 
 ## Store 6
 
@@ -69,13 +69,15 @@ The [platform matrix](docs/store6/platforms.md) lists the targets of each artifa
 
 #### Documentation
 
-Guides, tutorials, and the API reference are at [store.mobilenativefoundation.org](https://store.mobilenativefoundation.org).
+The Store 6 guides and API reference are at [store.mattramotar.dev](https://store.mattramotar.dev/docs/store6/overview).
+The Store 5 documentation is at [store.mobilenativefoundation.org](https://store.mobilenativefoundation.org).
 
 #### Get started
 
-1. To build your first Store, start with the [Quickstart](https://store.mobilenativefoundation.org/docs/quickstart).
-2. To learn how Store works, read [Store Foundations](https://store.mobilenativefoundation.org/docs/concepts).
-3. To support create, read, update, and delete operations, read the advanced guide [Handling CRUD](https://store.mobilenativefoundation.org/docs/use-cases/store5/setting-up-store-for-crud-operations).
+1. To build your first Store, start with the [Quickstart](https://store.mattramotar.dev/docs/store6/quickstart).
+2. To learn what `stream` and `get` return, read [the read contract](https://store.mattramotar.dev/docs/store6/concepts/read-contract).
+3. To create, update, and delete data, read the [Mutations overview](https://store.mattramotar.dev/docs/store6/mutations).
+4. To move an app from Store 5, read [Migrate from Store 5](https://store.mattramotar.dev/docs/store6/migration/from-store5).
 
 #### Get help
 

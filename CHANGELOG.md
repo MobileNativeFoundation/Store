@@ -77,7 +77,8 @@ The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence 
 * If a fetcher throws a `CancellationException`, every `get` and `stream` that waits for that fetch
   throws it too, and the stream emits no `Error` first. `withTimeout` throws one when it times out.
   Inside the fetcher, catch `TimeoutCancellationException` and throw a different exception, so that
-  callers receive a fetch error.
+  callers receive a fetch error. See
+  [Time out a fetch](docs/store6/important-defaults.md#time-out-a-fetch).
 * If a drain pass that `watchForegroundReconnects()` started fails while the network stays
   available, the helper doesn't repeat the pass. The next network return, the next time the app
   enters the foreground, or a later activation starts another one.
@@ -93,8 +94,8 @@ The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence 
   [StoreTelemetryLoggerTest](devtools/src/commonTest/kotlin/org/mobilenativefoundation/store6/devtools/StoreTelemetryLoggerTest.kt).
   To turn it on, add `telemetry(StoreTelemetryLogger())` to the Store builder.
 * Closes [#731](https://github.com/MobileNativeFoundation/Store/issues/731). In Store 6, a
-  stream whose last result is `Data` emits `Loading` and fetches again after `clear` or `clearAll`.
-  A stream that uses `Freshness.LocalOnly` never fetches. The tests are
+  stream whose last result is `Data` emits `Loading` after `clear` or `clearAll`. It also fetches
+  again, unless it uses `Freshness.LocalOnly`, which never fetches. The tests are
   `clear_activeStream_emitsLoadingThenRefetchedData` and
   `clearAll_activeStream_emitsLoadingThenRefetchedData` in
   [StoreInvalidationConformanceTest](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/StoreInvalidationConformanceTest.kt).

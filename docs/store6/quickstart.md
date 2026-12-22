@@ -223,8 +223,8 @@ long as you collect it. The example takes the first two frames, `Loading` and th
 stops. In an app, you collect for the lifetime of the screen instead, and you call `close()` on the
 store when you are done with it.
 
-Continue with [the read contract](/docs/store6/concepts/read-contract) for result and failure
-semantics, then [freshness policies](/docs/store6/concepts/freshness) for choosing how each read
+Continue with [the read contract](https://store.mattramotar.dev/docs/store6/concepts/read-contract) for result and failure
+semantics, then [freshness policies](https://store.mattramotar.dev/docs/store6/concepts/freshness) for choosing how each read
 uses resident and fetched data.
 
 ## Write path (experimental)
