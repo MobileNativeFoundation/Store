@@ -39,9 +39,9 @@ val users = store<UserKey, User> {
 }
 ```
 
-To install it beside the devtools sinks, compose with `storeTelemetryOf` from the `devtools`
-artifact: `telemetry(storeTelemetryOf(logger, monitor, otelSink))`. Neither artifact depends
-on the other. The `devtools` artifact is not in 6.0.0-alpha01.
+To install it beside the devtools sinks, compose with `storeTelemetryOf` from the
+`store6-devtools` artifact: `telemetry(storeTelemetryOf(logger, monitor, otelSink))`. Neither
+artifact depends on the other. `store6-devtools` is on Maven Central starting with 6.0.0-alpha02.
 
 Construction reads the meter and tracer providers once from the `OpenTelemetry` that you pass, so
 construct the sink after the app's SDK is built. The sink accepts `OpenTelemetry.noop()` and

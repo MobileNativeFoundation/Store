@@ -99,9 +99,10 @@ class WorkflowContract(unittest.TestCase):
         self.assertNotIn('version="6.0.0-SNAPSHOT"', self.matrix)
         self.assertIn('release_control.py version', self.matrix)
         self.assertIn('release_control.py publication-versions', self.matrix)
-        rows = re.findall(r'^\| `([^`]+)` \|.*\| (alpha01[^|]*)\|$',
-                          (ROOT / 'STABILITY.md').read_text(), re.MULTILINE)
-        self.assertEqual({module for module, _ in rows}, set(self.manifest['artifacts']))
+        # A row with a bare release label ships. A row marked "(target)" does not.
+        shipping = re.findall(r'^\| `([^`]+)` \|.*\| alpha\d+ \|$',
+                              (ROOT / 'STABILITY.md').read_text(), re.MULTILINE)
+        self.assertEqual(sorted(shipping), sorted(self.manifest['artifacts']))
 
     def test_every_published_module_uses_the_prefixed_artifact_id(self):
         prefix = self.manifest['artifact_prefix']

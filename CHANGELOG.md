@@ -6,6 +6,18 @@
 
 This release targets January 2027.
 
+**New features**
+
+* `store6-devtools` is on Maven Central. `StoreTelemetryLogger` logs Store events,
+  `StoreDevtoolsMonitor` keeps an observable summary of each key in memory, and `storeTelemetryOf`
+  combines several telemetry sinks into one. The artifact is experimental. See the
+  [devtools README](devtools/README.md).
+* `store6-devtools-inspector` is on Maven Central. It shows the keys, timeline, and events of a
+  `StoreDevtoolsMonitor` in a Compose Multiplatform UI inside your app. The artifact is
+  experimental. See the [devtools-inspector README](devtools-inspector/README.md).
+* `store6-bom` also pins `store6-devtools` and `store6-devtools-inspector`, for a total of 17
+  libraries.
+
 **Behavior**
 
 * `SqlDelightMutationJournalStorage` runs journal transactions on `Dispatchers.IO` on JVM, Android,
@@ -28,6 +40,14 @@ This release targets January 2027.
   query result arrives after a later write or delete.
 * `RoomSourceOfTruth` readers no longer miss a database change made outside the adapter
   when it arrives while a write or delete for the same key is in progress.
+
+**Community issues**
+
+* Closes [#638](https://github.com/MobileNativeFoundation/Store/issues/638). `StoreTelemetryLogger`
+  writes one structured line for each fetch start, fetch success, fetch failure, serve,
+  invalidation, and clear: `formatsEveryEventKindWithMonotonicSequenceAndExactFieldOrder` in
+  [StoreTelemetryLoggerTest](devtools/src/commonTest/kotlin/org/mobilenativefoundation/store6/devtools/StoreTelemetryLoggerTest.kt).
+  To turn it on, add `telemetry(StoreTelemetryLogger())` to the Store builder.
 
 ## [6.0.0-alpha01] (2026-12-21)
 
