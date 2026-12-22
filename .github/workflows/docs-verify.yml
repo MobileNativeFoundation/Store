@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Pushes to docs run one at a time, so an older push doesn't deploy over a newer one.
+concurrency:
+  group: docs-verify-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -89,3 +94,37 @@ jobs:
 
       - name: Verify reference routes
         run: node scripts/test-t6b-reference.mjs
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/docs'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERCEL_PROJECT_ID: prj_hD58XpXk3nVcwyQIYB5MasPQGKwX
+    steps:
+      - name: Check out the documentation site
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      # Install before signing in, so the Vercel token isn't in the environment while npm runs.
+      - name: Install the Vercel CLI
+        run: npm install --global --ignore-scripts vercel@69.7.0
+
+      # Vercel trusts this repository and branch through an OIDC policy, so there is no token to store.
+      - name: Sign in to Vercel
+        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: team_N4XduAU0QWlt2KvfLJLm2Urh
+
+      - name: Build and deploy on Vercel
+        run: vercel deploy --prod --yes --logs
