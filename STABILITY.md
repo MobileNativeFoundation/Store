@@ -53,8 +53,8 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-bom` | Version alignment only. No API surface of its own. | alpha01 |
 | `store6-devtools` | Experimental (`@ExperimentalStoreApi`). Telemetry logger, and a monitor that keeps its state in memory. | alpha02 |
 | `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
-| `store6-mutations-drain` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
-| `store6-mutations-drain-meeseeks` | Experimental (`@ExperimentalStoreApi`). | alpha02 (target) |
+| `store6-mutations-drain` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. | alpha02 |
+| `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only. | alpha02 |
 | `store6-swift` | Prerelease Swift facade. You build the XCFramework locally. | Distribution deferred. Not an alpha01 Maven artifact. |
 
 `store5-interop` targets 6.0.0 and is not in alpha01.

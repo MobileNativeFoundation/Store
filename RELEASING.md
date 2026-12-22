@@ -97,7 +97,7 @@ for every expected module and target publication. Missing or unexpected target p
 validation.
 
 The publication controller reads the shipping modules from
-[`.github/release-manifest.json`](./.github/release-manifest.json), which lists seventeen libraries
+[`.github/release-manifest.json`](./.github/release-manifest.json), which lists nineteen libraries
 plus the BOM at this revision. Manifest entries are published artifact IDs such as
 `store6-core`. The controller removes the manifest's `artifact_prefix` (`store6-`) to get the
 Gradle project path, so `store6-core` publishes through `:core`. Publication receipts record the
