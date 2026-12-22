@@ -261,11 +261,18 @@ export function normalizeSearchResults(
   }
 
   const term = normalizeSearchQuery(query);
+  // Spaces in the query are optional, so "source of truth" also matches the title "SourceOfTruth".
+  const termPattern = new RegExp(
+    term.replace(/[\\^$.*+?()[\]{}|]/gu, "\\$&").replaceAll(" ", " ?"),
+    "u",
+  );
   const rank = (candidate: NormalizedCandidate | undefined) => {
     if (!candidate || !term) return 0;
+    if (candidate.type !== "page") return 2;
     const title = normalizeSearchQuery(candidate.title);
-    const matches = title === term || title.includes(term);
-    return candidate.type === "page" && matches ? (title === term ? 0 : 1) : 2;
+    const match = termPattern.exec(title)?.[0];
+    if (match === undefined) return 2;
+    return match === title ? 0 : 1;
   };
   return selected.toSorted((left, right) => rank(left) - rank(right)).flatMap((candidate) => {
     if (!candidate) return [];
@@ -446,7 +453,8 @@ function stripSearchHtml(
     if (value[index] === "<" && !isEscapedSearchCharacter(value, index)) {
       const tag = scanSearchHtmlTag(value, index);
       if (tag) {
-        output.push(" ");
+        // The search client wraps each match in <mark>, often inside a word.
+        if (tag.name !== "mark") output.push(" ");
         consumed = true;
         index = tag.end;
 

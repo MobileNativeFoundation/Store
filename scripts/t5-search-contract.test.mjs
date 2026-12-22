@@ -314,6 +314,25 @@ test("search labels normalize Markdown to readable plain text", async (t) => {
   });
 });
 
+test("search labels keep words whole when the query matches part of a word", async () => {
+  const { normalizeSearchLabel } = await import("../lib/search-results.ts");
+
+  for (const [highlighted, expected] of [
+    ["<mark>Fetcher</mark>s: results, errors, and retries", "Fetchers: results, errors, and retries"],
+    ["Pre<mark>fetch</mark>ing", "Prefetching"],
+    ["See <mark>Fetcher</mark>, then <mark>fetcher</mark>OfResult.", "See Fetcher, then fetcherOfResult."],
+    ["**<mark>Valid</mark>ator**: <mark>Valid</mark>ates data", "Validator: Validates data"],
+    ["**Memory <mark>Cache</mark>**: Fast storage", "Memory Cache: Fast storage"],
+    ["<mark>Store</mark> <mark>Store</mark>", "Store Store"],
+  ]) {
+    const normalized = normalizeSearchLabel(highlighted);
+    assert.equal(normalized.text, expected);
+    assert.deepEqual(normalized.residualKinds, []);
+  }
+
+  assert.equal(normalizeSearchLabel("<div>First</div><div>Second</div>").text, "First Second");
+});
+
 test("search label normalization fails closed without overflowing on resource limits", async () => {
   const {
     normalizeSearchLabel,
@@ -793,6 +812,26 @@ test("canonical matching pages outrank incidental text and retain parent and sec
   const text = results.find((result) => result.url.endsWith("#details"));
   assert.equal(text.type, "text");
   assert.equal(text.pageTitle, "Quickstart");
+});
+
+test("a page keeps its top rank when the query spaces out a compound name", async () => {
+  const { normalizeSearchResults } = await import("../lib/search-results.ts");
+  const incidental = { id: "incidental", type: "text", url: "/docs/store6/overview#truth", content: "One <mark>source</mark> <mark>of</mark> <mark>truth</mark>" };
+  const persistence = { id: "persistence", type: "page", url: "/docs/store6/guides/persistence", content: "Persistence: the <mark>Source</mark><mark>Of</mark><mark>Truth</mark> contract" };
+  const exact = { id: "exact", type: "page", url: "/docs/store6/reference/source", content: "<mark>Source</mark><mark>Of</mark><mark>Truth</mark>" };
+
+  assert.deepEqual(
+    normalizeSearchResults([incidental, persistence, exact], "source of truth").map(({ title }) => title),
+    ["SourceOfTruth", "Persistence: the SourceOfTruth contract", "One source of truth"],
+  );
+
+  const unrelated = { id: "unrelated", type: "page", url: "/docs/store6/migration", content: "The migration" };
+  const [first] = normalizeSearchResults([incidental, unrelated], "them");
+  assert.equal(first.url, incidental.url, "a one word query must not match across two words");
+
+  for (const query of ["c++ (beta) [x] {y} a|b $ ^ \\ .*?", "stream { }", "a-b / c"]) {
+    assert.equal(normalizeSearchResults([incidental, persistence], query).length, 2, query);
+  }
 });
 
 test("scope changes invalidate same-query results, late failures, and old client activation", async () => {
