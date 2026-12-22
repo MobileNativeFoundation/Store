@@ -117,4 +117,4 @@ Browse the [store6-core API reference](https://store.mobilenativefoundation.org/
 
 [/llms.txt](https://store.mobilenativefoundation.org/llms.txt) indexes the Store 6 documentation. Each page also has a Markdown version,
 and [/llms-full.txt](https://store.mobilenativefoundation.org/llms-full.txt) holds every guide in one file. To choose context or install
-the Store 6 skill, see [Agents and LLMs](https://store.mobilenativefoundation.org/llms/store6/agents/overview.md).
+the Store 6 skills, see [Agents and LLMs](https://store.mobilenativefoundation.org/llms/store6/agents/overview.md).

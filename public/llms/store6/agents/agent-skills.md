@@ -6,102 +6,87 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/agents/agent-ski
 
 Source kind: site-authored; source path: content/docs/store6/agents/agent-skills.mdx
 
-Install the Store 6 coding skill and retrieve documentation for your project's source version.
+Install the Store 6 skills in your project and use them with your coding agent.
 
-The Store 6 skill provides task routing and a documentation retrieval helper. It checks the project's
-Store 6 identity, selects relevant guides, and requires citations and appropriate verification when
-generating code. It retrieves current pages only when they match its packaged documentation manifest.
+The Store plugin has four skills for coding agents. Each one lists the Store 6 API that a task needs,
+names common mistakes, and links to the matching pages of this documentation.
 
-## Prerequisites
-
-Use a coding agent that supports the [Agent Skills format](https://agentskills.io/specification),
-Node.js 22.18 or newer, and network access to the documentation site. The retrieval helper uses
-only Node's standard APIs and needs no extra packages.
+| Skill                                | Use it to                                                                                          |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `building-a-store6-data-layer`       | Design a Store 6 data layer when you have no Store 4 or Store 5 code to migrate.                   |
+| `migrating-to-store6`                | Translate Store 4 or Store 5 code to the Store 6 API.                                              |
+| `syncing-offline-writes-with-store6` | Queue writes offline, resolve conflicts, and send the writes in the background on Android and iOS. |
+| `testing-store6-code`                | Test code that uses a store, and check custom storage with the contract kits.                      |
 
 ## Install in your project
 
-The skill lives in [matt-ramotar/store-agent-skills](https://github.com/matt-ramotar/store-agent-skills)
-as a development candidate. Its paired Markdown bundle is not yet available on the public
-documentation site, so retrieval cannot succeed yet. Use **Copy Markdown** for page context meanwhile.
-**Copy Prompt** checks that the repository exposes the `store6` skill before installing.
-
-To install the candidate, run this command from your project directory using the
+You need Node.js 22.20 or newer and a coding agent that supports the
+[Agent Skills format](https://agentskills.io/specification). From your project directory, run the
 [skills CLI](https://github.com/vercel-labs/skills):
 
 ```sh
-npx skills add matt-ramotar/store-agent-skills
+npx skills add https://github.com/MobileNativeFoundation/Store/tree/store6/plugins/store
 ```
 
-Select `store6` and your coding agent when prompted. Use project scope and choose Copy for the
-installation method. To select an agent explicitly, append `--agent codex` or `--agent claude-code`.
-Review the installer's reported destination, then start a fresh agent session in that project.
+Select the skills that you need, your coding agent, and project scope. Then start a new agent
+session in that project. To see the skills without installing them, add `--list` to the command.
 
-This command installs from the repository's default branch. The installed skill retains its
-packaged documentation manifest and still requires matching source and content. For a reproducible
-installation, use a reviewed commit or release URL and record the installed source revision.
+To choose the agent in the command, add `--agent` with one of these names:
+
+| Agent          | Name             | Installs to      |
+| -------------- | ---------------- | ---------------- |
+| Claude Code    | `claude-code`    | `.claude/skills` |
+| Codex          | `codex`          | `.agents/skills` |
+| Cursor         | `cursor`         | `.agents/skills` |
+| GitHub Copilot | `github-copilot` | `.agents/skills` |
 
 ### Cursor
 
-Install the candidate from your project directory:
-
 ```sh
-npx skills add matt-ramotar/store-agent-skills --agent cursor
+npx skills add https://github.com/MobileNativeFoundation/Store/tree/store6/plugins/store --agent cursor
 ```
 
-Start a fresh agent session, then find `store6` in Cursor's skills or slash menu. Follow the version
-and retrieval checks below before asking it to generate code.
+Start a new agent session, and then find the skills under **Customize > Skills** or in the slash menu.
 
 ### VS Code
 
-Use GitHub Copilot's agent skills support. Install the candidate from your project directory:
+The skills work with GitHub Copilot in VS Code:
 
 ```sh
-npx skills add matt-ramotar/store-agent-skills --agent github-copilot
+npx skills add https://github.com/MobileNativeFoundation/Store/tree/store6/plugins/store --agent github-copilot
 ```
 
-Start a fresh Copilot chat and select `/store6`. See
-[VS Code's agent skills guide](https://code.visualstudio.com/docs/agent-customization/agent-skills)
-if the skill is not discovered. Follow the same version and retrieval checks below.
+Start a new Copilot chat, type `/`, and select a skill. If the skills don't appear, see
+[VS Code's agent skills guide](https://code.visualstudio.com/docs/agent-customization/agent-skills).
 
-## Invoke the skill
+## Use a skill
 
-* **Codex:** select `store6` from `/skills` or include `$store6` in your request.
-* **Claude Code:** invoke `/store6`.
-* **Cursor:** find `store6` under **Customize > Skills** and select it from the slash menu.
+Describe your task, and the agent can load the skill that matches it. You can also name the skill:
 
-Ask the agent to identify the installed skill path and list its available guide IDs. It can run
-`node scripts/get-docs.mjs --list` from the installed skill directory without network access.
+* **Claude Code:** type `/` and the skill name, for example `/migrating-to-store6`.
+* **Codex:** type `$` and the skill name, or select it from `/skills`.
+* **Cursor and VS Code:** select the skill from the slash menu.
 
-## Match your project before coding
+State the behavior you want and the platforms you support. Ask the agent to say which checks it ran.
 
-Ask the agent to inspect your dependency declaration or source checkout. The helper accepts one
-`--source-revision` or `--coordinate` argument followed by one to four guide IDs. A coordinate must
-be explicitly listed in the packaged manifest. A full source revision must match the manifest
-exactly. Copying the documentation revision into a prompt does not identify your project's version.
+## Match your Store 6 version
 
-Mutable `SNAPSHOT` labels and an unlisted Store 6 version are insufficient. When a match cannot be
-established, resolve the version or supply matching documentation before generating code.
+The command installs from the `store6` branch, so the skills can describe API that is newer than your
+Store 6 version. The last line of each `SKILL.md` names the release that its API was verified against,
+and says whether any parts need a later one. Compare it with the version that your project declares.
 
-Useful tasks include building a typed repository, adding pull to refresh, selecting a persistence
-adapter, binding collection to a UI lifetime, preserving queued mutations across restart, and
-migrating a Store 5 repository. State the desired behavior and platform, and ask for the contracts
-used and the checks actually run.
+If the versions differ, ask the agent to check each API against the Store 6 source or documentation
+for your version. The skills say where to find the API list for each release.
 
-## Handle retrieval failures
+To install the same skills every time, put a full commit hash in place of `store6` in the address:
 
-| Error              | Next step                                                                                                  |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `VERSION_MISMATCH` | Verify the project's dependency or source revision and obtain matching documentation.                      |
-| `BUNDLE_MISMATCH`  | Choose an explicitly updated skill release paired with the documentation, or provide matching context.     |
-| `CONTENT_MISMATCH` | Stop using the returned context and verify the document source. Its bytes differ from the packaged record. |
-| `NETWORK_ERROR`    | Restore access and request the guides again. The helper returns no partial page set.                       |
+```sh
+npx skills add https://github.com/MobileNativeFoundation/Store/tree/6f22e1dd2d528bc46eb4c05b835185d6be4069f9/plugins/store
+```
 
-To update, deliberately repeat the installation and version checks. For installations from a fixed
-commit or release, explicitly select a newer tested ref. A site build does not update the skill's
-packaged manifest.
+The CLI records the commit that it installed in `skills-lock.json`.
 
 ## Source and license
 
-The skill is licensed under Apache-2.0. Its source, license, and notices are maintained in
-[matt-ramotar/store-agent-skills](https://github.com/matt-ramotar/store-agent-skills). The skill
-links to the Store 6 documentation and has no API manual of its own.
+The skills are in [`plugins/store`](https://github.com/MobileNativeFoundation/Store/tree/store6/plugins/store)
+in the Store repository, under the Apache 2.0 license.

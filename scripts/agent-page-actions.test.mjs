@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { copyAgentPage } from "../lib/copy-agent-page.ts";
@@ -19,7 +20,7 @@ test("chat shortcuts preserve the public Markdown URL as one query value", () =>
   }
 });
 
-test("the setup prompt checks skill discovery before the short install command", () => {
+test("the setup prompt lists the skills before it installs them", () => {
   const page = {
     title: "Quickstart",
     canonicalUrl: "https://store.mobilenativefoundation.org/docs/store6/quickstart",
@@ -27,13 +28,25 @@ test("the setup prompt checks skill discovery before the short install command",
   const prompt = createAgentSetupPrompt(page);
   assert.ok(prompt.includes(page.canonicalUrl));
   const lines = prompt.split("\n");
-  const discovery = lines.indexOf("npx skills add matt-ramotar/store-agent-skills --list");
-  const install = lines.indexOf("npx skills add matt-ramotar/store-agent-skills");
-  assert.ok(discovery >= 0 && install > discovery);
-  assert.ok(prompt.includes("If discovery fails or does not list store6, stop the installation"));
-  assert.ok(prompt.includes("it does not select an immutable release"));
-  assert.ok(!prompt.includes("store6-skill-v0.1.0"));
-  assert.ok(prompt.includes("node scripts/get-docs.mjs --list"));
+  const address = "skills add https://github.com/MobileNativeFoundation/Store/tree/store6/plugins/store";
+  const discovery = lines.indexOf(`npx --yes ${address} --list`);
+  assert.ok(discovery >= 0 && lines.indexOf(`npx --yes ${address} --skill SKILLS --agent AGENT --yes`) > discovery);
+  const setupPage = readFileSync(new URL("../content/docs/store6/agents/agent-skills.mdx", import.meta.url), "utf8");
+  const setupLines = setupPage.split("\n");
+  for (const suffix of ["", " --agent cursor", " --agent github-copilot"]) {
+    assert.ok(setupLines.includes(`npx ${address}${suffix}`), `the setup page installs from the same address${suffix}`);
+  }
+  for (const skill of [
+    "building-a-store6-data-layer",
+    "migrating-to-store6",
+    "syncing-offline-writes-with-store6",
+    "testing-store6-code",
+  ]) {
+    assert.ok(lines.some((line) => line.startsWith(`- ${skill}:`)), skill);
+  }
+  assert.ok(prompt.includes("If the command fails or lists no Store 6 skills, stop"));
+  assert.ok(!prompt.includes("store-agent-skills"));
+  assert.ok(!prompt.includes("get-docs.mjs"));
   assert.ok(!prompt.includes("mcp add"));
   assert.ok(!prompt.includes("--global"));
 });

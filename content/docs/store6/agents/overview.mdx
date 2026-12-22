@@ -11,12 +11,12 @@ revision in your project. A matching name or major version alone does not establ
 
 | Method | Use it when |
 | --- | --- |
-| **Copy Prompt** | You want a coding agent to check skill availability, install the Store 6 skill in your project, and verify its setup. |
+| **Copy Prompt** | You want a coding agent to install the Store 6 skills in your project and verify the setup. |
 | **Copy Markdown** | You want to paste one complete guide into a conversation. |
 | **View as Markdown** (in the dropdown) | Your agent can open a documentation URL and select the pages it needs. |
-| **Set up in Cursor / VS Code** (in the dropdown) | You want the skill setup guide for your editor. |
+| **Set up in Cursor / VS Code** (in the dropdown) | You want the steps to install the skills for your editor. |
 | **Open in ChatGPT / Claude** (in the dropdown) | You want to ask questions about the page in a new chat. The link includes its public Markdown URL. |
-| [Store 6 skill](/docs/store6/agents/agent-skills) | Your coding agent supports skills and should check the project version before retrieving the guides for a task. |
+| [Store 6 skills](/docs/store6/agents/agent-skills) | Your coding agent supports skills, and you want it to load the Store 6 API and rules for a task. |
 
 The page actions appear on Store 6 guides with a Markdown export. See
 [LLM context](/docs/store6/agents/llm-context) for the index, complete guide corpus, and source records.
@@ -43,6 +43,7 @@ The documentation manifest records the Store 6 source revision and each page's p
 pages are synced from that source. Others are written for this site and record their own source
 path and hash.
 
-The skill accepts a matching full source revision or an exact dependency coordinate that its
-manifest explicitly lists as verified. An unlisted version, including a mutable `SNAPSHOT`, is a
-mismatch. Resolve the dependency or provide matching documentation before asking it to generate code.
+Each [Store 6 skill](/docs/store6/agents/agent-skills) names the release that its API was verified
+against. A `SNAPSHOT` version can change, so it doesn't identify a source revision. If your version
+differs from the documentation or the skill, give the agent the source or documentation for your
+version before asking it to generate code.

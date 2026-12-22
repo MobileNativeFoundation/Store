@@ -1,60 +1,57 @@
 type AgentPage = { title: string; canonicalUrl: string };
 
+const INSTALL_COMMAND = "npx --yes skills add https://github.com/MobileNativeFoundation/Store/tree/store6/plugins/store";
+
 export function createAgentChatUrl(client: "chatgpt" | "claude", markdownUrl: string) {
   const url = new URL(client === "chatgpt" ? "https://chatgpt.com/" : "https://claude.ai/new");
   if (client === "chatgpt") url.searchParams.set("hints", "search");
-  url.searchParams.set("q", `Read ${markdownUrl}. I want to ask questions about this Store6 documentation. If you cannot access the page, ask me to paste its Markdown.`);
+  url.searchParams.set("q", `Read ${markdownUrl}. I want to ask questions about this Store 6 documentation. If you cannot access the page, ask me to paste its Markdown.`);
   return url.toString();
 }
 
 export function createAgentSetupPrompt(page: AgentPage) {
-  return `# Set up Store6 agent support
+  return `# Set up Store 6 agent skills
 
-Set up this project's coding agent to use the Store6 skill and matching Markdown documentation. Run the commands yourself when your environment permits, follow the project's instructions, and report the results you actually observe.
+Install the Store 6 skills in this project for the agent that you run as. Follow the project's instructions, run the commands yourself when you can, and report only results that you observed.
 
-## 1. Check the project and skill availability
+## 1. Check the project
 
-Identify the project directory, agent, and actual Store6 dependency coordinates or immutable source revision. A SNAPSHOT label alone does not establish compatibility. Check that Node.js is 22.18 or newer:
-
-\`\`\`sh
-node --version
-\`\`\`
-
-The distribution repository is matt-ramotar/store-agent-skills. The skill is a development candidate; setup is incomplete until its matching Markdown bundle is available from the public documentation site and retrieval succeeds. Check that the repository exposes the store6 skill before installing. This command lists available skills without installing them:
+Find the project directory and the Store 6 version that the project declares. A SNAPSHOT version can change, so it does not identify a source revision. Check that Node.js is 22.20 or newer with \`node --version\`. Then list the available skills without installing them:
 
 \`\`\`sh
-npx skills add matt-ramotar/store-agent-skills --list
+${INSTALL_COMMAND} --list
 \`\`\`
 
-If discovery fails or does not list store6, stop the installation and report the result. Do not substitute another repository or claim that setup succeeded. The documentation's Copy Markdown action can supply page context while publication is pending.
+If the command fails or lists no Store 6 skills, stop and report the result. Do not install from another repository.
 
-## 2. Install the skill in this project
+## 2. Install the skills
 
-Once store6 is available, run this command from the project directory. Select the store6 skill and your intended agent when prompted:
+Choose the skills that fit the project:
+
+- building-a-store6-data-layer: design a data layer with no Store 4 or Store 5 code to migrate.
+- migrating-to-store6: translate Store 4 or Store 5 code.
+- syncing-offline-writes-with-store6: queue writes offline and send them in the background.
+- testing-store6-code: test code that uses a store.
+
+Run this command from the project directory. Replace SKILLS with the names that you chose, separated by spaces. Replace AGENT with your agent's name, for example claude-code, codex, cursor, or github-copilot:
 
 \`\`\`sh
-npx skills add matt-ramotar/store-agent-skills
+${INSTALL_COMMAND} --skill SKILLS --agent AGENT --yes
 \`\`\`
 
-Use project scope and choose Copy for the installation method. This command follows the repository's default branch; it does not select an immutable release. Record the source revision reported by the installer when available, the actual installation directory, and the packaged documentation manifest. Read the installed SKILL.md. Store6 provides an Agent Skill and Markdown documentation; it does not currently publish an MCP server to register.
+The command installs from the store6 branch, which can change.
 
-## 3. Verify the installed skill
+## 3. Verify the setup
 
-From the installed Store6 skill directory, list the available guides:
+Read each installed SKILL.md. Its last line names the Store 6 release that its API was verified against. Compare that release with the project's version, and report a difference before you generate code.
 
-\`\`\`sh
-node scripts/get-docs.mjs --list
-\`\`\`
-
-Compare the project's actual identity with references/docs-manifest.json. Retrieve relevant guides using exactly one --source-revision or --coordinate argument followed by one to four guide IDs. Use the project's verified identity; do not copy the documentation revision as a substitute. If the version, bundle, or content does not match, report the mismatch before generating code.
-
-Start a fresh agent session if required for discovery. Report the installed path, whether discovery and retrieval were verified, and any remaining steps. Do not report installation alone as a successful native invocation.
+Report the installed paths, the commit in skills-lock.json, and any remaining steps. If your agent loads skills only at the start of a session, ask for a new session. Store 6 does not publish an MCP server.
 
 ## Resources
 
 - Agent skills: https://store.mobilenativefoundation.org/docs/store6/agents/agent-skills
 - Markdown index: https://store.mobilenativefoundation.org/llms.txt
 - Documentation manifest: https://store.mobilenativefoundation.org/llms/store6-manifest.json
-- Current page: ${page.title} — ${page.canonicalUrl}
+- Current page: ${page.title}, ${page.canonicalUrl}
 `;
 }

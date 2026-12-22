@@ -17,8 +17,9 @@ Use **View as Markdown** from a page's dropdown or open a URL such as
 [/llms/store6/quickstart.md](https://store.mobilenativefoundation.org/llms/store6/quickstart.md). **Copy Markdown** copies that complete Markdown
 document, including its title and source information, when your browser permits clipboard access.
 
-**Copy Prompt** copies Store 6 environment setup instructions: check skill availability, install
-the skill in the project, and verify discovery and documentation retrieval. Paste it into your coding agent.
+**Copy Prompt** copies instructions that tell a coding agent to install the
+[Store 6 skills](https://store.mobilenativefoundation.org/llms/store6/agents/agent-skills.md) in your project and verify the setup. Paste it into
+your coding agent.
 
 The dropdown also links to editor setup guides and opens ChatGPT or Claude with the page's public
 Markdown URL in a prompt. These chats use the public site, so they cannot read unpublished local
@@ -38,8 +39,7 @@ revision, exact page hashes, and canonical and Markdown URLs.
   `sourceRevision` is `null`.
 
 The page hash describes the emitted Markdown bytes. The bundle identity also includes the inputs
-that supply component text and diagrams. The [skill](https://store.mobilenativefoundation.org/llms/store6/agents/agent-skills.md) checks these
-identities before returning retrieved pages.
+that supply component text and diagrams.
 
 ## Follow links and select context
 
@@ -55,5 +55,4 @@ source revision or dependency coordinate in the prompt.
 ## Update references deliberately
 
 The live guides can change as their sources change. Reopen the index when selecting new context.
-If an installed skill reports `BUNDLE_MISMATCH`, select an explicitly updated, matching skill
-release or supply matching documentation. The skill does not silently replace its recorded bundle.
+To check a saved page, compare its SHA-256 hash with the one in the live manifest.

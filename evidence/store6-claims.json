@@ -262,7 +262,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
+          "sha256": "3c59ad3d2b6f647e549188708d632194187504e31860ddf5efcf5e3d614786d8",
           "lines": {
             "start": 270,
             "end": 271
@@ -364,7 +364,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
+          "sha256": "3c59ad3d2b6f647e549188708d632194187504e31860ddf5efcf5e3d614786d8",
           "lines": {
             "start": 266,
             "end": 267
@@ -451,7 +451,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
+          "sha256": "3c59ad3d2b6f647e549188708d632194187504e31860ddf5efcf5e3d614786d8",
           "lines": {
             "start": 274,
             "end": 275
@@ -519,7 +519,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
+          "sha256": "3c59ad3d2b6f647e549188708d632194187504e31860ddf5efcf5e3d614786d8",
           "lines": {
             "start": 222,
             "end": 223
@@ -570,7 +570,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
+          "sha256": "3c59ad3d2b6f647e549188708d632194187504e31860ddf5efcf5e3d614786d8",
           "lines": {
             "start": 226,
             "end": 227
@@ -621,7 +621,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
+          "sha256": "3c59ad3d2b6f647e549188708d632194187504e31860ddf5efcf5e3d614786d8",
           "lines": {
             "start": 206,
             "end": 207
@@ -706,7 +706,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "9b9c4eab666ef023fbfd60e01b447057ebcdc05996fb5bc527d1758cf4dfe659",
+          "sha256": "3c59ad3d2b6f647e549188708d632194187504e31860ddf5efcf5e3d614786d8",
           "lines": {
             "start": 210,
             "end": 211
@@ -8578,17 +8578,58 @@
     {
       "id": "docs/store6/agents/overview/001",
       "page": "/docs/store6/agents/overview",
-      "claim": "The retrieval helper checks the consumer revision or an explicitly verified artifact before requesting documentation; a mutable SNAPSHOT label does not establish a match.",
+      "claim": "Each Store 6 skill ends with a line that names the release its API spellings were verified against.",
       "verdict": "CONFIRMED",
       "anchors": [
         {
-          "repository": "store-agent-skills",
-          "path": "skills/store6/scripts/retrieve.mjs",
-          "sha256": "d05b88cf8900e238dcdbe544abc9025cd252fd9496bf62d30a45d0d6d6109c76",
+          "repository": "store6",
+          "path": "plugins/store/README.md",
+          "sha256": "2a5d41d327af7f7795fc71b77ab26ac352c5578b43432210af229d9cf48bd232",
           "lines": {
-            "start": 119,
-            "end": 129
-          }
+            "start": 24,
+            "end": 24
+          },
+          "revision": "6f22e1dd2d528bc46eb4c05b835185d6be4069f9"
+        },
+        {
+          "repository": "store6",
+          "path": "plugins/store/skills/building-a-store6-data-layer/SKILL.md",
+          "sha256": "14120fa147d2fb5ba964aa0535c85abf3d098dab80f592905c954c8613640b50",
+          "lines": {
+            "start": 64,
+            "end": 64
+          },
+          "revision": "6f22e1dd2d528bc46eb4c05b835185d6be4069f9"
+        },
+        {
+          "repository": "store6",
+          "path": "plugins/store/skills/migrating-to-store6/SKILL.md",
+          "sha256": "93b559985f9279ba4ebed4b3e5e2ddd60cf605cb53ccc88fd7d6a81af9757cb9",
+          "lines": {
+            "start": 64,
+            "end": 64
+          },
+          "revision": "6f22e1dd2d528bc46eb4c05b835185d6be4069f9"
+        },
+        {
+          "repository": "store6",
+          "path": "plugins/store/skills/syncing-offline-writes-with-store6/SKILL.md",
+          "sha256": "c778e7aa24c61eb26fe52106db0e7739e740df4e9058ee03c61413cef28ff4b4",
+          "lines": {
+            "start": 193,
+            "end": 193
+          },
+          "revision": "6f22e1dd2d528bc46eb4c05b835185d6be4069f9"
+        },
+        {
+          "repository": "store6",
+          "path": "plugins/store/skills/testing-store6-code/SKILL.md",
+          "sha256": "cf7c1d32db57cb185522287546c0e060f47dd8ed8964b132a061b3f95f8628db",
+          "lines": {
+            "start": 162,
+            "end": 162
+          },
+          "revision": "6f22e1dd2d528bc46eb4c05b835185d6be4069f9"
         }
       ]
     },
@@ -8638,17 +8679,18 @@
     {
       "id": "docs/store6/agents/agent-skills/001",
       "page": "/docs/store6/agents/agent-skills",
-      "claim": "The helper accepts one to four distinct known page IDs, rejects unsupported consumer versions, and rejects changed live bundle identity or changed page bytes without updating the pin.",
+      "claim": "The Store plugin has four skills, and the documented command installs them from the store6 branch.",
       "verdict": "CONFIRMED",
       "anchors": [
         {
-          "repository": "store-agent-skills",
-          "path": "skills/store6/scripts/retrieve.mjs",
-          "sha256": "d05b88cf8900e238dcdbe544abc9025cd252fd9496bf62d30a45d0d6d6109c76",
+          "repository": "store6",
+          "path": "plugins/store/README.md",
+          "sha256": "2a5d41d327af7f7795fc71b77ab26ac352c5578b43432210af229d9cf48bd232",
           "lines": {
-            "start": 108,
-            "end": 161
-          }
+            "start": 9,
+            "end": 24
+          },
+          "revision": "6f22e1dd2d528bc46eb4c05b835185d6be4069f9"
         }
       ]
     },
