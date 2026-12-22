@@ -1,6 +1,6 @@
 # Store 5 to Store 6 translation tables
 
-Every spelling below is verified against the `v6.0.0-alpha01` tag. Rows marked "nearest translation" are intent translations, not behavioral equivalents. The differences are stated in the row.
+Every spelling below is verified against the `v6.0.0-alpha01` tag, except those marked `6.0.0-alpha02`. Rows marked "nearest translation" are intent translations, not behavioral equivalents. The differences are stated in the row.
 
 ## Imports
 
@@ -34,7 +34,7 @@ val store = store<UserKey, User> {
 | Fallback fetcher chains | No engine support. Store performs zero retries and no fallback chain. Compose them inside your fetcher. |
 | `sourceOfTruth = SourceOfTruth.of(reader, writer, delete, deleteAll)` | `persistence(sot)` where `sot` implements the seam interface `SourceOfTruth<K, V>` (`reader(key): Flow<V?>`, `write(key, value)`, `delete(key)`, `deleteNamespace(namespace)`, `deleteAll()`). `persistence` and the interface are `@ExperimentalStoreApi`, and implementing the interface additionally requires that you opt in to `DelicateStoreApi`. Prefer the `store6-room` or `store6-sqldelight` adapter. |
 | `validator(Validator.by { ... })` | No validity hook for each item. Use `Freshness` on each call (usually `MaxAge`) plus `invalidate*`. The experimental `FreshnessValidator` seam is a read planner, not a validity check. |
-| `scope(...)` | No counterpart. The store owns its lifecycle. Release it with `close()`. After close, operations fail with `IllegalStateException("Store is closed.")`. |
+| `scope(...)` | From `6.0.0-alpha02`, `parentScope(scope)` closes the store when `scope` is cancelled. Unlike Store 5, the store does not use the scope's dispatcher. Set `dispatcher(...)`, which defaults to `Dispatchers.Default`. In `6.0.0-alpha01` there is no counterpart. In both, `close()` releases the store. After close, operations fail with `IllegalStateException("Store is closed.")`. |
 | `cachePolicy(...)` / `disableCache()` | No TTL cache policy. `maxIdleKeys(count)` (default 128) bounds quiescent engine residency for each key, and `0` destroys each engine at quiescence. Eviction discards derived state only. Durable rows, stale marks, and watermarks survive. |
 
 Keys change shape. Store 5 accepts any key that is not null. A Store 6 key implements `StoreKey` and supplies `namespace` and `canonicalId()`, which together form the durable identity.
@@ -202,7 +202,7 @@ class UserRepository(api: UserApi, dao: UserDao) {
     // Sign-out data is wrong to show afterward, so clear rather than invalidate.
     suspend fun onSignOut() = store.clearAll()
 
-    // No builder scope(...): the owner releases the store explicitly.
+    // No parentScope(...) in this builder, so the owner releases the store explicitly.
     fun close() = store.close()
 }
 

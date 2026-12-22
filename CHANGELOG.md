@@ -29,6 +29,12 @@ This release targets January 2027.
   [mutations-drain-meeseeks README](mutations-drain-meeseeks/README.md).
 * `store6-bom` also pins `store6-devtools`, `store6-devtools-inspector`, `store6-mutations-drain`,
   and `store6-mutations-drain-meeseeks`, for a total of 19 libraries.
+* `StoreBuilder.dispatcher(...)` sets the dispatcher that runs a store's fetches and other background
+  work. The default is still `Dispatchers.Default`. In a test, pass a dispatcher that shares the
+  `runTest` scheduler to run fetches in virtual time.
+* `StoreBuilder.parentScope(...)` closes a store when the scope you pass is cancelled. The store does
+  not take its dispatcher from that scope. Without a parent scope, a store stays open until you call
+  `close()`, as before.
 * `MutationStore.drain(overrideBackoff = true)` also attempts writes whose retry backoff is still
   open. `drain()` still skips those writes.
 
