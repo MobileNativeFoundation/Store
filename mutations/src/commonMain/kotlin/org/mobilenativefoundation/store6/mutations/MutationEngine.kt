@@ -1260,9 +1260,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
 
                     val liveKey =
                         if (lockIdentity == requestedIdentity) key else cachedLiveKey(lockIdentity)
-                    val resolution =
-                        liveKey?.let { live -> TerminalKeyResolution.Resolved(live, lockIdentity) }
-                            ?: attempted
+                    val resolution = liveResolution(liveKey, lockIdentity) ?: attempted
                     if (resolution == null) {
                         needsResolution = true
                         return@withIdentity
@@ -1446,6 +1444,17 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             // A journaled row can never be PARKED or RETIRED; PENDING is the total mapping's
             // only legal fallback for an unobserved phase.
             ?: MutationPendingState.PENDING
+
+    /**
+     * Wraps [liveKey] behind the interface type. Keep this in a function. If a caller creates the
+     * resolved value inline and falls back to a captured variable, a debug build with
+     * Kotlin/Native 2.3.20 takes a failed value in that variable for a resolved one.
+     */
+    private fun liveResolution(
+        liveKey: K?,
+        identity: KeyIdentity,
+    ): TerminalKeyResolution<K>? =
+        liveKey?.let { live -> TerminalKeyResolution.Resolved(live, identity) }
 
     /**
      * The exact-pair resolution for global drain. Cache hits are revalidated verbatim before
@@ -1652,9 +1661,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                         ) ?: return@withIdentity
                     val entry = head.entry
                     val resolution =
-                        cachedLiveKey(lockIdentity)?.let { live ->
-                            TerminalKeyResolution.Resolved(live, lockIdentity)
-                        } ?: attempted
+                        liveResolution(cachedLiveKey(lockIdentity), lockIdentity) ?: attempted
                     when (resolution) {
                         null -> {
                             selectedEntry = entry
