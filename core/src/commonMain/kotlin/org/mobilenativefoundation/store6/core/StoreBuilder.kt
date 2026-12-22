@@ -134,9 +134,9 @@ public class StoreBuilder<K : StoreKey, V : Any> internal constructor() {
      * `get`, `stream`, or maintenance call does itself, such as loading a stored value that is not
      * in memory, stays in the caller's coroutine context. The last call wins.
      *
-     * Don't block a thread that [dispatcher] needs while waiting for the store. For example,
-     * `runBlocking { store.get(key) }` on the only thread of [dispatcher] deadlocks when the call
-     * needs a fetch.
+     * Don't block a thread that [dispatcher] needs while waiting for the store. For example, if you
+     * block the only thread of [dispatcher] until `store.get(key)` returns, the call deadlocks when
+     * it needs a fetch.
      *
      * In a test, pass a dispatcher that shares the test's scheduler to run fetches in virtual time.
      * Value ages still come from the wall clock. To control them, call [wallClock].
