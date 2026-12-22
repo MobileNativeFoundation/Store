@@ -7,7 +7,7 @@ guarantees the behavior.
 > **Zero configuration and explicit expert configuration are identical in behavior.** Setting
 > the defaults by hand changes nothing observable. Both sides produce the same trace and the same
 > fetch count (`zeroConfig_and_expertConfig_observeIdenticalDefaults`). The equivalence covers
-> persistence, bookkeeper, freshness validator, and idle cap. It does not cover telemetry or
+> persistence, bookkeeper, freshness validator, idle cap, and dispatcher. It does not cover telemetry or
 > overlay, which are unset on both sides.
 
 ## Freshness
@@ -71,6 +71,17 @@ the store lifecycle.
   (`memoryCache_neverDivergesFromDurableTruth`). A change made outside the store reaches the memory
   cache through an active stream of that key, or when Store reloads the key after an eviction. Until
   then, `get` can return the older value.
+
+## Dispatcher and lifetime
+
+- **Fetches run on `Dispatchers.Default`** (`zeroConfig_fetchesOnDispatchersDefault`). To run them on
+  another dispatcher, call `dispatcher(...)` in the builder. Work that a `get` or `stream` call does
+  itself, such as loading a stored value that is not in memory, stays in the caller's coroutine
+  context.
+- **A store has no parent scope.** It stays open until you call `close()`. To close it when a scope is
+  cancelled, pass that scope to `parentScope(...)` (`cancellingParentScope_closesStoreLikeClose`).
+  The store does not take its dispatcher from the parent scope
+  (`fetch_inheritsParentContextExceptDispatcher`).
 
 ## Deduplication and single flight
 

@@ -72,12 +72,14 @@ public final class org/mobilenativefoundation/store6/core/Store$DefaultImpls {
 
 public final class org/mobilenativefoundation/store6/core/StoreBuilder {
 	public final fun bookkeeper (Lorg/mobilenativefoundation/store6/core/seam/Bookkeeper;)V
+	public final fun dispatcher (Lkotlinx/coroutines/CoroutineDispatcher;)V
 	public final fun fetcher (Lkotlin/jvm/functions/Function2;)V
 	public final fun fetcher (Lorg/mobilenativefoundation/store6/core/seam/Fetcher;)V
 	public final fun fetcherOfResult (Lkotlin/jvm/functions/Function2;)V
 	public final fun freshnessValidator (Lorg/mobilenativefoundation/store6/core/seam/FreshnessValidator;)V
 	public final fun maxIdleKeys (I)V
 	public final fun overlay (Lorg/mobilenativefoundation/store6/core/seam/Overlay;)V
+	public final fun parentScope (Lkotlinx/coroutines/CoroutineScope;)V
 	public final fun persistence (Lorg/mobilenativefoundation/store6/core/seam/SourceOfTruth;)V
 	public final fun telemetry (Lorg/mobilenativefoundation/store6/core/seam/StoreTelemetry;)V
 	public final fun wallClock (Lorg/mobilenativefoundation/store6/core/seam/WallClock;)V

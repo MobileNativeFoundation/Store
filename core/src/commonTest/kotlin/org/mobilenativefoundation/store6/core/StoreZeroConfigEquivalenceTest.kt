@@ -40,6 +40,7 @@ class StoreZeroConfigEquivalenceTest {
                     bookkeeper(InMemoryBookkeeper())
                     freshnessValidator(DefaultFreshnessValidator)
                     maxIdleKeys(128)
+                    dispatcher(Dispatchers.Default)
                 } as RealStore<TestKey, String>
 
             try {

@@ -2,6 +2,9 @@
 
 package org.mobilenativefoundation.store6.core
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.mobilenativefoundation.store6.core.internal.DEFAULT_MAX_IDLE_ENGINES
 import org.mobilenativefoundation.store6.core.internal.InMemoryBookkeeper
 import org.mobilenativefoundation.store6.core.internal.InMemorySourceOfTruth
@@ -62,6 +65,10 @@ public class StoreBuilder<K : StoreKey, V : Any> internal constructor() {
 
     private var maxIdleKeys: Int = DEFAULT_MAX_IDLE_ENGINES
 
+    private var dispatcher: CoroutineDispatcher = Dispatchers.Default
+
+    private var parentScope: CoroutineScope? = null
+
     /**
      * Configures the suspending function used to retrieve a value for a key.
      *
@@ -118,6 +125,53 @@ public class StoreBuilder<K : StoreKey, V : Any> internal constructor() {
     public fun maxIdleKeys(count: Int) {
         require(count >= 0) { "maxIdleKeys must be >= 0, was $count." }
         maxIdleKeys = count
+    }
+
+    /**
+     * Sets the dispatcher that runs this store's fetches and other background work.
+     *
+     * The dispatcher also runs the shared source of truth reader and [Overlay.apply]. Work that a
+     * `get`, `stream`, or maintenance call does itself, such as loading a stored value that is not
+     * in memory, stays in the caller's coroutine context. The last call wins.
+     *
+     * Don't block a thread that [dispatcher] needs while waiting for the store. For example,
+     * `runBlocking { store.get(key) }` on the only thread of [dispatcher] deadlocks when the call
+     * needs a fetch.
+     *
+     * In a test, pass a dispatcher that shares the test's scheduler to run fetches in virtual time.
+     * Value ages still come from the wall clock. To control them, call [wallClock].
+     *
+     * @param dispatcher the dispatcher for background work. Default [Dispatchers.Default].
+     */
+    public fun dispatcher(dispatcher: CoroutineDispatcher) {
+        this.dispatcher = dispatcher
+    }
+
+    /**
+     * Ties this store's lifetime to [scope].
+     *
+     * Cancelling [scope] closes the store, with the same effect as [Store.close]. Closing the store,
+     * or a failure inside it, does not cancel [scope]. A store built with a cancelled scope is
+     * already closed.
+     *
+     * The store becomes a child of the scope's [kotlinx.coroutines.Job], so that job does not
+     * complete until the store closes. Don't pass the receiver of a `coroutineScope` or `runTest`
+     * block unless you close the store inside the block.
+     *
+     * Background work inherits the scope's coroutine context except its dispatcher, so a scope that
+     * runs on the main thread does not move fetches there. Call [dispatcher] to change the
+     * dispatcher. The last call wins. Without this call, the store has no parent and stays open until
+     * [Store.close].
+     *
+     * In a test, pass `backgroundScope`, which `runTest` cancels when the test ends. For virtual time,
+     * also call [dispatcher] with a dispatcher that shares the test's scheduler. Fetches then count as
+     * background work, so `advanceUntilIdle` does not wait for them. Await the result or call
+     * `advanceTimeBy` instead.
+     *
+     * @param scope the scope whose cancellation closes the store
+     */
+    public fun parentScope(scope: CoroutineScope) {
+        this.parentScope = scope
     }
 
     /**
@@ -194,6 +248,8 @@ public class StoreBuilder<K : StoreKey, V : Any> internal constructor() {
             telemetry,
             overlay,
             maxIdleKeys,
+            dispatcher,
+            parentScope,
         )
     }
 }

@@ -1,8 +1,8 @@
 package org.mobilenativefoundation.store6.core.internal
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -31,12 +31,14 @@ import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.StoreRuntime
 import org.mobilenativefoundation.store6.core.seam.StoreTelemetry
 import org.mobilenativefoundation.store6.core.seam.WallClock
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * Store implementation backed by one supervised [KeyEngine] per canonical key.
  *
- * Each engine receives its own supervised child scope. Closing the store cancels the parent job
+ * Each engine receives its own supervised child scope. Closing the store cancels [storeJob]
  * and all active engine work without allowing one key's fetch failure to cancel another key.
+ * Cancelling the caller's parent scope cancels [storeJob] too, which is the same transition.
  * Freshness policies are honored per the [Freshness] contract; planning is delegated to the
  * engine's validator.
  */
@@ -50,10 +52,16 @@ internal class RealStore<K : StoreKey, V : Any>(
     internal val telemetry: StoreTelemetry?,
     private val overlay: Overlay<K, V>?,
     private val maxIdleKeys: Int,
+    dispatcher: CoroutineDispatcher,
+    parentScope: CoroutineScope?,
 ) : Store<K, V> {
-    private val storeJob = SupervisorJob()
+    private val parentContext = parentScope?.coroutineContext ?: EmptyCoroutineContext
+    private val storeJob = SupervisorJob(parentContext[Job])
+
+    // The first child of storeJob, so cancelling the parent scope signals close before it cancels
+    // engine work. Callers then observe the same failure as after close().
     private val closeSignal = Job(storeJob)
-    private val storeScope = CoroutineScope(Dispatchers.Default + storeJob)
+    private val storeScope = CoroutineScope(parentContext + dispatcher + storeJob)
     private val maintenanceCoordinator = MaintenanceCoordinator()
     private val acknowledgementCoordinator = MaintenanceCoordinator()
     internal val events =
@@ -85,6 +93,9 @@ internal class RealStore<K : StoreKey, V : Any>(
         }
 
     init {
+        // Cancelling the parent scope does not run close(), so the close signal clears too. Clearing
+        // only at completion can lose the registry lock to a caller that is being cancelled.
+        closeSignal.invokeOnCompletion { registry.clearOnClose() }
         storeJob.invokeOnCompletion { registry.clearOnClose() }
     }
 
