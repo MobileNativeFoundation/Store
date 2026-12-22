@@ -111,6 +111,7 @@ must have these values:
 |---|---|
 | Issuer | `https://token.actions.githubusercontent.com` |
 | `aud` claim | `https://github.com/MobileNativeFoundation` |
+| `sub` claim | `repo:MobileNativeFoundation/Store:ref:refs/heads/docs` |
 | `repository` claim | `MobileNativeFoundation/Store` |
 | `ref` claim | `refs/heads/docs` |
 | Project | `store6` |
