@@ -104,6 +104,7 @@ jobs:
       contents: read
       id-token: write
     env:
+      VERCEL_ORG_ID: team_N4XduAU0QWlt2KvfLJLm2Urh
       VERCEL_PROJECT_ID: prj_hD58XpXk3nVcwyQIYB5MasPQGKwX
     steps:
       - name: Check out the documentation site
@@ -122,9 +123,22 @@ jobs:
 
       # Vercel trusts this repository and branch through an OIDC policy, so there is no token to store.
       - name: Sign in to Vercel
-        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
-        with:
-          team: team_N4XduAU0QWlt2KvfLJLm2Urh
+        run: |
+          set -euo pipefail
+          github_token=$(curl -sS -f --retry 3 --max-time 30 \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er .value)
+          echo "::add-mask::$github_token"
+          # The client ID belongs to the Vercel CLI: https://vercel.com/docs/oidc/policies#exchange-a-token
+          vercel_token=$(curl -sS -f --retry 3 --max-time 30 https://api.vercel.com/login/oauth/token \
+            --data grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+            --data client_id=cl_HYyOPBNtFMfHhaUn9L4QPfTZz6TP47bp \
+            --data subject_token_type=urn:ietf:params:oauth:token-type:id_token \
+            --data requested_token_type=urn:ietf:params:oauth:token-type:access_token \
+            --data-urlencode "team_id_or_slug=$VERCEL_ORG_ID" \
+            --data-urlencode "subject_token=$github_token" | jq -er .access_token)
+          echo "::add-mask::$vercel_token"
+          echo "VERCEL_TOKEN=$vercel_token" >> "$GITHUB_ENV"
 
       - name: Build and deploy on Vercel
         run: vercel deploy --prod --yes --logs

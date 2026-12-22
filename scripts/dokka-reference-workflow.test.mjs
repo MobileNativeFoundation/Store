@@ -289,10 +289,11 @@ test("only a push to docs that passes the checks can deploy", () => {
   assert.match(deploy, /^    permissions:\n      contents: read\n      id-token: write\n    env:$/m);
   assert.doesNotMatch(workflowJob(verify, "verify", "deploy"), /id-token|vercel/i);
   assert.doesNotMatch(deploy, /secrets\./);
-  for (const [, action] of deploy.matchAll(/uses: (\S+)/g)) assert.match(action, /@[0-9a-f]{40}$/);
+  // The organization allows only actions from GitHub and a short list of others.
+  for (const [, action] of deploy.matchAll(/uses: (\S+)/g)) assert.match(action, /^actions\/[a-z-]+@[0-9a-f]{40}$/);
   assert.match(deploy, /run: vercel deploy --prod --yes --logs$/m);
   assert.match(deploy, /^        run: npm install --global --ignore-scripts vercel@\d+\.\d+\.\d+$/m);
-  assert.ok(requiredIndex(deploy, "npm install --global") < requiredIndex(deploy, "vercel/authenticate-cli-action@"));
+  assert.ok(requiredIndex(deploy, "npm install --global") < requiredIndex(deploy, "name: Sign in to Vercel"));
 });
 
 test("agent exports are checked before build and drift uses trusted base targets", () => {
