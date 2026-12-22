@@ -52,7 +52,7 @@
 - [Aliases and canonical rekeying](/docs/store6/mutations/aliases): move a provisional identity to the canonical key that the server assigns.
 - [Draining and restart](/docs/store6/mutations/drain-and-restart): keyed and global drain behavior, backoff, hydration, and replay.
 - [Journal storage](/docs/store6/mutations/journal-storage): choose the default storage in memory, SQLDelight, or a custom storage seam.
-- [Inspection and observability](/docs/store6/mutations/inspection): durable truth about pending and dead letter mutations versus advisory event flows.
+- [Inspection and observability](/docs/store6/mutations/inspection): read pending and dead letter mutations from the journal, and use event flows only as advisory signals.
 - [Testing mutations](/docs/store6/mutations/testing): certify journal storage, crash boundaries, and projector purity.
 
 ## Migration

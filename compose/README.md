@@ -6,21 +6,23 @@ The seam it consumes is a freeze candidate and is not frozen. See [STABILITY.md]
 ## Entry points
 
 - `Store.collectAsState(key, freshness)` returns `State<StoreResult<V>>`. It starts at `Loading`,
-  restarts only when structural identity (namespace/canonicalId/freshness) changes, and is on all targets.
+  restarts only when the namespace, canonical ID, or freshness changes, and is available on every
+  target of the module.
 - `Flow<StoreResult<V>>.collectAsStoreState(initial)` is the variant for a flow.
 - `Store.collectAsStateWithLifecycle(...)` and `collectAsStoreStateWithLifecycle(...)` gate
-  collection on the lifecycle through `repeatOnLifecycle`, on all targets. They need a `LifecycleOwner`. On
-  targets with no UI host that populates `LocalLifecycleOwner`, pass one explicitly.
-- `skipEqualData()` and `storeResultMutationPolicy()` provide structural skipping for stateIn/ViewModel
-  flows and custom state holders.
+  collection on the lifecycle through `repeatOnLifecycle`, on all targets. They need a
+  `LifecycleOwner`. On targets with no UI host that populates `LocalLifecycleOwner`, pass one
+  explicitly.
+- `skipEqualData()` and `storeResultMutationPolicy()` provide structural skipping for
+  stateIn/ViewModel flows and custom state holders.
 
 ## Recomposition discipline
 
 `StoreResult` types have identity equality. This module skips recomposition by comparing the
-value/origin/isStale/refreshing of `Data` structurally. It excludes `age`, which advances every
-emission. `Loading`, `Revalidated`, and `Error` always pass, and the module drops only consecutive
-`Data` frames that are structurally equal. To consume `Revalidated` or `Error` as events, collect
-the Flow, not a State.
+`value`, `origin`, `isStale`, and `refreshing` fields of `Data` structurally. It excludes `age`,
+which advances with every emission. `Loading`, `Revalidated`, and `Error` always pass, and the
+module drops only consecutive `Data` frames that are structurally equal. To consume `Revalidated` or
+`Error` as events, collect the Flow, not a State.
 
 ## Stability configuration for consumers
 

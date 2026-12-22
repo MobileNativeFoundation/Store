@@ -49,7 +49,7 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-opentelemetry` | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only. | alpha01 |
 | `store6-ktor` | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit. | alpha01 |
 | `store6-file` | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper. | alpha01 |
-| `store6-mutations-conflicts` | Experimental (`@ExperimentalStoreApi`). Canned conflict merge policies registered in the `conflicts { }` door of `mutationStore`. | alpha01 |
+| `store6-mutations-conflicts` | Experimental (`@ExperimentalStoreApi`). Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`. | alpha01 |
 | `store6-bom` | Version alignment only. No API surface of its own. | alpha01 |
 | `store6-devtools` | Experimental (`@ExperimentalStoreApi`). Telemetry logger, and a monitor that keeps its state in memory. | alpha02 |
 | `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
@@ -107,7 +107,8 @@ Store 5 and Store 6 artifacts live **side by side for the whole 6.x major** in
 `org.mobilenativefoundation.store`. You can depend on both in one build and migrate one screen at a
 time.
 
-`store5-interop` is supported for all of 6.x. The 5→6 and 4→6 migration guides ship with 6.0.0.
+`store5-interop` is supported for all of 6.x. The migration guides from Store 5 and from Store 4
+ship with 6.0.0.
 
 ## 7. How stability is verified
 
@@ -149,26 +150,27 @@ If those are not met, the module stays experimental and the review repeats.
 
 ### (b) The durable acknowledgement posture
 
-Every public mutation store has a journal storage. That includes the default, which is held in memory and does not
-survive process restart. After the server returns an acknowledgement, Store records the receipt, any
-pending alias or tombstone, and the `ACKED` execution phase in one journal transaction. Only after
-it commits does Store adopt the result, apply effects, and finalize retirement.
+Every mutation store writes to journal storage. The default journal storage is held in memory and
+does not survive a process restart. After the server returns an acknowledgement, Store records the
+receipt, any pending alias or tombstone, and the `ACKED` execution phase in one journal transaction.
+Only after it commits does Store adopt the result, apply effects, and finalize retirement.
 
 If the server accepts a push before the local acknowledgement commits, the intent remains `INFLIGHT`.
 A later drain can resend the same immutable generation and key. Durable storage preserves that replay.
 
 Once `ACKED` is committed, recovery resumes adoption, effects, and retirement without calling
-`MutationServer.push` again for that generation. The steps after the acknowledgement can repeat
-conservatively after a failure, but the accepted write is not sent twice from that durable phase.
+`MutationServer.push` again for that generation. After a failure, adoption, effects, and retirement
+can repeat.
 
-As a result, design mutation endpoints to treat a repeated idempotency key as the same request.
-This covers the window after the remote accepts the write and before the local acknowledgement transaction commits.
+As a result, design mutation endpoints to treat a repeated idempotency key as the same request. A
+repeat can arrive when the server accepted the write but the local acknowledgement transaction did
+not commit.
 
 ### (c) The API surface
 
-The entry point is the `mutationStore` factory, which takes required inputs and has a builder
-without an overlay. Key recovery that is safe across restarts is a resolver required at compile
-time.
+The entry point is the `mutationStore` factory. It requires a `MutationKeyResolver`, so that a store
+can rebuild its keys from the journal after a restart. Its builder has no overlay option, because
+the mutation engine installs the only overlay.
 
 ### (d) Parked work and retained history
 
@@ -218,13 +220,13 @@ Two affordances look similar but are different.
 - **A "stale cache" affordance keys on `isStale`.**
 
 `isStale` is **never set on an `OVERLAY` frame.** Overlay frames are stamped `age = Duration.ZERO`
-and `isStale = false` unconditionally. On an overlay frame, only `refreshing` is live. A
-spinner driven by `isStale` never fires for a pending write. Drive the
-indicator for a pending write off the origin and narrate the `OVERLAY` → `SOT` flip.
+and `isStale = false` unconditionally. On an overlay frame, only `refreshing` is live. A spinner
+driven by `isStale` never fires for a pending write. Drive the indicator for a pending write from
+the origin, and watch for the change from `OVERLAY` to `SOT`.
 
 **`Store.get` is unprojected.** Overlays apply only to `stream`, so an optimistic mutation is
-invisible to `get`. `get` is a point read of committed truth. To observe your own optimistic write,
-observe `stream`.
+invisible to `get`. `get` reads the committed value. To observe your own optimistic write, observe
+`stream`.
 
 ## 10. Kotlin floor
 

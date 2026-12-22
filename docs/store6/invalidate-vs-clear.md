@@ -1,13 +1,10 @@
 # Invalidate or clear
 
-Both make a value go away. They are not interchangeable, and picking the wrong one produces one of
-two bugs: a spinner where the user expected content, or stale content where the user expected a
-spinner.
+- **`invalidate` marks a value stale.** Store keeps the value, serves it, and refreshes it.
+- **`clear` removes a value.** The next read starts from nothing.
 
-In short:
-
-- **`invalidate` marks stale.** The value stays, keeps being served, and gets refreshed.
-- **`clear` removes.** The value is gone, and the next read starts from nothing.
+If you invalidate when you need to clear, the user sees content that is wrong to show. If you clear
+when you need to invalidate, the user sees a loading state where content could have stayed.
 
 ## What invalidate does
 
@@ -17,16 +14,16 @@ stale in the meantime.
 
 Three properties make it safe to call:
 
-- **The stale mark is durable.** It survives process restart until a later successful fetch or
-  revalidation clears it.
-- **It is level triggered monotone state**, so a signal issued during any race window is never lost.
-  You do not have to reason about whether a fetch was in flight when you called it.
-- **A live collector observes the refetch**, not a gap. This holds under load: a burst of 10,000
-  invalidations converges without losing the final staleness.
+- **The stale mark lasts until a later successful fetch or revalidation clears it.** The bookkeeper
+  holds the mark. With a durable bookkeeper, the mark also survives a process restart. The default
+  bookkeeper is held in memory.
+- **An invalidation is never lost**, even when a fetch is in flight when you call `invalidate`.
+- **A live collector observes the refetch**, not a gap. A burst of 10,000 invalidations converges
+  without losing the final staleness.
 
-What the user sees: the content stays on screen and updates in place when the fetch lands. That is
-the stale while revalidate shape, and it is what you want for pull to refresh, for a "data changed"
-push, and for any case where showing the previous answer is better than showing nothing.
+What the user sees: the content stays on screen and updates in place when the fetch lands. Use it
+for pull to refresh, for a "data changed" push, and wherever showing the previous value is better
+than showing nothing.
 
 <!-- recipe: shapes from core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt:70-98 (landed invalidate/invalidateNamespace signatures and their contracts); behavior per StoreInvalidationConformanceTest.invalidate_activeStream_observesRefetchedData -->
 
@@ -73,8 +70,8 @@ Two properties matter here:
 
 - **A fetch in flight that started before the clear can no longer commit.** Its waiters observe
   `StoreError.Missing`. A clear that races a fetch cannot resurrect the discarded value.
-- **A stream that starts after a clear never replays data from before the clear.** It starts absent or loading. This
-  guarantee makes clear safe for signing out.
+- **A stream that starts after a clear never replays data from before the clear.** It starts absent
+  or loading, so `clear` is safe for signing out.
 
 What the user sees: the content disappears and a loading state appears. That is correct when the old
 value is *wrong to show* and not merely outdated: a different user's data, data the current session is
@@ -136,21 +133,18 @@ suspend fun onOrganizationRevoked(
 | "This is no longer valid to show" | `clear` | Content disappears, then loads |
 | "Everything for this tenant is suspect" | `invalidateNamespace` | Each affected screen refreshes in place |
 | "Everything for this tenant is revoked" | `clearNamespace` | Each affected screen empties, then loads |
-| "Sign out" | `clearAll` | Everything empties |
+| "Sign out" | `clearAll` | Every screen that reads this store empties |
 
-The deciding test: **would showing the old value for another few hundred milliseconds be
-wrong, or merely imperfect?** Wrong means clear. Imperfect means invalidate.
+To decide, ask whether it is wrong to show the old value until the refetch completes. If it is
+wrong, clear. If the value is only out of date, invalidate.
 
 ## The stale while revalidate consequence
 
-After `invalidate`, the next read serves the stale resident value **immediately** and refreshes in
-the background. The refresh produces exactly one terminal outcome: one fresh `Data`, or one `Error`
-with the stale value already served if the fetch fails, or one `Revalidated(age)` if the server says nothing
-changed. It never produces two. If the fetch fails, the user still has the old content and an error, and does not
-see an empty screen.
+After `invalidate`, the next read under the default `CachedOrFetch` policy serves the stale resident
+value **immediately** and refreshes in the background. The refresh produces exactly one terminal
+outcome: one fresh `Data`, or one `Error` with the stale value already served if the fetch fails, or
+one `Revalidated(age)` if the server says nothing changed. It never produces two. If the fetch
+fails, the user still has the old content and an error, and does not see an empty screen.
 
 After `clear`, there is nothing to serve. The next read is a cold read: `Loading`, then whatever the
 fetcher returns. If the fetch fails, the user has an empty screen and an error.
-
-That asymmetry decides the choice. `invalidate` keeps the old content on screen when the network is bad.
-`clear` cannot, because you told it the old value was not safe to show.
