@@ -28,10 +28,10 @@ module drops only consecutive `Data` frames that are structurally equal. To cons
 
 Strong skipping (default since Kotlin 2.0.20) compares unstable parameters by instance. This
 module's state holders keep instances stable across equal frames, so skipping works with no extra
-setup. Store types use identity equality, so a composable still skips only when it receives the same
-instance. To make the compiler treat store types as stable, for example because strong skipping is
-off, add the shipped snippet (`stability/store6-stability.conf`, reproduced below) to your app
-module:
+setup. `StoreResult` types use identity equality, so a composable that receives one still skips only
+when it receives the same instance. To make the compiler treat store types as stable, for example
+because strong skipping is off, add the shipped snippet (`stability/store6-stability.conf`,
+reproduced below) to your app module:
 
     composeCompiler {
         stabilityConfigurationFiles.add(

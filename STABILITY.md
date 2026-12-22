@@ -222,9 +222,10 @@ Two affordances look similar but are different.
 `isStale` is **never set on an `OVERLAY` frame.** Overlay frames are stamped `age = Duration.ZERO`
 and `isStale = false` unconditionally. On an overlay frame, only `refreshing` is live. A spinner
 driven by `isStale` never fires for a pending write. Show the indicator for a pending write while
-the origin is `OVERLAY`. After Store adopts an acknowledgement, the next `Data` has the origin
-`SOT`. If the server wins a conflict or the intent parks, the next `Data` has another origin, such
-as `FETCHER`.
+the origin is `OVERLAY`, and hide it on any other origin. When the last pending write for a key
+ends, the origin of the next `Data` depends on how it ended. After an adopted acknowledgement, it is
+`SOT`. After a conflict that the server wins or a parked intent, it is the origin of the value that
+remains, such as `FETCHER` or `SOT`.
 
 **`Store.get` is unprojected.** Overlays apply only to `stream`, so an optimistic mutation is
 invisible to `get`. `get` reads the committed value. To observe your own optimistic write, observe

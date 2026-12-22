@@ -69,7 +69,8 @@ the store lifecycle.
   Without one, a stored value that survives a restart has no freshness metadata and reads as stale.
 - **Store keeps the memory cache equal to the source of truth for its own writes and clears**
   (`memoryCache_neverDivergesFromDurableTruth`). A change made outside the store reaches the memory
-  cache only while a stream of that key is active. Until then, `get` can return the older value.
+  cache through an active stream of that key, or when Store reloads the key after an eviction. Until
+  then, `get` can return the older value.
 
 ## Deduplication and single flight
 

@@ -277,7 +277,7 @@ Two properties of a mutation store affect how you use it:
   handle, so every write goes through the journal.
 - **A pending write has `origin == OVERLAY`, and `isStale` is not set.** Store never sets `isStale`
   on an overlay frame. Show a "saving…" indicator while the origin is `OVERLAY`, and hide it on any
-  other origin. See [the stability
+  other origin. A pending delete emits `Loading` instead of `Data`. See [the stability
   policy](../../STABILITY.md#9-reading-pending-writes-and-staleness). Also, `get` is unprojected:
   overlays apply only to `stream`.
 
