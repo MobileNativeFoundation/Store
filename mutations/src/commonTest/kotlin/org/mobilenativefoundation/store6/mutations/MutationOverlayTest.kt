@@ -21,10 +21,12 @@ import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreResult
 import org.mobilenativefoundation.store6.core.store
+import org.mobilenativefoundation.store6.core.seam.FetcherResult
 import org.mobilenativefoundation.store6.core.seam.StoreWriteHandle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -111,6 +113,59 @@ class MutationOverlayTest {
         engine.mutate(key, create, "optimistic")
 
         assertEquals("optimistic", engine.overlay.apply(key, null))
+    }
+
+    @Test
+    fun queuedCreate_remainsLatestResultAfterDeletedFetch() = runTest {
+        assertQueuedCreateRemainsLatestResult { FetcherResult.Deleted }
+    }
+
+    @Test
+    fun queuedCreate_remainsLatestResultAfterFailedFetch() = runTest {
+        assertQueuedCreateRemainsLatestResult { error("offline") }
+    }
+
+    private suspend fun assertQueuedCreateRemainsLatestResult(
+        fetch: suspend () -> FetcherResult<String>,
+    ) {
+        lateinit var create: MutatorRef<MutationsTestKey, String, String>
+        val registry =
+            mutatorRegistry<MutationsTestKey, String> {
+                create = create("create", 1, FixtureStringArgsCodec, noStales()) { it }
+            }
+        val store =
+            mutationStore(
+                registry,
+                echoingMutationServer(),
+                MutationsTestKeyResolver,
+                1,
+                FixtureStringArgsCodec,
+            ) {
+                fetcherOfResult { fetch() }
+            }
+        val key = MutationsTestKey("offline-create")
+
+        try {
+            store.mutate(key, create, "draft")
+            store.stream(key).test {
+                while (awaitItem() !is StoreResult.Error) Unit
+
+                val latest = assertIs<StoreResult.Data<String>>(awaitItem())
+                assertEquals("draft", latest.value)
+                assertEquals(Origin.OVERLAY, latest.origin)
+                assertEquals(1, store.pendingWrites().size)
+
+                // Draining is the next trigger, so a result between the two values would be a
+                // late emission from the settled fetch.
+                store.drain()
+                val confirmed = assertIs<StoreResult.Data<String>>(awaitItem())
+                assertEquals("draft", confirmed.value)
+                assertTrue(confirmed.origin != Origin.OVERLAY)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
+        }
     }
 
     @Test

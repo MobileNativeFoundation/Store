@@ -155,7 +155,7 @@ private suspend fun attempt(send: suspend () -> Unit) {
 - Collect `stream`. A pending write appears there as `StoreResult.Data` with `origin == Origin.OVERLAY`. The origin stays the confirmed one when the pending value equals the confirmed value. Show "Saving" from that origin and never from `isStale`, which is `false` on such a frame.
 - `get` returns only the confirmed value. It never includes a pending write.
 - An optimistic delete appears as `Loading`, not as an error. Remove the value from the screen. In a mutation store, don't keep the old value on `Loading`. After the server confirms the delete, the default policy fetches again and emits `Error` with `StoreError.Missing`. Show that as a deleted value and not as a failure.
-- For a value that exists only on this device, collect `stream(key, Freshness.LocalOnly)`. With the default policy, the store also asks the server for the value. When the server answers that it does not exist, the stream emits `Error` and then `Loading` after the optimistic value, while the create is still queued.
+- For a value that exists only on this device, collect `stream(key, Freshness.LocalOnly)`. With the default policy, the store also asks the server for the value. When the server answers that it does not exist, or the fetch fails, the stream emits `Error`. From `6.0.0-alpha02`, the stream then emits the optimistic value again, so render the latest result and don't treat that `Error` as a failed create. On `6.0.0-alpha01`, the last result is `Error` or `Loading` while the create is still queued.
 - For counts or a list of unsent changes, read `pendingWrites()` again after each change. It is a snapshot and not a flow.
 
 ## Common mistakes
@@ -190,4 +190,4 @@ The pages describe the release that the [quickstart](https://store.mattramotar.d
 
 ---
 
-Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). Parts marked `6.0.0-alpha02` were verified against commit `ac69c54d`, before that release. Verify spellings again if you target another release.
+Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). Parts marked `6.0.0-alpha02` were verified before that release: what `stream` emits after an error against commit `31c5ac2c` with the fix for that behavior applied, and the rest against commit `ac69c54d`. Verify spellings again if you target another release.

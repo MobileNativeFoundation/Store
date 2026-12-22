@@ -69,6 +69,13 @@ This release targets January 2027.
   resolver that calls `drain` every time can recurse without end.
 * If the store can't decode a value that the server acknowledged, the failure kind is now `CODEC`.
   In alpha01, the kind was `ADOPTION` unless the store found the problem while it loaded the journal.
+* A stream that shows an optimistic create now keeps showing it when a fetch or a source of truth
+  read fails, or when the fetcher returns `FetcherResult.Deleted`. The stream emits `Error` and then
+  the `OVERLAY` value again. In alpha01, the last result was `Error` or `Loading` while the create
+  was still queued. A refetch no longer replaces the value with `Loading`. A `MustBeFresh` stream
+  whose first fetch fails still ends with `Error`.
+* A paging source from `store6-paging-androidx` no longer refetches without end when a page has only
+  an optimistic value and the fetcher returns `FetcherResult.Deleted`.
 
 **Community issues**
 

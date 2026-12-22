@@ -1158,6 +1158,243 @@ class OverlayProjectionProtocolTest {
     }
 
     @Test
+    fun optimisticCreate_isEmittedAgainAfterDeletedFetch() = runTest {
+        optimisticCreateScenario(
+            fetcher = { FetcherResult.Deleted },
+        ) { events ->
+            assertEquals(listOf("data:create", "error:Missing:false", "data:create"), events)
+        }
+    }
+
+    @Test
+    fun optimisticCreate_isEmittedAgainAfterFailedFetch() = runTest {
+        optimisticCreateScenario(
+            fetcher = { FetcherResult.Error(IllegalStateException("offline")) },
+        ) { events ->
+            assertEquals(listOf("data:create", "error:Fetch:false", "data:create"), events)
+        }
+    }
+
+    @Test
+    fun optimisticCreate_staysVisibleWhileInvalidationRefetches() = runTest {
+        var calls = 0
+        val refetch = SuspendGate()
+        val overlay = CountingOverlay<String>({ base -> base ?: "create" })
+        val harness =
+            stringEngine(
+                overlay = overlay,
+                sot = ContractSourceOfTruth(),
+                fetcher = {
+                    if (++calls > 1) refetch.pause()
+                    FetcherResult.Error(IllegalStateException("offline"))
+                },
+            )
+
+        try {
+            harness.engine.stream(Freshness.CachedOrFetch).test {
+                while (awaitItem() !is StoreResult.Error) Unit
+                assertEquals("create", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+
+                harness.engine.invalidate()
+                refetch.awaitEntered()
+                overlay.transform = { base -> base ?: "edited" }
+                overlay.signals.emit(key)
+                assertEquals("edited", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+
+                refetch.release()
+                assertIs<StoreError.Fetch>(assertIs<StoreResult.Error>(awaitItem()).error)
+                assertEquals("edited", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            refetch.release()
+            harness.close()
+        }
+    }
+
+    @Test
+    fun optimisticCreate_isEmittedAgainAfterReaderFailure() = runTest {
+        val source = InterruptibleSourceOfTruth(startsFailed = false)
+        val harness =
+            stringEngine(
+                overlay = CountingOverlay<String>({ base -> base ?: "create" }),
+                sot = source,
+                fetcher = { awaitCancellation() },
+            )
+
+        try {
+            harness.engine.stream(Freshness.CachedOrFetch).test {
+                awaitDataValue("create")
+                source.fail(IllegalStateException("reader failed"))
+
+                assertIs<StoreError.Persistence>(assertIs<StoreResult.Error>(awaitItem()).error)
+                assertEquals("create", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test
+    fun retiredCreate_isNotEmittedAgainAfterReaderFailure() = runTest {
+        // A live row would render the retired projection before the reader failure does.
+        val source = InterruptibleSourceOfTruth(startsFailed = false, emitsLiveRow = false)
+        val overlay = CountingOverlay<String>({ base -> base ?: "create" })
+        val projectionDelivery = SuspendGate()
+        var holdProjectionDelivery = false
+        val harness =
+            stringEngine(
+                overlay = overlay,
+                sot = source,
+                fetcher = { awaitCancellation() },
+                beforeProjectionDeliveryLockTestGate = {
+                    if (holdProjectionDelivery) projectionDelivery.pause()
+                },
+            )
+
+        try {
+            harness.engine.stream(Freshness.CachedOrFetch).test {
+                awaitDataValue("create")
+                holdProjectionDelivery = true
+                overlay.transform = { base -> base }
+                overlay.signals.emit(key)
+                projectionDelivery.awaitEntered()
+                source.fail(IllegalStateException("reader failed"))
+
+                assertIs<StoreError.Persistence>(assertIs<StoreResult.Error>(awaitItem()).error)
+                assertIs<StoreResult.Loading>(awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            projectionDelivery.release()
+            harness.close()
+        }
+    }
+
+    @Test
+    fun optimisticCreate_survivesFailedRefetchWhileReaderIsDown() = runTest {
+        var calls = 0
+        val harness =
+            stringEngine(
+                overlay = CountingOverlay<String>({ base -> base ?: "create" }),
+                sot = InterruptibleSourceOfTruth(startsFailed = true),
+                fetcher = {
+                    if (++calls == 1) {
+                        FetcherResult.Deleted
+                    } else {
+                        FetcherResult.Error(IllegalStateException("offline"))
+                    }
+                },
+            )
+
+        try {
+            harness.engine.stream(Freshness.CachedOrFetch).test {
+                awaitDataValue("create")
+                harness.engine.invalidate()
+
+                while (true) {
+                    val item = awaitItem()
+                    assertFalse(item is StoreResult.Loading)
+                    if (item is StoreResult.Error && item.error is StoreError.Fetch) break
+                }
+                assertEquals("create", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test
+    fun optimisticCreate_survivesFailedFetchAfterReaderRecovers() = runTest {
+        val source = InterruptibleSourceOfTruth(startsFailed = true)
+        val fetch = SuspendGate()
+        val harness =
+            stringEngine(
+                overlay = CountingOverlay<String>({ base -> base ?: "create" }),
+                sot = source,
+                fetcher = {
+                    fetch.pause()
+                    FetcherResult.Error(IllegalStateException("offline"))
+                },
+            )
+
+        try {
+            harness.engine.stream(Freshness.CachedOrFetch).test {
+                while (awaitItem() !is StoreResult.Error) Unit
+                source.recover()
+                awaitDataValue("create")
+                fetch.release()
+
+                assertIs<StoreError.Fetch>(assertIs<StoreResult.Error>(awaitItem()).error)
+                assertEquals("create", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            fetch.release()
+            harness.close()
+        }
+    }
+
+    @Test
+    fun optimisticCreate_mustBeFreshInitialFailureStillEndsOnError() = runTest {
+        val fetch = SuspendGate()
+        val harness =
+            stringEngine(
+                overlay = CountingOverlay<String>({ base -> base ?: "create" }),
+                fetcher = {
+                    fetch.pause()
+                    FetcherResult.Error(IllegalStateException("offline"))
+                },
+            )
+
+        try {
+            harness.engine.stream(Freshness.MustBeFresh).test {
+                awaitDataValue("create")
+                fetch.release()
+                assertIs<StoreError.Fetch>(assertIs<StoreResult.Error>(awaitItem()).error)
+                awaitComplete()
+            }
+        } finally {
+            fetch.release()
+            harness.close()
+        }
+    }
+
+    @Test
+    fun optimisticUpdate_isNotEmittedAgainAfterServedStaleError() = runTest {
+        var calls = 0
+        val overlay = CountingOverlay<String>({ base -> base?.plus("+update") })
+        val harness =
+            stringEngine(
+                overlay = overlay,
+                fetcher = {
+                    if (++calls == 1) {
+                        FetcherResult.Success("v")
+                    } else {
+                        FetcherResult.Error(IllegalStateException("offline"))
+                    }
+                },
+            )
+
+        try {
+            harness.engine.stream(Freshness.CachedOrFetch).test {
+                awaitDataValue("v+update")
+                harness.engine.invalidate()
+                assertTrue(assertIs<StoreResult.Error>(awaitItem()).servedStale)
+
+                overlay.transform = { base -> base?.plus("+later") }
+                overlay.signals.emit(key)
+                assertEquals("v+later", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test
     fun mustBeFreshWaitingFetch_observesOverlayTerminalForCurrentAndFutureStreams() = runTest {
         val boom = IllegalStateException("projection failed while fetch waits")
         val failChanges = CompletableDeferred<Unit>()
@@ -1501,6 +1738,61 @@ class OverlayProjectionProtocolTest {
         } finally {
             gate.release()
             store.close()
+        }
+    }
+
+    /**
+     * Records what a stream emits from the optimistic create until a later overlay change, which
+     * follows the first result after the error.
+     */
+    private suspend fun TestScope.optimisticCreateScenario(
+        fetcher: suspend () -> FetcherResult<String>,
+        verify: (List<String>) -> Unit,
+    ) {
+        val fetch = SuspendGate()
+        val overlay = CountingOverlay<String>({ base -> base ?: "create" })
+        val harness =
+            stringEngine(
+                overlay = overlay,
+                sot = ContractSourceOfTruth(),
+                fetcher = {
+                    fetch.pause()
+                    fetcher()
+                },
+            )
+
+        try {
+            harness.engine.stream(Freshness.CachedOrFetch).test {
+                val created = awaitDataValue("create")
+                assertEquals(Origin.OVERLAY, created.origin)
+                val events = mutableListOf("data:${created.value}")
+                fetch.release()
+
+                var changed = false
+                while (true) {
+                    when (val item = awaitItem()) {
+                        is StoreResult.Data<String> -> {
+                            if (item.value == "changed") break
+                            events += "data:${item.value}"
+                        }
+                        is StoreResult.Loading -> events += "loading"
+                        is StoreResult.Error ->
+                            events += "error:${item.error::class.simpleName}:${item.servedStale}"
+                        is StoreResult.Revalidated -> events += "revalidated"
+                    }
+                    val afterError = events.indexOfFirst { it.startsWith("error:") } + 1
+                    if (!changed && afterError in 1 until events.size) {
+                        changed = true
+                        overlay.transform = { base -> base ?: "changed" }
+                        overlay.signals.emit(key)
+                    }
+                }
+                verify(events)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            fetch.release()
+            harness.close()
         }
     }
 
@@ -1892,6 +2184,43 @@ class OverlayProjectionProtocolTest {
             key: TestKey,
             value: String,
         ) = Unit
+
+        override suspend fun delete(key: TestKey) = Unit
+
+        override suspend fun deleteNamespace(namespace: org.mobilenativefoundation.store6.core.StoreNamespace) = Unit
+
+        override suspend fun deleteAll() = Unit
+    }
+
+    /** Reads as an absent row, except while a test makes its readers fail. */
+    private class InterruptibleSourceOfTruth(
+        startsFailed: Boolean,
+        private val emitsLiveRow: Boolean = true,
+    ) : SourceOfTruth<TestKey, String> {
+        private val startupCollection = CompletableDeferred<Unit>()
+        private val failure =
+            MutableStateFlow<Throwable?>(
+                if (startsFailed) IllegalStateException("reader failed") else null,
+            )
+
+        fun fail(cause: Throwable) {
+            failure.value = cause
+        }
+
+        fun recover() {
+            failure.value = null
+        }
+
+        override fun reader(key: TestKey): Flow<String?> = flow {
+            failure.value?.let { throw it }
+            if (startupCollection.complete(Unit) || emitsLiveRow) emit(null)
+            throw checkNotNull(failure.first { it != null })
+        }
+
+        override suspend fun write(
+            key: TestKey,
+            value: String,
+        ) = error("This source is never written.")
 
         override suspend fun delete(key: TestKey) = Unit
 

@@ -14,6 +14,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -27,9 +28,12 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.Store
+import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.StoreResult
 import org.mobilenativefoundation.store6.core.seam.FetcherResult
+import org.mobilenativefoundation.store6.core.seam.Overlay
+import org.mobilenativefoundation.store6.core.store
 import org.mobilenativefoundation.store6.testing.TestStoreResults
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -162,6 +166,87 @@ class PagingInvalidationTest {
             store.awaitActiveCollectors(0)
             store.close()
         }
+    }
+
+    @Test
+    fun optimisticPageEmittedAgainAfterFailedFetch_doesNotInvalidate() = runTest {
+        assertRepeatedOptimisticPageDoesNotInvalidate(
+            FetcherResult.Error(IllegalStateException("offline")),
+        )
+    }
+
+    @Test
+    fun optimisticPageEmittedAgainAfterDeletedFetch_doesNotInvalidate() = runTest {
+        assertRepeatedOptimisticPageDoesNotInvalidate(FetcherResult.Deleted)
+    }
+
+    private suspend fun assertRepeatedOptimisticPageDoesNotInvalidate(
+        outcome: FetcherResult<Page>,
+    ) {
+        val key = PageKey("query", cursor = null, limit = 3)
+        val fetch = CompletableDeferred<Unit>()
+        val fetcher =
+            ScriptedPageFetcher().apply {
+                enqueueAction(key) {
+                    fetch.await()
+                    outcome
+                }
+            }
+        val overlay = OptimisticPageOverlay(Page(listOf("draft"), next = null, prev = null))
+        val frames = MutableStateFlow(emptyList<StoreResult<Page>>())
+        val delegate =
+            store<PageKey, Page> {
+                fetcher(fetcher)
+                overlay(overlay)
+            }
+        val recording =
+            object : Store<PageKey, Page> by delegate {
+                override fun stream(
+                    key: PageKey,
+                    freshness: Freshness,
+                ): Flow<StoreResult<Page>> =
+                    flow {
+                        delegate.stream(key, freshness).collect { frame ->
+                            emit(frame)
+                            frames.update { it + frame }
+                        }
+                    }
+            }
+        val factory = recording.standardPagingFactory()
+
+        try {
+            val generation = factory()
+            val invalidated = generation.invalidationProbe()
+            assertEquals(listOf("draft"), generation.refresh().data)
+
+            fetch.complete(Unit)
+            frames.first { it.size >= 2 && it.last() is StoreResult.Data && it.any { f -> f is StoreResult.Error } }
+            assertFalse(generation.invalid)
+            assertEquals(1, fetcher.callCount(key))
+
+            overlay.page.value = Page(listOf("edited"), next = null, prev = null)
+            overlay.signals.emit(key)
+            invalidated.awaitCount(1)
+        } finally {
+            fetch.complete(Unit)
+            factory.invalidate()
+            delegate.close()
+        }
+    }
+
+    private class OptimisticPageOverlay(
+        initial: Page,
+    ) : Overlay<PageKey, Page> {
+        val page = MutableStateFlow(initial)
+        val signals = MutableSharedFlow<StoreKey>(replay = 1)
+
+        override fun apply(
+            key: PageKey,
+            base: Page?,
+        ): Page? = base ?: page.value
+
+        override val changes: Flow<StoreKey>
+            get() = signals
     }
 
     @Test
