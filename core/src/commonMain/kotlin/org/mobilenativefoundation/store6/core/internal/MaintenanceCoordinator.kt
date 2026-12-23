@@ -62,7 +62,8 @@ internal class MaintenanceCoordinator {
     /**
      * Versions that change when a bulk clear covering [namespace] finishes. A fetch captures them
      * at launch and compares them after admission through [withCommit], which no bulk clear of the
-     * same scope overlaps.
+     * same scope overlaps. Demand that joins a fetch compares them without admission, so it can
+     * miss only a clear that has not returned yet.
      */
     fun clearVersions(namespace: String): Pair<Any?, Any> =
         clearVersions.value.let { it.namespaces[namespace] to it.global }
