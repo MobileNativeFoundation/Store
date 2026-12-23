@@ -25,6 +25,10 @@ val borrowCoreConformanceSources by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("borrowedConformance/org/mobilenativefoundation/store6/core"))
 }
 
+// AGP lint reads the Android host test sources but drops the task dependency that srcDir carries.
+tasks.matching { it.name == "generateAndroidHostTestLintModel" || it.name == "lintAnalyzeAndroidHostTest" }
+    .configureEach { dependsOn(borrowCoreConformanceSources) }
+
 val linuxSqliteLibraryDirectory = providers.exec {
     commandLine("pkg-config", "--variable=libdir", "sqlite3")
 }.standardOutput.asText.map { output ->
