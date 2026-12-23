@@ -11,6 +11,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -2455,20 +2456,25 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     internal fun stream(freshness: Freshness): Flow<StoreResult<V>> {
         ensureOpen()
         return flow {
+            ensureOpen()
+            val startupDemand = StartupDemand()
             coroutineScope {
                 val collection = this
                 val closeHandle = closeSignal.invokeOnCompletion {
                     collection.cancel(storeClosedCancellation())
                 }
                 try {
-                    emitAll(
-                        streamAttempts(freshness).retryWhen { failure, _ ->
-                            if (failure !is StatusReadFailure) throw failure
+                    while (true) {
+                        var statusFailure: StatusReadFailure? = null
+                        emitAll(streamAttempt(freshness, startupDemand) { statusFailure = it })
+                        val failure = statusFailure ?: break
+                        // The next attempt reports a startup fetch that already failed. That
+                        // failure ends the stream, so it replaces this one.
+                        if (startupDemand.ticket?.settledTerminalException() == null) {
                             emit(StoreResult.Error(failure.exception.error, servedStale = false))
                             delay(READER_RETRY_DELAY_MILLIS)
-                            true
-                        },
-                    )
+                        }
+                    }
                 } finally {
                     closeHandle.dispose()
                 }
@@ -2476,13 +2482,22 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }.conflateLatestData()
     }
 
-    private fun streamAttempts(freshness: Freshness): Flow<StoreResult<V>> =
-        channelFlow {
-            ensureOpen()
+    /** Completes after [onStatusFailure] when a status read fails, so the caller can try again. */
+    private fun streamAttempt(
+        freshness: Freshness,
+        startupDemand: StartupDemand,
+        onStatusFailure: (StatusReadFailure) -> Unit,
+    ): Flow<StoreResult<V>> =
+        interruptibleChannelFlow(onStatusFailure) {
             val producer = this
+            val trackStartup: (FetchTicket?) -> Unit = { ticket ->
+                if (freshness == Freshness.MustBeFresh) startupDemand.track(ticket)
+            }
             val closeHandle =
                 closeSignal.invokeOnCompletion { producer.cancel(storeClosedCancellation()) }
             try {
+                val interruptedDemand = startupDemand.restart()
+                if (sendTerminalOutcome(interruptedDemand)) return@interruptibleChannelFlow
                 val memory = residenceSnapshot()
                 var startupReaderFailure: StoreException? = null
                 var hydrated: ResidenceSnapshot<V>? = null
@@ -2530,6 +2545,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     planning.envelope !== planningEligibleEnvelope,
                         )
                     }
+                // A different ticket means that the interrupted fetch already left its slot, because
+                // MustBeFresh joins a fetch that is still there. Its bookkeeping or its write can
+                // still be running, so wait for the outcome before a new fetch takes its place.
+                if (interruptedDemand !== initialReservation?.ticket) {
+                    interruptedDemand?.outcome?.join()
+                    if (sendTerminalOutcome(interruptedDemand)) return@interruptibleChannelFlow
+                }
+                trackStartup(initialReservation?.ticket)
                 val reservedCollectorEnvelope =
                     initialReservation?.collectorEligibleResidence ?: planningEligibleEnvelope
                 val reservedCollectorRevision =
@@ -2564,6 +2587,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         producer = producer,
                         freshness = freshness,
                         startupReaderFailure = startupReaderFailure,
+                        onFetchReserved = trackStartup,
                     )
                 beforeInitialDeliveryTestGate()
                 val initialDelivery = delivery.deliverInitial(
@@ -2583,6 +2607,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     delivery.startProjectionObserver()
                     while (true) {
                         val ticket = initialTicket ?: break
+                        trackStartup(ticket)
                         val outcome = ticket.outcome.await()
                         beforeTicketOutcomeDeliveryTestGate()
                         when (outcome) {
@@ -2615,21 +2640,21 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 delivery.clearInitialTicket(ticket)
                                 delivery.deliverTerminalOutcome(outcome)
                                 close()
-                                return@channelFlow
+                                return@interruptibleChannelFlow
                             }
 
                             is FetchOutcome.Deleted -> {
                                 delivery.clearInitialTicket(ticket)
                                 delivery.deliverTerminalOutcome(outcome)
                                 close()
-                                return@channelFlow
+                                return@interruptibleChannelFlow
                             }
 
                             FetchOutcome.Superseded -> {
                                 delivery.clearInitialTicket(ticket)
                                 delivery.deliverTerminalError(supersededException())
                                 close()
-                                return@channelFlow
+                                return@interruptibleChannelFlow
                             }
                         }
                     }
@@ -2647,6 +2672,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     initialTicket = null
                 }
 
+                startupDemand.finish()
                 delivery.start(
                     planningEpoch = planningEpoch,
                     initialTicket = initialTicket,
@@ -2658,11 +2684,62 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             }
         }
 
+    /**
+     * A `channelFlow` that completes normally when [block] or one of its children fails with a
+     * [StatusReadFailure]. A failed `channelFlow` cancels the emission that its collector is still
+     * handling, and a retry operator then throws the failure instead of retrying.
+     */
+    private fun <T> interruptibleChannelFlow(
+        onStatusFailure: (StatusReadFailure) -> Unit,
+        block: suspend ProducerScope<T>.() -> Unit,
+    ): Flow<T> =
+        channelFlow {
+            val output = this
+            try {
+                coroutineScope { AttemptScope(this, output).block() }
+            } catch (failure: StatusReadFailure) {
+                onStatusFailure(failure)
+            }
+        }
+
+    /** Launches in [scope] and sends to [output]. */
+    private class AttemptScope<T>(
+        scope: CoroutineScope,
+        private val output: ProducerScope<T>,
+    ) : ProducerScope<T>,
+        CoroutineScope by scope,
+        SendChannel<T> by output {
+        override val channel: SendChannel<T> get() = output.channel
+    }
+
+    /**
+     * Ends a stream whose startup fetch failed, or reported a deletion, before an earlier attempt
+     * could deliver it. Reads no status, because a status read is what interrupted that attempt.
+     */
+    private suspend fun ProducerScope<StoreResult<V>>.sendTerminalOutcome(
+        ticket: FetchTicket?,
+    ): Boolean {
+        val exception = ticket?.settledTerminalException() ?: return false
+        send(StoreResult.Error(exception.error, servedStale = false))
+        return true
+    }
+
+    /** Returns null while this fetch runs and when it succeeded, was superseded, or is obsolete. */
+    private suspend fun FetchTicket.settledTerminalException(): StoreException? {
+        if (!outcome.isCompleted) return null
+        return when (val settled = outcome.await()) {
+            is FetchOutcome.Failed -> settled.exception
+            is FetchOutcome.Deleted -> serverDeletedException()
+            else -> null
+        }
+    }
+
     /** Collector-local sequencer. Every public send occurs while [mutex] is held. */
     private inner class StreamDelivery(
         private val producer: ProducerScope<StoreResult<V>>,
         private val freshness: Freshness,
         private val startupReaderFailure: StoreException?,
+        private val onFetchReserved: (FetchTicket) -> Unit,
     ) {
         private val mutex = Mutex()
         private var publicHasValue = false
@@ -2754,6 +2831,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 collectorEligibleRevision = collectorPlan.eligibleRevision,
                 enforceCollectorEligibility = collectorPlan.currentIsForeignOwner,
             ) ?: return null
+            onFetchReserved(reservation.ticket)
             rememberTicketLaunchBaseline(
                 reservation.ticket,
                 TicketLaunchBaseline(
@@ -3284,7 +3362,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         }
 
                         is FetchOutcome.Failed -> {
-                            // Keep the ticket, so streamAttempts surfaces the outcome and ends
+                            // Keep the ticket, so streamAttempt surfaces the outcome and ends
                             // the stream, as it does for a fetch that settles later.
                             if (freshness == Freshness.MustBeFresh) break@replacementClassification
                             if (residenceAdvancedFrom(candidate, snapshot)) {
@@ -5230,6 +5308,33 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
     private fun currentFreshnessVersions(): Pair<Any?, Any> =
         acknowledgementCoordinator.freshnessVersions(keyId.namespace)
+
+    /**
+     * The fetch that decides whether a MustBeFresh stream ends, kept across the attempts of one
+     * collection. A failed status read restarts the attempt, and the new attempt must not replace a
+     * startup fetch that failed in the meantime.
+     */
+    private class StartupDemand {
+        private val current = MutableStateFlow<FetchTicket?>(null)
+        private val finished = MutableStateFlow(false)
+        val ticket: FetchTicket? get() = current.value
+
+        /** Starts a new attempt and returns the fetch that the interrupted attempt waited for. */
+        fun restart(): FetchTicket? {
+            finished.value = false
+            return current.value
+        }
+
+        fun track(ticket: FetchTicket?) {
+            if (!finished.value) current.value = ticket
+        }
+
+        /** The startup fetch succeeded, so this attempt stays open when a later fetch fails. */
+        fun finish() {
+            finished.value = true
+            current.value = null
+        }
+    }
 
     private class StatusReadFailure(
         val exception: StoreException,
