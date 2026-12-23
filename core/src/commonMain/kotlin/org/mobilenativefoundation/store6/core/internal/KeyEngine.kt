@@ -389,7 +389,6 @@ internal class KeyEngine<K : StoreKey, V : Any>(
      * stops, and [FetchDisposition.JointWriteFailed] makes the reader query the source again.
      */
     private fun forgetUnwatchedResidenceLocked() {
-        // Read the restart flag first, because an opening session clears it after it is active.
         if (readerRestarting.value || writeObservationBoundary.value.readerSessionActive) {
             valueLeftToReader = residence.value
         } else {
@@ -402,7 +401,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         readerRestarting.value = false
         val left = valueLeftToReader ?: return
         valueLeftToReader = null
-        if (residence.value === left) replaceResidenceLocked(null)
+        // Compare the values, because confirmFresh and a 304 put the same value in a new envelope.
+        if (residence.value?.value === left.value) replaceResidenceLocked(null)
     }
 
     /** Returns the configured projection base only when it names this exact residence snapshot. */

@@ -287,7 +287,17 @@ class CommitAcknowledgementTest {
 
     /** The reader outlives its last stream for a moment, and stops before the new row arrives. */
     @Test
-    fun failureAfterTheCommit_whenTheReaderStopsBeforeItDelivers_readsLoadTheValue() = runTest {
+    fun failureAfterTheCommit_whenTheReaderStopsBeforeItDelivers_readsLoadTheValue() =
+        failThenStopTheReader()
+
+    /** Confirming the old value keeps it, but gives it new metadata. */
+    @Test
+    fun failureAfterTheCommit_whenTheOldValueIsConfirmedAndTheReaderStops_readsLoadTheValue() =
+        failThenStopTheReader { handle -> handle.confirmFresh(key, "etag") }
+
+    private fun failThenStopTheReader(
+        beforeTheStop: suspend (StoreWriteHandle<TestKey, String>) -> Unit = {},
+    ) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val store =
             store<TestKey, String> {
@@ -320,6 +330,7 @@ class CommitAcknowledgementTest {
                     transaction(),
                 )
             }
+            beforeTheStop(handle)
             assertTrue(!readerEnded, "the reader stopped before the write")
             testScheduler.advanceUntilIdle()
             assertTrue(readerEnded, "the reader did not stop")
