@@ -368,6 +368,32 @@ private class InMemoryTransaction(
         state.executions[key] = record.freshCopy()
     }
 
+    override fun removeParkedIntent(
+        clientId: String,
+        clientSequence: Long,
+    ) {
+        requireActive()
+        val key = IntentKey(clientId, clientSequence)
+        val execution = requireNotNull(state.executions[key]) { "execution does not exist" }
+        require(execution.phase == MutationExecutionPhase.PARKED) {
+            "only a PARKED intent can be removed, but was ${execution.phase}"
+        }
+        state.intents.remove(key)
+        state.executions.remove(key)
+        state.attempts.keys.removeAll {
+            it.clientId == clientId && it.sequence == clientSequence
+        }
+        state.acks.keys.removeAll {
+            it.clientId == clientId && it.sequence == clientSequence
+        }
+        state.failures.entries.removeAll {
+            it.value.clientId == clientId && it.value.clientSequence == clientSequence
+        }
+        state.effects.keys.removeAll {
+            it.clientId == clientId && it.sequence == clientSequence
+        }
+    }
+
     override fun insertAttempt(record: MutationAttemptRecord) {
         requireActive()
         val intentKey = IntentKey(record.clientId, record.clientSequence)
@@ -742,8 +768,9 @@ private class InMemoryTransaction(
         val finalClient = requireNotNull(state.clients[clientId])
         var truthfulPrefix = startingPrefix
         while (truthfulPrefix < finalClient.lastAllocatedSequence) {
-            val next = state.executions[IntentKey(clientId, truthfulPrefix + 1L)] ?: break
-            if (next.phase != MutationExecutionPhase.RETIRED) break
+            // An allocated sequence without a row belonged to a removed PARKED intent.
+            val next = state.executions[IntentKey(clientId, truthfulPrefix + 1L)]
+            if (next != null && next.phase != MutationExecutionPhase.RETIRED) break
             truthfulPrefix += 1L
         }
         require(

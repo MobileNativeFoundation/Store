@@ -350,7 +350,8 @@ public class MutationAbsentAck<K : StoreKey, V : Any> public constructor(
  * The library-built retirement checkpoint request.
  *
  * A checkpoint confirms only the current contiguous retired prefix; it never advances across
- * parked or active work.
+ * parked or active work. The prefix can include sequences that the server never received, because
+ * an app can discard or requeue an intent that was never sent.
  */
 @ExperimentalStoreApi
 public class MutationRetirement internal constructor(

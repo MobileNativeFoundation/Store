@@ -1,4 +1,5 @@
 public final class org/mobilenativefoundation/store6/mutations/DeadLetter {
+	public final fun getAcceptance ()Lorg/mobilenativefoundation/store6/mutations/MutationAcceptance;
 	public final fun getAttempts ()I
 	public final fun getCanonicalId ()Ljava/lang/String;
 	public final fun getFailure ()Lorg/mobilenativefoundation/store6/mutations/MutationFailure;
@@ -12,6 +13,15 @@ public final class org/mobilenativefoundation/store6/mutations/DeadLetter {
 public final class org/mobilenativefoundation/store6/mutations/MutationAbsentAck : org/mobilenativefoundation/store6/mutations/MutationAck {
 	public fun <init> (Ljava/lang/String;)V
 	public fun getEtag ()Ljava/lang/String;
+}
+
+public final class org/mobilenativefoundation/store6/mutations/MutationAcceptance : java/lang/Enum {
+	public static final field ACCEPTED Lorg/mobilenativefoundation/store6/mutations/MutationAcceptance;
+	public static final field NOT_ACCEPTED Lorg/mobilenativefoundation/store6/mutations/MutationAcceptance;
+	public static final field UNKNOWN Lorg/mobilenativefoundation/store6/mutations/MutationAcceptance;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/mobilenativefoundation/store6/mutations/MutationAcceptance;
+	public static fun values ()[Lorg/mobilenativefoundation/store6/mutations/MutationAcceptance;
 }
 
 public abstract interface class org/mobilenativefoundation/store6/mutations/MutationAck {
@@ -84,6 +94,14 @@ public final class org/mobilenativefoundation/store6/mutations/MutationConflictR
 
 public final class org/mobilenativefoundation/store6/mutations/MutationConflictResolution$ServerWins : org/mobilenativefoundation/store6/mutations/MutationConflictResolution {
 	public static final field INSTANCE Lorg/mobilenativefoundation/store6/mutations/MutationConflictResolution$ServerWins;
+}
+
+public final class org/mobilenativefoundation/store6/mutations/MutationDiscarded : org/mobilenativefoundation/store6/mutations/MutationIntentEvent {
+	public final fun getGeneration ()I
+	public fun getIdentity ()Lorg/mobilenativefoundation/store6/mutations/MutationKeyIdentity;
+	public fun getMutationId ()Ljava/lang/String;
+	public fun getOccurredAtEpochMillis ()J
+	public final fun getRequeuedAs ()Ljava/lang/String;
 }
 
 public final class org/mobilenativefoundation/store6/mutations/MutationEffectApplied : org/mobilenativefoundation/store6/mutations/MutationIntentEvent {
@@ -259,6 +277,7 @@ public final class org/mobilenativefoundation/store6/mutations/MutationStore : o
 	public fun clearNamespace (Lorg/mobilenativefoundation/store6/core/StoreNamespace;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun close ()V
 	public final fun deadLetters (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun discardDeadLetter (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun drain (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun drain (Lorg/mobilenativefoundation/store6/core/StoreKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun drain (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -272,6 +291,8 @@ public final class org/mobilenativefoundation/store6/mutations/MutationStore : o
 	public final fun mutate (Lorg/mobilenativefoundation/store6/core/StoreKey;Lorg/mobilenativefoundation/store6/mutations/MutatorRef;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun pending (Lorg/mobilenativefoundation/store6/core/StoreKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun pendingWrites (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun requeueDeadLetter (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun requeueDeadLetter (Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stream (Lorg/mobilenativefoundation/store6/core/StoreKey;Lorg/mobilenativefoundation/store6/core/Freshness;)Lkotlinx/coroutines/flow/Flow;
 }
 
@@ -513,6 +534,7 @@ public abstract interface class org/mobilenativefoundation/store6/mutations/stor
 	public abstract fun intents (Ljava/lang/String;)Ljava/util/List;
 	public abstract fun prune (Ljava/lang/String;J)V
 	public abstract fun recordConflictReceipt (Lorg/mobilenativefoundation/store6/mutations/storage/MutationAttemptRecord;)V
+	public abstract fun removeParkedIntent (Ljava/lang/String;J)V
 	public abstract fun tombstones ()Ljava/util/List;
 }
 

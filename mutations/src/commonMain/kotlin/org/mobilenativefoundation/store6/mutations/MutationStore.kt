@@ -360,13 +360,66 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
     /**
      * Returns the durably parked intents. Dead letters contain only `PARKED` entries, and retired
      * history never appears. An intent never parks after its acknowledgement is durably recorded.
-     * The server can still have accepted a parked intent. It accepted every intent whose
-     * [MutationFailure.detail] is `ack-value-encode`.
+     * The server can still have accepted a parked intent. [DeadLetter.acceptance] shows what the
+     * journal knows.
      */
     @ExperimentalStoreApi
     public suspend fun deadLetters(): List<DeadLetter> {
         checkOpen()
         return engine.deadLetters()
+    }
+
+    /**
+     * Permanently removes the dead letter [mutationId] and its journal rows.
+     *
+     * The removed intent no longer holds back the retirement prefix, so a later drain can report a
+     * greater prefix to [MutationServer.retire] and prune completed history. This function calls
+     * neither the server nor the key resolver, and it does not change the value in the store. If
+     * [DeadLetter.acceptance] is not [MutationAcceptance.NOT_ACCEPTED], read the key with
+     * [Freshness.MustBeFresh] to get the server's value.
+     *
+     * @return false if [deadLetters] has no entry for [mutationId]
+     */
+    @ExperimentalStoreApi
+    public suspend fun discardDeadLetter(mutationId: String): Boolean {
+        checkOpen()
+        return engine.discardDeadLetter(mutationId)
+    }
+
+    /**
+     * Requeues a dead letter that the server did not accept. Equivalent to
+     * [requeueDeadLetter] with `allowDuplicate = false`.
+     */
+    @ExperimentalStoreApi
+    public suspend fun requeueDeadLetter(mutationId: String): String? =
+        requeueDeadLetter(mutationId, allowDuplicate = false)
+
+    /**
+     * Replaces the dead letter [mutationId] with a new intent that has the same mutator, stored
+     * arguments, and key, in one journal transaction.
+     *
+     * The new intent goes to the end of the queue, after every intent already queued for the key,
+     * with a new mutation ID and a new idempotency key. If the server redirected the key since the
+     * original [mutate] call, the new intent uses the redirected key. A later drain runs the
+     * mutator on the confirmed value at that time, so the stored values of the dead letter are not
+     * used. This function calls neither the server nor the key resolver.
+     *
+     * Because the idempotency key is new, the server can't recognize the intent as a repeat. A dead
+     * letter whose [DeadLetter.acceptance] is [MutationAcceptance.UNKNOWN] is requeued only if
+     * [allowDuplicate] is true, and the server can then apply the write twice. A dead letter whose
+     * acceptance is [MutationAcceptance.ACCEPTED] is never requeued.
+     *
+     * @return the new mutation ID, or null if [deadLetters] has no entry for [mutationId]
+     * @throws IllegalStateException if the acceptance does not permit the requeue, if the mutator is
+     * not registered, or if its codec can't decode the stored arguments. The dead letter stays.
+     */
+    @ExperimentalStoreApi
+    public suspend fun requeueDeadLetter(
+        mutationId: String,
+        allowDuplicate: Boolean,
+    ): String? {
+        checkOpen()
+        return engine.requeueDeadLetter(mutationId, allowDuplicate)
     }
 
     /** The replay-buffered projection-failure containment stream owned by the mutation engine. */

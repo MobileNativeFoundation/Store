@@ -8,63 +8,63 @@ extension Store6MutationsSkie.CoreBookkeeper {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func advanceGlobalStaleWatermark() async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__26__advanceGlobalStaleWatermark(dispatchReceiver: self, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__29__advanceGlobalStaleWatermark(dispatchReceiver: self, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func advanceStaleWatermark(namespace: Store6MutationsSkie.CoreStoreNamespace) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__27__advanceStaleWatermark(dispatchReceiver: self, namespace: namespace, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__30__advanceStaleWatermark(dispatchReceiver: self, namespace: namespace, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func forget(key: Store6MutationsSkie.CoreStoreKey) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__28__forget(dispatchReceiver: self, key: key, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__31__forget(dispatchReceiver: self, key: key, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func forgetAll() async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__29__forgetAll(dispatchReceiver: self, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__32__forgetAll(dispatchReceiver: self, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func forgetNamespace(namespace: Store6MutationsSkie.CoreStoreNamespace) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__30__forgetNamespace(dispatchReceiver: self, namespace: namespace, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__33__forgetNamespace(dispatchReceiver: self, namespace: namespace, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func markStale(key: Store6MutationsSkie.CoreStoreKey) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__31__markStale(dispatchReceiver: self, key: key, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__34__markStale(dispatchReceiver: self, key: key, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func recordFailure(key: Store6MutationsSkie.CoreStoreKey, atEpochMillis: Swift.Int64) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__32__recordFailure(dispatchReceiver: self, key: key, atEpochMillis: atEpochMillis, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__35__recordFailure(dispatchReceiver: self, key: key, atEpochMillis: atEpochMillis, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func recordSuccess(key: Store6MutationsSkie.CoreStoreKey, meta: Store6MutationsSkie.CoreStoreMeta) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__33__recordSuccess(dispatchReceiver: self, key: key, meta: meta, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__36__recordSuccess(dispatchReceiver: self, key: key, meta: meta, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func status(key: Store6MutationsSkie.CoreStoreKey) async throws -> Store6MutationsSkie.CoreKeyStatus? {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__34__status(dispatchReceiver: self, key: key, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__37__status(dispatchReceiver: self, key: key, suspendHandler: $0)
         }
     }
 
@@ -119,7 +119,7 @@ extension Store6MutationsSkie.CoreFetcher {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func fetch(key: Store6MutationsSkie.CoreStoreKey, etag: Swift.String?) async throws -> Store6MutationsSkie.CoreFetcherResult {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__25__fetch(dispatchReceiver: self, key: key, etag: etag, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__28__fetch(dispatchReceiver: self, key: key, etag: etag, suspendHandler: $0)
         }
     }
 
@@ -302,28 +302,28 @@ extension Store6MutationsSkie.CoreSourceOfTruth {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func delete(key: Store6MutationsSkie.CoreStoreKey) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__19__delete(dispatchReceiver: self, key: key, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__22__delete(dispatchReceiver: self, key: key, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func deleteAll() async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__20__deleteAll(dispatchReceiver: self, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__23__deleteAll(dispatchReceiver: self, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func deleteNamespace(namespace: Store6MutationsSkie.CoreStoreNamespace) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__21__deleteNamespace(dispatchReceiver: self, namespace: namespace, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__24__deleteNamespace(dispatchReceiver: self, namespace: namespace, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func write(key: Store6MutationsSkie.CoreStoreKey, value: Any) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__22__write(dispatchReceiver: self, key: key, value: value, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__25__write(dispatchReceiver: self, key: key, value: value, suspendHandler: $0)
         }
     }
 
@@ -339,49 +339,49 @@ extension Store6MutationsSkie.CoreStore {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func clear(key: Store6MutationsSkie.CoreStoreKey) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__12__clear(dispatchReceiver: self, key: key, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__15__clear(dispatchReceiver: self, key: key, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func clearAll() async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__13__clearAll(dispatchReceiver: self, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__16__clearAll(dispatchReceiver: self, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func clearNamespace(namespace: Store6MutationsSkie.CoreStoreNamespace) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__14__clearNamespace(dispatchReceiver: self, namespace: namespace, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__17__clearNamespace(dispatchReceiver: self, namespace: namespace, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func get(key: Store6MutationsSkie.CoreStoreKey, freshness: Store6MutationsSkie.CoreFreshness) async throws -> Any {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__15__get(dispatchReceiver: self, key: key, freshness: freshness, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__18__get(dispatchReceiver: self, key: key, freshness: freshness, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func invalidate(key: Store6MutationsSkie.CoreStoreKey) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__16__invalidate(dispatchReceiver: self, key: key, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__19__invalidate(dispatchReceiver: self, key: key, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func invalidateAll() async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__17__invalidateAll(dispatchReceiver: self, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__20__invalidateAll(dispatchReceiver: self, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func invalidateNamespace(namespace: Store6MutationsSkie.CoreStoreNamespace) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__18__invalidateNamespace(dispatchReceiver: self, namespace: namespace, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__21__invalidateNamespace(dispatchReceiver: self, namespace: namespace, suspendHandler: $0)
         }
     }
 
@@ -487,7 +487,7 @@ extension Store6MutationsSkie.Kotlinx_coroutines_coreFlow {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func collect(collector: Store6MutationsSkie.Kotlinx_coroutines_coreFlowCollector) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__10__collect(dispatchReceiver: self, collector: collector, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__13__collect(dispatchReceiver: self, collector: collector, suspendHandler: $0)
         }
     }
 
@@ -503,8 +503,84 @@ extension Store6MutationsSkie.Kotlinx_coroutines_coreFlowCollector {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func emit(value: Any?) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__11__emit(dispatchReceiver: self, value: value, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__14__emit(dispatchReceiver: self, value: value, suspendHandler: $0)
         }
+    }
+
+}
+
+// FILE: Mutations/Mutations.MutationAcceptance.swift
+// Generated by Touchlab SKIE 0.10.13
+
+import Foundation
+
+@frozen
+public enum MutationAcceptance : Swift.Hashable, Swift.CaseIterable, Swift._ObjectiveCBridgeable {
+
+    case notAccepted
+    case unknown
+    case accepted
+
+    public var name: Swift.String {
+        return (self as _ObjectiveCType).name
+    }
+
+    public var ordinal: Swift.Int32 {
+        return (self as _ObjectiveCType).ordinal
+    }
+
+    public static func _forceBridgeFromObjectiveC(_ source: Store6MutationsSkie.__MutationAcceptance, result: inout Store6MutationsSkie.MutationAcceptance?) -> Swift.Void {
+        result = fromObjectiveC(source)
+    }
+
+    public static func _conditionallyBridgeFromObjectiveC(_ source: Store6MutationsSkie.__MutationAcceptance, result: inout Store6MutationsSkie.MutationAcceptance?) -> Swift.Bool {
+        result = fromObjectiveC(source)
+        return true
+    }
+
+    public static func _unconditionallyBridgeFromObjectiveC(_ source: Store6MutationsSkie.__MutationAcceptance?) -> Self {
+        return fromObjectiveC(source)
+    }
+
+    public func _bridgeToObjectiveC() -> Store6MutationsSkie.__MutationAcceptance {
+        switch self {
+        case .notAccepted: return Store6MutationsSkie.__MutationAcceptance.notAccepted as Store6MutationsSkie.__MutationAcceptance
+        case .unknown: return Store6MutationsSkie.__MutationAcceptance.unknown as Store6MutationsSkie.__MutationAcceptance
+        case .accepted: return Store6MutationsSkie.__MutationAcceptance.accepted as Store6MutationsSkie.__MutationAcceptance
+        }
+    }
+
+    private static func fromObjectiveC(_ source: Store6MutationsSkie.__MutationAcceptance?) -> Self {
+        guard let source = source else {
+            fatalError("Couldn't map value of \(Swift.String(describing: source)) to Store6MutationsSkie.MutationAcceptance")
+        }
+        if source == Store6MutationsSkie.__MutationAcceptance.notAccepted as Store6MutationsSkie.__MutationAcceptance {
+            return .notAccepted
+        } else if source == Store6MutationsSkie.__MutationAcceptance.unknown as Store6MutationsSkie.__MutationAcceptance {
+            return .unknown
+        } else if source == Store6MutationsSkie.__MutationAcceptance.accepted as Store6MutationsSkie.__MutationAcceptance {
+            return .accepted
+        } else {
+            fatalError("Couldn't map value of \(Swift.String(describing: source)) to Store6MutationsSkie.__MutationAcceptance")
+        }
+    }
+
+    public typealias _ObjectiveCType = Store6MutationsSkie.__MutationAcceptance
+
+}
+
+extension Store6MutationsSkie.MutationAcceptance {
+
+    public func toKotlinEnum() -> Store6MutationsSkie.__MutationAcceptance {
+        return _bridgeToObjectiveC()
+    }
+
+}
+
+extension Store6MutationsSkie.__MutationAcceptance {
+
+    public func toSwiftEnum() -> Store6MutationsSkie.MutationAcceptance {
+        return Store6MutationsSkie.MutationAcceptance._unconditionallyBridgeFromObjectiveC(self)
     }
 
 }
@@ -1052,6 +1128,7 @@ extension Store6MutationsSkie.Skie.Mutations.MutationIntentEvent {
         case mutationAdopted(Store6MutationsSkie.MutationAdopted)
         case mutationAttempted(Store6MutationsSkie.MutationAttempted)
         case mutationConflictObserved(Store6MutationsSkie.MutationConflictObserved)
+        case mutationDiscarded(Store6MutationsSkie.MutationDiscarded)
         case mutationEffectApplied(Store6MutationsSkie.MutationEffectApplied)
         case mutationEffectSkipped(Store6MutationsSkie.MutationEffectSkipped)
         case mutationEnqueued(Store6MutationsSkie.MutationEnqueued)
@@ -1072,6 +1149,8 @@ public func onEnum<__Sealed : Store6MutationsSkie.MutationIntentEvent>(of sealed
         return Store6MutationsSkie.Skie.Mutations.MutationIntentEvent.__Sealed.mutationAttempted(sealed)
     } else if let sealed = sealed as? Store6MutationsSkie.MutationConflictObserved {
         return Store6MutationsSkie.Skie.Mutations.MutationIntentEvent.__Sealed.mutationConflictObserved(sealed)
+    } else if let sealed = sealed as? Store6MutationsSkie.MutationDiscarded {
+        return Store6MutationsSkie.Skie.Mutations.MutationIntentEvent.__Sealed.mutationDiscarded(sealed)
     } else if let sealed = sealed as? Store6MutationsSkie.MutationEffectApplied {
         return Store6MutationsSkie.Skie.Mutations.MutationIntentEvent.__Sealed.mutationEffectApplied(sealed)
     } else if let sealed = sealed as? Store6MutationsSkie.MutationEffectSkipped {
@@ -1108,7 +1187,7 @@ extension Store6MutationsSkie.MutationJournalStorage {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func transaction(block: @escaping (Store6MutationsSkie.MutationJournalTransaction) -> Any?) async throws -> Any? {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__23__transaction(dispatchReceiver: self, block: block, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__26__transaction(dispatchReceiver: self, block: block, suspendHandler: $0)
         }
     }
 
@@ -1379,23 +1458,30 @@ extension Store6MutationsSkie.Skie.Mutations.MutationStore.__Suspend {
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+    public func discardDeadLetter(mutationId: Swift.String) async throws -> Store6MutationsSkie.KotlinBoolean {
+        return try await SwiftCoroutineDispatcher.dispatch {
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__4__discardDeadLetter(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, mutationId: mutationId, suspendHandler: $0)
+        }
+    }
+
+    @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func drain(key: K) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__4__drain(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, key: key as! Store6MutationsSkie.CoreStoreKey, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__5__drain(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, key: key as! Store6MutationsSkie.CoreStoreKey, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func drain() async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__5__drain(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__6__drain(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func drain(overrideBackoff: Swift.Bool) async throws -> Swift.Void {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__6__drain(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, overrideBackoff: overrideBackoff, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__7__drain(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, overrideBackoff: overrideBackoff, suspendHandler: $0)
         }
     }
 
@@ -1406,21 +1492,35 @@ extension Store6MutationsSkie.Skie.Mutations.MutationStore.__Suspend {
         args: Any
     ) async throws -> Swift.String {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__7__mutate(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, key: key as! Store6MutationsSkie.CoreStoreKey, ref: ref as! Store6MutationsSkie.MutatorRef<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject, Swift.AnyObject>, args: args, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__8__mutate(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, key: key as! Store6MutationsSkie.CoreStoreKey, ref: ref as! Store6MutationsSkie.MutatorRef<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject, Swift.AnyObject>, args: args, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func pending(key: K) async throws -> [Store6MutationsSkie.PendingIntent] {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__8__pending(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, key: key as! Store6MutationsSkie.CoreStoreKey, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__9__pending(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, key: key as! Store6MutationsSkie.CoreStoreKey, suspendHandler: $0)
         }
     }
 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func pendingWrites() async throws -> [Store6MutationsSkie.PendingIntent] {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__9__pendingWrites(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__10__pendingWrites(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, suspendHandler: $0)
+        }
+    }
+
+    @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+    public func requeueDeadLetter(mutationId: Swift.String) async throws -> Swift.String? {
+        return try await SwiftCoroutineDispatcher.dispatch {
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__11__requeueDeadLetter(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, mutationId: mutationId, suspendHandler: $0)
+        }
+    }
+
+    @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
+    public func requeueDeadLetter(mutationId: Swift.String, allowDuplicate: Swift.Bool) async throws -> Swift.String? {
+        return try await SwiftCoroutineDispatcher.dispatch {
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__12__requeueDeadLetter(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.MutationStore<Store6MutationsSkie.CoreStoreKey, Swift.AnyObject>, mutationId: mutationId, allowDuplicate: allowDuplicate, suspendHandler: $0)
         }
     }
 
@@ -2982,7 +3082,7 @@ extension Store6MutationsSkie.Skie.RuntimeKotlin.SkieColdFlowIterator.__Suspend 
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func hasNext() async throws -> Store6MutationsSkie.KotlinBoolean {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__35__hasNext(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.SkieColdFlowIterator<Swift.AnyObject>, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__38__hasNext(dispatchReceiver: __kotlinObject as! Store6MutationsSkie.SkieColdFlowIterator<Swift.AnyObject>, suspendHandler: $0)
         }
     }
 
@@ -3864,7 +3964,7 @@ extension Store6MutationsSkie.KotlinSuspendFunction1 {
     @available(iOS 13, macOS 10.15, watchOS 6, tvOS 13, *)
     public func invoke(p1: Any?) async throws -> Any? {
         return try await SwiftCoroutineDispatcher.dispatch {
-            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__24__invoke(dispatchReceiver: self, p1: p1, suspendHandler: $0)
+            Store6MutationsSkie.__SkieSuspendWrappersKt.Skie_Suspend__27__invoke(dispatchReceiver: self, p1: p1, suspendHandler: $0)
         }
     }
 

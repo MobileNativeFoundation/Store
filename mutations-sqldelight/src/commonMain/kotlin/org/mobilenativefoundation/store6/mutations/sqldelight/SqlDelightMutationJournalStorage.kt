@@ -596,6 +596,36 @@ private class SqlDelightMutationJournalTransaction(
             )
     }
 
+    override fun removeParkedIntent(
+        clientId: String,
+        clientSequence: Long,
+    ) {
+        requireActive()
+        val execution =
+            requireNotNull(executions(clientId).firstOrNull { it.clientSequence == clientSequence }) {
+                "execution does not exist"
+            }
+        require(execution.phase == MutationExecutionPhase.PARKED) {
+            "only a PARKED intent can be removed, but was ${execution.phase}"
+        }
+        listOf(
+            "store6_mutation_effect",
+            "store6_mutation_ack",
+            "store6_mutation_failure",
+            "store6_mutation_attempt",
+            "store6_mutation_execution",
+            "store6_mutation_intent",
+        ).forEach { table ->
+            execute(
+                "DELETE FROM $table WHERE client_id = ? AND client_sequence = ?",
+                2,
+            ) {
+                bindString(0, clientId)
+                bindLong(1, clientSequence)
+            }
+        }
+    }
+
     override fun insertAttempt(record: MutationAttemptRecord) {
         requireActive()
         require(intents(record.clientId).any { it.clientSequence == record.clientSequence }) {
@@ -1133,8 +1163,9 @@ private class SqlDelightMutationJournalTransaction(
         val executionsBySequence = finalExecutions.associateBy { it.clientSequence }
         var truthfulPrefix = startingPrefix
         while (truthfulPrefix < finalClient.lastAllocatedSequence) {
-            val next = executionsBySequence[truthfulPrefix + 1L] ?: break
-            if (next.phase != MutationExecutionPhase.RETIRED) break
+            // An allocated sequence without a row belonged to a removed PARKED intent.
+            val next = executionsBySequence[truthfulPrefix + 1L]
+            if (next != null && next.phase != MutationExecutionPhase.RETIRED) break
             truthfulPrefix += 1L
         }
         require(
