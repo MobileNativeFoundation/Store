@@ -77,7 +77,7 @@ includes the configured source of truth row and its freshness bookkeeping.
 Two properties matter here:
 
 - **A fetch in flight that started before the clear can no longer commit.** A `get` that waits for
-  it fails with `StoreError.Missing`, and an active `CachedOrFetch` stream fetches again. A clear
+  it fails with `StoreError.Missing`, and an active stream that waits for it fetches again. A clear
   that races a fetch cannot resurrect the discarded value.
 - **A stream that starts after a clear never replays data from before the clear.** It starts absent
   or loading, so `clear` is safe for signing out.

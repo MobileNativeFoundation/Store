@@ -30,7 +30,8 @@ public interface Store<K : StoreKey, out V : Any> {
      * [Freshness.CachedOrFetch] serves a resident value and refreshes it after invalidation;
      * [Freshness.MaxAge] withholds an invalidated or over-age resident until a fetch succeeds;
      * [Freshness.MustBeFresh] always withholds residence and treats an initial-cycle failure as
-     * terminal; [Freshness.StaleIfError] serves invalidated residence while reporting a failed
+     * terminal, while a clear that discards its fetch makes it fetch again;
+     * [Freshness.StaleIfError] serves invalidated residence while reporting a failed
      * refresh; and [Freshness.LocalOnly] never fetches.
      *
      * @param key the key to observe
@@ -116,7 +117,8 @@ public interface Store<K : StoreKey, out V : Any> {
      *
      * On return, the resident value is gone: active streams observe the absent-value transition
      * ([StoreResult.Loading]) and then refetched data, and an in-flight fetch that started
-     * before the clear can no longer commit — its waiters observe [StoreError.Missing].
+     * before the clear can no longer commit. A [get] that waits for that fetch fails with
+     * [StoreError.Missing], and a [stream] that waits for it fetches again.
      * While the call is in flight, an active collector may receive one queued duplicate
      * [StoreResult.Data] frame; under a fast refetch that frame may carry the refetched value
      * and interleave with the [StoreResult.Loading] transition. A stream started after clear
