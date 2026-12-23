@@ -86,6 +86,9 @@ internal const val DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH: String = "conflict-ref
 /** Stable machine detail for a conflicted key that could not be read back after its refresh. */
 internal const val DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE: String = "conflict-recapture-failed"
 
+/** Stable machine detail for a merged value that the codec can't encode and decode. */
+internal const val DRAIN_FAILURE_DETAIL_CONFLICT_MERGED_VALUE: String = "conflict-merged-value-codec"
+
 /** Stable machine detail for a keyed drain whose aliased terminal key failed to resolve. */
 internal const val DRAIN_FAILURE_DETAIL_KEYED_TERMINAL_UNRESOLVED: String =
     "keyed-terminal-unresolved"
@@ -2719,8 +2722,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * A conflict MustBeFresh read is a completion barrier only. `theirs` is recaptured afterward
      * by the same `status -> LocalOnly` algorithm. StoreError.Missing means authoritative Absent.
      * Any other barrier or recapture failure is published and preserves the phase, generation, and
-     * backoff state for a later pass. A recaptured value that the codec can't copy parks the
-     * intent.
+     * backoff state for a later pass. A merged value that the codec can't copy does the same.
      */
     private suspend fun resumeDurableConflict(
         key: K,
@@ -2730,20 +2732,13 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH) {
             freshnessBarrier(key)
         }
-        val recaptured =
-            retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE) {
-                captureBase(key)
-            }
         val theirs =
-            try {
+            retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE) {
+                val recaptured = captureBase(key)
                 CapturedBase(
                     presence = copiedPresence(recaptured.presence),
                     meta = snapshotMeta(recaptured.meta),
                 )
-            } catch (failure: Throwable) {
-                if (failure is CancellationException) throw failure
-                parkPreparationCodecFailure(key, entry, failure)
-                return DurableConflictOutcome.PARKED
             }
         val (base, mine) =
             decodeAttemptOrPark(key, entry, attempt) ?: return DurableConflictOutcome.PARKED
@@ -2768,12 +2763,16 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         return when (resolution) {
             is MutationConflictResolution.Retry -> {
                 val merged =
-                    try {
+                    publishingReadFailure(
+                        entry = entry,
+                        kind = MutationFailureKind.CODEC,
+                        detail = DRAIN_FAILURE_DETAIL_CONFLICT_MERGED_VALUE,
+                        fallbackMessage = "Mutation value codec failed without a message.",
+                        state = MutationPendingState.REFRESHING,
+                        generation = attempt.generation,
+                        identity = attempt.toEventIdentity(),
+                    ) {
                         copiedPresence(resolution.value)
-                    } catch (failure: Throwable) {
-                        if (failure is CancellationException) throw failure
-                        parkPreparationCodecFailure(key, entry, failure)
-                        return DurableConflictOutcome.PARKED
                     }
                 when (
                     prepareDurableRetryAttempt(
@@ -2820,7 +2819,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
 
     /**
      * Publishes a [read] failure other than a cancellation and leaves every durable fact of [entry]
-     * unchanged, so a later pass runs the read again.
+     * unchanged, so a later pass runs the read again. Copying a merged value counts as a read.
      */
     private suspend fun <R> publishingReadFailure(
         entry: JournalEntry<V>,
@@ -5179,7 +5178,8 @@ private class DrainHead<V : Any>(
 
 /**
  * Private control-flow marker for a published failure that leaves its intent to a later pass.
- * Keyed callers receive [exposed] verbatim, unless a read failed and the store is closed.
+ * Keyed callers receive [exposed] verbatim, unless this is a [RetryableReadFailure] and the store
+ * is closed.
  */
 private sealed class RetainedOwnerFailure(
     val exposed: Throwable,
@@ -5189,6 +5189,7 @@ private class RetryablePostAckFailure(
     exposed: Throwable,
 ) : RetainedOwnerFailure(exposed)
 
+/** A read failed, or the codec can't copy a merged value. */
 private class RetryableReadFailure(
     exposed: Throwable,
 ) : RetainedOwnerFailure(exposed)

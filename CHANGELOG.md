@@ -95,11 +95,14 @@ This release targets January 2027.
   namespaces.
 * If the store can't decode a value that the server acknowledged, the failure kind is now `CODEC`.
   In alpha01, the kind was `ADOPTION` unless the store found the problem while it loaded the journal.
-* If the value codec can't decode a queued write's stored value or the confirmed value under it, the
-  write now moves to `deadLetters()` with the kind `CODEC`, and the drain continues. The same
-  applies to a value that a conflict merge returns. In alpha01, `drain()` threw the codec's
-  exception and did not send the remaining keys, unless the store found the problem while it loaded
-  the journal.
+* If the value codec can't decode a queued write's stored value, or the confirmed value that the
+  store saved with the write, the write now moves to `deadLetters()` with the kind `CODEC`, and the
+  drain continues. In alpha01, `drain()` threw the codec's exception and did not send the remaining
+  keys, unless the store found the problem while it loaded the journal or copied the values for a
+  `precondition` selector.
+* `MutationStore.drain()` now continues with other namespaces when the value codec rejects a value
+  that a conflict merge returns. The write still stays in the queue, and the store emits
+  `MutationFailed` with the kind `CODEC`. `drain(key)` still throws the exception.
 * A stream that shows an optimistic create now keeps showing it when a fetch or a source of truth
   read fails, or when the fetcher returns `FetcherResult.Deleted`. The stream emits `Error` and then
   the `OVERLAY` value again. In alpha01, the last result was `Error` or `Loading` while the create

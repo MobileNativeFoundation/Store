@@ -281,8 +281,9 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * [MutationKeyResolver] with exact-pair validation. An identity that fails to resolve
      * parks its affected pre-ack head and does not block the others. An intent whose confirmed
      * value cannot be read stays pending, emits [MutationFailed], and blocks only its own key. An
-     * intent in conflict whose refresh fails stays retryable, emits [MutationFailed], and does not
-     * block other namespaces. A cancellation, including a `withTimeout` that expires inside a read
+     * intent in conflict stays retryable, emits [MutationFailed], and does not block other
+     * namespaces when its refresh fails or when the codec can't encode and decode the value that
+     * its merge returns. A cancellation, including a `withTimeout` that expires inside a read
      * or a push, ends the pass.
      * Global processing is
      * deterministic by durable client sequence within an effective identity and does not promise

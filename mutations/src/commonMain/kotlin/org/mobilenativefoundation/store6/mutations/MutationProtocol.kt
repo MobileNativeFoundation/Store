@@ -87,9 +87,9 @@ public fun interface MutationKeyResolver<K : StoreKey> {
  * may be older than the currently registered one; format changes append a version and old
  * decoders remain until the corresponding rows are safely retired and pruned.
  *
- * [decode] must read every array that [encode] returns. If [decode] throws for a write that the
- * server hasn't acknowledged, the store moves the write to [MutationStore.deadLetters] with
- * [MutationFailureKind.CODEC] and doesn't send it.
+ * [decode] must read every array that [encode] returns. If [decode] throws for the stored value of
+ * a write that the server hasn't acknowledged, the store moves the write to
+ * [MutationStore.deadLetters] with [MutationFailureKind.CODEC] and doesn't send it.
  */
 @ExperimentalStoreApi
 public interface MutationCodec<T : Any> {

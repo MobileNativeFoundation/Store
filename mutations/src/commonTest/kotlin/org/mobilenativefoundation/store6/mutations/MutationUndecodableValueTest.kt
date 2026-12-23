@@ -17,6 +17,7 @@ import org.mobilenativefoundation.store6.mutations.storage.InMemoryMutationJourn
 import org.mobilenativefoundation.store6.testing.FakeSourceOfTruth
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.seconds
 
 /** A queued write whose value the codec encodes but can't decode. */
@@ -87,61 +88,25 @@ class MutationUndecodableValueTest {
     }
 
     @Test
-    fun undecodableMergedValue_parksTheConflictedWrite() = runTest {
-        val fixture = UndecodableFixture()
-        val laterKey = key("good", namespace = "later")
-        val store = fixture.open(merge = { UNDECODABLE })
-        try {
-            val conflictedId = store.mutate(fixture.bad, fixture.set, "mine")
-            fixture.backend.pushBehavior = { _, _ ->
-                throw StoreResults.exception(StoreResults.conflict(serverMeta = null, message = "conflict"))
-            }
-            store.drain(fixture.bad)
-            fixture.backend.pushBehavior = { _, value -> MutationPresentAck(value, null, null) }
-            store.mutate(laterKey, fixture.set, "second")
-
-            store.drain(overrideBackoff = true)
-
-            assertEquals(listOf("mine", "second"), fixture.backend.pushedValues)
-            assertEquals(emptyList(), store.pendingWrites())
-            store.assertDeadLetter(
-                conflictedId,
-                generation = 1,
-                attempts = 1,
-                detail = "value-codec-preparation",
-            )
-        } finally {
-            store.close()
-        }
+    fun undecodableMergedValue_keepsTheConflictedWriteAndContinuesWithLaterNamespaces() = runTest {
+        assertConflictedWriteIsRetained(
+            fixture = UndecodableFixture(),
+            merge = { UNDECODABLE },
+            kind = MutationFailureKind.CODEC,
+            detail = "conflict-merged-value-codec",
+            resent = UNDECODABLE,
+        )
     }
 
     @Test
-    fun undecodableServerValue_parksTheConflictedWrite() = runTest {
-        val fixture = UndecodableFixture(fetched = UNDECODABLE)
-        val laterKey = key("good", namespace = "later")
-        val store = fixture.open(merge = { "merged" })
-        try {
-            val conflictedId = store.mutate(fixture.bad, fixture.set, "mine")
-            fixture.backend.pushBehavior = { _, _ ->
-                throw StoreResults.exception(StoreResults.conflict(serverMeta = null, message = "conflict"))
-            }
-            store.drain(fixture.bad)
-            fixture.backend.pushBehavior = { _, value -> MutationPresentAck(value, null, null) }
-            store.mutate(laterKey, fixture.set, "second")
-
-            store.drain(overrideBackoff = true)
-
-            assertEquals(listOf("mine", "second"), fixture.backend.pushedValues)
-            assertEquals(emptyList(), store.pendingWrites())
-            store.assertDeadLetter(
-                conflictedId,
-                generation = 1,
-                attempts = 1,
-                detail = "value-codec-preparation",
-            )
-        } finally {
-            store.close()
-        }
+    fun undecodableServerValue_keepsTheConflictedWriteAndContinuesWithLaterNamespaces() = runTest {
+        assertConflictedWriteIsRetained(
+            fixture = UndecodableFixture(fetched = UNDECODABLE),
+            merge = { "merged" },
+            kind = MutationFailureKind.TRANSPORT,
+            detail = "conflict-recapture-failed",
+            resent = "merged",
+        )
     }
 
     @Test
@@ -199,11 +164,61 @@ private suspend fun TestScope.assertGlobalDrainContinues(laterKey: MutationsTest
     }
 }
 
+/** The write stays queued through both kinds of drain and is sent once the codec can decode. */
+private suspend fun TestScope.assertConflictedWriteIsRetained(
+    fixture: UndecodableFixture,
+    merge: () -> String,
+    kind: MutationFailureKind,
+    detail: String,
+    resent: String,
+) {
+    val store = fixture.open(merge)
+    val failed = mutableListOf<MutationFailed>()
+    backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        store.events.collect { event -> if (event is MutationFailed) failed += event }
+    }
+    try {
+        val conflictedId = store.mutate(fixture.bad, fixture.set, "mine")
+        fixture.backend.pushBehavior = { _, _ ->
+            throw StoreResults.exception(StoreResults.conflict(serverMeta = null, message = "conflict"))
+        }
+        store.drain(fixture.bad)
+        fixture.backend.pushBehavior = { _, value -> MutationPresentAck(value, null, null) }
+        store.mutate(key("good", namespace = "later"), fixture.set, "second")
+
+        store.drain(overrideBackoff = true)
+
+        assertEquals(listOf("mine", "second"), fixture.backend.pushedValues)
+        val pending = store.pendingWrites().single()
+        assertEquals(conflictedId, pending.mutationId)
+        assertEquals(MutationPendingState.REFRESHING, pending.state)
+        assertEquals(1, pending.attempt)
+        assertEquals(emptyList(), store.deadLetters())
+        testScheduler.runCurrent()
+        val failure = failed.single()
+        assertEquals(conflictedId, failure.mutationId)
+        assertEquals(kind, failure.failure.kind)
+        assertEquals(detail, failure.failure.detail)
+
+        val thrown = assertFailsWith<IllegalStateException> { store.drain(fixture.bad) }
+        assertEquals(DECODE_FAILURE, thrown.message)
+        testScheduler.runCurrent()
+        assertEquals(listOf(detail, detail), failed.map { event -> event.failure.detail })
+
+        fixture.codec.undecodable = null
+        store.drain(fixture.bad)
+
+        assertEquals(listOf("mine", "second", resent), fixture.backend.pushedValues)
+        assertEquals(emptyList(), store.pendingWrites())
+    } finally {
+        store.close()
+    }
+}
+
 private suspend fun MutationStore<MutationsTestKey, String>.assertDeadLetter(
     mutationId: String,
     generation: Int,
     attempts: Int,
-    detail: String = "value-codec-pre-ack",
 ) {
     val letter = deadLetters().single()
     assertEquals(mutationId, letter.mutationId)
@@ -211,12 +226,12 @@ private suspend fun MutationStore<MutationsTestKey, String>.assertDeadLetter(
     assertEquals(generation, letter.generation)
     assertEquals(attempts, letter.attempts)
     assertEquals(MutationFailureKind.CODEC, letter.failure.kind)
-    assertEquals(detail, letter.failure.detail)
+    assertEquals("value-codec-pre-ack", letter.failure.detail)
     assertEquals(DECODE_FAILURE, letter.failure.message)
 }
 
 private class SelectiveDecodeCodec : MutationCodec<String> {
-    var undecodable: String = UNDECODABLE
+    var undecodable: String? = UNDECODABLE
 
     override fun encode(value: String): ByteArray = value.encodeToByteArray()
 
