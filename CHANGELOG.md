@@ -2,6 +2,10 @@
 
 ### Thank you to all our wonderful contributors and users
 
+## [6.0.0-alpha03] (unreleased)
+
+This release targets December 2026.
+
 ## [6.0.0-alpha02] (2026-12-23)
 
 This release adds four artifacts, for devtools and for draining queued writes. It adds builder
