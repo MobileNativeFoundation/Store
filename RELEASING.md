@@ -25,7 +25,9 @@ manifest, BOM, and STABILITY release column must describe the same shipping arti
    `docs-sync-ack` label. The label acknowledges the synchronization work. It does not establish
    that the documentation site has synchronized. Verify the site separately before claiming it
    is ready.
-6. After the release owner approves, merge and tag the release commit, then push the tag to
+6. When the publication setup or the list of shipping artifacts changed since the last release, run a
+   [trial deployment](#trying-the-release-upload) from the release branch.
+7. After the release owner approves, merge and tag the release commit, then push the tag to
    `MobileNativeFoundation/Store`. The tag must be exactly `v${VERSION_NAME}`. A new source,
    configuration, or version change requires validation at that new revision.
 
@@ -101,18 +103,53 @@ The publication controller reads the shipping modules from
 plus the BOM at this revision. Manifest entries are published artifact IDs such as
 `store6-core`. The controller removes the manifest's `artifact_prefix` (`store6-`) to get the
 Gradle project path, so `store6-core` publishes through `:core`. Publication receipts record the
-artifact IDs. Immutable publication uses `publishAndReleaseToMavenCentral`.
-Snapshots use `publishToMavenCentral`. The rest of the publication metadata also comes from the
+artifact IDs. The rest of the publication metadata also comes from the
 root [`gradle.properties`](./gradle.properties): the group, the version, and the
 `mobilenativefoundation` / Mobile Native Foundation developer identity written into every
 generated POM. Credentials and signing material come from CI secrets. Local fixtures exercise
-these steps with command stubs and do not establish signed Central deployment.
+these steps with command stubs and a local stand in for Central. They do not establish signed Central
+deployment.
 
-Before immutable Maven publication, CI reserves a draft GitHub Release for the tag. It records
-an attempted module before invoking Maven and appends each completed module to
-`publication-receipt.json`. The receipt, validation evidence, and notes are uploaded as an
-Actions artifact before the GitHub Release is made public. Existing release records block
-automatic publication of the same immutable version again.
+Before immutable Maven publication, CI reserves a draft GitHub Release for the tag. The receipt,
+validation evidence, and notes are uploaded as an Actions artifact before the GitHub Release is made
+public. Existing release records block automatic publication of the same immutable version again.
+
+### One deployment for each release
+
+A release is one Maven Central deployment that contains every shipping module. The controller works in
+this order and writes each step to `publication-receipt.json`:
+
+1. One Gradle run builds, signs, and stages every module in `build/central-staging`. This run doesn't
+   receive the Central credentials.
+2. The controller checks the staged files. Every artifact in the manifest must be present at the release
+   version, every target that the Gradle metadata names must be present, the BOM must match the
+   manifest, and every file must have a signature and checksums.
+3. It uploads the files as one bundle. Central validates the bundle and then holds it.
+4. It compares the artifacts that Central reports with the staged publications.
+5. It sends one request to publish the deployment and waits until Central reports `PUBLISHED`.
+
+Step 5 is the only step that can't be undone. If an earlier step fails, no module is released.
+
+A snapshot has no deployment. CI publishes snapshots one module at a time with `publishToMavenCentral`,
+and a later snapshot replaces an earlier one.
+
+### Trying the release upload
+
+A trial runs steps 1 through 4 with the release credentials and then drops the deployment. It never
+sends the publish request. It uses a version that no release uses, such as
+`6.0.0-trial50853509674.1`, made from the root version, the run ID, and the attempt. To start one, name
+the branch to try:
+
+```shell
+gh workflow run ci.yml --repo MobileNativeFoundation/Store --ref store6 -f central_trial=true
+```
+
+The run skips the test matrix and the snapshot publication. Its record is the `central-trial` Actions
+artifact, and `publication_status` is `dropped` when the trial succeeds. If the record has
+a `deployment_id` and any other status, drop that deployment on the
+[Central deployments page](https://central.sonatype.com/publishing/deployments). If the status is
+`uploading`, look there for a deployment with the trial version and drop it. Don't publish a trial
+deployment.
 
 ## Workflows on the default branch
 
@@ -141,14 +178,39 @@ To publish a snapshot, `VERSION_NAME` on `store6` must end in `-SNAPSHOT`. Run:
 gh workflow run ci.yml --repo MobileNativeFoundation/Store --ref store6
 ```
 
-## Partial publication and record repair
+## Failed releases and record repair
 
-Inspect the original run's receipt before taking another publication action. A failed command
-can leave Central state uncertain. Reconcile the attempted module with Central and the recorded
-inventory. Do not treat a failed workflow as proof that no artifacts were released. Published
-Maven versions are immutable, and removing a GitHub record does not undo Maven publication.
+Read `publication_status` in the original run's receipt before you take another publication action.
+Published Maven versions are immutable, and removing a GitHub record does not undo Maven publication.
 
-When the receipt records every shipping module as complete but the GitHub record failed, run
+| `publication_status` | What happened | What to do |
+| --- | --- | --- |
+| `staging` | The build or the check of the staged files failed. Nothing was uploaded. | Start again. |
+| `uploading` | The upload failed, or its answer was lost. Nothing is released. | Look for the deployment on the [Central deployments page](https://central.sonatype.com/publishing/deployments) and drop it if it exists. Then start again. |
+| `validating` | Central rejected the deployment, or CI did not see `VALIDATED` within 60 minutes. CI did not send the publish request. | Read the error in the run log. Drop the deployment and start again. If someone published the deployment by hand, run the record repair when its state is `PUBLISHED`. |
+| `validated` | The artifacts that Central reports differ from the staged publications. Nothing is released. | Read the difference in the run log. Drop the deployment and start again. |
+| `releasing` | CI sent the publish request but did not see `PUBLISHED`. The request failed, its answer was lost, or publication took more than 120 minutes. | Open `deployment_id` on the Central deployments page. If its state is still `VALIDATED`, publish it there. When its state is `PUBLISHED`, run the record repair. If its state is `FAILED`, don't start again. Contact [Central support](mailto:central-support@sonatype.com). |
+| `complete` | Every module is released. | If the GitHub record failed, run the record repair. |
+
+If the run saved no receipt, look on the Central deployments page for a deployment with the name
+`org.mobilenativefoundation.store-VERSION`. If Central accepted the upload, the run log has the deployment
+ID. If there is no deployment, start again. If Central is still validating or publishing it, wait for the
+result. If its state is `VALIDATED`, drop it and start again. If its state is `FAILED`, don't start again,
+because the run may have sent the publish request. Contact Central support. If its state is `PUBLISHED`,
+complete the GitHub Release by hand, because the record repair needs a receipt.
+
+Releases through `6.0.0-alpha02` used one deployment for each module. In their receipts, `partial` means
+that the modules in `published_modules` were sent for release and the state of `attempting_module` is
+unknown. The record repair rejects these receipts. Don't start again. Check each module on Central first.
+
+To start again, delete the draft GitHub Release and keep the tag, then rerun all jobs of the run. Rerunning
+only the failed jobs is rejected, because every validation job must belong to the same attempt. If the
+fix needs a new commit, merge it, delete the tag, and tag the new commit. The version is still unused on
+Central.
+
+A snapshot run that fails can be started again at any time.
+
+When the release is on Central but the GitHub record is incomplete, run
 [`Store6 release record repair`](./.github/workflows/store6-release-record.yml) with the release
 tag, original CI run ID, and original attempt. Start with a dry run:
 
@@ -161,10 +223,11 @@ Replace `RUN_ID` with the ID of the CI run that published the tag. The dry run m
 downloads the receipt, and prints the `gh release` commands without running them. If it passes, run
 the command again with `-f dry_run=false`.
 
-The workflow checks the tag and source and downloads that attempt's preserved receipt. It only
-uploads the receipt and updates GitHub notes and release visibility. It never invokes Maven.
-Repeating this record repair is supported. Incomplete or missing receipts require reconciliation
-before repair and are rejected by this workflow.
+The workflow checks the tag and source and downloads that attempt's preserved receipt. If the receipt is
+not `complete`, the workflow asks Central for the state of the recorded deployment and continues only if
+that state is `PUBLISHED`. It then uploads the receipt and updates GitHub notes and release visibility. It
+never invokes Maven and never uploads, publishes, or drops a deployment. Repeating this record repair is
+supported.
 
 Full suite results and release provenance and receipt artifacts are retained for 90 days. Ordinary
 matrix and root build failure reports are retained for 7 days. Preserve those raw reports before
