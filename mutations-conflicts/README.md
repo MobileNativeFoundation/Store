@@ -42,8 +42,18 @@ The following examples use a `Note` type that the application defines, with `tit
 
 ## `serverWins`
 
-`serverWins()` keeps the recaptured authoritative state for every conflict. This policy
-behaves identically to registering no merge policy.
+`serverWins()` keeps the recaptured authoritative state for every conflict. The resolution is
+the same as with no merge policy. Only a policy needs the authoritative value, so the two differ
+in two cases:
+
+- The value codec can't encode the authoritative value or decode the result. With
+  `serverWins()`, the intent remains retryable in `REFRESH_REQUIRED` and blocks its namespace
+  until a later drain can copy the value. With no merge policy, the server wins, and later writes
+  for that key move to `deadLetters()` while the codec can't copy the stored value.
+- A clear of the key overlaps the refresh, and the refresh finds no value. With `serverWins()`, as
+  with every policy, the store reads again. After three such reads, the refresh fails and the
+  intent remains retryable in `REFRESH_REQUIRED`. With no merge policy, the server wins after one
+  read.
 
 | base | mine | theirs | Resolution |
 | --- | --- | --- | --- |

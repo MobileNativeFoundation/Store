@@ -3061,7 +3061,14 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                         ) {
                             val recaptured = captureBase(key)
                             CapturedBase(
-                                presence = copiedPresence(recaptured.presence),
+                                // Nothing reads the value without a merge, so the server wins even
+                                // if the codec can't copy the value.
+                                presence =
+                                    if (needsServerValue) {
+                                        copiedPresence(recaptured.presence)
+                                    } else {
+                                        recaptured.presence
+                                    },
                                 meta = snapshotMeta(recaptured.meta),
                             )
                         }.takeUnless {
