@@ -33,6 +33,13 @@ public interface Store<K : StoreKey, out V : Any> {
      * terminal; [Freshness.StaleIfError] serves invalidated residence while reporting a failed
      * refresh; and [Freshness.LocalOnly] never fetches.
      *
+     * The age of a value counts from before its save, so a save that takes longer than a
+     * [Freshness.MaxAge] bound ends with a value that is already over the bound. A flow accepts the
+     * value anyway if the save began after the collection started: for one more bound after the end
+     * of a save that took longer than the bound, and for at least one second after the end of every
+     * save. The flow can therefore emit a value that is over the bound, with
+     * [StoreResult.Data.isStale] set.
+     *
      * @param key the key to observe
      * @param freshness the freshness policy applied to this observation
      * @return a flow of loading, data, revalidation, and error results for the key

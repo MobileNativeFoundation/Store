@@ -1286,10 +1286,9 @@ class SourceOfTruthBindingConformanceTest {
     }
 
     @Test
-    fun activeMaxAgeCollector_withholdsWriterRowThatExpiresBeforeReaderDelivery() = runTest {
+    fun activeMaxAgeCollector_deliversWriterRowWhoseWriteOutlastsTheBound() = runTest {
         val clock = FakeWallClock(now = 0L)
         val sourceOfTruth = GatedSecondWriteSourceOfTruth()
-        val thirdFetchStarted = CompletableDeferred<Unit>()
         var calls = 0
         val store = storeWith<TestKey, String>(clock = clock) {
             persistence(sourceOfTruth)
@@ -1297,11 +1296,6 @@ class SourceOfTruthBindingConformanceTest {
                 when (++calls) {
                     1 -> "v1"
                     2 -> "v2"
-                    3 -> {
-                        thirdFetchStarted.complete(Unit)
-                        "v3"
-                    }
-
                     else -> error("unexpected fetch call $calls")
                 }
             }
@@ -1334,14 +1328,11 @@ class SourceOfTruthBindingConformanceTest {
                 clock.now = 10.minutes.inWholeMilliseconds
                 sourceOfTruth.releaseSecondWrite.complete(Unit)
 
-                withContext(Dispatchers.Default) {
-                    thirdFetchStarted.await()
-                }
-                assertEquals(
-                    "v3",
-                    assertIs<StoreResult.Data<String>>(collector.awaitItem()).value,
-                )
-                assertEquals(3, calls)
+                val saved = assertIs<StoreResult.Data<String>>(collector.awaitItem())
+                assertEquals("v2", saved.value)
+                assertEquals(10.minutes, saved.age)
+                assertTrue(saved.isStale)
+                assertEquals(2, calls)
                 observer.cancelAndIgnoreRemainingEvents()
                 collector.cancelAndIgnoreRemainingEvents()
             }

@@ -20,7 +20,8 @@ public sealed interface Freshness {
     /**
      * Serve a locally available value only when it has known freshness metadata, has not been
      * invalidated, and its age does not exceed `notOlderThan`; otherwise withhold it and fetch a
-     * fresh value.
+     * fresh value. [Store.stream] describes when a stream accepts a value that is
+     * over the bound.
      */
     public class MaxAge(
         /** The oldest a served value may be before a fetch is required. */

@@ -145,6 +145,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 ) {
     private val stateLock = Mutex()
     private val writeLock = Mutex()
+
+    /** Number of the last save that began. Written only while [writeLock] is held. */
+    private val lastSaveNumber = MutableStateFlow(0L)
     private val freshnessIdentity = Any()
     private val statusRecoveryRequired = MutableStateFlow(false)
     private val engineJob: Job = checkNotNull(engineScope.coroutineContext[Job])
@@ -1245,6 +1248,27 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             status = snapshot.status,
         )
 
+    /** Plans for one stream. A `MaxAge` stream judges the age of a value by its [ageLimit]. */
+    private fun planForStream(
+        freshness: Freshness,
+        ageLimit: StreamAgeLimit?,
+        snapshot: ResidenceSnapshot<V>,
+        envelope: ValueEnvelope<V>?,
+    ): FetchPlan {
+        val meta = envelope?.meta
+        val judgedAt =
+            if (ageLimit == null || meta == null) {
+                snapshot.nowEpochMillis
+            } else {
+                ageLimit.judgedAt(meta, snapshot.nowEpochMillis)
+            }
+        return planFor(
+            freshness = freshness,
+            snapshot = snapshot.copy(nowEpochMillis = judgedAt),
+            envelope = envelope,
+        )
+    }
+
     private fun staleServingTolerated(freshness: Freshness): Boolean =
         freshness == Freshness.CachedOrFetch || freshness == Freshness.StaleIfError
 
@@ -1494,6 +1518,18 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }
     }
 
+    /** Runs one save under [writeLock] and records its end, also when the save fails. */
+    private suspend inline fun <T> withSaveLock(block: (ValueSave) -> T): T =
+        writeLock.withLock {
+            val save = ValueSave(lastSaveNumber.value + 1L)
+            lastSaveNumber.value = save.number
+            try {
+                block(save)
+            } finally {
+                save.endedAtEpochMillis.value = wallClock.nowEpochMillis()
+            }
+        }
+
     /** Persists a value, closes raw source order at normal return, then converges the writer. */
     private suspend fun commitFetch(
         ticket: FetchTicket,
@@ -1501,9 +1537,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         etag: String?,
     ): FetchOutcome =
         maintenanceCoordinator.withCommit(keyId.namespace) {
-            writeLock.withLock {
+            withSaveLock { save ->
                 val successVisibility = currentFreshnessVersions()
-                val meta = EngineStoreMeta(wallClock.nowEpochMillis(), etag)
+                val meta = EngineStoreMeta(wallClock.nowEpochMillis(), etag, save)
                 var attribution: AttributionTag? = null
                 val effect =
                     stateLock.withLock {
@@ -1543,7 +1579,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
 
                 when (effect) {
-                    KeyEffect.Superseded -> return@withLock FetchOutcome.Superseded
+                    KeyEffect.Superseded -> return@withSaveLock FetchOutcome.Superseded
                     KeyEffect.Commit -> Unit
                     else -> error("Commit-fetch transition produced an invalid effect: $effect")
                 }
@@ -1575,7 +1611,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         }
                     }
                     bookkeeper.recordFailure(key, atEpochMillis)
-                    return@withLock FetchOutcome.Failed(
+                    return@withSaveLock FetchOutcome.Failed(
                         exception = exception,
                         atEpochMillis = atEpochMillis,
                         bookkeepingRecorded = true,
@@ -1641,7 +1677,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         ensureOpen()
         val ticket = FetchTicket(CompletableDeferred())
         maintenanceCoordinator.withCommit(keyId.namespace) {
-            writeLock.withLock {
+            withSaveLock { save ->
                 val successVisibility = currentFreshnessVersions()
                 val confirmsFresh =
                     acknowledge && stateLock.withLock { freshnessEvidenceIsCurrent(freshnessEvidence) }
@@ -1658,7 +1694,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     withContext(NonCancellable) { applyEvent(KeyEvent.Invalidate) }
                     currentCoroutineContext().ensureActive()
                 }
-                val meta = EngineStoreMeta(wallClock.nowEpochMillis(), etag)
+                val meta = EngineStoreMeta(wallClock.nowEpochMillis(), etag, save)
                 val stamped =
                     stateLock.withLock {
                         val result =
@@ -1787,9 +1823,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /** Refreshes resident metadata and durable success without a fetch. */
     internal suspend fun confirmFresh(etag: String?) {
         ensureOpen()
-        val meta = EngineStoreMeta(wallClock.nowEpochMillis(), etag)
+        val confirmedAt = wallClock.nowEpochMillis()
         maintenanceCoordinator.withCommit(keyId.namespace) {
-            writeLock.withLock {
+            withSaveLock { save ->
+                val meta = EngineStoreMeta(confirmedAt, etag, save)
                 val successVisibility = currentFreshnessVersions()
                 var replaced = false
                 stateLock.withLock state@{
@@ -1944,7 +1981,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         etag: String?,
     ): FetchOutcome =
         maintenanceCoordinator.withCommit(keyId.namespace) {
-            writeLock.withLock {
+            withSaveLock { save ->
                 val successVisibility = currentFreshnessVersions()
                 val now = wallClock.nowEpochMillis()
                 val baseline = ticket.residenceRevisionAtLaunch
@@ -1974,7 +2011,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                         FetchOutcome.ObsoleteRevalidation
                                     } else {
                                         val age = elapsedAge(now, current.meta)
-                                        val meta = EngineStoreMeta(now, etag ?: current.meta?.etag)
+                                        val meta = EngineStoreMeta(now, etag ?: current.meta?.etag, save)
                                         refreshedMeta = meta
                                         val refreshed =
                                             current.copy(
@@ -2454,7 +2491,21 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /** Builds one live stream with a collector-local serialized delivery controller. */
     internal fun stream(freshness: Freshness): Flow<StoreResult<V>> {
         ensureOpen()
+        // Every value exceeds a negative bound, even one that was just written.
+        val streamFreshness =
+            if (freshness is Freshness.MaxAge && freshness.notOlderThan.isNegative()) {
+                Freshness.MaxAge(Duration.ZERO)
+            } else {
+                freshness
+            }
         return flow {
+            val ageLimit =
+                (streamFreshness as? Freshness.MaxAge)?.let { maxAge ->
+                    StreamAgeLimit(
+                        bound = maxAge.notOlderThan,
+                        startedAfterSave = lastSaveNumber.value,
+                    )
+                }
             coroutineScope {
                 val collection = this
                 val closeHandle = closeSignal.invokeOnCompletion {
@@ -2462,7 +2513,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
                 try {
                     emitAll(
-                        streamAttempts(freshness).retryWhen { failure, _ ->
+                        streamAttempts(streamFreshness, ageLimit).retryWhen { failure, _ ->
                             if (failure !is StatusReadFailure) throw failure
                             emit(StoreResult.Error(failure.exception.error, servedStale = false))
                             delay(READER_RETRY_DELAY_MILLIS)
@@ -2476,7 +2527,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }.conflateLatestData()
     }
 
-    private fun streamAttempts(freshness: Freshness): Flow<StoreResult<V>> =
+    private fun streamAttempts(
+        freshness: Freshness,
+        ageLimit: StreamAgeLimit?,
+    ): Flow<StoreResult<V>> =
         channelFlow {
             ensureOpen()
             val producer = this
@@ -2512,8 +2566,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         planning.revision
                     }
                 var plan =
-                    planFor(
+                    planForStream(
                         freshness = freshness,
+                        ageLimit = ageLimit,
                         snapshot = planning,
                         envelope = planningEligibleEnvelope,
                     )
@@ -2553,8 +2608,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         planning.revision
                     }
                 plan =
-                    planFor(
+                    planForStream(
                         freshness = freshness,
+                        ageLimit = ageLimit,
                         snapshot = planning,
                         envelope = planningEligibleEnvelope,
                     )
@@ -2564,6 +2620,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         producer = producer,
                         freshness = freshness,
                         startupReaderFailure = startupReaderFailure,
+                        ageLimit = ageLimit,
                     )
                 beforeInitialDeliveryTestGate()
                 val initialDelivery = delivery.deliverInitial(
@@ -2663,6 +2720,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private val producer: ProducerScope<StoreResult<V>>,
         private val freshness: Freshness,
         private val startupReaderFailure: StoreException?,
+        private val ageLimit: StreamAgeLimit?,
     ) {
         private val mutex = Mutex()
         private var publicHasValue = false
@@ -2675,6 +2733,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private var publicServedStale = false
         private var servedStaleForWatchedTicket = false
         private var lastRevalidationRequestedRevision: Long? = null
+            set(value) {
+                field = value
+                satisfiedRevision = null
+            }
+        private var satisfiedRevision: Long? = null
         private var terminalFailedDemand: FetchTicket? = null
         private var suppressMissingUntilReaderRecovery = startupReaderFailure != null
         private var serverDeletionObserved = false
@@ -2694,6 +2757,38 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 producer.cancel(cancellation)
                 throw cancellation
             }
+
+        /**
+         * Plans with [ageLimit]. The launch plan of a ticket, from [reserveFetch] or
+         * [launchBaselineFor], judges the real age.
+         */
+        private fun planFor(
+            freshness: Freshness,
+            snapshot: ResidenceSnapshot<V>,
+            envelope: ValueEnvelope<V>? = snapshot.envelope,
+        ): FetchPlan = planForStream(freshness, ageLimit, snapshot, envelope)
+
+        /**
+         * Records that the value at [revision] satisfies this stream, so that it does not request
+         * a fetch for that revision again. For a `MaxAge` stream the record holds only while
+         * [ageLimit] accepts the value, because the value gets too old without a new revision.
+         */
+        private fun demandSatisfiedAt(revision: Long) {
+            terminalFailedDemand = null
+            lastRevalidationRequestedRevision = revision
+            satisfiedRevision = revision
+        }
+
+        /** Returns whether a request for [revision] was made or was not needed. */
+        private fun requestCovers(
+            revision: Long,
+            meta: StoreMeta?,
+            nowEpochMillis: Long,
+        ): Boolean {
+            if (lastRevalidationRequestedRevision != revision) return false
+            if (satisfiedRevision != revision || ageLimit == null || meta == null) return true
+            return ageLimit.accepts(meta, nowEpochMillis)
+        }
 
         /** Plans only from residence this collector is authorized to observe. */
         private fun collectorPlanFor(
@@ -3620,8 +3715,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 localOnlyMissingEmitted = false
                 publicServedStale = false
                 servedStaleForWatchedTicket = false
-                terminalFailedDemand = null
-                lastRevalidationRequestedRevision = outcome.residenceRevision
+                demandSatisfiedAt(outcome.residenceRevision)
                 return true
             }
 
@@ -3689,8 +3783,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
                 }
             revalidatedOrigin?.let { telemetry?.onServe(key, it) }
-            terminalFailedDemand = null
-            lastRevalidationRequestedRevision = outcome.residenceRevision
+            demandSatisfiedAt(outcome.residenceRevision)
             producer.send(StoreResult.Revalidated(outcome.age))
             return true
         }
@@ -3885,8 +3978,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     resolution.confirmedWriterEnvelope,
                 )
             if (demandSatisfied) {
-                terminalFailedDemand = null
-                lastRevalidationRequestedRevision = row.residenceRevision
+                demandSatisfiedAt(row.residenceRevision)
             } else {
                 failedDemandStillCovers(row.snapshot(resolution))
             }
@@ -3986,8 +4078,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             resolution.confirmedWriterEnvelope,
                         )
                     if (demandSatisfied) {
-                        terminalFailedDemand = null
-                        lastRevalidationRequestedRevision = row.residenceRevision
+                        demandSatisfiedAt(row.residenceRevision)
                     } else {
                         failedDemandStillCovers(row.snapshot(resolution))
                     }
@@ -3998,7 +4089,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 rowPlan !is FetchPlan.Skip &&
                 !demandSatisfied &&
                 watchedTicket == null &&
-                lastRevalidationRequestedRevision != row.residenceRevision
+                !requestCovers(
+                    revision = row.residenceRevision,
+                    meta = collectorPlan.eligibleEnvelope?.meta,
+                    nowEpochMillis = resolution.nowEpochMillis,
+                )
             ) {
                 ensureFetchForCollector(collectorPlan)?.let(::watchTicketLocked)
 
@@ -4023,8 +4118,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         resolution.confirmedWriterEnvelope,
                     )
                 if (demandSatisfied) {
-                    terminalFailedDemand = null
-                    lastRevalidationRequestedRevision = row.residenceRevision
+                    demandSatisfiedAt(row.residenceRevision)
                 } else {
                     failedDemandStillCovers(row.snapshot(resolution))
                 }
@@ -4369,7 +4463,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 plan !is FetchPlan.Skip &&
                 watchedTicket == null &&
                 !(serverDeletionObserved && snapshot.envelope == null) &&
-                (forceRequest || lastRevalidationRequestedRevision != snapshot.revision)
+                (
+                    forceRequest ||
+                        !requestCovers(
+                            revision = snapshot.revision,
+                            meta = collectorPlan.eligibleEnvelope?.meta,
+                            nowEpochMillis = snapshot.nowEpochMillis,
+                        )
+                )
             ) {
                 ticket = ensureFetchForCollector(collectorPlan)
                 ticket?.let(::watchTicketLocked)
