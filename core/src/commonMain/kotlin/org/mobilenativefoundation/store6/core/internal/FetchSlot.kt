@@ -88,6 +88,13 @@ internal sealed interface FetchDisposition {
 
     data object Cancelled : FetchDisposition
 
+    /**
+     * A write inside a joint transaction threw. A reader row that matches the write can be the
+     * current row, because this write or an earlier attempt committed and threw afterwards. It can
+     * also be older than a newer commit. The engine drops the row and queries the source again.
+     */
+    data object JointWriteFailed : FetchDisposition
+
     data object ObsoleteRevalidation : FetchDisposition
 
     data object Superseded : FetchDisposition

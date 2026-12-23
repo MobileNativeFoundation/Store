@@ -45,12 +45,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
+import org.mobilenativefoundation.store6.core.InternalStoreApi
 import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.StoreError
 import org.mobilenativefoundation.store6.core.StoreException
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreResult
+import org.mobilenativefoundation.store6.core.seam.AcknowledgementTransaction
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.FetchPlan
 import org.mobilenativefoundation.store6.core.seam.Fetcher
@@ -64,6 +66,8 @@ import org.mobilenativefoundation.store6.core.seam.Overlay
 import org.mobilenativefoundation.store6.core.seam.SourceAdoption
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.StoreTelemetry
+import org.mobilenativefoundation.store6.core.seam.TransactionParticipant
+import org.mobilenativefoundation.store6.core.seam.TransactionalSourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.WallClock
 import kotlin.time.Duration
 import kotlin.time.TimeMark
@@ -240,6 +244,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private val storeScopedClearReaderHold = MutableStateFlow(false)
 
     /**
+     * True from the decision to restart the raw reader session until the next session opens. No
+     * session is active in between, but the open reader still delivers the current row.
+     */
+    private val readerRestarting = MutableStateFlow(false)
+
+    /**
      * One retrying adapter pipeline shared by every active collector for this key.
      *
      * Adapter invocation and collection failures are converted before engine mapping. A mapping
@@ -309,6 +319,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         }
                     }
             }
+            .onCompletion { readerRestarting.value = false }
             .shareIn(
                 scope = engineScope,
                 started =
@@ -360,6 +371,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 ),
             )
         return residenceRevision
+    }
+
+    /**
+     * Drops a resident value that the source of truth may no longer hold, so the next read loads
+     * the current row. With an open reader the value stays until the reader delivers that row, and
+     * [FetchDisposition.JointWriteFailed] makes the reader query the source again.
+     */
+    private fun forgetUnwatchedResidenceLocked() {
+        // Read the restart flag first, because an opening session clears it after it is active.
+        if (readerRestarting.value || writeObservationBoundary.value.readerSessionActive) return
+        replaceResidenceLocked(null)
     }
 
     /** Returns the configured projection base only when it names this exact residence snapshot. */
@@ -443,6 +465,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }
     }
 
+    private fun restartRawReaderSession(): Nothing {
+        readerRestarting.value = true
+        throw RestartRawReaderSession()
+    }
+
     /** Opens one upstream reader session and retires any fence from a cancelled predecessor. */
     private fun beginRawReaderSession(readerGen: Long): Long {
         val opened =
@@ -458,6 +485,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     )
                 }
             }
+        readerRestarting.value = false
         return opened.readerSession
     }
 
@@ -714,7 +742,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     disposition.attribution === ownerAttribution &&
                                     pendingFenceStillActiveLocked(event, ownerAttribution)
                                 ) {
-                                    throw RestartRawReaderSession()
+                                    restartRawReaderSession()
                                 }
                                 null
                             }
@@ -813,6 +841,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             null
                         }
 
+                        // The row may predate a newer commit, so query the source again.
+                        FetchDisposition.JointWriteFailed -> restartRawReaderSession()
+
                         else -> {
                             decided = true
                             null
@@ -824,7 +855,6 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val provisionalRow = prepared ?: return immediate
 
         val ownerAttribution = provisionalRow.ownerAttribution
-        val matchingAttribution = provisionalRow.matchingAttribution
         val owner = ownerAttribution.owner
         val disposition =
             when (val current = owner.disposition.value) {
@@ -838,6 +868,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
                 else -> current
             }
+        val matchingAttribution =
+            provisionalRow.matchingAttribution.takeUnless {
+                disposition === FetchDisposition.JointWriteFailed
+            }
         val committed = disposition as? FetchDisposition.Committed
         if (committed != null && committed.attribution !== ownerAttribution) {
             return null
@@ -848,6 +882,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 matchingAttribution == null
         val writeDidNotCommit =
             disposition === FetchDisposition.Failed ||
+                disposition === FetchDisposition.JointWriteFailed ||
                 disposition === FetchDisposition.Cancelled
         if (committed == null && (!writeDidNotCommit || matchingAttribution != null)) return null
         // A terminal failed owner cannot lend its consumed tag to the resumed row. With no tag,
@@ -882,9 +917,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         null
                     }
                 }
+            if (
+                disposition === FetchDisposition.JointWriteFailed &&
+                provisionalRow.matchingAttribution != null
+            ) {
+                restartRawReaderSession()
+            }
             if (restartFencedMismatch) {
                 if (pendingFenceStillActiveLocked(event, ownerAttribution)) {
-                    throw RestartRawReaderSession()
+                    restartRawReaderSession()
                 }
                 return@withLock null
             }
@@ -1637,6 +1678,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         freshnessEvidence: FreshnessEvidence?,
         adoption: SourceAdoption?,
         acknowledge: Boolean,
+        joint: JointAcknowledgement? = null,
     ) {
         ensureOpen()
         val ticket = FetchTicket(CompletableDeferred())
@@ -1695,29 +1737,53 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
 
                 try {
-                    sot.write(key, value)
+                    if (joint == null) {
+                        sot.write(key, value)
+                    } else {
+                        joint.commit {
+                            sot.write(key, value)
+                            if (confirmsFresh) bookkeeper.recordSuccess(key, meta)
+                        }
+                    }
                 } catch (cancellation: CancellationException) {
                     withContext(NonCancellable) {
                         stateLock.withLock {
                             terminalizeFailedWriteLocked(
                                 stamped = stamped,
                                 ticket = ticket,
-                                disposition = FetchDisposition.Cancelled,
+                                disposition =
+                                    if (joint != null) {
+                                        FetchDisposition.JointWriteFailed
+                                    } else {
+                                        FetchDisposition.Cancelled
+                                    },
                             )
+                            if (joint?.outcomeUnknown == true) forgetUnwatchedResidenceLocked()
                         }
                     }
-                    throw cancellation
+                    throw joint?.transactionFailure ?: cancellation
                 } catch (failure: Throwable) {
                     withContext(NonCancellable) {
                         stateLock.withLock {
                             terminalizeFailedWriteLocked(
                                 stamped = stamped,
                                 ticket = ticket,
-                                disposition = FetchDisposition.Failed,
+                                disposition =
+                                    if (joint != null) {
+                                        FetchDisposition.JointWriteFailed
+                                    } else {
+                                        FetchDisposition.Failed
+                                    },
                             )
+                            if (joint?.outcomeUnknown == true) forgetUnwatchedResidenceLocked()
                         }
                     }
-                    throw writeHandleException(failure, acknowledge && !confirmsFresh)
+                    throw joint?.transactionFailure
+                        ?: writeHandleException(
+                            failure = failure,
+                            staleMarkApplied = acknowledge && !confirmsFresh,
+                            outcomeUnknown = joint?.outcomeUnknown == true,
+                        )
                 }
 
                 // This CAS must remain the first non-suspending instruction after normal return.
@@ -1740,7 +1806,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     committed.authoritativeRawSequence,
                             )
                     }
-                    if (confirmsFresh) recordSuccess(meta, successVisibility)
+                    if (confirmsFresh) {
+                        recordSuccess(meta, successVisibility, alreadyDurable = joint != null)
+                    }
+                    joint?.onCommitted()
                 }
             }
         }
@@ -1782,6 +1851,72 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         adoption: SourceAdoption?,
     ) = acknowledgementCoordinator.withCommit(keyId.namespace) {
         commitWrite(value, etag, freshnessEvidence, adoption, acknowledge = true)
+    }
+
+    /**
+     * Commits an acknowledged value or deletion, its metadata, and [transaction] in one transaction
+     * of the source of truth.
+     */
+    internal suspend fun commitAcknowledgement(
+        value: V?,
+        etag: String?,
+        freshnessEvidence: FreshnessEvidence?,
+        adoption: SourceAdoption?,
+        transaction: AcknowledgementTransaction,
+    ) {
+        val joint = JointAcknowledgement(jointTransactionSource(), transaction)
+        if (value == null) {
+            clear(joint)
+        } else {
+            acknowledgementCoordinator.withCommit(keyId.namespace) {
+                commitWrite(value, etag, freshnessEvidence, adoption, acknowledge = true, joint)
+            }
+        }
+    }
+
+    @OptIn(InternalStoreApi::class)
+    private fun jointTransactionSource(): TransactionalSourceOfTruth<K, V> {
+        val source = sot as? TransactionalSourceOfTruth<K, V>
+        val owner = (source as? TransactionParticipant)?.transactionOwner
+        check(owner != null && owner === (bookkeeper as? TransactionParticipant)?.transactionOwner) {
+            "commitAcknowledgement for key '${keyId.namespace}/${keyId.canonicalId}' needs a source " +
+                "of truth and a bookkeeper that share one transaction. Nothing was written. " +
+                "Construct both SQLDelight adapters with the same driver object, or use " +
+                "applyAcknowledgement."
+        }
+        return checkNotNull(source)
+    }
+
+    /** One attempt to commit [transaction] together with the source's own writes. */
+    private class JointAcknowledgement(
+        private val source: TransactionalSourceOfTruth<*, *>,
+        private val transaction: AcknowledgementTransaction,
+    ) {
+        /** The failure of [transaction], kept because crossing a coroutine can copy an exception. */
+        var transactionFailure: Throwable? = null
+            private set
+
+        /**
+         * True once every write succeeded. If [commit] still throws, either the commit failed, or
+         * code that the app runs after the commit did, and the source doesn't say which.
+         */
+        var outcomeUnknown = false
+            private set
+
+        suspend fun commit(writes: suspend () -> Unit) {
+            source.withTransaction {
+                writes()
+                try {
+                    transaction.write()
+                } catch (failure: Throwable) {
+                    transactionFailure = failure
+                    throw failure
+                }
+                outcomeUnknown = true
+            }
+        }
+
+        fun onCommitted() = transaction.onCommitted()
     }
 
     /** Refreshes resident metadata and durable success without a fetch. */
@@ -1919,6 +2054,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     ) {
         require(
             disposition === FetchDisposition.Failed ||
+                disposition === FetchDisposition.JointWriteFailed ||
                 disposition === FetchDisposition.Cancelled,
         )
         if (committingFetch === ticket) clearCommittingFetchLocked()
@@ -2284,24 +2420,42 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }
     }
 
-    /** Deletes persistence first, then performs the irreversible state/bookkeeping tail. */
-    internal suspend fun clear() {
+    /**
+     * Deletes persistence first, then performs the irreversible state/bookkeeping tail. With
+     * `joint`, one transaction deletes the row and its bookkeeping record before the tail.
+     */
+    internal suspend fun clear() = clear(joint = null)
+
+    private suspend fun clear(joint: JointAcknowledgement?) {
         maintenanceCoordinator.withCommit(keyId.namespace) {
             writeLock.withLock {
                 withContext(NonCancellable) {
                     val barrier = beginDestructiveMutation()
                     try {
                         try {
-                            sot.delete(key)
-                        } catch (cancellation: CancellationException) {
-                            throw cancellation
+                            if (joint == null) {
+                                sot.delete(key)
+                            } else {
+                                joint.commit {
+                                    sot.delete(key)
+                                    bookkeeper.forget(key)
+                                }
+                            }
                         } catch (failure: Throwable) {
-                            throw clearPersistenceException(failure)
+                            if (joint?.outcomeUnknown == true) {
+                                // The row may be gone, so supersede any fetch from before the deletion.
+                                // If the commit failed, readers load the row again.
+                                stateLock.withLock { applyClearTransitionLocked() }
+                            }
+                            throw joint?.transactionFailure
+                                ?: failure as? CancellationException
+                                ?: clearPersistenceException(failure)
                         }
 
                         stateLock.withLock { applyClearTransitionLocked() }
+                        joint?.onCommitted()
                         try {
-                            bookkeeper.forget(key)
+                            if (joint == null) bookkeeper.forget(key)
                         } catch (cancellation: CancellationException) {
                             throw cancellation
                         } catch (failure: Throwable) {
@@ -5210,16 +5364,18 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /**
      * Records durable success for a value that became visible while [visibility] was current. The
      * versions let a later resident invalidation recognize a watermark that advanced after the
-     * value was visible but before its success sequence was assigned.
+     * value was visible but before its success sequence was assigned. [alreadyDurable] means that
+     * the transaction that saved the value also saved the success.
      */
     private suspend fun recordSuccess(
         meta: StoreMeta,
         visibility: Pair<Any?, Any>,
+        alreadyDurable: Boolean = false,
     ) {
         val coveredEpoch = stateLock.withLock {
             residence.value?.takeIf { it.meta === meta }?.staleEpochAtCommit
         }
-        bookkeeper.recordSuccess(key, meta)
+        if (!alreadyDurable) bookkeeper.recordSuccess(key, meta)
         stateLock.withLock {
             successVisibility = visibility
             if (coveredEpoch != null && mutableState.value.staleEpoch == coveredEpoch) {
@@ -5255,13 +5411,23 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private fun writeHandleException(
         failure: Throwable,
         staleMarkApplied: Boolean = false,
+        outcomeUnknown: Boolean = false,
     ): StoreException {
+        val outcome =
+            if (outcomeUnknown) {
+                "The transaction failed at the commit or after it, so the value may be saved."
+            } else {
+                "The source of truth rejected the write."
+            }
         val consequence =
-            if (staleMarkApplied) "The completed stale mark remains applied." else "State is unchanged."
+            when {
+                staleMarkApplied -> "The completed stale mark remains applied."
+                outcomeUnknown -> "If it was saved, reads and streams show it once the reader delivers it."
+                else -> "State is unchanged."
+            }
         val message =
             "Write-handle apply failed for key '${keyId.namespace}/${keyId.canonicalId}': " +
-                "${failure.message}. The source of truth rejected the write. $consequence " +
-                "Inspect the cause and retry."
+                "${failure.message}. $outcome $consequence Inspect the cause and retry."
         return StoreException(
             error = StoreError.Persistence(message = message, cause = failure),
             cause = failure,
@@ -5367,7 +5533,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val engineFailure: Throwable,
     ) : RuntimeException(engineFailure)
 
-    /** Restarts the sole reader after discarding one unresolved committed-fence mismatch. */
+    /**
+     * Restarts the sole reader after it discarded a row that may not be current: an unresolved
+     * committed-fence mismatch, or a row that matches a failed joint write.
+     */
     private class RestartRawReaderSession : RuntimeException()
 
     /** Converts self-originated flow cancellation into a terminal no-failure-contract breach. */

@@ -160,6 +160,10 @@ abstract interface org.mobilenativefoundation.store6.mutations.storage/MutationJ
     abstract fun tombstones(): kotlin.collections/List<org.mobilenativefoundation.store6.mutations.storage/MutationKeyTombstoneRecord> // org.mobilenativefoundation.store6.mutations.storage/MutationJournalTransaction.tombstones|tombstones(){}[0]
 }
 
+abstract interface org.mobilenativefoundation.store6.mutations.storage/TransactionalMutationJournalStorage : org.mobilenativefoundation.store6.core.seam/TransactionParticipant, org.mobilenativefoundation.store6.mutations.storage/MutationJournalStorage { // org.mobilenativefoundation.store6.mutations.storage/TransactionalMutationJournalStorage|null[0]
+    abstract fun <#A1: kotlin/Any?> joinTransaction(kotlin/Function1<org.mobilenativefoundation.store6.mutations.storage/MutationJournalTransaction, #A1>): #A1 // org.mobilenativefoundation.store6.mutations.storage/TransactionalMutationJournalStorage.joinTransaction|joinTransaction(kotlin.Function1<org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction,0:0>){0§<kotlin.Any?>}[0]
+}
+
 sealed interface <#A: out kotlin/Any> org.mobilenativefoundation.store6.mutations/MutationConflictResolution { // org.mobilenativefoundation.store6.mutations/MutationConflictResolution|null[0]
     final class <#A1: kotlin/Any> Retry : org.mobilenativefoundation.store6.mutations/MutationConflictResolution<#A1> { // org.mobilenativefoundation.store6.mutations/MutationConflictResolution.Retry|null[0]
         constructor <init>(org.mobilenativefoundation.store6.mutations/MutationPresence<#A1>) // org.mobilenativefoundation.store6.mutations/MutationConflictResolution.Retry.<init>|<init>(org.mobilenativefoundation.store6.mutations.MutationPresence<1:0>){}[0]
@@ -308,6 +312,7 @@ final class <#A: org.mobilenativefoundation.store6.core/StoreKey, #B: kotlin/Any
     final fun journalStorage(org.mobilenativefoundation.store6.mutations.storage/MutationJournalStorage) // org.mobilenativefoundation.store6.mutations/MutationStoreBuilder.journalStorage|journalStorage(org.mobilenativefoundation.store6.mutations.storage.MutationJournalStorage){}[0]
     final fun maxIdleKeys(kotlin/Int) // org.mobilenativefoundation.store6.mutations/MutationStoreBuilder.maxIdleKeys|maxIdleKeys(kotlin.Int){}[0]
     final fun persistence(org.mobilenativefoundation.store6.core.seam/SourceOfTruth<#A, #B>) // org.mobilenativefoundation.store6.mutations/MutationStoreBuilder.persistence|persistence(org.mobilenativefoundation.store6.core.seam.SourceOfTruth<1:0,1:1>){}[0]
+    final fun requireAtomicAcknowledgement() // org.mobilenativefoundation.store6.mutations/MutationStoreBuilder.requireAtomicAcknowledgement|requireAtomicAcknowledgement(){}[0]
     final fun telemetry(org.mobilenativefoundation.store6.core.seam/StoreTelemetry) // org.mobilenativefoundation.store6.mutations/MutationStoreBuilder.telemetry|telemetry(org.mobilenativefoundation.store6.core.seam.StoreTelemetry){}[0]
     final fun wallClock(org.mobilenativefoundation.store6.core.seam/WallClock) // org.mobilenativefoundation.store6.mutations/MutationStoreBuilder.wallClock|wallClock(org.mobilenativefoundation.store6.core.seam.WallClock){}[0]
 }

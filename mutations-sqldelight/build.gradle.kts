@@ -47,6 +47,7 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 api(projects.mutations)
+                implementation(projects.sqldelight)
                 api(libs.sqldelight.runtime)
             }
         }

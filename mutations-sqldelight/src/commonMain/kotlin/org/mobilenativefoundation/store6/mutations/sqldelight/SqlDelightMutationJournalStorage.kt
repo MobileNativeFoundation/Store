@@ -1,6 +1,7 @@
 @file:OptIn(
     org.mobilenativefoundation.store6.core.DelicateStoreApi::class,
     org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
+    org.mobilenativefoundation.store6.core.InternalStoreApi::class,
 )
 
 package org.mobilenativefoundation.store6.mutations.sqldelight
@@ -16,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+import org.mobilenativefoundation.store6.core.InternalStoreApi
 import org.mobilenativefoundation.store6.mutations.MutationFailureKind
 import org.mobilenativefoundation.store6.mutations.MutationPresenceState
 import org.mobilenativefoundation.store6.mutations.sqldelight.internal.MutationJournalSidecar
@@ -31,11 +33,12 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationExecutionPhas
 import org.mobilenativefoundation.store6.mutations.storage.MutationExecutionRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationFailureRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationIntentRecord
-import org.mobilenativefoundation.store6.mutations.storage.MutationJournalStorage
 import org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction
 import org.mobilenativefoundation.store6.mutations.storage.MutationKeyAliasRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationKeyTombstoneRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationTombstoneState
+import org.mobilenativefoundation.store6.mutations.storage.TransactionalMutationJournalStorage
+import org.mobilenativefoundation.store6.sqldelight.sqlDelightDriverLock
 
 /**
  * SQLite-backed mutation journal.
@@ -44,14 +47,21 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationTombstoneStat
  * verify that pairing; violating it breaks transaction and storage-local ID guarantees. The
  * synchronous transaction boundary supports drivers whose raw operations return
  * [QueryResult.Value]; async web drivers are not supported by this adapter. Construct this
- * adapter before exposing the driver concurrently, and either dedicate the driver to mutation
- * journal adapters or externally serialize all other driver access. The adapter cannot coordinate
- * arbitrary SQL or adapter families outside this module.
+ * adapter before exposing the driver concurrently.
+ *
+ * Construct `SqlDelightSourceOfTruth`, `SqlDelightBookkeeper`, and this adapter with the same
+ * [driver] object to save an acknowledged value, its metadata, and the journal's progress in one
+ * transaction. That transaction runs in the coroutine context that called `drain`, not on
+ * [transactionDispatcher]. Store's SQLDelight adapters take turns on a driver that they share.
+ *
+ * They cannot coordinate with SQL that the app runs on [driver] itself. To make that SQL take its
+ * turn too, run it inside `SqlDelightSourceOfTruth.withTransaction`.
  *
  * Each [transaction] runs its callback and SQL on [transactionDispatcher]. The default is
  * `Dispatchers.IO` on JVM, Android, and native targets. Calling the adapter from one thread
- * therefore does not serialize it with other code that uses the driver on that thread. If other
- * code shares the driver, pass the single thread dispatcher that runs all of that code. Keep
+ * therefore does not serialize it with other code that uses the driver on that thread. If you pass
+ * a single thread dispatcher, don't block its thread to wait for the store, because the journal
+ * then waits for the blocked thread. Keep
  * [transactionDispatcher] open while the storage is in use. After it is closed, [transaction] can
  * throw `CancellationException` or `IllegalStateException` without committing, or can run on a
  * different thread.
@@ -70,10 +80,14 @@ public class SqlDelightMutationJournalStorage(
     private val driver: SqlDriver,
     private val transacter: Transacter,
     private val transactionDispatcher: CoroutineDispatcher = defaultTransactionDispatcher,
-) : MutationJournalStorage {
+) : TransactionalMutationJournalStorage {
     @Suppress("unused")
     private val sidecar: MutationJournalSidecar = MutationJournalSidecar(driver, transacter)
-    private val gate: Mutex = JournalDriverGates.forDriver(driver)
+    private val gate: Mutex = sqlDelightDriverLock(driver)
+
+    @InternalStoreApi
+    override val transactionOwner: Any
+        get() = driver
 
     public override suspend fun <R> transaction(
         block: (MutationJournalTransaction) -> R,
@@ -105,6 +119,15 @@ public class SqlDelightMutationJournalStorage(
         return outcome.getOrThrow()
     }
 
+    @InternalStoreApi
+    override fun <R> joinTransaction(block: (MutationJournalTransaction) -> R): R {
+        check(driver.currentTransaction() != null) {
+            "joinTransaction needs an open transaction on this storage's driver, on the calling " +
+                "thread."
+        }
+        return runTransaction(block)
+    }
+
     private fun <R> runTransaction(block: (MutationJournalTransaction) -> R): R =
         transacter.transactionWithResult {
             val transaction = SqlDelightMutationJournalTransaction(driver)
@@ -116,12 +139,6 @@ public class SqlDelightMutationJournalStorage(
                 transaction.close()
             }
         }
-}
-
-private object JournalDriverGates {
-    private val gates: Array<Mutex> = Array(64) { Mutex() }
-
-    fun forDriver(driver: SqlDriver): Mutex = gates[driver.hashCode() and (gates.size - 1)]
 }
 
 private class SqlDelightMutationJournalTransaction(

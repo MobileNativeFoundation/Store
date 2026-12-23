@@ -1,5 +1,6 @@
 @file:OptIn(
     org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
+    org.mobilenativefoundation.store6.core.InternalStoreApi::class,
 )
 
 package org.mobilenativefoundation.store6.mutations
@@ -14,9 +15,12 @@ import org.mobilenativefoundation.store6.core.seam.FetcherResult
 import org.mobilenativefoundation.store6.core.seam.FreshnessValidator
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.StoreTelemetry
+import org.mobilenativefoundation.store6.core.seam.TransactionParticipant
+import org.mobilenativefoundation.store6.core.seam.TransactionalSourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.WallClock
 import org.mobilenativefoundation.store6.mutations.storage.InMemoryMutationJournalStorage
 import org.mobilenativefoundation.store6.mutations.storage.MutationJournalStorage
+import org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction
 
 /**
  * Configuration receiver for the [mutationStore] creation DSL.
@@ -45,6 +49,7 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
     private var conflicts: MutationConflictRegistration<K, V>? = null
     private var journalStorage: MutationJournalStorage? = null
     private var clientId: String? = null
+    private var requiresAtomicAcknowledgement = false
     private var snapshot: MutationStoreConfiguration<K, V>? = null
 
     /**
@@ -216,6 +221,24 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
     }
 
     /**
+     * Makes [mutationStore] fail unless acknowledgements can use one transaction.
+     *
+     * After the server accepts a write, the store saves the accepted value, its metadata, and the
+     * journal's progress. In one transaction, a crash saves all three or none of them. In separate
+     * steps, a crash between them makes the next drain save the accepted value again, which can
+     * replace a newer value.
+     *
+     * The store uses one transaction when [persistence], [bookkeeper], and [journalStorage] are the
+     * SQLDelight adapters and all three were constructed with the same `SqlDriver` object. With any
+     * other configuration, it uses separate steps and doesn't report it. Call this function to get
+     * an [IllegalArgumentException] from [mutationStore] instead.
+     */
+    @ExperimentalStoreApi
+    public fun requireAtomicAcknowledgement() {
+        requiresAtomicAcknowledgement = true
+    }
+
+    /**
      * Materializes the retained configuration exactly once.
      *
      * The first call creates the mutations-owned defaults for any unset seam; every later call
@@ -243,7 +266,15 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
                     MutationJournalLease(delegate = selected, adoptsClientId = clientId == null)
                 },
             clientId = clientId,
-        ).also { snapshot = it }
+        ).also { configuration ->
+            require(!requiresAtomicAcknowledgement || configuration.acknowledgementJournal != null) {
+                "requireAtomicAcknowledgement() needs persistence, bookkeeper, and journalStorage " +
+                    "adapters that share one transaction. Pass SqlDelightSourceOfTruth, " +
+                    "SqlDelightBookkeeper, and SqlDelightMutationJournalStorage, and construct all " +
+                    "three with the same SqlDriver object."
+            }
+            snapshot = configuration
+        }
     }
 }
 
@@ -320,6 +351,11 @@ public class MutationConflictBuilder<K : StoreKey, V : Any> internal constructor
         )
 }
 
+/** Writes to the journal inside the transaction that saves an acknowledged value. */
+internal fun interface AcknowledgementJournal {
+    fun join(write: (MutationJournalTransaction) -> Unit)
+}
+
 /** The validated conflict policy retained for the engine's conflict pipeline. */
 internal class MutationConflictRegistration<K : StoreKey, V : Any>(
     internal val precondition: ((MutationPreconditionCandidate<K, V>) -> StoreMeta?)?,
@@ -357,6 +393,19 @@ internal class MutationStoreConfiguration<K : StoreKey, V : Any>(
     internal val journalLease: MutationJournalLease?,
     internal val clientId: String?,
 ) {
+    /**
+     * The journal, when an acknowledged value, its metadata, and the journal's progress can commit
+     * in one transaction. Null when the three adapters don't share one.
+     */
+    internal val acknowledgementJournal: AcknowledgementJournal? =
+        journalLease?.transactional?.takeIf { journal ->
+            sourceOfTruth is TransactionalSourceOfTruth<*, *> &&
+                sourceOfTruth is TransactionParticipant &&
+                bookkeeper is TransactionParticipant &&
+                sourceOfTruth.transactionOwner === journal.transactionOwner &&
+                bookkeeper.transactionOwner === journal.transactionOwner
+        }?.let { journal -> AcknowledgementJournal { write -> journal.joinTransaction(write) } }
+
     internal fun applyCoreConfiguration(builder: StoreBuilder<K, V>) {
         builder.installFetcher()
         builder.persistence(sourceOfTruth)

@@ -522,7 +522,9 @@ private sealed interface FacadeStreamElement<out V> {
  * before the delegate exists and first run only after it does.
  *
  * @throws IllegalArgumentException if [valueCodecVersion] is not positive, or if [configure]
- * installs no `fetcher { }`, `fetcherOfResult { }`, or `fetcher(Fetcher)` door
+ * installs no `fetcher { }`, `fetcherOfResult { }`, or `fetcher(Fetcher)` door, or if [configure]
+ * calls [MutationStoreBuilder.requireAtomicAcknowledgement] with adapters that don't share one
+ * transaction
  */
 @ExperimentalStoreApi
 public fun <K : StoreKey, V : Any> mutationStore(
@@ -563,6 +565,7 @@ public fun <K : StoreKey, V : Any> mutationStore(
                 checkNotNull(boundDelegate).invalidateNamespace(namespace)
             },
             wallClock = configuration.wallClock ?: MutationsSystemWallClock,
+            acknowledgementJournal = configuration.acknowledgementJournal,
         )
     val delegate =
         store<K, V> {
