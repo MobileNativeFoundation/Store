@@ -28,7 +28,6 @@ import kotlin.test.assertEquals
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** A [Freshness.MaxAge] stream whose fetched value takes longer to save than the bound. */
@@ -179,7 +178,7 @@ class MaxAgeStreamSlowSaveConformanceTest {
             )
         val results = collect(fixture.store)
         fixture.clockOffset = -(1.hours)
-        advanceTimeBy(SAVE * 3)
+        advanceTimeBy(SAVE + BOUND / 2)
 
         assertEquals(listOf("Loading", "FETCHER value-1"), results)
         assertEquals(1, fixture.fetches())
@@ -193,12 +192,12 @@ class MaxAgeStreamSlowSaveConformanceTest {
         val results = collect(fixture.store)
         sourceOfTruth.readerFails.value = true
         runCurrent()
-        backgroundScope.launch { fixture.store.get(KEY, Freshness.MustBeFresh) }
-        advanceTimeBy(BOUND * 3)
-        assertEquals(2, fixture.fetches())
+        fixture.store.get(KEY, Freshness.MustBeFresh)
+        fixture.fetchTime = BOUND * 2
+        advanceTimeBy(BOUND * 2)
 
         sourceOfTruth.readerFails.value = false
-        advanceTimeBy(BOUND)
+        advanceTimeBy(BOUND * 3 / 2)
 
         assertEquals("FETCHER value-3", results.last())
         assertEquals(3, fixture.fetches())
@@ -219,7 +218,7 @@ class MaxAgeStreamSlowSaveConformanceTest {
         val first = collect(fixture.store)
         advanceTimeBy(BOUND / 4)
         val second = collect(fixture.store)
-        advanceTimeBy(BOUND * 4)
+        advanceTimeBy(BOUND * 3)
 
         // The first stream accepts value-2 after its save. The second stream started during that
         // save, so it judges value-2 by its age, which passes the bound while bookkeeping runs.
@@ -250,7 +249,7 @@ class MaxAgeStreamSlowSaveConformanceTest {
                 fetchTime = 10.milliseconds,
             )
         val results = collect(fixture.store)
-        advanceTimeBy(1.minutes)
+        advanceTimeBy(BOUND + 100.milliseconds)
 
         assertEquals("FETCHER value-1", results.last())
         assertEquals(1, fixture.fetches())
@@ -332,6 +331,7 @@ class MaxAgeStreamSlowSaveConformanceTest {
         val fetches: () -> Int,
     ) {
         var clockOffset = Duration.ZERO
+        var fetchTime = Duration.ZERO
     }
 
     private fun TestScope.fixture(
@@ -356,7 +356,7 @@ class MaxAgeStreamSlowSaveConformanceTest {
             fetcherOfResult {
                 fetches += 1
                 check(fetches < 50) { "endless fetches" }
-                delay(fetchTime)
+                delay(fixture.fetchTime)
                 if (notModified && fetches > 1) {
                     FetcherResult.NotModified()
                 } else {
@@ -369,6 +369,7 @@ class MaxAgeStreamSlowSaveConformanceTest {
             validator?.let { freshnessValidator(it) }
         }
         fixture = Fixture(store) { fetches }
+        fixture.fetchTime = fetchTime
         return fixture
     }
 

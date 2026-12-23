@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
@@ -65,6 +66,8 @@ import org.mobilenativefoundation.store6.core.seam.SourceAdoption
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.StoreTelemetry
 import org.mobilenativefoundation.store6.core.seam.WallClock
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -2867,12 +2870,20 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             ticketLaunchBaseline = TicketLaunchBaselineEntry(ticket, baseline)
         }
 
-        /** Keeps a mapped SoT value eligible when a later 304 owns only its refreshed metadata. */
+        /**
+         * Keeps a mapped SoT value eligible when a later 304 owns only its refreshed metadata. A
+         * `MaxAge` stream that already shows a newer confirmation of that value keeps that one.
+         * With the older metadata the value could seem too old, and streams that confirm the value
+         * for each other would fetch without end.
+         */
         private fun readerEligibleBaseline(
             notification: ReaderRecord<V>,
             current: ValueEnvelope<V>?,
         ): EligibleBaseline<V> {
-            val visible = lastDataFingerprint?.envelope
+            // The overlay can hide a value that this stream has accepted.
+            val visible =
+                lastDataFingerprint?.envelope
+                    ?: projectionAuthorization?.base?.envelope?.takeIf { ageLimit != null }
             val row = notification as? ReaderRecord.Row<V>
             if (current != null && current === visible) {
                 return EligibleBaseline(current, row?.residenceRevision ?: checkNotNull(lastConfirmedRevision))
@@ -2888,7 +2899,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             return if (
                 current?.directRevalidationOwner != null &&
                     mapped?.directRevalidationOwner == null &&
-                    sameValue
+                    sameValue &&
+                    !(ageLimit != null && visible.confirmsLaterThan(mapped))
             ) {
                 EligibleBaseline(mapped, row.residenceRevision)
             } else {
@@ -2897,6 +2909,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     revision = projectionAuthorization?.base?.revision ?: lastConfirmedRevision ?: 0L,
                 )
             }
+        }
+
+        private fun ValueEnvelope<V>?.confirmsLaterThan(mapped: ValueEnvelope<V>?): Boolean {
+            if (this == null || mapped == null || value != mapped.value) return false
+            val shown = (meta as? EngineStoreMeta)?.save ?: return false
+            val saved = (mapped.meta as? EngineStoreMeta)?.save ?: return false
+            return shown.number > saved.number
         }
 
         /** Reconstructs the policy posture that was eligible when [ticket] reserved demand. */
@@ -3889,6 +3908,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 readerRecords.collect { record -> deliverRecord(record) }
             }
             startProjectionObserver()
+            ageLimit?.let { limit -> producer.launch { refetchExpiredValues(limit) } }
             producer.launch {
                 initialTicket?.let { ticket ->
                     val outcome = awaitTicketOutcome(ticket)
@@ -3907,6 +3927,130 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
                 }
             }
+        }
+
+        /**
+         * Fetches again when the value of a `MaxAge` stream gets too old. If the value is still the
+         * same after the fetch, because it failed, tries again after [StreamAgeLimit.retryMillis].
+         * A value without freshness metadata counts as too old, because its age is unknown.
+         */
+        private suspend fun refetchExpiredValues(limit: StreamAgeLimit) {
+            var sawValue = false
+            var seen: StoreMeta? = null
+            var requested = false
+            while (true) {
+                val meta = checkNotNull(residence.first { it != null }).meta
+                val expiresAt = meta?.let { limit.expiresAt(it) } ?: Long.MIN_VALUE
+                val isNew = !sawValue || meta !== seen
+                if (isNew) {
+                    sawValue = true
+                    seen = meta
+                    // The plan that found a value too old has usually requested its replacement. If
+                    // not, the next request follows after one retry wait.
+                    requested = wallClock.nowEpochMillis() >= expiresAt ||
+                        !mutex.withLock { showsValueLocked() || showConfirmedValueLocked() }
+                    if (requested) mutex.withLock { watchedTicket }?.outcome?.join()
+                }
+                val waitMillis =
+                    when {
+                        requested -> limit.retryMillis.takeIf { it != Long.MAX_VALUE }
+                        expiresAt == Long.MAX_VALUE -> null
+                        isNew -> maxOf(millisUntil(expiresAt), limit.minFirstWaitMillis)
+                        else -> maxOf(millisUntil(expiresAt), CLOCK_CHECK_MILLIS)
+                    }
+                if (isReplacedWithin(meta, waitMillis)) continue
+                // The wall clock can be behind the delay, for example after it was set back.
+                if (!requested && wallClock.nowEpochMillis() < expiresAt) continue
+                requested = true
+                mutex
+                    .withLock {
+                        requestReplacementLocked(meta)
+                        watchedTicket
+                    }?.outcome
+                    ?.join()
+            }
+        }
+
+        /** Returns whether this stream shows a value or will show the outcome of a fetch. */
+        private fun showsValueLocked(): Boolean =
+            publicHasValue || projectionAuthorization != null ||
+                watchedTicket != null || awaitingCommitted != null
+
+        /**
+         * Shows the current value of the key if this `MaxAge` stream accepts its age. The stream
+         * needs this for a confirmation that another caller received, because that produces no
+         * reader row. Returns `false` if the stream needs a fetch of its own.
+         */
+        private suspend fun showConfirmedValueLocked(): Boolean {
+            if (ageLimit == null) return false
+            repeat(MAX_PROJECTION_ATTEMPTS) {
+                val snapshot = residenceSnapshot()
+                val envelope = snapshot.envelope
+                if (envelope?.meta == null) return false
+                val owner = envelope.directRevalidationOwner
+                if (owner?.disposition?.value is FetchDisposition.Failed) return false
+                if (planFor(freshness, snapshot) !is FetchPlan.Skip) return false
+                if (showsValueLocked()) return true
+                val decision =
+                    deliverDataLocked(
+                        envelope = envelope,
+                        revision = snapshot.revision,
+                        projectionBase = snapshot.projectionBase,
+                        authority = DataDeliveryAuthority.CollectorBaseline,
+                    )
+                if (decision != DataDeliveryDecision.ObsoleteProjection) return true
+            }
+            return false
+        }
+
+        private suspend fun requestReplacementLocked(expired: StoreMeta?) {
+            val snapshot = residenceSnapshot()
+            val envelope = snapshot.envelope ?: return
+            if (envelope.meta !== expired) return
+            if (collectorPlanFor(snapshot).plan is FetchPlan.Skip) return
+            requestAndDeliverLocked(forceRequest = true, suppressResidentIfVisible = true)
+        }
+
+        /**
+         * Waits on the store's dispatcher, so that the collector's dispatcher runs no timer. Waits
+         * without a limit if [timeoutMillis] is `null`.
+         */
+        private suspend fun isReplacedWithin(
+            meta: StoreMeta?,
+            timeoutMillis: Long?,
+        ): Boolean =
+            withContext(engineScope.coroutineContext[ContinuationInterceptor] ?: EmptyCoroutineContext) {
+                if (timeoutMillis == null) {
+                    residence.first { it == null || it.meta !== meta }
+                    true
+                } else {
+                    withTimeoutOrNull(timeoutMillis) {
+                        residence.first { it == null || it.meta !== meta }
+                        true
+                    } ?: false
+                }
+            }
+
+        private fun millisUntil(epochMillis: Long): Long {
+            val now = wallClock.nowEpochMillis()
+            val millis = epochMillis - now
+            return if (epochMillis > now && millis < 0L) Long.MAX_VALUE else millis
+        }
+
+        /**
+         * Ignores the change that [ticket] made itself for a `MaxAge` stream. A 304 confirms the
+         * value before its bookkeeping, so a fetch whose bookkeeping failed would otherwise look
+         * like news and start the next fetch at once.
+         */
+        private fun residenceAdvancedFrom(
+            ticket: FetchTicket,
+            snapshot: ResidenceSnapshot<V>,
+        ): Boolean {
+            val confirmedByTicket =
+                freshness is Freshness.MaxAge &&
+                    snapshot.envelope?.directRevalidationOwner === ticket &&
+                    snapshot.state.staleEpoch <= ticket.staleEpochAtLaunch
+            return !confirmedByTicket && this@KeyEngine.residenceAdvancedFrom(ticket, snapshot)
         }
 
         private suspend fun deliverRecord(record: ReaderRecord<V>) {
@@ -4664,14 +4808,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 is FetchOutcome.Revalidated -> {
                     if (
                         deliverRevalidatedLocked(outcome, watchReplacement = true) ==
-                        RevalidatedDelivery.Obsolete
+                        RevalidatedDelivery.Obsolete &&
+                        !showConfirmedValueLocked()
                     ) {
                         requestAndDeliverLocked(forceRequest = true)
                     }
                 }
 
                 FetchOutcome.ObsoleteRevalidation ->
-                    requestAndDeliverLocked(forceRequest = true)
+                    if (!showConfirmedValueLocked()) requestAndDeliverLocked(forceRequest = true)
 
                 is FetchOutcome.Failed -> {
                     surfaceTerminalOutcomeLocked(outcome, servedStaleForTicket)
@@ -4708,6 +4853,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             if (overlay == null) servedStaleForTicket else publicServedStale,
                         endsStream = endsStream,
                     )
+                    // The error withholds a confirmed value, so a later confirmation has to show it
+                    // again. An optimistic create stays visible.
+                    if (ageLimit != null && lastDataFingerprint?.envelope != null) {
+                        publicHasValue = false
+                    }
                 }
 
                 is FetchOutcome.Deleted -> {
@@ -5057,7 +5207,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     renderProjectionLocked(successorAuthorization, ready.projection)
                 }
 
-                publicHasValue &&
+                // The overlay can stop hiding a value that a `MaxAge` stream accepts.
+                (publicHasValue || ageLimit != null) &&
                     ready.base.envelope?.directRevalidationOwner != null &&
                     authorization.base.envelope != null &&
                     ready.base.envelope.value === authorization.base.envelope.value ->

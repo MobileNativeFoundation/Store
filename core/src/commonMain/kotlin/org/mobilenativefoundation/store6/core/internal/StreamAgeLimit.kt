@@ -1,6 +1,7 @@
 package org.mobilenativefoundation.store6.core.internal
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import org.mobilenativefoundation.store6.core.StoreMeta
 import kotlin.time.Duration
 
@@ -32,6 +33,17 @@ internal class StreamAgeLimit(
 ) {
     private val boundMillis = bound.inWholeMilliseconds.coerceAtLeast(0L)
 
+    /** How long the stream waits before it requests the same value again. */
+    val retryMillis: Long = maxOf(boundMillis, MIN_ACCEPTED_MILLIS)
+
+    /**
+     * How long the stream waits at least before it first requests a replacement for a value. Short
+     * bounds need this for a value from before the collection, which can be about to expire. A pager
+     * collects a new stream after each refetch, so it would otherwise fetch without a pause.
+     */
+    val minFirstWaitMillis: Long =
+        if (boundMillis < MIN_ACCEPTED_MILLIS) MIN_ACCEPTED_MILLIS else 0L
+
     /** Returns the time at which to judge the age of the value that [meta] describes. */
     fun judgedAt(
         meta: StoreMeta,
@@ -51,6 +63,16 @@ internal class StreamAgeLimit(
         now: Long,
     ): Boolean = judgedAt(meta, now) <= meta.writtenAtEpochMillis.saturatingPlus(boundMillis)
 
+    /**
+     * Waits until the save of the value that [meta] describes has ended, and returns the first time
+     * at which the value is too old. Returns [Long.MAX_VALUE] if it never gets too old.
+     */
+    suspend fun expiresAt(meta: StoreMeta): Long {
+        (meta as? EngineStoreMeta)?.save?.endedAtEpochMillis?.first { it != null }
+        return acceptedUntil(meta)
+            ?: meta.writtenAtEpochMillis.saturatingPlus(boundMillis).saturatingPlus(1L)
+    }
+
     /** Returns when a value saved during the collection gets too old, or `null` for any other. */
     private fun acceptedUntil(meta: StoreMeta): Long? {
         val save = (meta as? EngineStoreMeta)?.save ?: return null
@@ -58,7 +80,7 @@ internal class StreamAgeLimit(
         val savedAt = save.endedAtEpochMillis.value ?: return Long.MAX_VALUE
         val boundEnd = meta.writtenAtEpochMillis.saturatingPlus(boundMillis)
         return if (savedAt > boundEnd) {
-            savedAt.saturatingPlus(maxOf(boundMillis, MIN_ACCEPTED_MILLIS))
+            savedAt.saturatingPlus(retryMillis)
         } else {
             maxOf(boundEnd.saturatingPlus(1L), savedAt.saturatingPlus(MIN_ACCEPTED_MILLIS))
         }

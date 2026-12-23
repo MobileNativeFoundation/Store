@@ -18,6 +18,15 @@ See [Freshness policies](https://store.mattramotar.dev/docs/store6/concepts/fres
   served without a second fetch (`defaultFreshness_isCachedOrFetch_zeroConfig`).
 - **`MaxAge` within its bound serves the resident value without a second fetch**
   (`maxAgeWithinBoundServesResidentWithoutSecondFetch`).
+- **An open `MaxAge` stream fetches again when its value passes the bound.** The stream emits
+  `Loading`, fetches, and emits the new value (`valuePassesTheBound_streamFetchesAgain`). If the
+  server answers that the value is not modified, the stream emits `Revalidated`, which does not carry
+  the value (`serverConfirmsTheValue_boundCountsFromTheConfirmation`). If that fetch fails, the
+  stream emits the error, withholds the old value, and tries again after one more bound
+  (`refetchFails_streamShowsTheErrorAndTriesAgainAfterOneMoreBound`). The stream fetches about once
+  per bound for as long as you collect it. For a bound shorter than one second, it fetches about once
+  per second (`boundShorterThanOneSecond_fetchesOncePerSecond`). Stop collecting when the user can't
+  see the data.
 - **`MustBeFresh` always fetches**, even against a fresh resident value
   (`mustBeFreshRefetchesFreshResident`).
 - **`LocalOnly` never fetches.** It serves the resident value
@@ -35,7 +44,8 @@ See [Freshness policies](https://store.mattramotar.dev/docs/store6/concepts/fres
 
 - **The engine does not retry your fetcher or back off.** A failed fetch schedules no background
   retry, whether the caller is a `get` or a live `stream` collector that survives the failure. A
-  later call is new demand (`fetcherFailure_isNotRetried_zeroConfig`). If you want retries, put them
+  later call is new demand (`fetcherFailure_isNotRetried_zeroConfig`). The one exception is a
+  `MaxAge` stream whose value is too old, as described above. If you want retries, put them
   in your fetcher, where you control the policy.
 - **A `CancellationException` from your fetcher is not a fetch failure.** It cancels every `get` call
   and `stream` collector that waits for the fetch, even when the caller's coroutine is still active.
