@@ -955,6 +955,54 @@ class OverlayProjectionProtocolTest {
     }
 
     @Test
+    fun localOnly_reportsMissingAtStartAndAfterRetiredCreate() = runTest {
+        val overlay = CountingOverlay<String>({ base -> base })
+        val harness = stringEngine(overlay, fetcher = { error("LocalOnly must not fetch") })
+
+        try {
+            harness.engine.stream(Freshness.LocalOnly).test {
+                assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+
+                overlay.transform = { base -> base ?: "create" }
+                overlay.signals.emit(key)
+                val created = assertIs<StoreResult.Data<String>>(awaitItem())
+                assertEquals("create", created.value)
+                assertEquals(Origin.OVERLAY, created.origin)
+
+                overlay.transform = { base -> base }
+                overlay.signals.emit(key)
+                assertIs<StoreResult.Loading>(awaitItem())
+                assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test
+    fun localOnly_reportsMissingAgainWhenOptimisticallyDeletedValueIsRemoved() = runTest {
+        val overlay = CountingOverlay<String>({ null })
+        val harness = stringEngine(overlay, fetcher = { error("LocalOnly must not fetch") })
+
+        try {
+            harness.engine.stream(Freshness.LocalOnly).test {
+                assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+
+                // An optimistic delete hides the confirmed value, so the key is not missing yet.
+                harness.engine.applyWrite("confirmed")
+                assertIs<StoreResult.Loading>(awaitItem())
+
+                harness.engine.clear()
+                assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test
     fun identityProjection_preservesLateCollectorMemoryOrigin() = runTest {
         val store = store<TestKey, String> {
             fetcher { "v" }

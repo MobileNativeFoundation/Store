@@ -178,10 +178,17 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
                         emitAll(
                             guarded.transformWhile { element ->
                                 when (element) {
-                                    is FacadeStreamElement.Emission -> {
-                                        emit(element.result)
-                                        true
-                                    }
+                                    is FacadeStreamElement.Emission ->
+                                        // An alias activation retires the old identity's pending
+                                        // write in the same step. The old delegate stream can
+                                        // render that absence before the reroute arrives.
+                                        if (engine.terminalIdentityOf(terminal) != terminal) {
+                                            rerouted = true
+                                            false
+                                        } else {
+                                            emit(element.result)
+                                            true
+                                        }
                                     FacadeStreamElement.Completed -> {
                                         completedNormally = true
                                         false
