@@ -88,6 +88,12 @@ This release targets January 2027.
 * A `MutationKeyResolver` can now call `drain` on the same store. In alpha01, that call could
   deadlock when a drain pass invoked the resolver. That call can invoke the resolver again, so a
   resolver that calls `drain` every time can recurse without end.
+* A `MustBeFresh` stream no longer stays open after it emits `Error` because its first fetch failed
+  or returned `FetcherResult.Deleted`. In alpha01, this happened at random when the fetch finished
+  while the stream was starting. After a failure, the stream could also fetch again.
+* A `MustBeFresh` stream of a store with an overlay, such as a `MutationStore`, no longer throws
+  `ClosedSendChannelException` at random when a pending write changes just after the first fetch
+  fails or returns `FetcherResult.Deleted`.
 * `drain()` and `drain(key)` no longer throw `Namespace authority owner N has no current attempt` at
   random when another `drain` call runs on the same store. No write was lost when they did.
 * If the value codec can't encode the value that the server acknowledged, the write now moves to
