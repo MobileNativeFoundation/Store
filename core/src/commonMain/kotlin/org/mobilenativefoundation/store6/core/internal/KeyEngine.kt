@@ -354,7 +354,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         projectionResidence?.value =
             ProjectionResidence(
                 ProjectionBase(
-                    envelope = envelope,
+                    // A StateFlow keeps its old envelope when the new one is equal, and deliveries
+                    // must match the projection base by identity.
+                    envelope = residence.value,
                     revision = residenceRevision,
                     authorizationLineage = nextProjectionAuthorizationLineage,
                 ),
