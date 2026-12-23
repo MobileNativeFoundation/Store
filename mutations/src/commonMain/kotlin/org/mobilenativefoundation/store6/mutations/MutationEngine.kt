@@ -47,7 +47,7 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationKeyAliasRecor
 import org.mobilenativefoundation.store6.mutations.storage.MutationKeyTombstoneRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationTombstoneState
 
-private const val HYDRATION_FAILURE_DETAIL_VALUE_PRE_ACK: String = "value-codec-pre-ack"
+private const val FAILURE_DETAIL_VALUE_PRE_ACK: String = "value-codec-pre-ack"
 private const val HYDRATION_FAILURE_DETAIL_VALUE_ACKED: String = "value-codec-acked"
 private const val HYDRATION_FAILURE_DETAIL_MUTATOR_MISSING: String = "mutator-missing"
 private const val HYDRATION_FAILURE_DETAIL_ARGS: String = "args-codec"
@@ -553,7 +553,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                                 if (postAck) {
                                     HYDRATION_FAILURE_DETAIL_VALUE_ACKED
                                 } else {
-                                    HYDRATION_FAILURE_DETAIL_VALUE_PRE_ACK
+                                    FAILURE_DETAIL_VALUE_PRE_ACK
                                 },
                             message =
                                 failure.message
@@ -2222,7 +2222,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             }
 
             val attempt = requireNotNull(durableAttempts[entry.mutationId])
-            val push = buildPushFromDurableAttempt(currentKey, entry, attempt)
+            val presences = decodeAttemptOrPark(currentKey, entry, attempt) ?: continue
+            val push = buildPushFromDurableAttempt(currentKey, entry, attempt, presences)
             prepareAcknowledgement(currentKey, entry, push.idempotencyKey) {
                 attempt.decodeMine(checkNotNull(valueCodec))
             }
@@ -2506,6 +2507,32 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         )
     }
 
+    /**
+     * Decodes the stored base and pending value of [attempt], or parks the intent and returns null
+     * when the codec throws. An attempt that hydration can't decode parks the same way on the next
+     * drain.
+     */
+    private suspend fun decodeAttemptOrPark(
+        key: K,
+        entry: JournalEntry<V>,
+        attempt: MutationAttemptRecord,
+    ): Pair<MutationPresence<V>, MutationPresence<V>>? {
+        val codec = checkNotNull(valueCodec)
+        return try {
+            attempt.decodeBase(codec) to attempt.decodeMine(codec)
+        } catch (failure: Throwable) {
+            if (failure is CancellationException) throw failure
+            parkDurablePreAck(
+                identity = key.identity(),
+                entry = entry,
+                kind = MutationFailureKind.CODEC,
+                detail = FAILURE_DETAIL_VALUE_PRE_ACK,
+                message = failure.message ?: "Mutation value codec failed without a message.",
+            )
+            null
+        }
+    }
+
     private suspend fun markDurableInflight(entry: JournalEntry<V>) {
         val durable = requireNotNull(durableJournal)
         val previous = requireNotNull(durableExecutions[entry.mutationId])
@@ -2692,7 +2719,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * A conflict MustBeFresh read is a completion barrier only. `theirs` is recaptured afterward
      * by the same `status -> LocalOnly` algorithm. StoreError.Missing means authoritative Absent.
      * Any other barrier or recapture failure is published and preserves the phase, generation, and
-     * backoff state for a later pass.
+     * backoff state for a later pass. A recaptured value that the codec can't copy parks the
+     * intent.
      */
     private suspend fun resumeDurableConflict(
         key: K,
@@ -2702,17 +2730,23 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH) {
             freshnessBarrier(key)
         }
-        val theirs =
+        val recaptured =
             retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE) {
-                val recaptured = captureBase(key)
+                captureBase(key)
+            }
+        val theirs =
+            try {
                 CapturedBase(
                     presence = copiedPresence(recaptured.presence),
                     meta = snapshotMeta(recaptured.meta),
                 )
+            } catch (failure: Throwable) {
+                if (failure is CancellationException) throw failure
+                parkPreparationCodecFailure(key, entry, failure)
+                return DurableConflictOutcome.PARKED
             }
-        val codec = checkNotNull(valueCodec)
-        val base = attempt.decodeBase(codec)
-        val mine = attempt.decodeMine(codec)
+        val (base, mine) =
+            decodeAttemptOrPark(key, entry, attempt) ?: return DurableConflictOutcome.PARKED
         val merge = conflicts?.merge
         val resolution: MutationConflictResolution<V> =
             if (merge == null) {
@@ -2732,20 +2766,29 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 }
             }
         return when (resolution) {
-            is MutationConflictResolution.Retry ->
+            is MutationConflictResolution.Retry -> {
+                val merged =
+                    try {
+                        copiedPresence(resolution.value)
+                    } catch (failure: Throwable) {
+                        if (failure is CancellationException) throw failure
+                        parkPreparationCodecFailure(key, entry, failure)
+                        return DurableConflictOutcome.PARKED
+                    }
                 when (
                     prepareDurableRetryAttempt(
                         key = key,
                         entry = entry,
                         previousAttempt = attempt,
                         theirs = theirs,
-                        mine = copiedPresence(resolution.value),
+                        mine = merged,
                     )
                 ) {
                     DurablePreparationOutcome.PREPARED -> DurableConflictOutcome.RETRY_PREPARED
                     DurablePreparationOutcome.PARKED -> DurableConflictOutcome.PARKED
                     DurablePreparationOutcome.BLOCKED -> error("A conflict retry cannot be blocked.")
                 }
+            }
 
             MutationConflictResolution.ServerWins -> {
                 retireDurableServerWins(
@@ -3037,6 +3080,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         key: K,
         entry: JournalEntry<V>,
         attempt: MutationAttemptRecord,
+        presences: Pair<MutationPresence<V>, MutationPresence<V>>,
     ): MutationPush<K, V> {
         require(key.namespace.value == attempt.effectiveNamespace) {
             "Resolved mutation key namespace does not match durable attempt identity."
@@ -3044,7 +3088,6 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         require(key.canonicalId() == attempt.effectiveCanonicalId) {
             "Resolved mutation key canonical id does not match durable attempt identity."
         }
-        val codec = checkNotNull(valueCodec)
         return MutationPush(
             identity = MutationKeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
             key = key,
@@ -3055,8 +3098,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             generation = attempt.generation,
             idempotencyKey = attempt.generationIdempotencyKey,
             valueCodecVersion = attempt.valueCodecVersion,
-            base = attempt.decodeBase(codec),
-            mine = attempt.decodeMine(codec),
+            base = presences.first,
+            mine = presences.second,
             baseMeta = attempt.preconditionMetaOrNull(),
         )
     }
