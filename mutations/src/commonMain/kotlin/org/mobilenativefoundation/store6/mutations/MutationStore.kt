@@ -258,7 +258,8 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * `status -> LocalOnly` loop and pushes the pending FIFO prefix once, with no
      * retry or backoff. This pass fetches only to resume an intent in conflict, through a
      * `MustBeFresh` read of its key. A terminal pre-transport identity, codec, or
-     * projection failure durably parks and removes the affected head; push failure remains
+     * projection failure durably parks and removes the affected head. An acknowledged value that
+     * the codec can't encode also parks the intent, with a `CODEC` failure. A push failure remains
      * retryable and stops normally; adoption failure propagates, as does a failed read of the
      * confirmed base or a failed `MustBeFresh` read of an intent in conflict, and both leave the
      * intent retryable; an alias-protocol violation
@@ -340,8 +341,10 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
     }
 
     /**
-     * Returns the durably parked intents. Dead letters contain only `PARKED` entries;
-     * retired history never appears and post-acknowledgement work never parks.
+     * Returns the durably parked intents. Dead letters contain only `PARKED` entries, and retired
+     * history never appears. An intent never parks after its acknowledgement is durably recorded.
+     * The server can still have accepted a parked intent. It accepted every intent whose
+     * [MutationFailure.detail] is `ack-value-encode`.
      */
     @ExperimentalStoreApi
     public suspend fun deadLetters(): List<DeadLetter> {

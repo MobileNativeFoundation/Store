@@ -157,6 +157,7 @@ Only after it commits does Store adopt the result, apply effects, and finalize r
 
 If the server accepts a push before the local acknowledgement commits, the intent remains `INFLIGHT`.
 A later drain can resend the same immutable generation and key. Durable storage preserves that replay.
+The exception is an acknowledged value that the value codec can't encode. Store parks that intent.
 
 Once `ACKED` is committed, recovery resumes adoption, effects, and retirement without calling
 `MutationServer.push` again for that generation. After a failure, adoption, effects, and retirement
@@ -177,7 +178,8 @@ the mutation engine installs the only overlay.
 A `PARKED` intent remains durable and appears in `MutationStore.deadLetters()`. It is not
 automatically retried. Its client sequence can pin the retirement high water mark, so later
 completed work does not make all older history eligible for confirmed pruning. Storage can
-continue growing behind that gap.
+continue growing behind that gap. The server can have accepted a parked intent. It accepted every
+one whose failure detail is `ack-value-encode`.
 
 Inspect the dead letter and retain the codec versions needed to read existing history before
 changing the application. Correcting future writes does not retire an already parked intent.

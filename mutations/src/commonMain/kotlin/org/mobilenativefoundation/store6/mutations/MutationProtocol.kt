@@ -93,7 +93,13 @@ public fun interface MutationKeyResolver<K : StoreKey> {
  */
 @ExperimentalStoreApi
 public interface MutationCodec<T : Any> {
-    /** Encodes [value] into bytes owned by the caller after return. */
+    /**
+     * Encodes [value] into bytes owned by the caller after return.
+     *
+     * The store also passes the value in each [MutationPresentAck] to the value codec. If that call
+     * throws, the store moves the write to [MutationStore.deadLetters] with
+     * [MutationFailureKind.CODEC], although the server accepted the write.
+     */
     @ExperimentalStoreApi
     public fun encode(value: T): ByteArray
 
