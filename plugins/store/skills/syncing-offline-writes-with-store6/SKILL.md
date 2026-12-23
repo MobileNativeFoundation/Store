@@ -44,7 +44,7 @@ The whole mutation API is experimental, and Store 6 is in alpha. Confirm that th
 4. **Make the queue survive a restart.** The default journal is in memory. A durable queue needs a durable journal, a durable source of truth, and its bookkeeper. Give each mutation store its own journal database. See [references/journal.md](references/journal.md).
 5. **Show pending writes.** See [Show pending writes](#show-pending-writes).
 6. **Trigger drains.** From `6.0.0-alpha02`, use the coordinator in [references/background-drain.md](references/background-drain.md). On `6.0.0-alpha01`, call the function in [Send queued writes](#send-queued-writes) from an app scope at launch, when the app returns to the foreground, when the network returns, and after `mutate`.
-7. **Handle writes that cannot be sent.** A write in `deadLetters()` never runs again. Show it or log it, then submit a new write if the user still wants it.
+7. **Handle writes that cannot be sent.** A write in `deadLetters()` never runs again. Show it or log it, then submit a new write if the user still wants it. Do not submit it again if the failure's `detail` is `ack-value-encode`, because the server accepted that write.
 8. **Plan sign out.** `clearAll()` does not empty the journal. A write that is still queued can go out later, under the next account. See [Sign out](references/journal.md#sign-out).
 9. **Test it.** Cover at least an offline write, two keys in one namespace, a restart, a repeated push, and a conflict. The `testing-store6-code` skill has examples. If it is not installed, read [guides/testing](https://store.mattramotar.dev/llms/store6/guides/testing.md) and [mutations/testing](https://store.mattramotar.dev/llms/store6/mutations/testing.md).
 
@@ -192,4 +192,4 @@ The pages describe the release that the [quickstart](https://store.mattramotar.d
 
 ---
 
-Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). Parts marked `6.0.0-alpha02` were verified before that release: what `stream` emits after an error against commit `31c5ac2c` with the fix for that behavior applied, when a `LocalOnly` stream reports a missing value against commit `ac658ead` with the fix for that behavior applied, the limit of one open store for each journal against commit `6e162eda`, and the rest against commit `ac69c54d`. Verify spellings again if you target another release.
+Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). Parts marked `6.0.0-alpha02` were verified before that release: what `stream` emits after an error against commit `31c5ac2c` with the fix for that behavior applied, when a `LocalOnly` stream reports a missing value against commit `ac658ead` with the fix for that behavior applied, the limit of one open store for each journal against commit `6e162eda`, an acknowledged value that the codec cannot encode against commit `ac658ead` with the fix for it applied, and the rest against commit `ac69c54d`. Verify spellings again if you target another release.
