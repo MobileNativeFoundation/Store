@@ -34,7 +34,7 @@ public enum class MutationFailureKind {
     IDENTITY,
 
     /**
-     * The codec could not decode stored bytes or encode a value, or the mutator is not registered.
+     * The codec could not encode a value or decode encoded bytes, or the mutator is not registered.
      * If [MutationFailure.detail] is `ack-value-encode`, the server accepted the write and the
      * codec could not encode the value that the server returned.
      */

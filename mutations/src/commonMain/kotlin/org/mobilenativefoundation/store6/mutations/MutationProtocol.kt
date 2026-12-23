@@ -99,6 +99,10 @@ public interface MutationCodec<T : Any> {
      * The store also passes the value in each [MutationPresentAck] to the value codec. If that call
      * throws, the store moves the write to [MutationStore.deadLetters] with
      * [MutationFailureKind.CODEC], although the server accepted the write.
+     *
+     * After a conflict, the store encodes the server's current value and decodes the result to make
+     * the copy that a merge receives. If either call throws, the store moves the write to
+     * [MutationStore.deadLetters] with [MutationFailureKind.CODEC].
      */
     @ExperimentalStoreApi
     public fun encode(value: T): ByteArray

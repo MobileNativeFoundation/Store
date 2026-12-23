@@ -14,39 +14,108 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 
-/** A conflict without a merge policy, when the codec can't copy the server's current value. */
+/** A conflict when the codec can't copy the server's current value. */
 class MutationConflictUncopyableValueTest {
     @Test
-    fun valueThatCannotBeEncoded_letsTheServerWin() = runTest {
-        assertServerWins(
-            object : MutationCodec<String> by FixtureStringArgsCodec {
-                override fun encode(value: String): ByteArray {
-                    check(value != SERVER_VALUE) { "value can't be encoded" }
-                    return FixtureStringArgsCodec.encode(value)
-                }
-            },
-        )
+    fun valueThatCannotBeEncoded_letsTheServerWinWithoutAMerge() = runTest {
+        assertServerWins(EncodeFailingCodec)
     }
 
     @Test
-    fun valueThatCannotBeDecoded_letsTheServerWin() = runTest {
-        assertServerWins(
-            object : MutationCodec<String> by FixtureStringArgsCodec {
-                override fun decode(
-                    version: Int,
-                    bytes: ByteArray,
-                ): String =
-                    FixtureStringArgsCodec.decode(version, bytes).also { value ->
-                        check(value != SERVER_VALUE) { "value can't be decoded" }
-                    }
-            },
-        )
+    fun valueThatCannotBeDecoded_letsTheServerWinWithoutAMerge() = runTest {
+        assertServerWins(DecodeFailingCodec)
+    }
+
+    @Test
+    fun valueThatCannotBeEncoded_movesTheWriteToDeadLettersWithAMerge() = runTest {
+        assertConflictedWriteParks(EncodeFailingCodec, message = ENCODE_FAILURE)
+    }
+
+    @Test
+    fun valueThatCannotBeDecoded_movesTheWriteToDeadLettersWithAMerge() = runTest {
+        assertConflictedWriteParks(DecodeFailingCodec, message = DECODE_FAILURE)
     }
 }
 
 private const val SERVER_VALUE: String = "theirs"
+private const val ENCODE_FAILURE: String = "value can't be encoded"
+private const val DECODE_FAILURE: String = "value can't be decoded"
+
+private object EncodeFailingCodec : MutationCodec<String> by FixtureStringArgsCodec {
+    override fun encode(value: String): ByteArray {
+        check(value != SERVER_VALUE) { ENCODE_FAILURE }
+        return FixtureStringArgsCodec.encode(value)
+    }
+}
+
+private object DecodeFailingCodec : MutationCodec<String> by FixtureStringArgsCodec {
+    override fun decode(
+        version: Int,
+        bytes: ByteArray,
+    ): String =
+        FixtureStringArgsCodec.decode(version, bytes).also { value ->
+            check(value != SERVER_VALUE) { DECODE_FAILURE }
+        }
+}
 
 private suspend fun assertServerWins(codec: MutationCodec<String>) {
+    val fixture = ConflictFixture()
+    val store = fixture.open(codec)
+    try {
+        store.mutate(fixture.conflicted, fixture.set, "first")
+        store.mutate(fixture.other, fixture.set, "second")
+
+        store.drain(fixture.conflicted)
+        store.drain(fixture.conflicted)
+        store.drain()
+
+        assertEquals(listOf("first", "second"), fixture.backend.pushedValues)
+        assertEquals(emptyList(), store.pendingWrites())
+        assertEquals(emptyList(), store.deadLetters())
+        assertEquals(SERVER_VALUE, store.get(fixture.conflicted, Freshness.LocalOnly))
+    } finally {
+        store.close()
+    }
+}
+
+/** The store never calls the merge, and the other write in the namespace is sent. */
+private suspend fun assertConflictedWriteParks(
+    codec: MutationCodec<String>,
+    message: String,
+) {
+    val fixture = ConflictFixture()
+    var merges = 0
+    val store =
+        fixture.open(codec) {
+            merges += 1
+            MutationConflictResolution.ServerWins
+        }
+    try {
+        val conflictedId = store.mutate(fixture.conflicted, fixture.set, "first")
+        store.mutate(fixture.other, fixture.set, "second")
+
+        store.drain(fixture.conflicted)
+        assertEquals(MutationPendingState.REFRESHING, store.pending(fixture.conflicted).single().state)
+        store.drain(fixture.conflicted)
+        store.drain()
+
+        assertEquals(0, merges)
+        assertEquals(listOf("first", "second"), fixture.backend.pushedValues)
+        assertEquals(emptyList(), store.pendingWrites())
+        val letter = store.deadLetters().single()
+        assertEquals(conflictedId, letter.mutationId)
+        assertEquals(1, letter.generation)
+        assertEquals(1, letter.attempts)
+        assertEquals(MutationFailureKind.CODEC, letter.failure.kind)
+        assertEquals("conflict-server-value-codec", letter.failure.detail)
+        assertEquals(message, letter.failure.message)
+        assertEquals(SERVER_VALUE, store.get(fixture.conflicted, Freshness.LocalOnly))
+    } finally {
+        store.close()
+    }
+}
+
+private class ConflictFixture {
     val conflicted = MutationsTestKey("conflicted")
     val other = MutationsTestKey("other")
     val backend =
@@ -59,7 +128,7 @@ private suspend fun assertServerWins(codec: MutationCodec<String>) {
             }
         }
     lateinit var set: MutatorRef<MutationsTestKey, String, String>
-    val registry =
+    private val registry =
         mutatorRegistry<MutationsTestKey, String> {
             set =
                 upsert(
@@ -69,7 +138,11 @@ private suspend fun assertServerWins(codec: MutationCodec<String>) {
                     stales = noStales(),
                 ) { _, value -> MutationPresence.Present(value) }
         }
-    val store =
+
+    fun open(
+        codec: MutationCodec<String>,
+        merge: (() -> MutationConflictResolution<String>)? = null,
+    ): MutationStore<MutationsTestKey, String> =
         mutationStore(
             registry = registry,
             server = backend,
@@ -78,22 +151,8 @@ private suspend fun assertServerWins(codec: MutationCodec<String>) {
             valueCodec = codec,
         ) {
             fetcher { SERVER_VALUE }
+            if (merge != null) conflicts { merge { _, _, _ -> merge() } }
         }
-    try {
-        store.mutate(conflicted, set, "first")
-        store.mutate(other, set, "second")
-
-        store.drain(conflicted)
-        store.drain(conflicted)
-        store.drain()
-
-        assertEquals(listOf("first", "second"), backend.pushedValues)
-        assertEquals(emptyList(), store.pendingWrites())
-        assertEquals(emptyList(), store.deadLetters())
-        assertEquals(SERVER_VALUE, store.get(conflicted, Freshness.LocalOnly))
-    } finally {
-        store.close()
-    }
 }
 
 private fun runTest(testBody: suspend TestScope.() -> Unit): TestResult =

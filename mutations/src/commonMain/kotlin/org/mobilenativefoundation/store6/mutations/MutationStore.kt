@@ -275,7 +275,9 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * retry or backoff. This pass fetches only to resume an intent in conflict, through a
      * `MustBeFresh` read of its key. A terminal pre-transport identity, codec, or
      * projection failure durably parks and removes the affected head. An acknowledged value that
-     * the codec can't encode also parks the intent, with a `CODEC` failure. A push failure remains
+     * the codec can't encode also parks the intent, with a `CODEC` failure. After a conflict, so
+     * does a server value that the codec can't encode and decode, if a merge is registered. A push
+     * failure remains
      * retryable and stops normally; adoption failure propagates, as does a failed read of the
      * confirmed base or a failed `MustBeFresh` read of an intent in conflict, and both leave the
      * intent retryable. With a merge policy, that `MustBeFresh` read runs again when it finds no
@@ -301,7 +303,8 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * value cannot be read stays pending, emits [MutationFailed], and blocks only its own key. An
      * intent in conflict stays retryable, emits [MutationFailed], and does not block other
      * namespaces when its refresh fails or when the codec can't encode and decode the value that
-     * its merge returns. A cancellation, including a `withTimeout` that expires inside a read
+     * its merge returns. It parks when a merge is registered and the codec can't encode and decode
+     * the server's current value. A cancellation, including a `withTimeout` that expires inside a read
      * or a push, ends the pass.
      * Global processing is
      * deterministic by durable client sequence within an effective identity and does not promise
