@@ -124,7 +124,8 @@ this order and writes each step to `publication-receipt.json`:
 2. The controller checks the staged files. Every artifact in the manifest must be present at the release
    version, every target that the Gradle metadata names must be present, the BOM must match the
    manifest, and every file must have a signature and checksums.
-3. It uploads the files as one bundle. Central validates the bundle and then holds it.
+3. It uploads the files as one bundle, without the SHA-256 and SHA-512 checksums and the checksums of
+   signatures, which Central doesn't need. Central validates the bundle and then holds it.
 4. It compares the artifacts that Central reports with the staged publications.
 5. It sends one request to publish the deployment and waits until Central reports `PUBLISHED`.
 
@@ -189,7 +190,7 @@ Published Maven versions are immutable, and removing a GitHub record does not un
 | `uploading` | The upload failed, or its answer was lost. Nothing is released. | Look for the deployment on the [Central deployments page](https://central.sonatype.com/publishing/deployments) and drop it if it exists. Then start again. |
 | `validating` | Central rejected the deployment, or CI did not see `VALIDATED` within 60 minutes. CI did not send the publish request. | Read the error in the run log. Drop the deployment and start again. If someone published the deployment by hand, run the record repair when its state is `PUBLISHED`. |
 | `validated` | The artifacts that Central reports differ from the staged publications. Nothing is released. | Read the difference in the run log. Drop the deployment and start again. |
-| `releasing` | CI sent the publish request but did not see `PUBLISHED`. The request failed, its answer was lost, or publication took more than 120 minutes. | Open `deployment_id` on the Central deployments page. If its state is still `VALIDATED`, publish it there. When its state is `PUBLISHED`, run the record repair. If its state is `FAILED`, don't start again. Contact [Central support](mailto:central-support@sonatype.com). |
+| `releasing` | CI sent the publish request but did not see `PUBLISHED`. Central refused a request, publication failed, or CI waited more than 120 minutes. | Open `deployment_id` on the Central deployments page. If its state is still `VALIDATED`, publish it there. When its state is `PUBLISHED`, run the record repair. If its state is `FAILED`, don't start again. Contact [Central support](mailto:central-support@sonatype.com). |
 | `complete` | Every module is released. | If the GitHub record failed, run the record repair. |
 
 If the run saved no receipt, look on the Central deployments page for a deployment with the name

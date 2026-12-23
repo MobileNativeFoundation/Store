@@ -38,6 +38,9 @@ class StubCentral(ThreadingHTTPServer):
         self.states = ['PENDING', 'VALIDATING', 'VALIDATED']
         self.after_publish = ['PUBLISHING', 'PUBLISHED']
         self.fail = {}
+        # The answer to an operation that Central has carried out. None closes the connection.
+        self.lose = {}
+        self.dropped = False
         self.drop_purl = False
 
     def operations(self):
@@ -49,6 +52,8 @@ class StubCentralHandler(BaseHTTPRequestHandler):
         pass
 
     def answer(self, code, body=''):
+        if code is None:
+            return
         self.send_response(code)
         self.end_headers()
         self.wfile.write(body.encode())
@@ -83,9 +88,11 @@ class StubCentralHandler(BaseHTTPRequestHandler):
             return self.answer(201, 'deployment-1')
         if operation == 'publish':
             central.states = list(central.after_publish)
-            return self.answer(204)
+            return self.answer(central.lose.get('publish', 204))
         if operation == 'drop':
-            return self.answer(204)
+            code = 404 if central.dropped else central.lose.get('drop', 204)
+            central.dropped = True
+            return self.answer(code)
         state = central.states.pop(0) if len(central.states) > 1 else central.states[0]
         status = dict(deploymentId='deployment-1', deploymentState=state)
         if state == 'FAILED':
@@ -191,7 +198,7 @@ for argument in arguments:
     for extension, content in files.items():
         path = target / f'{artifact}-{version}{extension}'
         path.write_text(content)
-        for suffix in ['.asc', '.md5', '.sha1']:
+        for suffix in ['.asc', '.md5', '.sha1', '.sha256', '.sha512', '.asc.md5', '.asc.sha1', '.asc.sha256', '.asc.sha512']:
             if suffix != os.environ.get('STUB_OMIT_SUFFIX'):
                 path.with_name(path.name + suffix).write_text('stub')
 ''')
@@ -230,6 +237,8 @@ for argument in arguments:
         self.assertEqual({name.split('/')[3] for name in names}, set(ARTIFACTS))
         self.assertIn('org/mobilenativefoundation/store/store6-core/6.0.0-alpha01/store6-core-6.0.0-alpha01.pom.asc', names)
         self.assertFalse([name for name in names if 'maven-metadata' in name])
+        self.assertEqual({name.split('6.0.0-alpha01.')[1] for name in names},
+                         {kind + suffix for kind in ['pom', 'module'] for suffix in ['', '.asc', '.md5', '.sha1']})
         receipt = self.receipt()
         self.assertEqual(receipt['publication_status'], 'complete')
         self.assertEqual(receipt['published_modules'], ARTIFACTS)
@@ -334,10 +343,23 @@ for argument in arguments:
         self.run_command('publish', success=False)
         self.assertEqual(self.central.calls, ['upload', 'status'])
 
-    def test_a_lost_publish_answer_is_reconciled_without_a_second_publish(self):
+    def test_a_lost_publish_answer_is_settled_by_the_state_of_the_deployment(self):
+        self.central.after_publish = ['VALIDATED', 'PUBLISHING', 'PUBLISHED']
+        self.run_command('gate')
+        for answer in [502, None]:
+            with self.subTest(answer=answer):
+                self.central.lose = dict(publish=answer)
+                self.central.states = ['VALIDATED']
+                self.central.calls.clear()
+                self.run_command('publish')
+                self.assertEqual(self.central.operations(), ['upload', 'publish'])
+                self.assertEqual(self.receipt()['publication_status'], 'complete')
+                (self.root / 'publication-receipt.json').unlink()
+
+    def test_a_refused_publish_request_is_reconciled_without_a_second_publish(self):
         for command in ['gate', 'reserve']:
             self.run_command(command)
-        self.central.fail['publish'] = [502]
+        self.central.fail['publish'] = [403]
         self.run_command('publish', success=False)
         self.assertEqual(self.receipt()['publication_status'], 'releasing')
         self.assertEqual(self.receipt()['published_modules'], [])
@@ -383,6 +405,21 @@ for argument in arguments:
         self.env['STUB_FAIL_MODULE'] = 'core'
         self.trial(success=False)
         self.assertEqual(self.central.calls, [])
+
+    def test_a_trial_drops_until_central_confirms(self):
+        self.central.lose = dict(drop=None)
+        self.central.fail['drop'] = [-502, 429]
+        self.trial()
+        self.assertEqual(self.central.operations(), ['upload', 'drop', 'drop', 'drop', 'drop'])
+        self.assertEqual(self.receipt('central-trial.json')['publication_status'], 'dropped')
+
+    def test_a_refused_drop_fails_the_trial_and_hides_no_other_error(self):
+        self.central.drop_purl = True
+        self.central.fail['drop'] = [403]
+        errors = self.trial(success=False).stderr
+        self.assertIn('does not match the bundle', errors)
+        self.assertIn('Central answered 403 to DELETE deployment/deployment-1', errors)
+        self.assertEqual(self.receipt('central-trial.json')['publication_status'], 'validated')
 
     def test_a_trial_receipt_cannot_complete_a_release(self):
         self.trial()

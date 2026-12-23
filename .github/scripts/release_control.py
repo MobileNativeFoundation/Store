@@ -43,6 +43,11 @@ CENTRAL_PORTAL_URL = 'https://central.sonatype.com'
 CENTRAL_CREDENTIALS = ['ORG_GRADLE_PROJECT_mavenCentralUsername', 'ORG_GRADLE_PROJECT_mavenCentralPassword']
 
 
+# Gradle also writes these. Central doesn't require them, and it limits how many files a publisher
+# can release in a month.
+REDUNDANT_CHECKSUMS = ('.asc.md5', '.asc.sha1', '.sha256', '.sha512')
+
+
 class CentralHttpError(ValueError):
     def __init__(self, code, message):
         super().__init__(message)
@@ -229,10 +234,34 @@ class CentralPortal:
         return json.loads(self.request('POST', 'status', dict(id=deployment)))
 
     def publish(self, deployment):
-        self.request('POST', f'deployment/{deployment}')
+        """Ask once. When the answer is lost, only the deployment's state tells whether Central accepted."""
+        try:
+            self.request('POST', f'deployment/{deployment}', timeout=300)
+        except CentralHttpError as error:
+            if error.code < 500:
+                raise
+            print(error, file=sys.stderr)
+        except OSError as error:
+            print(f'No answer to the publish request: {error}', file=sys.stderr)
 
-    def drop(self, deployment):
-        self.request('DELETE', f'deployment/{deployment}')
+    def drop(self, deployment, minutes=30):
+        """Ask until Central confirms, or no longer knows the deployment."""
+        deadline = time.monotonic() + minutes * 60
+        while True:
+            try:
+                self.request('DELETE', f'deployment/{deployment}', timeout=300)
+                return
+            except CentralHttpError as error:
+                if error.code == 404:
+                    return
+                if (error.code < 500 and error.code != 429) or time.monotonic() >= deadline:
+                    raise
+                print(error, file=sys.stderr)
+            except OSError as error:
+                if time.monotonic() >= deadline:
+                    raise
+                print(f'No answer to the drop request: {error}', file=sys.stderr)
+            time.sleep(self.poll_seconds)
 
     def wait(self, deployment, target, pending, minutes):
         """Poll until the deployment reaches the target state. A lost or 5xx answer is asked again."""
@@ -267,11 +296,12 @@ def bundle_publications(repository, bundle, version, group, artifacts, bom):
     publication_versions(root, version, group, artifacts, artifacts, publications, bom=bom)
     # Central generates maven-metadata itself.
     files = sorted(path for path in repository.rglob('*')
-                   if path.is_file() and not path.name.startswith('maven-metadata'))
+                   if path.is_file() and not path.name.startswith('maven-metadata')
+                   and not path.name.endswith(REDUNDANT_CHECKSUMS))
     for path in files:
         if path.parent.name != version or path.parent.parent.parent != root:
             raise ValueError(f'staged file outside version {version} of {group}: {path.relative_to(repository)}')
-        if path.suffix in ['.asc', '.md5', '.sha1', '.sha256', '.sha512']:
+        if path.suffix in ['.asc', '.md5', '.sha1']:
             continue
         for suffix in ['.asc', '.md5', '.sha1']:
             if not path.with_name(path.name + suffix).is_file():
@@ -318,6 +348,7 @@ def deploy(receipt, save, stage, portal, *, group, prefix, build):
     status = portal.wait(deployment, 'VALIDATED', ['PENDING', 'VALIDATING'], minutes=60)
     advance('validated')
     check_deployment(receipt, status)
+    print(f'Central validated deployment {deployment} and lists the same publications', flush=True)
     return deployment
 
 
@@ -353,12 +384,17 @@ def trial_deployment(context, version, manifest, path, stage, portal, **options)
     try:
         deploy(receipt, lambda value: write_json(path, value),
                lambda tasks: stage([*tasks, f'-PVERSION_NAME={trial}']), portal, **options)
+    except ValueError as error:
+        # Print it now, because a drop that fails too would hide it.
+        print(f'The trial failed: {error}', file=sys.stderr, flush=True)
+        raise
     finally:
         # Central refuses to drop a deployment that it is still validating, and a rejected one can't be released.
         if receipt.get('publication_status') == 'validated':
             portal.drop(receipt['deployment_id'])
             receipt['publication_status'] = 'dropped'
             write_json(path, receipt)
+            print(f"Dropped deployment {receipt['deployment_id']}", flush=True)
     return receipt
 
 
