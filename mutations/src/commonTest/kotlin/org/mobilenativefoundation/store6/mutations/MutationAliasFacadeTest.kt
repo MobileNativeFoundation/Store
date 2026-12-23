@@ -8,14 +8,19 @@ package org.mobilenativefoundation.store6.mutations
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import app.cash.turbine.withTurbineTimeout
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.test.TestResult
@@ -1620,6 +1625,236 @@ class MutationAliasFacadeTest {
         assertEquals(1, collected.size)
     }
 
+    @Test
+    fun close_endsAStreamThatHasEmittedAValue() = runTest {
+        val mutations = AliasMutationSet()
+        val users = aliasMutationStore(mutations.registry, FakeBackend())
+        val received = CompletableDeferred<Unit>()
+        val collector =
+            backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                runCatching {
+                    users.stream(MutationsTestKey("user-1")).collect { result ->
+                        if (result is StoreResult.Data) received.complete(Unit)
+                    }
+                }
+            }
+        received.await()
+
+        users.close()
+
+        val failure = assertIs<CancellationException>(collector.await().exceptionOrNull())
+        assertEquals("Store is closed.", failure.message)
+    }
+
+    @Test
+    fun close_endsAStreamThatWasReroutedToItsCanonicalKey() = runTest {
+        val mutations = AliasMutationSet()
+        val backend = FakeBackend()
+        backend.redirectEcho("temp-1" to "real-1")
+        val users = aliasMutationStore(mutations.registry, backend)
+        val provisional = MutationsTestKey("temp-1")
+        val confirmed = CompletableDeferred<Unit>()
+        val collector =
+            backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                runCatching {
+                    users.stream(provisional).collect { result ->
+                        val data = result as? StoreResult.Data ?: return@collect
+                        if (data.origin != Origin.OVERLAY && data.value == "draft") {
+                            confirmed.complete(Unit)
+                        }
+                    }
+                }
+            }
+        users.mutate(provisional, mutations.rename, "draft")
+        users.drain(provisional)
+        confirmed.await()
+
+        users.close()
+
+        val failure = assertIs<CancellationException>(collector.await().exceptionOrNull())
+        assertEquals("Store is closed.", failure.message)
+    }
+
+    @Test
+    fun closeJustBeforeTheDelegateStreamStarts_endsTheStreamWithACancellation() = runTest {
+        val mutations = AliasMutationSet()
+        lateinit var harness: AliasHarness
+        harness =
+            aliasHarness(
+                mutations.registry,
+                FakeBackend(),
+                facadeDelegate = { delegate ->
+                    object : Store<MutationsTestKey, String> by delegate {
+                        override fun stream(
+                            key: MutationsTestKey,
+                            freshness: Freshness,
+                        ): Flow<StoreResult<String>> {
+                            // The projection fence streams with LocalOnly before this stream starts.
+                            if (freshness != Freshness.LocalOnly) harness.users.close()
+                            return delegate.stream(key, freshness)
+                        }
+                    }
+                },
+            )
+
+        val failure =
+            assertFailsWith<CancellationException> {
+                harness.users.stream(MutationsTestKey("user-1")).collect()
+            }
+
+        assertEquals("Store is closed.", failure.message)
+    }
+
+    @Test
+    fun closeWhileTheResolverIsSuspended_endsTheStream() = runTest {
+        val mutations = AliasMutationSet()
+        val backend = FakeBackend()
+        backend.redirectEcho("temp-1" to "real-1")
+        val resolverStarted = CompletableDeferred<Unit>()
+        val harness =
+            aliasHarness(
+                mutations.registry,
+                backend,
+                keyResolver =
+                    MutationKeyResolver {
+                        resolverStarted.complete(Unit)
+                        awaitCancellation()
+                    },
+            )
+        val provisional = MutationsTestKey("temp-1")
+        harness.users.mutate(provisional, mutations.rename, "draft")
+        harness.users.drain(provisional)
+        harness.engine.clearLiveKeyCache()
+        val collector =
+            backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                runCatching { harness.users.stream(provisional).collect() }
+            }
+        resolverStarted.await()
+
+        harness.users.close()
+
+        val failure = assertIs<CancellationException>(collector.await().exceptionOrNull())
+        assertEquals("Store is closed.", failure.message)
+    }
+
+    @Test
+    fun closeWhileTheJournalIsRead_endsTheStream() = runTest {
+        val mutations = AliasMutationSet()
+        val readStarted = CompletableDeferred<Unit>()
+        val users =
+            mutationStore(
+                registry = mutations.registry,
+                server = FakeBackend(),
+                keyResolver = MutationsTestKeyResolver,
+                valueCodecVersion = 1,
+                valueCodec = FixtureStringArgsCodec,
+            ) {
+                fetcher { "base" }
+                journalStorage(
+                    object : MutationJournalStorage {
+                        override suspend fun <R> transaction(
+                            block: (MutationJournalTransaction) -> R,
+                        ): R {
+                            readStarted.complete(Unit)
+                            awaitCancellation()
+                        }
+                    },
+                )
+            }
+        val collector =
+            backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                runCatching { users.stream(MutationsTestKey("user-1")).collect() }
+            }
+        readStarted.await()
+
+        users.close()
+
+        val failure = assertIs<CancellationException>(collector.await().exceptionOrNull())
+        assertEquals("Store is closed.", failure.message)
+    }
+
+    @Test
+    fun fetchThatIsCancelled_endsTheStreamLikeAPlainStore() = runTest {
+        val key = MutationsTestKey("user-1")
+        val fetch: suspend (MutationsTestKey) -> String = {
+            throw CancellationException("The fetch was cancelled.")
+        }
+        val plain = store<MutationsTestKey, String> { fetcher(fetch) }
+        val users =
+            mutationStore(
+                registry = AliasMutationSet().registry,
+                server = FakeBackend(),
+                keyResolver = MutationsTestKeyResolver,
+                valueCodecVersion = 1,
+                valueCodec = FixtureStringArgsCodec,
+            ) {
+                fetcher(fetch)
+            }
+
+        try {
+            for (store in listOf(plain, users)) {
+                val failure = assertFailsWith<CancellationException> { store.stream(key).collect() }
+                assertEquals("The fetch was cancelled.", failure.message)
+            }
+        } finally {
+            plain.close()
+            users.close()
+        }
+    }
+
+    @Test
+    fun oldKeyStreamThatFailsAfterActivation_reroutesInsteadOfFailing() = runTest {
+        val provisional = MutationsTestKey("temp-1")
+        val canonical = MutationsTestKey("real-1")
+        val backend = FakeBackend()
+        backend.seed(canonical, "confirmed")
+        val activeAlias =
+            AliasEdge(
+                source = provisional.identity(),
+                target = canonical.identity(),
+                state = AliasEdgeState.ACTIVE,
+                createdByClientId = DIRECT_CONSTRUCTION_CLIENT_ID,
+                createdBySequence = 1L,
+                createdAt = 0L,
+            )
+        val journal = InMemoryMutationJournal<String>()
+        val harness =
+            aliasHarness(
+                AliasMutationSet().registry,
+                backend,
+                journal = journal,
+                facadeDelegate = { delegate ->
+                    object : Store<MutationsTestKey, String> by delegate {
+                        override fun stream(
+                            key: MutationsTestKey,
+                            freshness: Freshness,
+                        ): Flow<StoreResult<String>> {
+                            // The projection fence streams with LocalOnly.
+                            if (freshness == Freshness.LocalOnly || key != provisional) {
+                                return delegate.stream(key, freshness)
+                            }
+                            return flow {
+                                // Activates the alias without the reroute signal, so the failure
+                                // always arrives first.
+                                journal.runtimeState.updateAliases { aliases ->
+                                    aliases + (provisional.identity() to activeAlias)
+                                }
+                                throw IllegalStateException("The old key's stream failed.")
+                            }
+                        }
+                    }
+                },
+            )
+
+        try {
+            val value =
+                harness.users.stream(provisional).first { result -> result is StoreResult.Data }
+            assertEquals("confirmed", assertIs<StoreResult.Data<String>>(value).value)
+        } finally {
+            harness.users.close()
+        }
+    }
+
     /**
      * The alias-facing ack-variant rule, standalone: a retry of one generation idempotency
      * key must return the same canonical target or the intent halts as a protocol violation.
@@ -2054,6 +2289,7 @@ private fun aliasHarness(
     journal: StorageBackedMutationJournal<String> = InMemoryMutationJournal(),
     engineWriteHandle: StoreWriteHandle<MutationsTestKey, String>? = null,
     nonSuspendingBaseValue: String? = null,
+    facadeDelegate: (Store<MutationsTestKey, String>) -> Store<MutationsTestKey, String> = { it },
 ): AliasHarness {
     var boundDelegate: Store<MutationsTestKey, String>? = null
     val engine =
@@ -2082,7 +2318,7 @@ private fun aliasHarness(
     engine.bind(engineWriteHandle ?: runtime.writeHandle)
     return AliasHarness(
         engine = engine,
-        users = MutationStore(delegate, engine, runtime.keyEvents),
+        users = MutationStore(facadeDelegate(delegate), engine, runtime.keyEvents),
     )
 }
 
