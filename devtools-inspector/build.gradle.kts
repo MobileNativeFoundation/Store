@@ -21,8 +21,17 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().con
     inputs.file(store6StabilityConfig).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
+// The JS KLIB contains the Skiko runtime. The Compose Gradle plugin takes that runtime from the Compose
+// version it was built for, which is newer than the Compose libraries this module depends on.
+configurations.matching { it.name == "COMPOSE_SKIKO_JS_WASM_RUNTIME" }.configureEach {
+    resolutionStrategy.force("org.jetbrains.skiko:skiko-js-wasm-runtime:${libs.versions.skiko.get()}")
+}
+
 kotlin {
-    androidTarget()
+    android {
+        namespace = "org.mobilenativefoundation.store6.devtools.compose"
+    }
+
     jvm()
     iosX64()
     iosArm64()
@@ -36,10 +45,10 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 api(projects.devtools)
-                api(compose.runtime)
-                api(compose.ui)
-                implementation(compose.foundation)
-                implementation(compose.material3)
+                api(libs.jetbrains.compose.runtime)
+                api(libs.jetbrains.compose.ui)
+                implementation(libs.jetbrains.compose.foundation)
+                implementation(libs.jetbrains.compose.material3)
             }
         }
         val commonTest by getting {
@@ -50,14 +59,11 @@ kotlin {
         }
         val jvmTest by getting {
             dependencies {
-                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-                implementation(compose.uiTest)
-                implementation(compose.desktop.currentOs)
+                implementation(libs.jetbrains.compose.ui.test)
+                implementation(compose.desktop.currentOs) {
+                    version { strictly(libs.versions.jetbrainsCompose.get()) }
+                }
             }
         }
     }
-}
-
-android {
-    namespace = "org.mobilenativefoundation.store6.devtools.compose"
 }

@@ -33,8 +33,10 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 dependencies {
     implementation(projects.compose)
     implementation(projects.testing)
-    implementation(compose.desktop.currentOs)
-    implementation(compose.material3)
+    implementation(compose.desktop.currentOs) {
+        version { strictly(libs.versions.jetbrainsCompose.get()) }
+    }
+    implementation(libs.jetbrains.compose.material3)
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
 }

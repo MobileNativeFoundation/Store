@@ -3,6 +3,10 @@ plugins {
 }
 
 kotlin {
+    android {
+        namespace = "org.mobilenativefoundation.store6.mutations.drain"
+    }
+
     sourceSets {
         val commonMain by getting {
             dependencies {
@@ -17,8 +21,4 @@ kotlin {
             }
         }
     }
-}
-
-android {
-    namespace = "org.mobilenativefoundation.store6.mutations.drain"
 }

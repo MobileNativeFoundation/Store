@@ -261,4 +261,4 @@ invisible to `get`. `get` reads the committed value. To observe your own optimis
 The `store6` line requires **Kotlin 2.3**. The floor is raised only in minor releases and with notice.
 
 Every published `core` variant (JVM, Android, JS, wasmJs, and each native target) declares
-`org.jetbrains.kotlin:kotlin-stdlib:2.3.20`.
+`org.jetbrains.kotlin:kotlin-stdlib:2.3.21`.

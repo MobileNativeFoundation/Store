@@ -46,7 +46,7 @@ this table. The BOM has no target of its own.
 
 ## Toolchain
 
-The libraries are built with Kotlin 2.3.20. The Android artifacts use `minSdk = 24` and Java 11
+The libraries are built with Kotlin 2.3.21. The Android artifacts use `minSdk = 24` and Java 11
 bytecode. `mutations-drain-meeseeks` requires a Java 17 toolchain on the JVM because of its
 Meeseeks dependency. An Android app that uses it also needs `compileSdk` 35 or later, `jvmTarget` 17
 or later, and core library desugaring. See its

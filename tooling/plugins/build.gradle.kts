@@ -8,12 +8,12 @@ plugins {
 group = "org.mobilenativefoundation.store"
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
 }
 
 tasks.withType<KotlinCompile>().configureEach {
-    compilerOptions.jvmTarget.set(JvmTarget.JVM_11)
+    compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
 }
 
 dependencies {
@@ -51,11 +51,6 @@ gradlePlugin {
         register("store6SkieSwiftDumpPlugin") {
             id = "org.mobilenativefoundation.store.store6.swift-dump.skie"
             implementationClass = "org.mobilenativefoundation.store.tooling.plugins.Store6SkieSwiftDumpPlugin"
-        }
-
-        register("androidConventionPlugin") {
-            id = "org.mobilenativefoundation.store.android"
-            implementationClass = "org.mobilenativefoundation.store.tooling.plugins.AndroidConventionPlugin"
         }
     }
 }

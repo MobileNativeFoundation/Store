@@ -6,12 +6,15 @@ plugins {
 }
 
 kotlin {
+    android {
+        namespace = "org.mobilenativefoundation.store6.mutations.drain.meeseeks"
+    }
+
     // Meeseeks publishes Java 17 bytecode and a public inline API. Compiling against it
     // and running its classes require a Java 17 toolchain. Android compilation still targets
-    // the repo-wide Java 11 through the Android compileOptions.
+    // the repo-wide Java 11 through the shared Store6 conventions.
     jvmToolchain(17)
 
-    androidTarget()
     jvm()
     iosX64()
     iosArm64()
@@ -41,10 +44,6 @@ kotlin {
             }
         }
     }
-}
-
-android {
-    namespace = "org.mobilenativefoundation.store6.mutations.drain.meeseeks"
 }
 
 tasks.named("jvmTest", org.jetbrains.kotlin.gradle.targets.jvm.tasks.KotlinJvmTest::class) {
