@@ -100,6 +100,19 @@ This release targets January 2027.
   the `OVERLAY` value again. In alpha01, the last result was `Error` or `Loading` while the create
   was still queued. A refetch no longer replaces the value with `Loading`. A `MustBeFresh` stream
   whose first fetch fails still ends with `Error`.
+* A `LocalOnly` stream of a `MutationStore` now emits `Error` with `StoreError.Missing` when the key
+  has no confirmed value and no optimistic value, as a plain store does. In alpha01, the last result
+  was `Loading`, also after `clear` or after the server confirmed a delete. A pending delete of a
+  confirmed value still appears as `Loading`.
+* If a paging source from `store6-paging-androidx` uses `LocalOnly` with a `MutationStore`, loading a
+  page that has no confirmed value and no optimistic value now returns `LoadResult.Error`. In
+  alpha01, that load never returned. Loading a page with a pending delete of a confirmed value still
+  does not return.
+* If a `FreshnessValidator` skips the fetch for a key that has no value, a stream of a store without
+  an overlay now emits `Error` with `StoreError.Missing` again after `clear`. In alpha01, the last
+  result was `Loading`.
+* When the server moves an optimistic create to another key, a stream no longer emits the old key's
+  `Loading` at random between the optimistic value and the confirmed value.
 * A paging source from `store6-paging-androidx` no longer refetches without end when a page has only
   an optimistic value and the fetcher returns `FetcherResult.Deleted`.
 
