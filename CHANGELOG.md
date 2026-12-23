@@ -90,6 +90,12 @@ This release targets January 2027.
   resolver that calls `drain` every time can recurse without end.
 * `drain()` and `drain(key)` no longer throw `Namespace authority owner N has no current attempt` at
   random when another `drain` call runs on the same store. No write was lost when they did.
+* If the value codec can't encode the value that the server acknowledged, the write now moves to
+  `deadLetters()` with the kind `CODEC` and the detail `ack-value-encode`, and the drain continues.
+  The server accepted a write with that detail, so don't submit it again. The store still shows the
+  value from before the write. Read the key with `Freshness.MustBeFresh` to get the server's value.
+  In alpha01, `drain()` threw the codec's exception, did not send the remaining keys, and sent the
+  same write again on every call.
 * `drain()` no longer throws when it can't finish an acknowledged write that a concurrent
   `drain(key)` call then completes. The exception ended the pass before it reached the remaining
   namespaces.

@@ -80,6 +80,9 @@ internal const val DRAIN_FAILURE_DETAIL_STALES_THROW: String = "stales-throw"
 /** Stable machine detail for a failed read of the confirmed base of a new attempt. */
 internal const val DRAIN_FAILURE_DETAIL_BASE_READ: String = "base-read-failed"
 
+/** Stable machine detail for an acknowledged value that the codec can't encode. */
+internal const val DRAIN_FAILURE_DETAIL_ACK_ENCODE: String = "ack-value-encode"
+
 /** Stable machine detail for a failed freshness read of a conflicted key. */
 internal const val DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH: String = "conflict-refresh-failed"
 
@@ -3064,7 +3067,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     /**
      * Validates one acknowledgement target and persists the complete ACKED receipt while the
      * source lease is held. The engine-local target receipt is deliberately remembered before
-     * persistence: a rolled-back first receipt still pins an exact-generation retry target.
+     * persistence: a rolled-back first receipt still pins an exact-generation retry target. An
+     * acknowledged value that the codec can't encode has no receipt, so the intent parks.
      */
     private suspend fun recordDurableAckReceipt(
         entry: JournalEntry<V>,
@@ -3080,8 +3084,21 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                     }
                 when (decision) {
                     is DurableAckReceiptDecision.Commit -> {
+                        val authoritativeBlob =
+                            try {
+                                encodeAcknowledgedValue(ack)
+                            } catch (failure: Throwable) {
+                                if (failure is CancellationException) throw failure
+                                return@withLock rejectUnencodableAck(attempt, decision, failure) to null
+                            }
                         val record =
-                            recordDurableAck(entry, attempt, ack, decision.aliasAdmission)
+                            recordDurableAck(
+                                entry = entry,
+                                attempt = attempt,
+                                ack = ack,
+                                authoritativeBlob = authoritativeBlob,
+                                aliasAdmission = decision.aliasAdmission,
+                            )
                         if (ack is MutationPresentAck) {
                             ack.canonicalKey?.let { canonical ->
                                 cacheLiveKey(canonical.identity(), canonical)
@@ -3107,17 +3124,36 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         }
 
         // Rejections never retain the ack admission gate across persistence or publication.
-        val outcome =
-            recordDurableAckProtocolRejection(
-                identity = rejection.source,
-                entry = entry,
-                rejection = rejection.rejection,
-            )
-        if (outcome == DurableAckReceiptOutcome.PARKED) {
-            clearDurableAckTargetReceipt(rejection)
-        }
-        return outcome
+        // A rejection is terminal, because a retry can't change the server's answer. No ack row is
+        // written, the durable phase never becomes ACKED, and the store doesn't push the accepted
+        // generation again. Without the park, the intent would return to READY under backoff
+        // forever.
+        parkRejectedAck(entry, rejection)
+        clearDurableAckTargetReceipt(rejection)
+        return DurableAckReceiptOutcome.PARKED
     }
+
+    private fun encodeAcknowledgedValue(ack: MutationAck<K, V>): ByteArray? =
+        when (ack) {
+            is MutationPresentAck -> checkNotNull(valueCodec).encodeCopied(ack.authoritative)
+            is MutationAbsentAck -> null
+        }
+
+    private fun rejectUnencodableAck(
+        attempt: MutationAttemptRecord,
+        decision: DurableAckReceiptDecision.Commit,
+        failure: Throwable,
+    ): DurableAckReceiptDecision.Reject =
+        DurableAckReceiptDecision.Reject(
+            source = KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
+            kind = MutationFailureKind.CODEC,
+            detail = DRAIN_FAILURE_DETAIL_ACK_ENCODE,
+            message =
+                "The server acknowledged the write, but the value codec can't encode the " +
+                    "acknowledged value: ${failure.message ?: "no message"}",
+            idempotencyKey = decision.idempotencyKey,
+            pinnedTarget = decision.pinnedTarget,
+        )
 
     /** Admission and the process-local replay pin are the only work done under [mutations]. */
     private suspend fun decideDurableAckReceipt(
@@ -3143,7 +3179,9 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         if (admission is AliasAdmission.Rejected) {
             return DurableAckReceiptDecision.Reject(
                 source = source,
-                rejection = admission,
+                kind = MutationFailureKind.PROTOCOL,
+                detail = admission.detail,
+                message = admission.message,
                 idempotencyKey = idempotencyKey,
                 pinnedTarget = ackEffectiveTargetsByIdempotencyKey[idempotencyKey],
             )
@@ -3154,16 +3192,14 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         if (previousTarget != null && previousTarget != effectiveTarget) {
             return DurableAckReceiptDecision.Reject(
                 source = source,
-                rejection =
-                    AliasAdmission.Rejected(
-                        detail = ALIAS_FAILURE_DETAIL_RETRY_TARGET_MISMATCH,
-                        message =
-                            "Retry of idempotency key '$idempotencyKey' acknowledged canonical " +
-                                "target (${effectiveTarget.namespace}, " +
-                                "${effectiveTarget.canonicalId}) but " +
-                                "(${previousTarget.namespace}, ${previousTarget.canonicalId}) " +
-                                "was previously acknowledged.",
-                    ),
+                kind = MutationFailureKind.PROTOCOL,
+                detail = ALIAS_FAILURE_DETAIL_RETRY_TARGET_MISMATCH,
+                message =
+                    "Retry of idempotency key '$idempotencyKey' acknowledged canonical " +
+                        "target (${effectiveTarget.namespace}, " +
+                        "${effectiveTarget.canonicalId}) but " +
+                        "(${previousTarget.namespace}, ${previousTarget.canonicalId}) " +
+                        "was previously acknowledged.",
                 idempotencyKey = idempotencyKey,
                 pinnedTarget = previousTarget,
             )
@@ -3190,34 +3226,20 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         }
     }
 
-    private suspend fun recordDurableAckProtocolRejection(
-        identity: KeyIdentity,
+    /** The [rejection] failure and the completed INFLIGHT attempt park atomically. */
+    private suspend fun parkRejectedAck(
         entry: JournalEntry<V>,
-        rejection: AliasAdmission.Rejected,
-    ): DurableAckReceiptOutcome {
-        // Every alias-admission rejection is non-retryable by definition: retrying cannot change
-        // the server's answer. Parking keeps the rejection terminal and pre-ack-commit — no ack
-        // row is written, the durable phase never becomes ACKED, and the accepted generation is
-        // never re-pushed — instead of looping INFLIGHT->READY under backoff forever.
-        parkDurableAckProtocolFailure(identity, entry, rejection)
-        return DurableAckReceiptOutcome.PARKED
-    }
-
-    /** One PROTOCOL failure and the completed INFLIGHT attempt park atomically. */
-    private suspend fun parkDurableAckProtocolFailure(
-        identity: KeyIdentity,
-        entry: JournalEntry<V>,
-        rejection: AliasAdmission.Rejected,
+        rejection: DurableAckReceiptDecision.Reject,
     ) {
         val durable = requireNotNull(durableJournal)
         val previous = requireNotNull(durableExecutions[entry.mutationId])
         require(previous.phase == StoredExecutionPhase.INFLIGHT) {
-            "Acknowledgement protocol parking requires INFLIGHT, but was ${previous.phase}."
+            "Acknowledgement rejection parking requires INFLIGHT, but was ${previous.phase}."
         }
         val occurredAt = wallClock.nowEpochMillis()
         val normalized =
             sanitizedMutationFailure(
-                kind = MutationFailureKind.PROTOCOL,
+                kind = rejection.kind,
                 detail = rejection.detail,
                 message = rejection.message,
                 occurredAtEpochMillis = occurredAt,
@@ -3245,7 +3267,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                     transaction.advanceExecution(parked)
                     DurableParkCommit(failure = failure, execution = parked)
                 }
-            publishDurablePark(identity, entry, commit)
+            publishDurablePark(rejection.source, entry, commit)
         }
     }
 
@@ -3253,10 +3275,10 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         entry: JournalEntry<V>,
         attempt: MutationAttemptRecord,
         ack: MutationAck<K, V>,
-        aliasAdmission: AliasAdmission.Admitted? = null,
+        authoritativeBlob: ByteArray?,
+        aliasAdmission: AliasAdmission.Admitted?,
     ): MutationAckRecord {
         val durable = requireNotNull(durableJournal)
-        val codec = checkNotNull(valueCodec)
         val receivedAt = wallClock.nowEpochMillis()
         val record =
             when (ack) {
@@ -3266,7 +3288,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                         entry.durableClientSequence,
                         attempt.generation,
                         MutationPresenceState.PRESENT,
-                        codec.encodeCopied(ack.authoritative),
+                        authoritativeBlob,
                         valueCodecVersion,
                         ack.etag,
                         ack.canonicalKey?.namespace?.value,
@@ -4678,7 +4700,9 @@ private sealed interface DurableAckReceiptDecision {
 
     class Reject(
         val source: KeyIdentity,
-        val rejection: AliasAdmission.Rejected,
+        val kind: MutationFailureKind,
+        val detail: String,
+        val message: String,
         override val idempotencyKey: String,
         override val pinnedTarget: KeyIdentity?,
     ) : DurableAckReceiptDecision

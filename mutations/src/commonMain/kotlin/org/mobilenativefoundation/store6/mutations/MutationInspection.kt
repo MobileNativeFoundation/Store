@@ -33,7 +33,11 @@ public enum class MutationFailureKind {
     /** The registered [MutationKeyResolver] returned null, threw, or returned a mismatched pair. */
     IDENTITY,
 
-    /** Stored argument or value bytes could not be decoded, or their mutator is not registered. */
+    /**
+     * The codec could not decode stored bytes or encode a value, or the mutator is not registered.
+     * If [MutationFailure.detail] is `ack-value-encode`, the server accepted the write and the
+     * codec could not encode the value that the server returned.
+     */
     CODEC,
 
     /** A registered projection function threw before transport. */
