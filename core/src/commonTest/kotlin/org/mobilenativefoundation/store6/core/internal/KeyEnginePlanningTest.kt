@@ -1,5 +1,6 @@
 package org.mobilenativefoundation.store6.core.internal
 
+import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import app.cash.turbine.testIn
 import kotlinx.coroutines.CompletableDeferred
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -102,6 +104,36 @@ class KeyEnginePlanningTest {
         assertEquals("external", restarted.get(Freshness.LocalOnly))
         assertEquals(123L, observed?.meta?.writtenAtEpochMillis)
         assertNull(observed?.meta?.etag, "external rows must never inherit the old engine ETag")
+    }
+
+    @Test
+    fun skippedFetchForAbsentKey_reportsMissingAgainAfterClear() = runTest {
+        val key = TestKey("skipped-absent")
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher { error("A skipped plan must not fetch") },
+                sot = InMemorySourceOfTruth<TestKey, String>(),
+                bookkeeper = InMemoryBookkeeper(),
+                validator =
+                    object : FreshnessValidator {
+                        override fun plan(context: FreshnessContext): FetchPlan = FetchPlan.Skip
+                    },
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+            )
+
+        engine.stream(Freshness.CachedOrFetch).test {
+            assertIs<StoreResult.Loading>(awaitItem())
+            assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+            testScheduler.runCurrent()
+
+            engine.clear()
+            assertIs<StoreResult.Loading>(awaitItem())
+            assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test
@@ -793,6 +825,94 @@ class KeyEnginePlanningTest {
             assertEquals(1, calls)
             collector.expectNoEvents()
             collector.cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun mustBeFreshDeleteSettledDuringInitialDelivery_endsStream() =
+        runMustBeFreshSettlementDuringInitialDelivery<FetchOutcome.Deleted> { collector ->
+            assertIs<StoreResult.Loading>(collector.awaitItem())
+            assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(collector.awaitItem()).error)
+        }
+
+    @Test
+    fun mustBeFreshDeleteSettledDuringInitialDelivery_endsStreamAfterOptimisticCreate() =
+        runMustBeFreshSettlementDuringInitialDelivery<FetchOutcome.Deleted>(
+            overlay =
+                object : Overlay<TestKey, String> {
+                    override fun apply(
+                        key: TestKey,
+                        base: String?,
+                    ): String = base ?: "create"
+
+                    override val changes: Flow<StoreKey> = emptyFlow()
+                },
+        ) { collector ->
+            assertIs<StoreResult.Loading>(collector.awaitItem())
+            val created = assertIs<StoreResult.Data<String>>(collector.awaitItem())
+            assertEquals("create", created.value)
+            assertEquals(Origin.OVERLAY, created.origin)
+            assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(collector.awaitItem()).error)
+        }
+
+    @Test
+    fun mustBeFreshFailureAfterRemovedRowDuringInitialDelivery_endsStream() =
+        runMustBeFreshSettlementDuringInitialDelivery<FetchOutcome.Failed>(
+            storedValue = "stored",
+            // The delete removes the row before its cleanup fails, so the residence has changed.
+            bookkeeper =
+                object : Bookkeeper by InMemoryBookkeeper() {
+                    override suspend fun forget(key: StoreKey): Unit = error("cleanup failed")
+                },
+        ) { collector ->
+            assertIs<StoreResult.Loading>(collector.awaitItem())
+            assertIs<StoreError.Persistence>(
+                assertIs<StoreResult.Error>(collector.awaitItem()).error,
+            )
+        }
+
+    /** The fetch settles after the stream finds it in flight and before the stream classifies it. */
+    private inline fun <reified O : FetchOutcome> runMustBeFreshSettlementDuringInitialDelivery(
+        overlay: Overlay<TestKey, String>? = null,
+        storedValue: String? = null,
+        bookkeeper: Bookkeeper = InMemoryBookkeeper(),
+        crossinline assertResults: suspend (ReceiveTurbine<StoreResult<String>>) -> Unit,
+    ): TestResult = runTest {
+        val key = TestKey("must-be-fresh-settled")
+        val classificationGate = InitialDeliveryGate().also { it.arm() }
+        val releaseFetch = CompletableDeferred<Unit>()
+        var calls = 0
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    calls += 1
+                    releaseFetch.await()
+                    FetcherResult.Deleted
+                },
+                sot = InMemorySourceOfTruth(),
+                bookkeeper = bookkeeper,
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                overlay = overlay,
+                beforeReplacementDispositionClassificationTestGate =
+                    classificationGate::awaitIfArmed,
+            )
+        storedValue?.let { engine.applyWrite(it) }
+
+        app.cash.turbine.turbineScope {
+            val collector = engine.stream(Freshness.MustBeFresh).testIn(backgroundScope)
+            classificationGate.entered.await()
+            val ticket = assertIs<FetchSlot.InFlight>(engine.state.value.fetch).ticket
+            releaseFetch.complete(Unit)
+            assertIs<O>(ticket.outcome.await())
+            classificationGate.release()
+
+            assertResults(collector)
+            collector.awaitComplete()
+            assertEquals(1, calls)
         }
     }
 

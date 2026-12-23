@@ -2682,6 +2682,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private var lastConfirmedRevision: Long? = null
         private var projectionAuthorization: ProjectionAuthorization<V>? = null
         private var projectionObserverStarted = false
+        private var streamEnded = false
         private val pendingFailureHandoffs = ArrayDeque<SettledTicketHandoff>()
         private var ticketLaunchBaseline: TicketLaunchBaselineEntry<V>? = null
 
@@ -3283,6 +3284,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         }
 
                         is FetchOutcome.Failed -> {
+                            // Keep the ticket, so streamAttempts surfaces the outcome and ends
+                            // the stream, as it does for a fetch that settles later.
+                            if (freshness == Freshness.MustBeFresh) break@replacementClassification
                             if (residenceAdvancedFrom(candidate, snapshot)) {
                                 enqueueFailureHandoff(
                                     SettledTicketHandoff(
@@ -3303,6 +3307,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         }
 
                         is FetchOutcome.Deleted -> {
+                            // Keep the ticket, as for a failure.
+                            if (freshness == Freshness.MustBeFresh) break@replacementClassification
                             handleOutcomeLocked(candidate, outcome, false)
                             effectiveTicket = null
                             initialPublicDeliveryCompleted = true
@@ -3736,6 +3742,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         suspend fun deliverTerminalError(exception: StoreException) {
             mutex.withLock {
                 emitErrorLocked(exception, servedStaleOverride = false, endsStream = true)
+                streamEnded = true
             }
         }
 
@@ -3746,6 +3753,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     servedStaleForTicket = false,
                     endsStream = true,
                 )
+                streamEnded = true
             }
         }
 
@@ -4855,7 +4863,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
                 is Projection.Overlaid -> renderOverlaidLocked(authorization, projection.value)
                 Projection.Absent -> {
-                    emitLoadingLocked(preserveProjectionAuthorization = true)
+                    // A LocalOnly stream never fetches, so confirmed absence is its final answer.
+                    // An absent projection over a confirmed value is an optimistic delete, which
+                    // stays Loading.
+                    val reportsMissing =
+                        freshness == Freshness.LocalOnly && authorization.base.envelope == null
+                    if (publicHasValue || !reportsMissing) {
+                        emitLoadingLocked(preserveProjectionAuthorization = true)
+                    }
+                    if (reportsMissing) emitLocalOnlyMissingLocked()
                     DataDeliveryDecision.Absent
                 }
             }
@@ -4912,6 +4928,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
         /** Reprojects an active authorization or applies the referential foreign-owner exception. */
         private suspend fun deliverProjectionSnapshotLocked(snapshot: ProjectionSnapshot<V>) {
+            // The producer is closed after its terminal error, so another send would throw.
+            if (streamEnded) return
             if (checkNotNull(projectionSnapshot).value !== snapshot) return
             if (snapshot is ProjectionSnapshot.Terminal) {
                 throw OverlayProjectionException(snapshot.failure)
@@ -4985,6 +5003,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             if (loadingVisible) return
             producer.send(StoreResult.Loading())
             loadingVisible = true
+            localOnlyMissingEmitted = false
             publicHasValue = false
             publicServedStale = false
             servedStaleForWatchedTicket = false

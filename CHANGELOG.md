@@ -2,7 +2,7 @@
 
 ### Thank you to all our wonderful contributors and users
 
-## [6.0.0-alpha02] (2027-01-04)
+## [6.0.0-alpha02] (2026-12-23)
 
 This release adds four artifacts, for devtools and for draining queued writes. It adds builder
 options for a store's dispatcher and parent scope. It also fixes bugs in `store6-core`,
@@ -10,8 +10,8 @@ options for a store's dispatcher and parent scope. It also fixes bugs in `store6
 `store6-bom`, or of each Store 6 artifact, to `6.0.0-alpha02`. If you set `journalStorage` on a
 mutation store or use `RoomSourceOfTruth`, read **Behavior** first.
 
-The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence in
-[STABILITY.md](STABILITY.md#cadence).
+The next alpha, `6.0.0-alpha03`, targets December 2026. [STABILITY.md](STABILITY.md#cadence)
+describes the release cadence.
 
 **New features**
 
@@ -32,7 +32,8 @@ The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence 
   foreground, so the pass can continue when the app moves to the background. iOS limits that time.
 * `store6-mutations-drain-meeseeks` is on Maven Central. It schedules drain passes through
   [Meeseeks](https://github.com/matt-ramotar/meeseeks), which uses WorkManager on Android and
-  BGTaskScheduler on iOS. It also supports the JVM and JS. The artifact is experimental. See the
+  BGTaskScheduler on iOS. It also has JVM and JS targets. Scheduling on JS is not verified. The
+  artifact is experimental. See the
   [mutations-drain-meeseeks README](mutations-drain-meeseeks/README.md).
 * `store6-bom` also pins `store6-devtools`, `store6-devtools-inspector`, `store6-mutations-drain`,
   and `store6-mutations-drain-meeseeks`, for a total of 19 libraries.
@@ -98,19 +99,52 @@ The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence 
 * A `MutationKeyResolver` can now call `drain` on the same store. In alpha01, that call could
   deadlock when a drain pass invoked the resolver. That call can invoke the resolver again, so a
   resolver that calls `drain` every time can recurse without end.
+* A `MustBeFresh` stream no longer stays open after it emits `Error` because its first fetch failed
+  or returned `FetcherResult.Deleted`. In alpha01, this happened at random when the fetch finished
+  while the stream was starting. After a failure, the stream could also fetch again.
+* A `MustBeFresh` stream of a store with an overlay, such as a `MutationStore`, no longer throws
+  `ClosedSendChannelException` at random when a pending write changes just after the first fetch
+  fails or returns `FetcherResult.Deleted`.
 * `drain()` and `drain(key)` no longer throw `Namespace authority owner N has no current attempt` at
   random when another `drain` call runs on the same store. No write was lost when they did.
+* If the value codec can't encode the value that the server acknowledged, the write now moves to
+  `deadLetters()` with the kind `CODEC` and the detail `ack-value-encode`, and the drain continues.
+  The server accepted a write with that detail, so don't submit it again. The store still shows the
+  value from before the write. Read the key with `Freshness.MustBeFresh` to get the server's value.
+  In alpha01, `drain()` threw the codec's exception, did not send the remaining keys, and sent the
+  same write again on every call.
 * `drain()` no longer throws when it can't finish an acknowledged write that a concurrent
   `drain(key)` call then completes. The exception ended the pass before it reached the remaining
   namespaces.
 * If the store can't decode a value that the server acknowledged, the failure kind is now `CODEC`.
   In alpha01, the kind was `ADOPTION` unless the store found the problem while it loaded the journal.
+* If the value codec can't decode a queued write's stored value, or the confirmed value that the
+  store saved with the write, the write now moves to `deadLetters()` with the kind `CODEC`, and the
+  drain continues. In alpha01, `drain()` threw the codec's exception and did not send the remaining
+  keys, unless the store found the problem while it loaded the journal or copied the values for a
+  `precondition` selector.
+* `MutationStore.drain()` now continues with other namespaces when the value codec rejects a value
+  that a conflict merge returns. The write still stays in the queue, and the store emits
+  `MutationFailed` with the kind `CODEC`. `drain(key)` still throws the exception.
 * A stream that shows an optimistic create now keeps showing it when a fetch or a source of truth
   read fails, or when the fetcher returns `FetcherResult.Deleted`. The stream emits `Error` and then
   the `OVERLAY` value again. In alpha01, the last result was `Error` or `Loading` while the create
   was still queued. A refetch no longer replaces the value with `Loading`. A `MustBeFresh` stream
-  whose first fetch fails still ends with `Error`. Code that starts a refetch on every `Data` can loop
-  when the refetch fails.
+  whose first fetch fails or returns `FetcherResult.Deleted` still ends with `Error`. Code that
+  starts a refetch on every `Data` can loop when the refetch fails.
+* A `LocalOnly` stream of a `MutationStore` now emits `Error` with `StoreError.Missing` when the key
+  has no confirmed value and no optimistic value, as a plain store does. In alpha01, the last result
+  was `Loading`, also after `clear` or after the server confirmed a delete. A pending delete of a
+  confirmed value still appears as `Loading`.
+* If a paging source from `store6-paging-androidx` uses `LocalOnly` with a `MutationStore`, loading a
+  page that has no confirmed value and no optimistic value now returns `LoadResult.Error`. In
+  alpha01, that load never returned. Loading a page with a pending delete of a confirmed value still
+  does not return.
+* If a `FreshnessValidator` skips the fetch for a key that has no value, a stream of a store without
+  an overlay now emits `Error` with `StoreError.Missing` again after `clear`. In alpha01, the last
+  result was `Loading`.
+* When the server moves an optimistic create to another key, a stream no longer emits the old key's
+  `Loading` at random between the optimistic value and the confirmed value.
 * A paging source from `store6-paging-androidx` no longer refetches without end when a page has only
   an optimistic value and the fetcher returns `FetcherResult.Deleted`.
 
@@ -134,20 +168,14 @@ The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence 
   enters the foreground, or a later activation starts another one.
 * `store6-mutations-drain-meeseeks` adds rows to the Meeseeks database for drain activations, and
   Meeseeks keeps the row of every finished or cancelled task. The database grows over the life of
-  an installation.
-* If the value codec of a mutation store encodes a value but can't decode the result, that write
-  stays queued. Until the store closes, every `drain()` call throws and can leave writes to other
-  keys queued. If you set `journalStorage` and a drain already tried that write, the next store on
-  that journal can send the other writes. It moves that write to dead letters if its codec still
-  can't decode the value. Use a codec that can decode every value it encodes. See
-  [#818](https://github.com/MobileNativeFoundation/Store/issues/818).
-* A `Freshness.LocalOnly` stream of a mutation store stays at `Loading` when the key has no value and
-  no queued write. It should emit `Error` with `StoreError.Missing`, as a store without mutations
-  does. `get` with `Freshness.LocalOnly` is not affected. See
-  [#814](https://github.com/MobileNativeFoundation/Store/issues/814).
-* A `Freshness.MustBeFresh` stream whose first fetch returns `FetcherResult.Deleted` sometimes stays
-  open after it emits `Error`. It should complete. See
-  [#820](https://github.com/MobileNativeFoundation/Store/issues/820).
+  an installation. See [#831](https://github.com/MobileNativeFoundation/Store/issues/831).
+* If the value codec can't encode the server's current value, or can't decode the result, a write
+  that meets a conflict stays queued, with or without a merge policy. The store then sends no other
+  write in that namespace. Use a codec that can encode every value the server returns and decode the
+  result. See [#836](https://github.com/MobileNativeFoundation/Store/issues/836).
+* If you set `drainOnEnqueue = false`, a drain pass that is finishing can cancel the drain that a new
+  write scheduled. The write stays queued until another pass starts. See
+  [#832](https://github.com/MobileNativeFoundation/Store/issues/832).
 
 **Community issues**
 
@@ -158,9 +186,9 @@ The next alpha, `6.0.0-alpha03`, targets February 2027, per the monthly cadence 
   To turn it on, add `telemetry(StoreTelemetryLogger())` to the Store builder.
 * Closes [#731](https://github.com/MobileNativeFoundation/Store/issues/731). In Store 6, a
   stream whose last result is `Data` emits `Loading` after `clear` or `clearAll`, unless a queued
-  write still gives the key a value. It also fetches again, unless it uses `Freshness.LocalOnly`,
-  which never fetches. If that fetch finishes at once, the stream can emit the new `Data` without
-  `Loading`. The tests are
+  write still gives the key a value. It also fetches again, unless it uses `Freshness.LocalOnly` or
+  its `FreshnessValidator` skips the fetch. If that fetch finishes at once, the stream can emit the
+  new `Data` without `Loading`. The tests are
   `clear_activeStream_emitsLoadingThenRefetchedData` and
   `clearAll_activeStream_emitsLoadingThenRefetchedData` in
   [StoreInvalidationConformanceTest](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/StoreInvalidationConformanceTest.kt).

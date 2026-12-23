@@ -86,10 +86,20 @@ public fun interface MutationKeyResolver<K : StoreKey> {
  * code can never mutate a stored retry generation. [decode] receives the persisted version, which
  * may be older than the currently registered one; format changes append a version and old
  * decoders remain until the corresponding rows are safely retired and pruned.
+ *
+ * [decode] must read every array that [encode] returns. If [decode] throws for the stored value of
+ * a write that the server hasn't acknowledged, the store moves the write to
+ * [MutationStore.deadLetters] with [MutationFailureKind.CODEC] and doesn't send it.
  */
 @ExperimentalStoreApi
 public interface MutationCodec<T : Any> {
-    /** Encodes [value] into bytes owned by the caller after return. */
+    /**
+     * Encodes [value] into bytes owned by the caller after return.
+     *
+     * The store also passes the value in each [MutationPresentAck] to the value codec. If that call
+     * throws, the store moves the write to [MutationStore.deadLetters] with
+     * [MutationFailureKind.CODEC], although the server accepted the write.
+     */
     @ExperimentalStoreApi
     public fun encode(value: T): ByteArray
 

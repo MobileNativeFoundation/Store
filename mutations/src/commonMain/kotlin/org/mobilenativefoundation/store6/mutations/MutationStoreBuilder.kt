@@ -292,7 +292,9 @@ public class MutationConflictBuilder<K : StoreKey, V : Any> internal constructor
      *
      * Retrying is bounded: on the third consecutive conflict receipt carrying identical server
      * metadata, the intent parks with a normalized `CONFLICT` failure instead of preparing
-     * another generation. A merge that throws parks the intent as well.
+     * another generation. A merge that throws parks the intent as well. If the value codec can't
+     * encode and decode the value of a [MutationConflictResolution.Retry], the intent stays in
+     * [MutationPendingState.REFRESHING], and a later pass runs the merge again.
      *
      * @param merge the pure policy applied to the captured base, this client's value, and the
      * recaptured authoritative value

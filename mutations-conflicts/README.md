@@ -249,8 +249,9 @@ private fun <K : StoreKey> MutationStoreBuilder<K, Note>.installFieldMerge() {
 - An affirmative `Retry` remains a `Retry` even when its merged value equals `theirs`.
 - A policy that throws parks the intent with kind `CONFLICT` and detail `"merge-failed"`.
 - Every returned `Retry` value must survive a round trip through the registered value codec. If
-  the codec rejects it, the failure propagates from the drain, and the intent remains retryable
-  in `REFRESH_REQUIRED`.
+  the codec rejects it, the intent remains retryable in `REFRESH_REQUIRED`, and the store emits
+  `MutationFailed` with the kind `CODEC`. `drain(key)` also throws the failure. `drain()` continues
+  with other namespaces.
 - Do not mutate policy inputs or returned values. Inputs are engine copies, and returned
   values are encoded into the durable attempt and later decoded as equivalent copies.
 

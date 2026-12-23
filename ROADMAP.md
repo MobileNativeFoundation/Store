@@ -9,7 +9,7 @@ for a release marked as released. For API tiers, the deprecation cycle, and the 
 | Release | Target | Contents |
 |---|---|---|
 | 6.0.0-alpha01 | Released 2026-12-21 | The read core, mutations, and the first adapters and integrations. |
-| 6.0.0-alpha02 | Released 2027-01-04 | The devtools and the drain scheduler. |
+| 6.0.0-alpha02 | Released 2026-12-23 | The devtools and the drain scheduler. |
 | 6.0.0-beta01 | Q1 to Q2 2027 | Core API freeze candidate, the Swift facade, and Store 5 interop. |
 | 6.0.0 | Q3 2027 | Stable core, testing, adapters, Store 5 interop, and BOM. |
 | 6.1 | After 6.0.0 | First review of mutations for graduation to stable. |
@@ -37,7 +37,7 @@ Every artifact except `store6-core` and `store6-bom` is experimental. The
 Not in alpha01: the devtools artifacts (`store6-devtools`, `store6-devtools-inspector`), the drain
 scheduler (`store6-mutations-drain`, `store6-mutations-drain-meeseeks`), and the Swift facade.
 
-### 6.0.0-alpha02: released 2027-01-04
+### 6.0.0-alpha02: released 2026-12-23
 
 This release adds four experimental artifacts to the alpha01 artifacts:
 
@@ -76,8 +76,8 @@ graduation to stable is roughly 6.3. No date triggers graduation. For the criter
 
 ## Cadence
 
-Alphas ship monthly from 6.0.0-alpha01. Each release's notes name the next release's target month.
-For the full policy, see [STABILITY.md](./STABILITY.md#cadence).
+Alphas ship at least monthly from 6.0.0-alpha01. Each release's notes name the next release's target
+month. For the full policy, see [STABILITY.md](./STABILITY.md#cadence).
 
 ## Contributing
 
