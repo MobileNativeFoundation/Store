@@ -285,6 +285,52 @@ class CommitAcknowledgementTest {
         }
     }
 
+    /** The reader outlives its last stream for a moment, and stops before the new row arrives. */
+    @Test
+    fun failureAfterTheCommit_whenTheReaderStopsBeforeItDelivers_readsLoadTheValue() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val store =
+            store<TestKey, String> {
+                fetcher { error("unexpected fetch") }
+                persistence(source)
+                bookkeeper(bookkeeper)
+                dispatcher(dispatcher)
+            }
+        try {
+            val handle = assertNotNull(store.runtime()).writeHandle
+            handle.applyAcknowledgement(key, "before", null, handle.captureFreshness(key))
+            store.stream(key, Freshness.LocalOnly).test {
+                awaitValue("before")
+                source.readerStarted.first { started -> started }
+                cancelAndIgnoreRemainingEvents()
+            }
+            testScheduler.runCurrent()
+
+            var readerEnded = false
+            source.onReaderEnd = { readerEnded = true }
+            source.gates["accepted"] = CompletableDeferred()
+            source.commitFailure = JointSource.CommitFailure(committed = true)
+            assertFailsWith<StoreException> {
+                handle.commitAcknowledgement(
+                    key,
+                    "accepted",
+                    null,
+                    handle.captureFreshness(key),
+                    null,
+                    transaction(),
+                )
+            }
+            assertTrue(!readerEnded, "the reader stopped before the write")
+            testScheduler.advanceUntilIdle()
+            assertTrue(readerEnded, "the reader did not stop")
+
+            source.gates.clear()
+            assertEquals("accepted", store.get(key, Freshness.LocalOnly))
+        } finally {
+            store.close()
+        }
+    }
+
     /** A row of a failed write restarts the reader. The next write fails before it is open again. */
     @Test
     fun secondFailureWhileTheReaderRestarts_openStreamKeepsShowingAValue() = runTest {
@@ -467,7 +513,6 @@ class CommitAcknowledgementTest {
     }
 }
 
-/** One row whose transactions publish on commit and discard on failure. */
 /** Keeps the store's tasks back while [holding] is set. Use it on one thread. */
 private class HoldingDispatcher(private val delegate: CoroutineDispatcher) : CoroutineDispatcher() {
     private val held = mutableListOf<Pair<CoroutineContext, Runnable>>()
@@ -487,6 +532,7 @@ private class HoldingDispatcher(private val delegate: CoroutineDispatcher) : Cor
     }
 }
 
+/** One row whose transactions publish on commit and discard on failure. */
 @OptIn(ExperimentalStoreApi::class, DelicateStoreApi::class, InternalStoreApi::class)
 private class JointSource(
     private val log: MutableList<String>,

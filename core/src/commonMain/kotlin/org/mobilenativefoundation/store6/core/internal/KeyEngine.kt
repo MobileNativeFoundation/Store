@@ -250,6 +250,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private val readerRestarting = MutableStateFlow(false)
 
     /**
+     * The value that a failed joint write left in place for the open reader to replace. Dropped if
+     * the reader stops first. Guarded by [stateLock].
+     */
+    private var valueLeftToReader: ValueEnvelope<V>? = null
+
+    /**
      * One retrying adapter pipeline shared by every active collector for this key.
      *
      * Adapter invocation and collection failures are converted before engine mapping. A mapping
@@ -264,7 +270,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 var failureReportedForEpisode = false
                 flow {
                     storeScopedClearReaderHold.first { held -> !held }
-                    val readerSession = beginRawReaderSession(readerGen)
+                    // The state and the boundary change generation together under stateLock.
+                    val readerSession =
+                        stateLock.withLock { beginRawReaderSession(readerGen) }
                     try {
                         emitAll(sot.reader(key))
                     } finally {
@@ -319,7 +327,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         }
                     }
             }
-            .onCompletion { readerRestarting.value = false }
+            .onCompletion {
+                withContext(NonCancellable) { stateLock.withLock { retireReaderLocked() } }
+            }
             .shareIn(
                 scope = engineScope,
                 started =
@@ -375,13 +385,24 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
     /**
      * Drops a resident value that the source of truth may no longer hold, so the next read loads
-     * the current row. With an open reader the value stays until the reader delivers that row, and
-     * [FetchDisposition.JointWriteFailed] makes the reader query the source again.
+     * the current row. With an open reader the value stays until the reader delivers that row or
+     * stops, and [FetchDisposition.JointWriteFailed] makes the reader query the source again.
      */
     private fun forgetUnwatchedResidenceLocked() {
         // Read the restart flag first, because an opening session clears it after it is active.
-        if (readerRestarting.value || writeObservationBoundary.value.readerSessionActive) return
-        replaceResidenceLocked(null)
+        if (readerRestarting.value || writeObservationBoundary.value.readerSessionActive) {
+            valueLeftToReader = residence.value
+        } else {
+            replaceResidenceLocked(null)
+        }
+    }
+
+    /** Ends the shared reader. No reader can replace a value that was left to it any more. */
+    private fun retireReaderLocked() {
+        readerRestarting.value = false
+        val left = valueLeftToReader ?: return
+        valueLeftToReader = null
+        if (residence.value === left) replaceResidenceLocked(null)
     }
 
     /** Returns the configured projection base only when it names this exact residence snapshot. */
