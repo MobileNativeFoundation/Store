@@ -2,9 +2,16 @@
 
 ### Thank you to all our wonderful contributors and users
 
-## [6.0.0-alpha02] (unreleased)
+## [6.0.0-alpha02] (2026-12-23)
 
-This release targets January 2027.
+This release adds four artifacts, for devtools and for draining queued writes. It adds builder
+options for a store's dispatcher and parent scope. It also fixes bugs in `store6-core`,
+`store6-mutations`, `store6-room`, and `store6-paging-androidx`. To upgrade, change the version of
+`store6-bom`, or of each Store 6 artifact, to `6.0.0-alpha02`. If you set `journalStorage` on a
+mutation store or use `RoomSourceOfTruth`, read **Behavior** first.
+
+The next alpha, `6.0.0-alpha03`, targets December 2026. [STABILITY.md](STABILITY.md#cadence)
+describes the release cadence.
 
 **New features**
 
@@ -25,7 +32,8 @@ This release targets January 2027.
   foreground, so the pass can continue when the app moves to the background. iOS limits that time.
 * `store6-mutations-drain-meeseeks` is on Maven Central. It schedules drain passes through
   [Meeseeks](https://github.com/matt-ramotar/meeseeks), which uses WorkManager on Android and
-  BGTaskScheduler on iOS. It also supports the JVM and JS. The artifact is experimental. See the
+  BGTaskScheduler on iOS. It also has JVM and JS targets. Scheduling on JS is not verified. The
+  artifact is experimental. See the
   [mutations-drain-meeseeks README](mutations-drain-meeseeks/README.md).
 * `store6-bom` also pins `store6-devtools`, `store6-devtools-inspector`, `store6-mutations-drain`,
   and `store6-mutations-drain-meeseeks`, for a total of 19 libraries.
@@ -34,7 +42,7 @@ This release targets January 2027.
   `runTest` scheduler to run fetches in virtual time.
 * `StoreBuilder.parentScope(...)` closes a store when the scope you pass is cancelled. The store does
   not take its dispatcher from that scope. Without a parent scope, a store stays open until you call
-  `close()`, as before.
+  `close()`, as before. `mutationStore` doesn't have `dispatcher` or `parentScope`.
 * `MutationStore.drain(overrideBackoff = true)` also attempts writes whose retry backoff is still
   open. `drain()` still skips those writes.
 
@@ -70,6 +78,9 @@ This release targets January 2027.
   A `mutate` or `drain` call that is in progress at that time can throw `IllegalStateException`. If
   the server accepts a write after the store closes, the next store on that journal sends the write
   again with the same idempotency key.
+* `RoomSourceOfTruth` collects the flow from `rowReader` again when a query result differs from the
+  last emitted value, which costs a second query. Every collection of that flow must first emit the
+  current row.
 
 **Bug fixes**
 
@@ -119,9 +130,77 @@ This release targets January 2027.
   read fails, or when the fetcher returns `FetcherResult.Deleted`. The stream emits `Error` and then
   the `OVERLAY` value again. In alpha01, the last result was `Error` or `Loading` while the create
   was still queued. A refetch no longer replaces the value with `Loading`. A `MustBeFresh` stream
-  whose first fetch fails still ends with `Error`.
+  whose first fetch fails or returns `FetcherResult.Deleted` still ends with `Error`. Code that
+  starts a refetch on every `Data` can loop when the refetch fails.
+* A `LocalOnly` stream of a `MutationStore` now emits `Error` with `StoreError.Missing` when the key
+  has no confirmed value and no optimistic value, as a plain store does. In alpha01, the last result
+  was `Loading`, also after `clear` or after the server confirmed a delete. A pending delete of a
+  confirmed value still appears as `Loading`.
+* If a paging source from `store6-paging-androidx` uses `LocalOnly` with a `MutationStore`, loading a
+  page that has no confirmed value and no optimistic value now returns `LoadResult.Error`. In
+  alpha01, that load never returned. Loading a page with a pending delete of a confirmed value still
+  does not return.
+* If a `FreshnessValidator` skips the fetch for a key that has no value, a stream of a store without
+  an overlay now emits `Error` with `StoreError.Missing` again after `clear`. In alpha01, the last
+  result was `Loading`.
+* When the server moves an optimistic create to another key, a stream no longer emits the old key's
+  `Loading` at random between the optimistic value and the confirmed value.
 * A paging source from `store6-paging-androidx` no longer refetches without end when a page has only
   an optimistic value and the fetcher returns `FetcherResult.Deleted`.
+
+**Not in this release**
+
+* The Swift package (`store6-swift`) is not distributed in alpha02. See [STABILITY.md](STABILITY.md).
+* `store5-interop` targets 6.0.0 and is not in alpha02.
+
+**Known limitations**
+
+* The known limitations in the
+  [6.0.0-alpha01 release notes](https://github.com/MobileNativeFoundation/Store/releases/tag/v6.0.0-alpha01)
+  still apply.
+* If a fetcher throws a `CancellationException`, every `get` and `stream` that waits for that fetch
+  throws it too, and the stream emits no `Error` first. `withTimeout` throws one when it times out.
+  Inside the fetcher, catch `TimeoutCancellationException` and throw a different exception, so that
+  callers receive a fetch error. See
+  [Time out a fetch](docs/store6/important-defaults.md#time-out-a-fetch).
+* If a drain pass that `watchForegroundReconnects()` started fails while the network stays
+  available, the helper doesn't repeat the pass. The next network return, the next time the app
+  enters the foreground, or a later activation starts another one.
+* `store6-mutations-drain-meeseeks` adds rows to the Meeseeks database for drain activations, and
+  Meeseeks keeps the row of every finished or cancelled task. The database grows over the life of
+  an installation. See [#831](https://github.com/MobileNativeFoundation/Store/issues/831).
+* If the value codec can't encode the server's current value, or can't decode the result, a write
+  that meets a conflict stays queued, with or without a merge policy. The store then sends no other
+  write in that namespace. Use a codec that can encode every value the server returns and decode the
+  result. See [#836](https://github.com/MobileNativeFoundation/Store/issues/836).
+* If you set `drainOnEnqueue = false`, a drain pass that is finishing can cancel the drain that a new
+  write scheduled. The write stays queued until another pass starts. See
+  [#832](https://github.com/MobileNativeFoundation/Store/issues/832).
+* Closing a mutation store doesn't end a stream that is being collected. The collector gets no new
+  results and stays active until you cancel it. When you close a mutation store, also cancel the
+  coroutines that collect its streams. See
+  [#837](https://github.com/MobileNativeFoundation/Store/issues/837).
+* On a store with an overlay, such as a `MutationStore`, the last result of a stream can be
+  `Loading` when the key has no value and a custom `FreshnessValidator` skips the fetch. The stream
+  can emit `Error` with `StoreError.Missing` and then `Loading`, although no fetch is running. A
+  `LocalOnly` stream isn't affected. See
+  [#844](https://github.com/MobileNativeFoundation/Store/issues/844).
+* After the server accepts a write, a drain saves the accepted value and then updates the journal.
+  If one of these steps fails, or the drain is cancelled or the app stops before both finish, the
+  next drain saves the accepted value again. It can replace a newer value that was fetched in
+  between, or delete that value if the server accepted a delete. The store can record the older value
+  as fresh, so a read with the default `Freshness.CachedOrFetch` doesn't fetch the key again. After
+  that drain, read the key with `Freshness.MustBeFresh` to get the server's value. See
+  [#839](https://github.com/MobileNativeFoundation/Store/issues/839).
+* `SqlDelightSourceOfTruth.withTransaction` can return normally after its transaction rolled back, so
+  the rows that the block wrote are not saved. This can happen when the block catches the failure of
+  a nested transaction, or when `recordSuccess`, `recordFailure`, or `forget` of a
+  `SqlDelightBookkeeper` meets a storage error in the block, because these functions hide the error.
+  If a later nested transaction succeeds, the transaction commits instead, and rows that the failed
+  one wrote are saved too. `write`, `delete`, `deleteNamespace`, and `deleteAll` can also return
+  normally after a rollback when a callback that you supply catches the failure of a nested
+  transaction. Don't catch that failure in the block or in a callback. See
+  [#838](https://github.com/MobileNativeFoundation/Store/issues/838).
 
 **Community issues**
 
@@ -130,6 +209,15 @@ This release targets January 2027.
   invalidation, and clear: `formatsEveryEventKindWithMonotonicSequenceAndExactFieldOrder` in
   [StoreTelemetryLoggerTest](devtools/src/commonTest/kotlin/org/mobilenativefoundation/store6/devtools/StoreTelemetryLoggerTest.kt).
   To turn it on, add `telemetry(StoreTelemetryLogger())` to the Store builder.
+* Closes [#731](https://github.com/MobileNativeFoundation/Store/issues/731). In Store 6, a
+  stream whose last result is `Data` emits `Loading` after `clear` or `clearAll`, unless a queued
+  write still gives the key a value. It also fetches again, unless it uses `Freshness.LocalOnly` or
+  its `FreshnessValidator` skips the fetch. If that fetch finishes at once, the stream can emit the
+  new `Data` without `Loading`. The tests are
+  `clear_activeStream_emitsLoadingThenRefetchedData` and
+  `clearAll_activeStream_emitsLoadingThenRefetchedData` in
+  [StoreInvalidationConformanceTest](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/StoreInvalidationConformanceTest.kt).
+  6.0.0-alpha01 behaves the same way for a key with no queued write. Store 5 is unchanged.
 
 ## [6.0.0-alpha01] (2026-12-21)
 

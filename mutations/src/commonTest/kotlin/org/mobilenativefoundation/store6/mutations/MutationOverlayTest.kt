@@ -17,7 +17,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest as coroutineRunTest
+import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.core.Origin
+import org.mobilenativefoundation.store6.core.StoreError
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreResult
 import org.mobilenativefoundation.store6.core.store
@@ -161,6 +163,88 @@ class MutationOverlayTest {
                 val confirmed = assertIs<StoreResult.Data<String>>(awaitItem())
                 assertEquals("draft", confirmed.value)
                 assertTrue(confirmed.origin != Origin.OVERLAY)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun localOnlyStream_reportsMissingWheneverNoValueRemains() = runTest {
+        lateinit var create: MutatorRef<MutationsTestKey, String, String>
+        lateinit var delete: MutatorRef<MutationsTestKey, String, Unit>
+        val registry =
+            mutatorRegistry<MutationsTestKey, String> {
+                create = create("create", 1, FixtureStringArgsCodec, noStales()) { it }
+                delete = delete("delete", noStales())
+            }
+        val store =
+            mutationStore(
+                registry,
+                echoingMutationServer(),
+                MutationsTestKeyResolver,
+                1,
+                FixtureStringArgsCodec,
+            ) {
+                fetcher { error("LocalOnly must not fetch") }
+            }
+        val key = MutationsTestKey("local-only")
+
+        try {
+            store.stream(key, Freshness.LocalOnly).test {
+                assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+
+                store.mutate(key, create, "draft")
+                assertEquals(Origin.OVERLAY, assertIs<StoreResult.Data<String>>(awaitItem()).origin)
+                store.drain()
+                val confirmed = assertIs<StoreResult.Data<String>>(awaitItem())
+                assertEquals("draft", confirmed.value)
+                assertTrue(confirmed.origin != Origin.OVERLAY)
+
+                // The queued delete hides a confirmed value until the server accepts it.
+                store.mutate(key, delete, Unit)
+                assertIs<StoreResult.Loading>(awaitItem())
+                store.drain()
+                assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun localOnlyStream_reportsMissingAfterQueuedDeleteOfQueuedCreate() = runTest {
+        lateinit var create: MutatorRef<MutationsTestKey, String, String>
+        lateinit var delete: MutatorRef<MutationsTestKey, String, Unit>
+        val registry =
+            mutatorRegistry<MutationsTestKey, String> {
+                create = create("create", 1, FixtureStringArgsCodec, noStales()) { it }
+                delete = delete("delete", noStales())
+            }
+        val store =
+            mutationStore(
+                registry,
+                echoingMutationServer(),
+                MutationsTestKeyResolver,
+                1,
+                FixtureStringArgsCodec,
+            ) {
+                fetcher { error("LocalOnly must not fetch") }
+            }
+        val key = MutationsTestKey("local-only-undone")
+
+        try {
+            store.mutate(key, create, "draft")
+            store.stream(key, Freshness.LocalOnly).test {
+                assertEquals("draft", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+
+                // Both writes stay queued, but no confirmed value exists for the delete to hide.
+                store.mutate(key, delete, Unit)
+                assertIs<StoreResult.Loading>(awaitItem())
+                assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+                assertEquals(2, store.pending(key).size)
                 cancelAndIgnoreRemainingEvents()
             }
         } finally {

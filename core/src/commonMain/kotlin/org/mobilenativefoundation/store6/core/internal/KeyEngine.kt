@@ -4863,7 +4863,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
                 is Projection.Overlaid -> renderOverlaidLocked(authorization, projection.value)
                 Projection.Absent -> {
-                    emitLoadingLocked(preserveProjectionAuthorization = true)
+                    // A LocalOnly stream never fetches, so confirmed absence is its final answer.
+                    // An absent projection over a confirmed value is an optimistic delete, which
+                    // stays Loading.
+                    val reportsMissing =
+                        freshness == Freshness.LocalOnly && authorization.base.envelope == null
+                    if (publicHasValue || !reportsMissing) {
+                        emitLoadingLocked(preserveProjectionAuthorization = true)
+                    }
+                    if (reportsMissing) emitLocalOnlyMissingLocked()
                     DataDeliveryDecision.Absent
                 }
             }
@@ -4995,6 +5003,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             if (loadingVisible) return
             producer.send(StoreResult.Loading())
             loadingVisible = true
+            localOnlyMissingEmitted = false
             publicHasValue = false
             publicServedStale = false
             servedStaleForWatchedTicket = false
