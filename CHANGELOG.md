@@ -176,6 +176,31 @@ describes the release cadence.
 * If you set `drainOnEnqueue = false`, a drain pass that is finishing can cancel the drain that a new
   write scheduled. The write stays queued until another pass starts. See
   [#832](https://github.com/MobileNativeFoundation/Store/issues/832).
+* Closing a mutation store doesn't end a stream that is being collected. The collector gets no new
+  results and stays active until you cancel it. When you close a mutation store, also cancel the
+  coroutines that collect its streams. See
+  [#837](https://github.com/MobileNativeFoundation/Store/issues/837).
+* On a store with an overlay, such as a `MutationStore`, the last result of a stream can be
+  `Loading` when the key has no value and a custom `FreshnessValidator` skips the fetch. The stream
+  can emit `Error` with `StoreError.Missing` and then `Loading`, although no fetch is running. A
+  `LocalOnly` stream isn't affected. See
+  [#844](https://github.com/MobileNativeFoundation/Store/issues/844).
+* After the server accepts a write, a drain saves the accepted value and then updates the journal.
+  If one of these steps fails, or the drain is cancelled or the app stops before both finish, the
+  next drain saves the accepted value again. It can replace a newer value that was fetched in
+  between, or delete that value if the server accepted a delete. The store can record the older value
+  as fresh, so a read with the default `Freshness.CachedOrFetch` doesn't fetch the key again. After
+  that drain, read the key with `Freshness.MustBeFresh` to get the server's value. See
+  [#839](https://github.com/MobileNativeFoundation/Store/issues/839).
+* `SqlDelightSourceOfTruth.withTransaction` can return normally after its transaction rolled back, so
+  the rows that the block wrote are not saved. This can happen when the block catches the failure of
+  a nested transaction, or when `recordSuccess`, `recordFailure`, or `forget` of a
+  `SqlDelightBookkeeper` meets a storage error in the block, because these functions hide the error.
+  If a later nested transaction succeeds, the transaction commits instead, and rows that the failed
+  one wrote are saved too. `write`, `delete`, `deleteNamespace`, and `deleteAll` can also return
+  normally after a rollback when a callback that you supply catches the failure of a nested
+  transaction. Don't catch that failure in the block or in a callback. See
+  [#838](https://github.com/MobileNativeFoundation/Store/issues/838).
 
 **Community issues**
 
