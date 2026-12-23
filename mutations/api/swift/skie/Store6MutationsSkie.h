@@ -8,7 +8,7 @@
 
 @class SMS__SkieTypeExportsKt, SMS__SkieSuspendWrappersKt, SMSUShort, SMSULong, SMSUInt, SMSUByte, SMSStaleSet<K>, SMSSkie_SuspendResultSuccess, SMSSkie_SuspendResultError, SMSSkie_SuspendResultCanceled, SMSSkie_SuspendResult, SMSSkie_SuspendHandler, SMSSkie_CancellationHandler, SMSSkieKotlinStateFlow<T>, SMSSkieKotlinSharedFlow<T>, SMSSkieKotlinOptionalStateFlow<T>, SMSSkieKotlinOptionalSharedFlow<T>, SMSSkieKotlinOptionalMutableStateFlow<T>, SMSSkieKotlinOptionalMutableSharedFlow<T>, SMSSkieKotlinOptionalFlow<T>, SMSSkieKotlinMutableStateFlow<T>, SMSSkieKotlinMutableSharedFlow<T>, SMSSkieKotlinFlow<T>, SMSSkieColdFlowIterator<E>, SMSShort, SMSPoisonedIntent, SMSPendingIntent, SMSNumber, SMSMutatorRegistryKt, SMSMutatorRegistryBuilder<K, V>, SMSMutatorRegistry<K, V>, SMSMutatorRef<K, V, A>, SMSMutationTombstoneState, SMSMutationStoreKt, SMSMutationStoreBuilder<K, V>, SMSMutationStore<K, V>, SMSMutationRetirementAck, SMSMutationRetirement, SMSMutationRetired, SMSMutationPush<K, V>, SMSMutationPresentAck<K, V>, SMSMutationPresenceState, SMSMutationPresencePresent<V>, SMSMutationPresenceAbsent, SMSMutationPreconditionCandidate<K, V>, SMSMutationPendingState, SMSMutationParked, SMSMutationKeyTombstoneRecord, SMSMutationKeyIdentity, SMSMutationKeyAliasRecord, SMSMutationIntentRecord, SMSMutationFailureRecord, SMSMutationFailureKind, SMSMutationFailure, SMSMutationFailed, SMSMutationExecutionRecord, SMSMutationExecutionPhase, SMSMutationEnqueued, SMSMutationEffectSkipped, SMSMutationEffectRecord, SMSMutationEffectKind, SMSMutationEffectDisposition, SMSMutationEffectApplied, SMSMutationConflictResolutionServerWins, SMSMutationConflictResolutionRetry<V>, SMSMutationConflictObserved, SMSMutationConflictBuilder<K, V>, SMSMutationClientRecord, SMSMutationCheckpointFailed, SMSMutationCheckpointConfirmed, SMSMutationAttempted, SMSMutationAttemptRecord, SMSMutationAliasState, SMSMutationAdopted, SMSMutationAcknowledged, SMSMutationAckRecord, SMSMutationAbsentAck<K, V>, SMSMutableSet<ObjectType>, SMSMutableDictionary<KeyType, ObjectType>, SMSLong, SMSKotlinUnit, SMSKotlinThrowable, SMSKotlinRuntimeException, SMSKotlinIllegalStateException, SMSKotlinException, SMSKotlinEnumCompanion, SMSKotlinEnum<E>, SMSKotlinCancellationException, SMSKotlinByteIterator, SMSKotlinByteArray, SMSKotlinArray<T>, SMSInt, SMSInMemoryMutationJournalStorage, SMSFloat, SMSDouble, SMSDeadLetter, SMSCoreStoreResultRevalidated, SMSCoreStoreResultLoading, SMSCoreStoreResultError, SMSCoreStoreResultData<V>, SMSCoreStoreNamespace, SMSCoreStoreErrorPersistence, SMSCoreStoreErrorMissing, SMSCoreStoreErrorFreshnessUnsatisfiable, SMSCoreStoreErrorFetch, SMSCoreStoreErrorConversion, SMSCoreStoreErrorConflict, SMSCoreStoreError, SMSCoreOrigin, SMSCoreKeyStatus, SMSCoreKeyEvents, SMSCoreFreshnessStaleIfError, SMSCoreFreshnessMustBeFresh, SMSCoreFreshnessMaxAge, SMSCoreFreshnessLocalOnly, SMSCoreFreshnessContext, SMSCoreFreshnessCachedOrFetch, SMSCoreFetcherResultSuccess<V>, SMSCoreFetcherResultNotModified, SMSCoreFetcherResultError, SMSCoreFetcherResultDeleted, SMSCoreFetchPlanSkip, SMSCoreFetchPlanFetch, SMSCoreFetchPlanConditional, SMSByte, SMSBoolean, SMSBase, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
 
-@protocol SMSSkie_DispatcherDelegate, SMSMutationServer, SMSMutationPresence, SMSMutationKeyResolver, SMSMutationJournalTransaction, SMSMutationJournalStorage, SMSMutationIntentEvent, SMSMutationEvent, SMSMutationConflictResolution, SMSMutationCodec, SMSMutationAck, SMSKotlinx_coroutines_coreStateFlow, SMSKotlinx_coroutines_coreSharedFlow, SMSKotlinx_coroutines_coreRunnable, SMSKotlinx_coroutines_coreMutableStateFlow, SMSKotlinx_coroutines_coreMutableSharedFlow, SMSKotlinx_coroutines_coreFlowCollector, SMSKotlinx_coroutines_coreFlow, SMSKotlinSuspendFunction1, SMSKotlinIterator, SMSKotlinFunction, SMSKotlinComparable, SMSCoreWallClock, SMSCoreStoreTelemetry, SMSCoreStoreResult, SMSCoreStoreMeta, SMSCoreStoreKey, SMSCoreStore, SMSCoreSourceOfTruth, SMSCoreFreshnessValidator, SMSCoreFreshness, SMSCoreFetcherResult, SMSCoreFetcher, SMSCoreFetchPlan, SMSCoreBookkeeper, NSCopying;
+@protocol SMSTransactionalMutationJournalStorage, SMSSkie_DispatcherDelegate, SMSMutationServer, SMSMutationPresence, SMSMutationKeyResolver, SMSMutationJournalTransaction, SMSMutationJournalStorage, SMSMutationIntentEvent, SMSMutationEvent, SMSMutationConflictResolution, SMSMutationCodec, SMSMutationAck, SMSKotlinx_coroutines_coreStateFlow, SMSKotlinx_coroutines_coreSharedFlow, SMSKotlinx_coroutines_coreRunnable, SMSKotlinx_coroutines_coreMutableStateFlow, SMSKotlinx_coroutines_coreMutableSharedFlow, SMSKotlinx_coroutines_coreFlowCollector, SMSKotlinx_coroutines_coreFlow, SMSKotlinSuspendFunction1, SMSKotlinIterator, SMSKotlinFunction, SMSKotlinComparable, SMSCoreWallClock, SMSCoreTransactionParticipant, SMSCoreStoreTelemetry, SMSCoreStoreResult, SMSCoreStoreMeta, SMSCoreStoreKey, SMSCoreStore, SMSCoreSourceOfTruth, SMSCoreFreshnessValidator, SMSCoreFreshness, SMSCoreFetcherResult, SMSCoreFetcher, SMSCoreFetchPlan, SMSCoreBookkeeper, NSCopying;
 
 // Due to an Obj-C/Swift interop limitation, SKIE cannot generate Swift types with a lambda type argument.
 // Example of such type is: A<() -> Unit> where A<T> is a generic class.
@@ -1847,6 +1847,12 @@ __attribute__((swift_name("MutationStoreBuilder")))
  * @note annotations
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
+- (void)requireAtomicAcknowledgement __attribute__((swift_name("requireAtomicAcknowledgement()")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
 - (void)telemetryTelemetry:(id<SMSCoreStoreTelemetry>)telemetry __attribute__((swift_name("telemetry(telemetry:)")));
 
 /**
@@ -2840,6 +2846,30 @@ __attribute__((swift_name("MutationTombstoneState")))
 + (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
 - (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
 + (SMSKotlinArray<SMSMutationTombstoneState *> *)values __attribute__((swift_name("values()")));
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.InternalStoreApi
+*/
+__attribute__((swift_name("CoreTransactionParticipant")))
+@protocol SMSCoreTransactionParticipant
+@required
+@property (readonly) id transactionOwner __attribute__((swift_name("transactionOwner")));
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.InternalStoreApi
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+ *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
+*/
+__attribute__((swift_name("TransactionalMutationJournalStorage")))
+@protocol SMSTransactionalMutationJournalStorage <SMSMutationJournalStorage, SMSCoreTransactionParticipant>
+@required
+- (id _Nullable)joinTransactionBlock:(id _Nullable (^)(id<SMSMutationJournalTransaction>))block __attribute__((swift_name("joinTransaction(block:)")));
 @end
 
 __attribute__((objc_subclassing_restricted))

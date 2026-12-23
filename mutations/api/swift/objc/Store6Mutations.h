@@ -8,7 +8,7 @@
 
 @class Store6MutationsCoreFreshnessContext, Store6MutationsCoreKeyStatus, Store6MutationsCoreOrigin, Store6MutationsCoreStoreError, Store6MutationsCoreStoreNamespace, Store6MutationsDeadLetter, Store6MutationsKotlinArray<T>, Store6MutationsKotlinByteArray, Store6MutationsKotlinByteIterator, Store6MutationsKotlinEnum<E>, Store6MutationsKotlinEnumCompanion, Store6MutationsKotlinException, Store6MutationsKotlinIllegalStateException, Store6MutationsKotlinRuntimeException, Store6MutationsKotlinThrowable, Store6MutationsKotlinUnit, Store6MutationsMutationAckRecord, Store6MutationsMutationAliasState, Store6MutationsMutationAttemptRecord, Store6MutationsMutationClientRecord, Store6MutationsMutationConflictBuilder<K, V>, Store6MutationsMutationConflictResolutionServerWins, Store6MutationsMutationEffectDisposition, Store6MutationsMutationEffectKind, Store6MutationsMutationEffectRecord, Store6MutationsMutationExecutionPhase, Store6MutationsMutationExecutionRecord, Store6MutationsMutationFailure, Store6MutationsMutationFailureKind, Store6MutationsMutationFailureRecord, Store6MutationsMutationIntentRecord, Store6MutationsMutationKeyAliasRecord, Store6MutationsMutationKeyIdentity, Store6MutationsMutationKeyTombstoneRecord, Store6MutationsMutationPendingState, Store6MutationsMutationPreconditionCandidate<K, V>, Store6MutationsMutationPresenceAbsent, Store6MutationsMutationPresenceState, Store6MutationsMutationPush<K, V>, Store6MutationsMutationRetirement, Store6MutationsMutationRetirementAck, Store6MutationsMutationStore<K, V>, Store6MutationsMutationStoreBuilder<K, V>, Store6MutationsMutationTombstoneState, Store6MutationsMutatorRef<K, V, A>, Store6MutationsMutatorRegistry<K, V>, Store6MutationsMutatorRegistryBuilder<K, V>, Store6MutationsPendingIntent, Store6MutationsStaleSet<K>;
 
-@protocol Store6MutationsCoreBookkeeper, Store6MutationsCoreFetchPlan, Store6MutationsCoreFetcher, Store6MutationsCoreFetcherResult, Store6MutationsCoreFreshness, Store6MutationsCoreFreshnessValidator, Store6MutationsCoreSourceOfTruth, Store6MutationsCoreStore, Store6MutationsCoreStoreKey, Store6MutationsCoreStoreMeta, Store6MutationsCoreStoreTelemetry, Store6MutationsCoreWallClock, Store6MutationsKotlinComparable, Store6MutationsKotlinFunction, Store6MutationsKotlinIterator, Store6MutationsKotlinSuspendFunction1, Store6MutationsKotlinx_coroutines_coreFlow, Store6MutationsKotlinx_coroutines_coreFlowCollector, Store6MutationsKotlinx_coroutines_coreSharedFlow, Store6MutationsMutationAck, Store6MutationsMutationCodec, Store6MutationsMutationConflictResolution, Store6MutationsMutationEvent, Store6MutationsMutationIntentEvent, Store6MutationsMutationJournalStorage, Store6MutationsMutationJournalTransaction, Store6MutationsMutationKeyResolver, Store6MutationsMutationPresence, Store6MutationsMutationServer;
+@protocol Store6MutationsCoreBookkeeper, Store6MutationsCoreFetchPlan, Store6MutationsCoreFetcher, Store6MutationsCoreFetcherResult, Store6MutationsCoreFreshness, Store6MutationsCoreFreshnessValidator, Store6MutationsCoreSourceOfTruth, Store6MutationsCoreStore, Store6MutationsCoreStoreKey, Store6MutationsCoreStoreMeta, Store6MutationsCoreStoreTelemetry, Store6MutationsCoreTransactionParticipant, Store6MutationsCoreWallClock, Store6MutationsKotlinComparable, Store6MutationsKotlinFunction, Store6MutationsKotlinIterator, Store6MutationsKotlinSuspendFunction1, Store6MutationsKotlinx_coroutines_coreFlow, Store6MutationsKotlinx_coroutines_coreFlowCollector, Store6MutationsKotlinx_coroutines_coreSharedFlow, Store6MutationsMutationAck, Store6MutationsMutationCodec, Store6MutationsMutationConflictResolution, Store6MutationsMutationEvent, Store6MutationsMutationIntentEvent, Store6MutationsMutationJournalStorage, Store6MutationsMutationJournalTransaction, Store6MutationsMutationKeyResolver, Store6MutationsMutationPresence, Store6MutationsMutationServer;
 
 NS_ASSUME_NONNULL_BEGIN
 #pragma clang diagnostic push
@@ -1509,6 +1509,12 @@ __attribute__((swift_name("MutationStoreBuilder")))
  * @note annotations
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
+- (void)requireAtomicAcknowledgement __attribute__((swift_name("requireAtomicAcknowledgement()")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
 - (void)telemetryTelemetry:(id<Store6MutationsCoreStoreTelemetry>)telemetry __attribute__((swift_name("telemetry(telemetry:)")));
 
 /**
@@ -2502,6 +2508,30 @@ __attribute__((swift_name("MutationTombstoneState")))
 @property (class, readonly) Store6MutationsMutationTombstoneState *superseded __attribute__((swift_name("superseded")));
 + (Store6MutationsKotlinArray<Store6MutationsMutationTombstoneState *> *)values __attribute__((swift_name("values()")));
 @property (class, readonly) NSArray<Store6MutationsMutationTombstoneState *> *entries __attribute__((swift_name("entries")));
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.InternalStoreApi
+*/
+__attribute__((swift_name("CoreTransactionParticipant")))
+@protocol Store6MutationsCoreTransactionParticipant
+@required
+@property (readonly) id transactionOwner __attribute__((swift_name("transactionOwner")));
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.InternalStoreApi
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+ *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
+*/
+__attribute__((swift_name("TransactionalMutationJournalStorage")))
+@protocol Store6MutationsTransactionalMutationJournalStorage <Store6MutationsMutationJournalStorage, Store6MutationsCoreTransactionParticipant>
+@required
+- (id _Nullable)joinTransactionBlock:(id _Nullable (^)(id<Store6MutationsMutationJournalTransaction>))block __attribute__((swift_name("joinTransaction(block:)")));
 @end
 
 __attribute__((objc_subclassing_restricted))
