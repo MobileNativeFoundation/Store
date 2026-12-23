@@ -269,11 +269,12 @@ A write moves through four stages:
    acknowledgement. For background draining that the OS schedules, see
    [`mutations-drain`](../../mutations-drain/README.md).
 4. **Confirm.** The server's echo becomes the committed value. An active collector that observes
-   proven source adoption stops applying the acknowledged optimistic head. Later writes that are
-   still queued remain projected over the echo. The journal retains recovery data until
-   retirement. Adoption does not fetch the echo again. Later invalidations, or freshness evidence
-   lost after a restart, an eviction, or a change of canonical key, can still cause the read policy
-   to refresh.
+   proven source adoption stops applying the acknowledged optimistic head. After a restart, `stream`
+   shows the value in a durable source of truth if the journal recorded that the echo was saved,
+   unless the server answered with a different key. Later writes that are still queued remain
+   projected over that value. The journal retains recovery data until retirement. Adoption does not
+   fetch the echo again. Later invalidations, or freshness evidence lost after a restart, an
+   eviction, or a change of canonical key, can still cause the read policy to refresh.
 
 Two properties of a mutation store affect how you use it:
 

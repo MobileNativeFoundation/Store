@@ -290,9 +290,10 @@ internal class MutationEngine<K : StoreKey, V : Any>(
 
     /**
      * Projects confirmed residence through the current pending intents. An acknowledged head
-     * uses observed residence only when its exact source-adoption identity is present. Otherwise
-     * its immutable attempted result remains the pending projection basis, including after
-     * restart or engine eviction; queued siblings still project over that basis.
+     * uses observed residence when its exact source-adoption identity is present, or when the
+     * journal says that its result is already saved under this key. Otherwise its immutable
+     * attempted result remains the pending projection basis, including after restart or engine
+     * eviction. Queued siblings still project over that basis.
      *
      * Store stamps a changed projection with `OVERLAY` origin, zero age, and no staleness.
      * `OVERLAY` is therefore the pending-write affordance; staleness is not. The shared [changes]
@@ -1070,11 +1071,20 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     ): V? {
         val identity = key.identity()
         val tombstones = hydratedTombstones.toList()
-        // Retirement removes journal membership before releasing its projection snapshot.
+        // Retirement removes journal membership before releasing its projection snapshot, and
+        // before it advances the execution past EFFECTS_PENDING.
+        val executions = durableExecutions.snapshot()
+        val attempts = durableAttempts.snapshot()
+        val acks = durableAcks.snapshot()
         val acknowledged = acknowledgedProjections.snapshot()
         val snapshot = journal.runtimeSnapshot()
         val entries = snapshot.entries[identity].orEmpty()
-        val pending = orderedPending(identity, entries, snapshot.aliases, tombstones)
+        val pending =
+            orderedPending(identity, entries, snapshot.aliases, tombstones)
+                .filterNot { entry ->
+                    executions[entry.mutationId]?.phase == StoredExecutionPhase.EFFECTS_PENDING &&
+                        savedIdentity(attempts[entry.mutationId], acks[entry.mutationId]) == identity
+                }
         val head =
             pending.firstOrNull { entry ->
                 adoption != null && acknowledged[entry.mutationId]?.adoption === adoption
@@ -1097,6 +1107,18 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             }
         }
         return (projected as? MutationPresence.Present)?.value
+    }
+
+    /** The key whose source row receives an acknowledged result. A redirect names another key. */
+    private fun savedIdentity(
+        attempt: MutationAttemptRecord?,
+        ack: MutationAckRecord?,
+    ): KeyIdentity? {
+        if (attempt == null || ack == null) return null
+        return KeyIdentity(
+            ack.canonicalTargetNamespace ?: attempt.effectiveNamespace,
+            ack.canonicalTargetId ?: attempt.effectiveCanonicalId,
+        )
     }
 
     // -----------------------------------------------------------------------------------------
@@ -1944,15 +1966,35 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 initialEntry = cursor.entry,
             )
         } else {
-            drainIdentityDurable(
-                key = cursor.processingKey,
-                lockKey = cursor.lockKey,
-                sequenceBound = sequenceBound,
-                overrideBackoff = overrideBackoff,
-                initialEntry = cursor.entry,
-                effectTargets = cursor.effectTargets,
+            var adopted: JournalEntry<V>? = null
+            try {
+                drainIdentityDurable(
+                    key = cursor.processingKey,
+                    lockKey = cursor.lockKey,
+                    sequenceBound = sequenceBound,
+                    overrideBackoff = overrideBackoff,
+                    initialEntry = cursor.entry,
+                    effectTargets = cursor.effectTargets,
+                    onAdoption = { entry -> adopted = entry },
+                )
+            } finally {
+                adopted?.let { entry -> signalUnretiredAdoption(entry) }
+            }
+        }
+
+    /**
+     * Refreshes the overlay of a saved write that this pass did not retire. A source row can arrive
+     * before the phase advances, and only retirement signals the overlay after that.
+     */
+    private suspend fun signalUnretiredAdoption(entry: JournalEntry<V>) {
+        if (durableExecutions[entry.mutationId]?.phase != StoredExecutionPhase.EFFECTS_PENDING) return
+        val attempt = requireNotNull(durableAttempts[entry.mutationId])
+        withContext(NonCancellable) {
+            signalSink.emit(
+                ProjectionRevisionKey(KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId)),
             )
         }
+    }
 
     /** The path taken by direct, codec-less engine constructions in module tests. */
     private suspend fun drainIdentityLegacy(
@@ -2117,6 +2159,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         overrideBackoff: Boolean,
         initialEntry: JournalEntry<V>?,
         effectTargets: Map<KeyIdentity, TerminalKeyResolution<K>>,
+        onAdoption: (JournalEntry<V>) -> Unit,
     ): DrainStep<K, V>? {
         val lockIdentity = lockKey.identity()
         var currentKey = key
@@ -2187,6 +2230,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                     }
                     val effectiveKey =
                         if (effectiveIdentity == currentKey.identity()) currentKey else lockKey
+                    onAdoption(entry)
                     resumeDurableAck(currentKey, effectiveKey, entry)
                     entryHint = entry
                     continue
