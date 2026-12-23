@@ -107,6 +107,36 @@ class KeyEnginePlanningTest {
     }
 
     @Test
+    fun skippedFetchForAbsentKey_reportsMissingAgainAfterClear() = runTest {
+        val key = TestKey("skipped-absent")
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher { error("A skipped plan must not fetch") },
+                sot = InMemorySourceOfTruth<TestKey, String>(),
+                bookkeeper = InMemoryBookkeeper(),
+                validator =
+                    object : FreshnessValidator {
+                        override fun plan(context: FreshnessContext): FetchPlan = FetchPlan.Skip
+                    },
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+            )
+
+        engine.stream(Freshness.CachedOrFetch).test {
+            assertIs<StoreResult.Loading>(awaitItem())
+            assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+            testScheduler.runCurrent()
+
+            engine.clear()
+            assertIs<StoreResult.Loading>(awaitItem())
+            assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun hydration_durablyStaleRowIsEpochStaleAndStatusVisibleToPlanning() = runTest {
         val key = TestKey("durably-stale-hydration")
         val durableSot = InMemorySourceOfTruth<TestKey, String>()
