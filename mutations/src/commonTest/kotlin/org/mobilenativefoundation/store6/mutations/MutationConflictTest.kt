@@ -415,6 +415,53 @@ class MutationConflictTest {
     }
 
     @Test
+    fun clearBetweenBarrierAndRecapture_readsTheirsAgain() = runTest {
+        val storage = InMemoryMutationJournalStorage()
+        val mutations = ConflictMutations()
+        val backend = retainingConflictBackend()
+        val key = MutationsTestKey("cleared-before-recapture")
+        val clock = TestWallClock(100L)
+        val clearTracker = MutationClearTracker()
+        var barriers = 0
+        val merged = mutableListOf<String>()
+        val engine =
+            openConflictEngine(
+                storage = storage,
+                mutations = mutations,
+                backend = backend,
+                policy =
+                    ConflictPolicy(
+                        merge = { _, _, theirs ->
+                            merged += theirs.valueOrAbsent()
+                            MutationConflictResolution.ServerWins
+                        },
+                    ),
+                baseReader = {
+                    when (barriers) {
+                        0 -> "base"
+                        1 -> {
+                            clearTracker.clearing(ClearScope()) {}
+                            null
+                        }
+                        else -> "server"
+                    }
+                },
+                freshnessBarrier = { barriers += 1 },
+                wallClock = clock,
+                clearTracker = clearTracker,
+            )
+        engine.mutate(key, mutations.set, "mine")
+        backend.pushBehavior = { _, _ -> throw conflict(ConflictTestMeta(2L, "conflict")) }
+        engine.drain(key)
+        clock.advanceBy(2.seconds)
+
+        engine.drain(key)
+
+        assertEquals(listOf("server"), merged)
+        assertEquals(2, barriers)
+    }
+
+    @Test
     fun globalDrain_publishesBarrierFailureAndContinuesWithLaterNamespaces() = runTest {
         assertRefreshFailureIsContained(
             stage = RefreshStage.BARRIER,
@@ -427,6 +474,40 @@ class MutationConflictTest {
         assertRefreshFailureIsContained(
             stage = RefreshStage.RECAPTURE,
             expectedDetail = "conflict-recapture-failed",
+        )
+    }
+
+    @Test
+    fun globalDrain_clearsDuringEveryReadPublishFailureAndContinueWithLaterNamespaces() = runTest {
+        val fixture =
+            refreshFailureFixture(
+                stage = RefreshStage.BARRIER,
+                policy = ConflictPolicy(merge = { _, _, _ -> MutationConflictResolution.ServerWins }),
+            )
+        fixture.clearsDuringBarrier = true
+
+        fixture.engine.drain()
+
+        testScheduler.runCurrent()
+        val failed = fixture.failedEvents.single()
+        assertEquals(fixture.conflictedId, failed.mutationId)
+        assertEquals(MutationPendingState.REFRESHING, failed.state)
+        assertEquals(DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH, failed.failure.detail)
+        assertEquals(
+            StoredPhase.RETIRED,
+            fixture.storage.conflictState(fixture.laterId).execution.phase,
+        )
+        assertEquals(
+            StoredPhase.REFRESH_REQUIRED,
+            fixture.storage.conflictState(fixture.conflictedId).execution.phase,
+        )
+
+        fixture.clearsDuringBarrier = false
+        fixture.engine.drain()
+
+        assertEquals(
+            StoredPhase.RETIRED,
+            fixture.storage.conflictState(fixture.conflictedId).execution.phase,
         )
     }
 
@@ -973,6 +1054,7 @@ private fun openConflictEngine(
     baseReader: suspend (MutationsTestKey) -> String? = { "base" },
     freshnessBarrier: suspend (MutationsTestKey) -> Unit = {},
     wallClock: WallClock = TestWallClock(100L),
+    clearTracker: MutationClearTracker = MutationClearTracker(),
 ): MutationEngine<MutationsTestKey, String> {
     val journal =
         StorageBackedMutationJournal<String>(
@@ -992,6 +1074,7 @@ private fun openConflictEngine(
         baseReader = baseReader,
         freshnessBarrier = freshnessBarrier,
         wallClock = wallClock,
+        clearTracker = clearTracker,
     ).also { it.bind(handle) }
 }
 
@@ -1011,9 +1094,14 @@ private class RefreshFailureFixture(
     lateinit var laterId: String
     val failedEvents = mutableListOf<MutationFailed>()
     var refreshFailure: Throwable? = null
+    val clearTracker = MutationClearTracker()
+    var clearsDuringBarrier = false
 }
 
-private suspend fun TestScope.refreshFailureFixture(stage: RefreshStage): RefreshFailureFixture {
+private suspend fun TestScope.refreshFailureFixture(
+    stage: RefreshStage,
+    policy: ConflictPolicy? = null,
+): RefreshFailureFixture {
     val mutations = ConflictMutations()
     val clock = TestWallClock(100L)
     val fixture =
@@ -1028,7 +1116,7 @@ private suspend fun TestScope.refreshFailureFixture(stage: RefreshStage): Refres
             storage = fixture.storage,
             mutations = mutations,
             backend = fixture.backend,
-            policy = null,
+            policy = policy,
             wallClock = clock,
             baseReader = { key ->
                 if (stage == RefreshStage.RECAPTURE && key.identity() == conflictedIdentity) {
@@ -1038,7 +1126,12 @@ private suspend fun TestScope.refreshFailureFixture(stage: RefreshStage): Refres
             },
             freshnessBarrier = {
                 if (stage == RefreshStage.BARRIER) fixture.refreshFailure?.let { throw it }
+                if (fixture.clearsDuringBarrier) {
+                    fixture.clearTracker.clearing(ClearScope()) {}
+                    throw StoreResults.exception(StoreResults.missing(fixture.conflictedKey, "cleared"))
+                }
             },
+            clearTracker = fixture.clearTracker,
         )
     fixture.backend.pushBehavior = { key, value ->
         if (key.identity() == conflictedIdentity) throw conflict(ConflictTestMeta(1L, "conflict"))

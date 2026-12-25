@@ -18,7 +18,7 @@ Store 6 uses `store6-core`, `store6-testing`, `store6-mutations`, and the other 
 in the `org.mobilenativefoundation.store` group. You can use it alongside Store 5 for the whole
 6.x major.
 
-**Status: 6.0.0-alpha01.** The Store 6 artifacts are on Maven Central.
+**Status: 6.0.0-alpha02.** The Store 6 artifacts are on Maven Central.
 
 ### Install
 
@@ -30,16 +30,16 @@ repositories {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")
+    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha02")
 }
 ```
 
 To use more than one Store 6 artifact, import `store6-bom` and leave the versions off. The BOM
-pins all 15 Store 6 libraries of a release to the same version:
+pins all 19 Store 6 libraries of a release to the same version:
 
 ```kotlin
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
     implementation("org.mobilenativefoundation.store:store6-core")
     implementation("org.mobilenativefoundation.store:store6-sqldelight")
     testImplementation("org.mobilenativefoundation.store:store6-testing")
@@ -62,7 +62,7 @@ Before you adopt the alpha, note two things about mutations:
 For API tiers, see [STABILITY.md](./STABILITY.md). For planned work, see [ROADMAP.md](./ROADMAP.md).
 The [platform matrix](docs/store6/platforms.md) lists the targets of each artifact.
 
-6.0.0-alpha01 does not include the Swift Package Manager facade. To build it locally, see
+6.0.0-alpha02 does not include the Swift Package Manager facade. To build it locally, see
 [store6-swift/README.md](./store6-swift/README.md).
 
 ---

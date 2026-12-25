@@ -141,6 +141,34 @@ class WorkflowContract(unittest.TestCase):
         self.assertNotIn('GH_TOKEN', dry_run)
         self.assertIn('if: ${{ !inputs.dry_run }}', real)
 
+    def test_record_repair_can_only_read_from_central(self):
+        repair = (ROOT / '.github/workflows/store6-release-record.yml').read_text()
+        self.assertEqual(set(re.findall(r'release_control\.py ([\w-]+)', repair)), {'version', 'reconcile', 'record'})
+        # The script comes from the release tag, and v6.0.0-alpha01 has no reconcile command.
+        self.assertRegex(repair, r'"\$\(jq -r \.publication_status [^\n]*!= complete \]\]; then\n +python3 [^\n]* reconcile ')
+
+    def test_the_central_trial_runs_alone_and_only_on_request(self):
+        jobs = {block.split(':', 1)[0]: block for block in re.split(r'\n  (?=[\w-]+:\n)', self.ci.split('\njobs:', 1)[1])}
+        trial = jobs.pop('central-trial')
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.central_trial", trial)
+        self.assertEqual(re.findall(r'release_control\.py ([\w-]+)', trial), ['central-trial'])
+        self.assertNotIn('contents: write', trial)
+        jobs.pop('workflow-fixtures')
+        self.assertEqual({name for name in jobs if name}, {'build-and-test', 'release-matrix', 'release-full-suite', 'publish'})
+        for name, block in jobs.items():
+            if name:
+                with self.subTest(job=name):
+                    self.assertIn('!inputs.central_trial', re.split(r'\n    (?:runs-on|uses):', block)[0])
+        self.assertIn('        default: false', self.ci.split('central_trial:', 1)[1].split('\npermissions:', 1)[0])
+
+    def test_no_gradle_configuration_releases_a_deployment(self):
+        scripts = [*ROOT.glob('*.gradle.kts'), *ROOT.glob('*/build.gradle.kts'), *(ROOT / 'tooling/plugins/src/main').rglob('*.kt')]
+        self.assertGreater(len(scripts), 20)
+        for path in scripts:
+            with self.subTest(path=path.relative_to(ROOT)):
+                self.assertNotRegex(path.read_text(), r'automaticRelease|publishToMavenCentral\([^)]')
+        self.assertIn('name = "centralStaging"', (ROOT / 'build.gradle.kts').read_text())
+
     def test_every_validation_leaf_emits_checked_source_provenance(self):
         for workflow, names in [(self.ci, ['build-and-test', 'workflow-fixtures']),
                                 (self.matrix, self.manifest['matrix_jobs'])]:

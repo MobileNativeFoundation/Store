@@ -15,6 +15,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest as coroutineRunTest
@@ -33,6 +35,7 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.StoreError
+import org.mobilenativefoundation.store6.core.StoreException
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreResult
 import org.mobilenativefoundation.store6.core.TestKey
@@ -44,6 +47,7 @@ import org.mobilenativefoundation.store6.core.seam.StoreTelemetry
 import org.mobilenativefoundation.store6.core.seam.runtime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -1725,6 +1729,50 @@ class OverlayProjectionProtocolTest {
             }
         } finally {
             harness.close()
+        }
+    }
+
+    /** Reading the row again during a write must not detach streams from the overlay. */
+    @Test
+    fun equalRowDuringAFailedWrite_keepsStreamsOnTheOverlay() = runTest {
+        val rows = MutableSharedFlow<String?>(replay = 1).also { check(it.tryEmit("row")) }
+        val source =
+            object : SourceOfTruth<TestKey, String> by ContractSourceOfTruth() {
+                override fun reader(key: TestKey): Flow<String?> = rows
+
+                override suspend fun write(key: TestKey, value: String) {
+                    rows.emit("row")
+                    delay(1)
+                    error("The write failed.")
+                }
+            }
+        val suffix = MutableStateFlow("")
+        val overlay = CountingOverlay<String>({ base -> base?.plus(suffix.value) })
+        val store = store<TestKey, String> {
+            dispatcher(StandardTestDispatcher(testScheduler))
+            persistence(source)
+            overlay(overlay)
+            fetcher { awaitCancellation() }
+        }
+
+        try {
+            store.stream(key, Freshness.LocalOnly).test {
+                awaitDataValue("row")
+                delay(1)
+                assertFailsWith<StoreException> { store.runtime()!!.writeHandle.apply(key, "rejected") }
+
+                suffix.value = "+edit"
+                overlay.signals.emit(key)
+
+                awaitDataValue("row+edit")
+                store.stream(key, Freshness.LocalOnly).test {
+                    awaitDataValue("row+edit")
+                    cancelAndIgnoreRemainingEvents()
+                }
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
         }
     }
 
