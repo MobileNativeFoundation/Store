@@ -27,6 +27,7 @@ import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.FreshnessEvidence
+import org.mobilenativefoundation.store6.core.seam.KeyStatus
 import org.mobilenativefoundation.store6.core.seam.Overlay
 import org.mobilenativefoundation.store6.core.seam.SourceAdoption
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
@@ -4351,9 +4352,15 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * The ordered base-capture loop. A present value accepts the first (pre-value) status
      * metadata, which may match or lag but cannot lead the value under Store's commit ordering.
      * On a missing value, status is read again and absence is accepted only when BOTH bracketing
-     * statuses carry no metadata; otherwise a concurrent fetch-deletion or key/namespace/all-clear
-     * window is open and the loop retries. The loop, not any single bracket, is the correctness
-     * mechanism.
+     * statuses carry no metadata, or BOTH carry the same success. The store reads storage while it
+     * holds the key's write lock, so no write, clear, or fetch deletion of this one key is partly
+     * done at that read. A record that remains without a value is left over. For example, a clear
+     * or a fetch deletion failed to remove it, or a bulk clear has not removed it yet. Waiting for
+     * its removal might never end. A bulk clear (a namespace or all keys) does not hold the lock.
+     * If the source of truth shows null during a bulk delete that then fails and rolls back, the
+     * loop can accept an absence that was never committed. Different successes, or a success on
+     * only one side, mean that a write or a removal ran around the read, and the loop retries. The
+     * loop, not any single bracket, is the correctness mechanism.
      */
     private suspend fun captureBase(key: K): CapturedBase<V> {
         while (true) {
@@ -4366,10 +4373,23 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 )
             }
             val trailing = bookkeeper.status(key)
-            if (leading?.meta == null && trailing?.meta == null) {
+            if (hasSameSuccess(leading, trailing)) {
                 return CapturedBase(presence = MutationPresence.Absent, meta = null)
             }
         }
+    }
+
+    /** Returns whether both statuses carry the same success metadata, or neither carries any. */
+    private fun hasSameSuccess(
+        first: KeyStatus?,
+        second: KeyStatus?,
+    ): Boolean {
+        val firstMeta = first?.meta
+        val secondMeta = second?.meta
+        if (firstMeta == null || secondMeta == null) return firstMeta == null && secondMeta == null
+        return first.lastSuccessSequence == second.lastSuccessSequence &&
+            firstMeta.writtenAtEpochMillis == secondMeta.writtenAtEpochMillis &&
+            firstMeta.etag == secondMeta.etag
     }
 
     private fun project(
