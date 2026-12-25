@@ -151,6 +151,27 @@ class MaxAgeStreamSlowSaveConformanceTest {
     }
 
     @Test
+    fun saveOutlastsTheBoundBeforeTheStreamPlans_streamJoinsIt() = runTest {
+        val sourceOfTruth = SlowSourceOfTruth(Duration.ZERO, visibleDuringWrite = false)
+        val bookkeeper = SlowBookkeeper(Duration.ZERO)
+        val fixture = fixture(sourceOfTruth = sourceOfTruth, bookkeeper = bookkeeper)
+        fixture.store.get(KEY)
+        advanceTimeBy(BOUND + 1.milliseconds)
+        sourceOfTruth.save = SAVE
+
+        bookkeeper.statusTime = BOUND + 2.milliseconds
+        val results = collect(fixture.store)
+        bookkeeper.statusTime = Duration.ZERO
+        backgroundScope.launch { fixture.store.get(KEY, Freshness.MustBeFresh) }
+        advanceTimeBy(SAVE + 1.milliseconds)
+        runCurrent()
+
+        assertEquals(listOf("Loading", "FETCHER value-2"), results)
+        assertEquals(2, fixture.fetches())
+        fixture.store.close()
+    }
+
+    @Test
     fun rowReportedAgainAfterTheBound_streamFetchesAgain() = runTest {
         val sourceOfTruth = SlowSourceOfTruth(SAVE, visibleDuringWrite = true)
         val fixture = fixture(sourceOfTruth = sourceOfTruth)
@@ -429,8 +450,10 @@ class MaxAgeStreamSlowSaveConformanceTest {
             row.value = Row(null)
         }
 
-        fun reportAgain() {
-            row.value = Row(row.value.value)
+        fun reportAgain() = report(row.value.value)
+
+        fun report(value: String?) {
+            row.value = Row(value)
         }
     }
 
@@ -441,8 +464,10 @@ class MaxAgeStreamSlowSaveConformanceTest {
         private val delegate: Bookkeeper = InMemoryBookkeeper(),
     ) : Bookkeeper by delegate {
         var statusFails = false
+        var statusTime = Duration.ZERO
 
         override suspend fun status(key: StoreKey): KeyStatus? {
+            delay(statusTime)
             check(!statusFails) { "status is unavailable" }
             return delegate.status(key)
         }

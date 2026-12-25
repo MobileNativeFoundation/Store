@@ -30,7 +30,8 @@ public interface Store<K : StoreKey, out V : Any> {
      * [Freshness.CachedOrFetch] serves a resident value and refreshes it after invalidation;
      * [Freshness.MaxAge] withholds an invalidated or over-age resident until a fetch succeeds;
      * [Freshness.MustBeFresh] always withholds residence and treats an initial-cycle failure as
-     * terminal; [Freshness.StaleIfError] serves invalidated residence while reporting a failed
+     * terminal, while a clear that discards its fetch makes it fetch again;
+     * [Freshness.StaleIfError] serves invalidated residence while reporting a failed
      * refresh; and [Freshness.LocalOnly] never fetches.
      *
      * The age of a value counts from before its save, so a save that takes longer than a
@@ -65,9 +66,9 @@ public interface Store<K : StoreKey, out V : Any> {
      * @param freshness the freshness policy applied to this read
      * @return the resolved value
      * @throws StoreException when no value can be returned because fetching or source-of-truth
-     * access failed, a concurrent [clear] removed the key while its fetch was in flight,
-     * [Freshness.LocalOnly] found no local value, or the server reported deletion
-     * ([StoreError.Missing])
+     * access failed, a [clear], [clearNamespace], or [clearAll] superseded the fetch
+     * while this call waited for it, [Freshness.LocalOnly] found no local value, or the server
+     * reported deletion ([StoreError.Missing])
      * @throws IllegalStateException if the store is already closed
      */
     public suspend fun get(
@@ -123,7 +124,10 @@ public interface Store<K : StoreKey, out V : Any> {
      *
      * On return, the resident value is gone: active streams observe the absent-value transition
      * ([StoreResult.Loading]) and then refetched data, and an in-flight fetch that started
-     * before the clear can no longer commit — its waiters observe [StoreError.Missing].
+     * before the clear can no longer commit. A [get] that was waiting when the clear superseded
+     * its fetch fails with [StoreError.Missing]. A [get] that starts after this call returns and
+     * needs a fetch waits for an older fetch that is still running, discards its result, and then
+     * fetches again. A [stream] that waits for the older fetch also fetches again.
      * While the call is in flight, an active collector may receive one queued duplicate
      * [StoreResult.Data] frame; under a fast refetch that frame may carry the refetched value
      * and interleave with the [StoreResult.Loading] transition. A stream started after clear
@@ -145,11 +149,19 @@ public interface Store<K : StoreKey, out V : Any> {
      *
      * A scoped fence drains affected commit atoms before a resident supersede sweep, blocks new
      * affected commits through the source-of-truth delete and bookkeeping cleanup, then performs
-     * a purge sweep. A fetcher call may finish while fenced, but its commit waits; tickets present
-     * before purge are superseded. While the call is in flight, an already-running read may briefly
-     * observe the old row and an active collector may receive one queued duplicate old [StoreResult.Data].
-     * The purge closes the registry-snapshot and rehydration window before normal return. Later
-     * demand and writes made outside this Store remain later authority.
+     * a purge sweep. A fetcher call may finish while fenced, but its commit waits.
+     *
+     * A fetch is superseded when it launched before the purge finished and had not begun its commit
+     * when the fence closed. Its value is discarded. A [get] that was waiting when the clear
+     * superseded its fetch fails with [StoreError.Missing]. A [get] that starts after this call
+     * returns and needs a fetch waits for a superseded fetch that is still running, discards its
+     * result, and then fetches again. A [stream] stays open and fetches again if it still needs a
+     * value.
+     *
+     * While the call is in flight, an already-running read may briefly observe the old row and an
+     * active collector may receive one queued duplicate old [StoreResult.Data]. The purge closes the
+     * registry-snapshot and rehydration window before normal return. Fetches that launch after the
+     * purge and writes made outside this Store remain later authority.
      *
      * @param namespace the namespace to clear
      * @throws StoreException if durable deletion or bookkeeping cleanup fails; completed earlier
@@ -163,11 +175,13 @@ public interface Store<K : StoreKey, out V : Any> {
      *
      * A global fence drains every commit atom before a resident supersede sweep, blocks new commits
      * through the source-of-truth delete and bookkeeping cleanup, then performs a purge sweep. A
-     * fetcher call may finish while fenced, but its commit waits; tickets present before purge are
-     * superseded. While the call is in flight, an already-running read may briefly observe the old
-     * row and an active collector may receive one queued duplicate old [StoreResult.Data]. The purge
-     * closes the registry-snapshot and rehydration window before normal return. Later demand and
-     * writes made outside this Store remain later authority.
+     * fetcher call may finish while fenced, but its commit waits. Fetches are superseded, and their
+     * waiters are answered, as for [clearNamespace].
+     *
+     * While the call is in flight, an already-running read may briefly observe the old row and an
+     * active collector may receive one queued duplicate old [StoreResult.Data]. The purge closes the
+     * registry-snapshot and rehydration window before normal return. Fetches that launch after the
+     * purge and writes made outside this Store remain later authority.
      *
      * @throws StoreException if durable deletion or bookkeeping cleanup fails; completed earlier
      * steps remain applied and conservative

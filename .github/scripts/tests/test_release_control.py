@@ -125,59 +125,59 @@ class ReleaseFixtures(unittest.TestCase):
             with self.assertRaises(ValueError):
                 CONTROL.release_notes(notes, '6.0.0-alpha01')
 
-    def test_publish_receipt_survives_record_failure_and_repairs_without_publish(self):
-        calls = []
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / 'publication-receipt.json'
-            record = self.gate()
-            CONTROL.publish_modules(record, path, lambda task: calls.append(task), self.manifest['artifact_prefix'])
-            saved = json.loads(path.read_text())
-            self.assertEqual(saved['publication_status'], 'complete')
-            with self.assertRaisesRegex(RuntimeError, 'record unavailable'):
-                CONTROL.repair_record(saved, lambda _: (_ for _ in ()).throw(RuntimeError('record unavailable')))
-            self.assertEqual(json.loads(path.read_text()), saved)
-            updates = []
-            CONTROL.repair_record(saved, lambda receipt: updates.append(receipt))
-            CONTROL.repair_record(saved, lambda receipt: updates.append(receipt))
-            self.assertEqual(len(calls), len(self.manifest['artifacts']))
-            self.assertEqual(updates[0], updates[1])
+    def snapshot(self):
+        self.context.update(event='workflow_dispatch', ref='refs/heads/store6')
+        for job in self.needs.values():
+            job['outputs']['version'] = '6.0.0-SNAPSHOT'
+        return self.gate('6.0.0-SNAPSHOT')
 
-    def test_publish_maps_prefixed_artifact_ids_to_gradle_project_paths(self):
+    def test_snapshots_map_prefixed_artifact_ids_to_gradle_project_paths(self):
         calls = []
+        record = self.snapshot()
+        prefix = self.manifest['artifact_prefix']
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'publication-receipt.json'
-            CONTROL.publish_modules(self.gate(), path, lambda task: calls.append(task), 'store6-')
-            prefix = self.manifest['artifact_prefix']
-            self.assertEqual(calls, [f':{artifact[len(prefix):]}:publishAndReleaseToMavenCentral'
+            CONTROL.publish_snapshots(record, path, lambda tasks: calls.extend(tasks), prefix)
+            self.assertEqual(calls, [f':{artifact[len(prefix):]}:publishToMavenCentral'
                                      for artifact in self.manifest['artifacts']])
-            self.assertEqual(json.loads(path.read_text())['published_modules'], self.manifest['artifacts'])
+            saved = json.loads(path.read_text())
+            self.assertEqual(saved['published_modules'], self.manifest['artifacts'])
+            self.assertEqual(saved['publication_status'], 'complete')
         for prefix in ['', 'store7-']:
             with self.subTest(prefix=prefix), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / 'publication-receipt.json'
                 with self.assertRaisesRegex(ValueError, 'artifact prefix'):
-                    CONTROL.publish_modules(self.gate(), path, lambda task: self.fail(task), prefix)
+                    CONTROL.publish_snapshots(record, path, self.fail, prefix)
                 self.assertFalse(path.exists(), 'An unmappable roster must fail before any receipt is written')
         self.assertEqual(CONTROL.gradle_project('store6-mutations-testing', 'store6-'), ':mutations-testing')
         with self.assertRaisesRegex(ValueError, 'artifact prefix'):
             CONTROL.gradle_project('store6-', 'store6-')
 
-    def test_partial_publication_is_not_republished(self):
+    def test_a_release_never_publishes_module_by_module(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'receipt.json'
+            with self.assertRaisesRegex(ValueError, 'one Central deployment'):
+                CONTROL.publish_snapshots(self.gate(), path, self.fail, 'store6-')
+            self.assertFalse(path.exists())
+
+    def test_partial_snapshot_publication_is_recorded(self):
         calls = []
-        def publish(task):
-            calls.append(task)
+        def publish(tasks):
+            calls.append(tasks)
             if len(calls) == 2:
                 raise RuntimeError('Central unavailable')
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'receipt.json'
+            record = self.snapshot()
             with self.assertRaises(RuntimeError):
-                CONTROL.publish_modules(self.gate(), path, publish, self.manifest['artifact_prefix'])
+                CONTROL.publish_snapshots(record, path, publish, self.manifest['artifact_prefix'])
             receipt = json.loads(path.read_text())
             self.assertEqual(receipt['publication_status'], 'partial')
             self.assertEqual(receipt['published_modules'], ['store6-core'])
             with self.assertRaisesRegex(ValueError, 'incomplete'):
-                CONTROL.repair_record(receipt, lambda _: self.fail('No release for partial Maven deployment'))
+                CONTROL.repair_record(receipt, lambda _: self.fail('No release for a partial publication'))
             with self.assertRaisesRegex(ValueError, 'receipt already exists'):
-                CONTROL.publish_modules(self.gate(), path, publish, self.manifest['artifact_prefix'])
+                CONTROL.publish_snapshots(record, path, publish, self.manifest['artifact_prefix'])
             self.assertEqual(len(calls), 2)
 
     def test_repeated_immutable_release_is_blocked_by_existing_record(self):
