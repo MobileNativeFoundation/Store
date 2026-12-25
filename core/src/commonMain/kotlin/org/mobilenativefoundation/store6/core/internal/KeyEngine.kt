@@ -1391,6 +1391,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             staleEpochAtLaunch = snapshot.staleEpoch,
                             nowEpochMillisAtLaunch = now,
                             statusAtLaunch = status,
+                            clearVersionsAtLaunch =
+                                maintenanceCoordinator.clearVersions(keyId.namespace),
                         )
                     val result = transition(snapshot, KeyEvent.EnsureFetch(ticket))
                     mutableState.value = result.state
@@ -1494,6 +1496,19 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }
     }
 
+    /**
+     * Supersedes [ticket] when a bulk clear covering this key finished after the fetch launched.
+     * The clear's purge sweep supersedes only the keys in its registry snapshot, one at a time, so
+     * a fetch can launch after its key was swept or for a key outside the snapshot. Call this with
+     * commit admission held, so no bulk clear of this key overlaps the comparison.
+     */
+    private fun supersedeIfBulkClearedLocked(ticket: FetchTicket) {
+        val launched = ticket.clearVersionsAtLaunch ?: return
+        if (launched == maintenanceCoordinator.clearVersions(keyId.namespace)) return
+        mutableState.value =
+            transition(mutableState.value, KeyEvent.SupersedeFetch(ticket)).state
+    }
+
     /** Persists a value, closes raw source order at normal return, then converges the writer. */
     private suspend fun commitFetch(
         ticket: FetchTicket,
@@ -1507,6 +1522,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 var attribution: AttributionTag? = null
                 val effect =
                     stateLock.withLock {
+                        supersedeIfBulkClearedLocked(ticket)
                         val result =
                             transition(
                                 mutableState.value,
@@ -1951,6 +1967,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 var refreshedMeta: StoreMeta? = null
                 val outcome =
                     stateLock.withLock {
+                        supersedeIfBulkClearedLocked(ticket)
                         val result =
                             transition(mutableState.value, KeyEvent.CommitRevalidated(ticket))
                         val classified =
@@ -2022,6 +2039,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             writeLock.withLock {
                 val superseded =
                     stateLock.withLock {
+                        supersedeIfBulkClearedLocked(ticket)
                         val slot = mutableState.value.fetch as? FetchSlot.InFlight
                         slot == null ||
                             slot.ticket !== ticket ||
@@ -2129,6 +2147,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 writeLock.withLock {
                     val classified =
                         stateLock.withLock {
+                            supersedeIfBulkClearedLocked(ticket)
                             classifySettledOutcome(ticket, outcome)
                         }
                     if (classified is FetchOutcome.Failed) {
@@ -5302,7 +5321,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
     private fun supersededException(): StoreException {
         val message =
-            "Could not return a value for key '${keyId.namespace}/${keyId.canonicalId}': clear() " +
+            "Could not return a value for key '${keyId.namespace}/${keyId.canonicalId}': a clear " +
                 "removed the key while its fetch was in flight, so the fetched value was " +
                 "discarded. The value is currently missing; retry the read to trigger a fresh " +
                 "fetch."
