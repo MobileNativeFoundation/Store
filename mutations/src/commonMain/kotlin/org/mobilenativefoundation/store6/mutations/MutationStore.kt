@@ -6,7 +6,9 @@
 package org.mobilenativefoundation.store6.mutations
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -64,8 +66,15 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
     /** The exact advisory event flow captured from the delegate runtime during construction. */
     @ExperimentalStoreApi
     public val keyEvents: Flow<KeyEvents>,
+
+    /** Completes when the store closes. If it has a parent, cancelling the parent closes the store. */
+    private val lifetime: CompletableJob = Job(),
 ) : Store<K, V> by delegate {
     private val closed = MutableStateFlow(false)
+
+    init {
+        lifetime.invokeOnCompletion { closeEverything() }
+    }
 
     /**
      * Observes retrieval state and values for the terminal canonical identity of [key].
@@ -397,6 +406,14 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
         engine.tombstoneSnapshot(KeyIdentity(namespace, canonicalId))
 
     override fun close() {
+        // Closing here, and not only from the completion handler, keeps close() from returning while
+        // a concurrent parent cancellation is still running that handler.
+        closeEverything()
+        lifetime.complete()
+    }
+
+    /** Every step is idempotent, so [close] and the end of [lifetime] can both run this. */
+    private fun closeEverything() {
         // The stateful transition wakes any stream suspended on a resolver-retry subscription:
         // the waiter observes the closed signal, cancels promptly, and its `first` releases the
         // retry subscription.
@@ -564,6 +581,9 @@ public fun <K : StoreKey, V : Any> mutationStore(
             },
             wallClock = configuration.wallClock ?: MutationsSystemWallClock,
         )
+    // A parent cancels its children in the order they were added, so this job comes before the
+    // delegate's. The facade is then closed before the delegate cancels its work, as in close().
+    val lifetime = Job(configuration.parentScope?.coroutineContext?.get(Job))
     val delegate =
         store<K, V> {
             configuration.applyCoreConfiguration(this)
@@ -576,6 +596,7 @@ public fun <K : StoreKey, V : Any> mutationStore(
         delegate = delegate,
         engine = engine,
         keyEvents = runtime.keyEvents,
+        lifetime = lifetime,
     )
 }
 
