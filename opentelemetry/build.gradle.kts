@@ -49,11 +49,14 @@ val generateInstrumentationScopeVersion =
     }
 
 kotlin {
+    android {
+        namespace = "org.mobilenativefoundation.store6.opentelemetry"
+    }
+
     // JVM-family subset: this module builds on opentelemetry-java, which publishes JVM
-    // bytecode only. androidTarget() is mandatory under the subset plugin. The remaining
+    // bytecode only. The subset plugin adds the Android target. The remaining
     // Store6 targets are additive later via a multiplatform OpenTelemetry API once one is
     // stable; see README "Targets".
-    androidTarget()
     jvm()
 
     sourceSets {
@@ -72,7 +75,7 @@ kotlin {
             }
             // The task-provider form (not a bare path string) so Gradle wires an implicit task
             // dependency: every compilation that consumes this source set's kotlin directories
-            // (jvm and androidTarget, both dependsOn this below) runs
+            // (jvm and android, both dependsOn this below) runs
             // generateInstrumentationScopeVersion first.
             kotlin.srcDir(generateInstrumentationScopeVersion)
         }
@@ -90,10 +93,6 @@ kotlin {
             }
         }
     }
-}
-
-android {
-    namespace = "org.mobilenativefoundation.store6.opentelemetry"
 }
 
 tasks.withType<Test>().configureEach {

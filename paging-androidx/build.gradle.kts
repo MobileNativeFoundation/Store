@@ -5,12 +5,15 @@ plugins {
 }
 
 kotlin {
+    android {
+        namespace = "org.mobilenativefoundation.store6.paging"
+    }
+
     // EXACT paging-common-3.5.1-supported subset: the canonical 12 minus iosX64. androidx.paging
     // dropped Intel targets at 3.4.0-rc01 ("to align with Jetbrains deprecation of the macosX64
     // targets", KT-78660); every other canonical store6 target is published upstream.
-    // androidTarget() is mandatory under the subset plugin; spellings must exactly match
+    // The subset plugin adds the Android target; spellings must exactly match
     // Store6MultiplatformConventionPlugin's declarations.
-    androidTarget()
     jvm()
 
     iosArm64()
@@ -49,8 +52,4 @@ kotlin {
             }
         }
     }
-}
-
-android {
-    namespace = "org.mobilenativefoundation.store6.paging"
 }

@@ -1732,7 +1732,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     /**
      * Wraps [liveKey] behind the interface type. Keep this in a function. If a caller creates the
      * resolved value inline and falls back to a captured variable, a debug build with
-     * Kotlin/Native 2.3.20 takes a failed value in that variable for a resolved one.
+     * Kotlin/Native 2.3.20 or 2.3.21 takes a failed value in that variable for a resolved one.
      */
     private fun liveResolution(
         liveKey: K?,

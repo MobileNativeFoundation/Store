@@ -211,7 +211,7 @@ jobs:
 
       - name: Build Store6 devtools modules and demo
         run: >
-          ./gradlew :devtools:build :devtools-inspector:build :devtools-demo:build
+          ./gradlew :devtools:build :devtools-inspector:build :devtools-demo:build :devtools-demo-android:build
           -Pkotlin.native.enableKlibsCrossCompilation=true
           -Pkotlin.apple.xcodeCompatibility.nowarn=true
           --stacktrace
@@ -327,7 +327,7 @@ jobs:
           # The SQLDelight adapters and the mutation journal join one transaction through API that is
           # public only because Kotlin has no visibility between modules.
           internal_api_modules=" sqldelight mutations mutations-sqldelight "
-          for module in extension-probe testing sqldelight compose compose-demo room benchmarks devtools devtools-inspector devtools-demo mutations mutations-quickstart mutations-testing mutations-sqldelight mutations-drain mutations-drain/sample mutations-drain-meeseeks mutations-conflicts paging-androidx paging-androidx/sample graphql graphql/sample realtime realtime/sample file file/sample ktor ktor/sample opentelemetry opentelemetry/sample; do
+          for module in extension-probe testing sqldelight compose compose-demo room benchmarks devtools devtools-inspector devtools-demo devtools-demo/android mutations mutations-quickstart mutations-testing mutations-sqldelight mutations-drain mutations-drain/sample mutations-drain-meeseeks mutations-conflicts paging-androidx paging-androidx/sample graphql graphql/sample realtime realtime/sample file file/sample ktor ktor/sample opentelemetry opentelemetry/sample; do
             source_dir="${module}/src"
             if [[ ! -d "${source_dir}" ]]; then
               echo "ERROR: expected extension source directory is missing: ${source_dir}" >&2

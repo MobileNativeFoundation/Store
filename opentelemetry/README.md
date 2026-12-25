@@ -49,7 +49,7 @@ records nothing. There is no global lookup, and nothing detects a missing SDK at
 
 ## Targets
 
-The targets are `androidTarget` (minSdk 24, the Store6 convention) and `jvm` only, because the
+The targets are `android` (minSdk 24, the Store6 convention) and `jvm` only, because the
 sink builds on `opentelemetry-java`, which publishes JVM bytecode. The other Store6 targets keep
 the telemetry seam and the devtools sinks.
 
