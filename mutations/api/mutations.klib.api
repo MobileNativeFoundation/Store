@@ -69,6 +69,18 @@ final enum class org.mobilenativefoundation.store6.mutations.storage/MutationTom
     final fun values(): kotlin/Array<org.mobilenativefoundation.store6.mutations.storage/MutationTombstoneState> // org.mobilenativefoundation.store6.mutations.storage/MutationTombstoneState.values|values#static(){}[0]
 }
 
+final enum class org.mobilenativefoundation.store6.mutations/MutationAcceptance : kotlin/Enum<org.mobilenativefoundation.store6.mutations/MutationAcceptance> { // org.mobilenativefoundation.store6.mutations/MutationAcceptance|null[0]
+    enum entry ACCEPTED // org.mobilenativefoundation.store6.mutations/MutationAcceptance.ACCEPTED|null[0]
+    enum entry NOT_ACCEPTED // org.mobilenativefoundation.store6.mutations/MutationAcceptance.NOT_ACCEPTED|null[0]
+    enum entry UNKNOWN // org.mobilenativefoundation.store6.mutations/MutationAcceptance.UNKNOWN|null[0]
+
+    final val entries // org.mobilenativefoundation.store6.mutations/MutationAcceptance.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<org.mobilenativefoundation.store6.mutations/MutationAcceptance> // org.mobilenativefoundation.store6.mutations/MutationAcceptance.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): org.mobilenativefoundation.store6.mutations/MutationAcceptance // org.mobilenativefoundation.store6.mutations/MutationAcceptance.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<org.mobilenativefoundation.store6.mutations/MutationAcceptance> // org.mobilenativefoundation.store6.mutations/MutationAcceptance.values|values#static(){}[0]
+}
+
 final enum class org.mobilenativefoundation.store6.mutations/MutationFailureKind : kotlin/Enum<org.mobilenativefoundation.store6.mutations/MutationFailureKind> { // org.mobilenativefoundation.store6.mutations/MutationFailureKind|null[0]
     enum entry ADOPTION // org.mobilenativefoundation.store6.mutations/MutationFailureKind.ADOPTION|null[0]
     enum entry CODEC // org.mobilenativefoundation.store6.mutations/MutationFailureKind.CODEC|null[0]
@@ -157,6 +169,7 @@ abstract interface org.mobilenativefoundation.store6.mutations.storage/MutationJ
     abstract fun intents(kotlin/String): kotlin.collections/List<org.mobilenativefoundation.store6.mutations.storage/MutationIntentRecord> // org.mobilenativefoundation.store6.mutations.storage/MutationJournalTransaction.intents|intents(kotlin.String){}[0]
     abstract fun prune(kotlin/String, kotlin/Long) // org.mobilenativefoundation.store6.mutations.storage/MutationJournalTransaction.prune|prune(kotlin.String;kotlin.Long){}[0]
     abstract fun recordConflictReceipt(org.mobilenativefoundation.store6.mutations.storage/MutationAttemptRecord) // org.mobilenativefoundation.store6.mutations.storage/MutationJournalTransaction.recordConflictReceipt|recordConflictReceipt(org.mobilenativefoundation.store6.mutations.storage.MutationAttemptRecord){}[0]
+    abstract fun removeParkedIntent(kotlin/String, kotlin/Long) // org.mobilenativefoundation.store6.mutations.storage/MutationJournalTransaction.removeParkedIntent|removeParkedIntent(kotlin.String;kotlin.Long){}[0]
     abstract fun tombstones(): kotlin.collections/List<org.mobilenativefoundation.store6.mutations.storage/MutationKeyTombstoneRecord> // org.mobilenativefoundation.store6.mutations.storage/MutationJournalTransaction.tombstones|tombstones(){}[0]
 }
 
@@ -286,6 +299,7 @@ final class <#A: org.mobilenativefoundation.store6.core/StoreKey, #B: kotlin/Any
     final suspend fun clearAll() // org.mobilenativefoundation.store6.mutations/MutationStore.clearAll|clearAll(){}[0]
     final suspend fun clearNamespace(org.mobilenativefoundation.store6.core/StoreNamespace) // org.mobilenativefoundation.store6.mutations/MutationStore.clearNamespace|clearNamespace(org.mobilenativefoundation.store6.core.StoreNamespace){}[0]
     final suspend fun deadLetters(): kotlin.collections/List<org.mobilenativefoundation.store6.mutations/DeadLetter> // org.mobilenativefoundation.store6.mutations/MutationStore.deadLetters|deadLetters(){}[0]
+    final suspend fun discardDeadLetter(kotlin/String): kotlin/Boolean // org.mobilenativefoundation.store6.mutations/MutationStore.discardDeadLetter|discardDeadLetter(kotlin.String){}[0]
     final suspend fun drain(#A) // org.mobilenativefoundation.store6.mutations/MutationStore.drain|drain(1:0){}[0]
     final suspend fun drain() // org.mobilenativefoundation.store6.mutations/MutationStore.drain|drain(){}[0]
     final suspend fun drain(kotlin/Boolean) // org.mobilenativefoundation.store6.mutations/MutationStore.drain|drain(kotlin.Boolean){}[0]
@@ -295,6 +309,8 @@ final class <#A: org.mobilenativefoundation.store6.core/StoreKey, #B: kotlin/Any
     final suspend fun invalidateNamespace(org.mobilenativefoundation.store6.core/StoreNamespace) // org.mobilenativefoundation.store6.mutations/MutationStore.invalidateNamespace|invalidateNamespace(org.mobilenativefoundation.store6.core.StoreNamespace){}[0]
     final suspend fun pending(#A): kotlin.collections/List<org.mobilenativefoundation.store6.mutations/PendingIntent> // org.mobilenativefoundation.store6.mutations/MutationStore.pending|pending(1:0){}[0]
     final suspend fun pendingWrites(): kotlin.collections/List<org.mobilenativefoundation.store6.mutations/PendingIntent> // org.mobilenativefoundation.store6.mutations/MutationStore.pendingWrites|pendingWrites(){}[0]
+    final suspend fun requeueDeadLetter(kotlin/String): kotlin/String? // org.mobilenativefoundation.store6.mutations/MutationStore.requeueDeadLetter|requeueDeadLetter(kotlin.String){}[0]
+    final suspend fun requeueDeadLetter(kotlin/String, kotlin/Boolean): kotlin/String? // org.mobilenativefoundation.store6.mutations/MutationStore.requeueDeadLetter|requeueDeadLetter(kotlin.String;kotlin.Boolean){}[0]
 }
 
 final class <#A: org.mobilenativefoundation.store6.core/StoreKey, #B: kotlin/Any> org.mobilenativefoundation.store6.mutations/MutationStoreBuilder { // org.mobilenativefoundation.store6.mutations/MutationStoreBuilder|null[0]
@@ -569,6 +585,8 @@ final class org.mobilenativefoundation.store6.mutations.storage/MutationKeyTombs
 }
 
 final class org.mobilenativefoundation.store6.mutations/DeadLetter { // org.mobilenativefoundation.store6.mutations/DeadLetter|null[0]
+    final val acceptance // org.mobilenativefoundation.store6.mutations/DeadLetter.acceptance|{}acceptance[0]
+        final fun <get-acceptance>(): org.mobilenativefoundation.store6.mutations/MutationAcceptance // org.mobilenativefoundation.store6.mutations/DeadLetter.acceptance.<get-acceptance>|<get-acceptance>(){}[0]
     final val attempts // org.mobilenativefoundation.store6.mutations/DeadLetter.attempts|{}attempts[0]
         final fun <get-attempts>(): kotlin/Int // org.mobilenativefoundation.store6.mutations/DeadLetter.attempts.<get-attempts>|<get-attempts>(){}[0]
     final val canonicalId // org.mobilenativefoundation.store6.mutations/DeadLetter.canonicalId|{}canonicalId[0]
@@ -659,6 +677,19 @@ final class org.mobilenativefoundation.store6.mutations/MutationConflictObserved
         final fun <get-occurredAtEpochMillis>(): kotlin/Long // org.mobilenativefoundation.store6.mutations/MutationConflictObserved.occurredAtEpochMillis.<get-occurredAtEpochMillis>|<get-occurredAtEpochMillis>(){}[0]
     final val serverMeta // org.mobilenativefoundation.store6.mutations/MutationConflictObserved.serverMeta|{}serverMeta[0]
         final fun <get-serverMeta>(): org.mobilenativefoundation.store6.core/StoreMeta? // org.mobilenativefoundation.store6.mutations/MutationConflictObserved.serverMeta.<get-serverMeta>|<get-serverMeta>(){}[0]
+}
+
+final class org.mobilenativefoundation.store6.mutations/MutationDiscarded : org.mobilenativefoundation.store6.mutations/MutationIntentEvent { // org.mobilenativefoundation.store6.mutations/MutationDiscarded|null[0]
+    final val generation // org.mobilenativefoundation.store6.mutations/MutationDiscarded.generation|{}generation[0]
+        final fun <get-generation>(): kotlin/Int // org.mobilenativefoundation.store6.mutations/MutationDiscarded.generation.<get-generation>|<get-generation>(){}[0]
+    final val identity // org.mobilenativefoundation.store6.mutations/MutationDiscarded.identity|{}identity[0]
+        final fun <get-identity>(): org.mobilenativefoundation.store6.mutations/MutationKeyIdentity // org.mobilenativefoundation.store6.mutations/MutationDiscarded.identity.<get-identity>|<get-identity>(){}[0]
+    final val mutationId // org.mobilenativefoundation.store6.mutations/MutationDiscarded.mutationId|{}mutationId[0]
+        final fun <get-mutationId>(): kotlin/String // org.mobilenativefoundation.store6.mutations/MutationDiscarded.mutationId.<get-mutationId>|<get-mutationId>(){}[0]
+    final val occurredAtEpochMillis // org.mobilenativefoundation.store6.mutations/MutationDiscarded.occurredAtEpochMillis|{}occurredAtEpochMillis[0]
+        final fun <get-occurredAtEpochMillis>(): kotlin/Long // org.mobilenativefoundation.store6.mutations/MutationDiscarded.occurredAtEpochMillis.<get-occurredAtEpochMillis>|<get-occurredAtEpochMillis>(){}[0]
+    final val requeuedAs // org.mobilenativefoundation.store6.mutations/MutationDiscarded.requeuedAs|{}requeuedAs[0]
+        final fun <get-requeuedAs>(): kotlin/String? // org.mobilenativefoundation.store6.mutations/MutationDiscarded.requeuedAs.<get-requeuedAs>|<get-requeuedAs>(){}[0]
 }
 
 final class org.mobilenativefoundation.store6.mutations/MutationEffectApplied : org.mobilenativefoundation.store6.mutations/MutationIntentEvent { // org.mobilenativefoundation.store6.mutations/MutationEffectApplied|null[0]

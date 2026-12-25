@@ -34,7 +34,7 @@ public enum class MutationFailureKind {
     IDENTITY,
 
     /**
-     * The codec could not decode stored bytes or encode a value, or the mutator is not registered.
+     * The codec could not encode a value or decode encoded bytes, or the mutator is not registered.
      * If [MutationFailure.detail] is `ack-value-encode`, the server accepted the write and the
      * codec could not encode the value that the server returned.
      */
@@ -190,10 +190,27 @@ public class PendingIntent internal constructor(
     public val createdAtEpochMillis: Long,
 )
 
+/** What a [DeadLetter] shows about whether the server accepted the intent. */
+@ExperimentalStoreApi
+public enum class MutationAcceptance {
+    /** The intent was never sent, or the server answered its last generation with a conflict. */
+    NOT_ACCEPTED,
+
+    /**
+     * The intent's last generation was prepared for sending, and the journal has neither an
+     * acknowledgement nor a conflict for it. The server can have accepted it.
+     */
+    UNKNOWN,
+
+    /** The server acknowledged the intent, and the store could not use the acknowledgement. */
+    ACCEPTED,
+}
+
 /**
  * A durably parked intent. Dead letters contain only parked entries; parking is legal only
  * before a successful acknowledgement is durably recorded, and a parked sequence never re-enters
- * the executable FIFO.
+ * the executable FIFO. [MutationStore.discardDeadLetter] removes a dead letter, and
+ * [MutationStore.requeueDeadLetter] replaces it with a new intent.
  */
 @ExperimentalStoreApi
 public class DeadLetter internal constructor(
@@ -228,6 +245,10 @@ public class DeadLetter internal constructor(
     /** The park commit time in Unix epoch milliseconds. */
     @ExperimentalStoreApi
     public val parkedAtEpochMillis: Long,
+
+    /** Whether the server accepted the parked intent, as far as the journal shows. */
+    @ExperimentalStoreApi
+    public val acceptance: MutationAcceptance,
 )
 
 /**
