@@ -2764,6 +2764,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private var publicHasValue = false
         private var loadingVisible = false
         private var localOnlyMissingEmitted = false
+
+        /**
+         * Why the key has no confirmed value: the last plan skipped the fetch, or the last fetch
+         * ended without a value. A withdrawn optimistic create leaves nothing to show and starts no
+         * fetch, so the stream then reports this again. A confirmed value or a newly watched fetch
+         * clears it. [renderAbsentLocked] ignores it while a watched fetch can still answer.
+         */
+        private var absenceAnswer: AbsenceAnswer? = null
         private var watchedTicket: FetchTicket? = null
         private var awaitingCommitted: CommittedReaderWait? = null
         private var handledCommittedTicket: FetchTicket? = null
@@ -3715,6 +3723,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 publicHasValue = true
                 loadingVisible = false
                 localOnlyMissingEmitted = false
+                absenceAnswer = null
                 publicServedStale = false
                 servedStaleForWatchedTicket = false
                 terminalFailedDemand = null
@@ -3769,6 +3778,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             publicHasValue = true
                             loadingVisible = false
                             localOnlyMissingEmitted = false
+                            absenceAnswer = null
                             publicServedStale = false
                             servedStaleForWatchedTicket = false
                         }
@@ -4182,6 +4192,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             if (committedWait != null && !isCausallyCurrent(notification, committedWait)) return
             if (committedWait != null) clearCommittedWaitLocked(committedWait)
             suppressMissingUntilReaderRecovery = false
+            // The replan below decides again whether this absence skips the fetch.
+            if (absenceAnswer == AbsenceAnswer.FetchSkipped) absenceAnswer = null
             if (publicHasValue || freshness != Freshness.LocalOnly) {
                 deliverAbsenceLocked(notification.residenceRevision) { emitLoadingLocked() }
             }
@@ -4540,6 +4552,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         emitLoadingLocked()
                     }
 
+                overlay != null &&
+                    snapshot.envelope == null &&
+                    !suppressMissingUntilReaderRecovery -> {
+                    // Confirmed absence can still project an optimistic create.
+                    absenceAnswer = AbsenceAnswer.FetchSkipped
+                    deliverAbsenceLocked(snapshot.revision) { emitLocalOnlyMissingLocked() }
+                }
+
                 else -> emitLocalOnlyMissingLocked()
             }
 
@@ -4551,6 +4571,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             // collector with the actual ticket boundary so a newer revision can replan later.
             terminalFailedDemand = null
             lastRevalidationRequestedRevision = ticket.requestRevision
+            absenceAnswer = null
             if (watchedTicket === ticket) return
             watchedTicket = ticket
             servedStaleForWatchedTicket = publicServedStale
@@ -4698,6 +4719,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     if (overlay != null) {
                         deliverCurrentPlanStateLocked()
                     }
+                    rememberFetchEndedLocked(outcome.exception)
                     emitErrorLocked(
                         outcome.exception,
                         servedStaleOverride =
@@ -4720,8 +4742,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             deliverCurrentPlanStateLocked()
                         }
                     }
+                    val exception = serverDeletedException()
+                    rememberFetchEndedLocked(exception)
                     emitErrorLocked(
-                        serverDeletedException(),
+                        exception,
                         servedStaleOverride = false,
                         endsStream = endsStream,
                     )
@@ -4729,6 +4753,16 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
                 else -> error("Only terminal outcomes can be surfaced by this helper: $outcome")
             }
+        }
+
+        /**
+         * Remembers the answer only when the key has no confirmed value. Removing a confirmed value
+         * asks for a new fetch.
+         */
+        private fun rememberFetchEndedLocked(exception: StoreException) {
+            absenceAnswer =
+                AbsenceAnswer.FetchEnded(exception.error)
+                    .takeIf { projectionAuthorization?.base?.envelope == null }
         }
 
         private suspend fun deliverDataLocked(
@@ -4832,6 +4866,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             publicHasValue = true
             loadingVisible = false
             localOnlyMissingEmitted = false
+            absenceAnswer = null
             publicServedStale = data.isStale && staleServingTolerated(freshness)
             if (watchedTicket != null) {
                 servedStaleForWatchedTicket = publicServedStale
@@ -4960,24 +4995,48 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
                 is Projection.Overlaid -> renderOverlaidLocked(authorization, projection.value)
                 Projection.Absent -> {
-                    // A LocalOnly stream never fetches, so confirmed absence is its final answer.
-                    // An absent projection over a confirmed value is an optimistic delete, which
-                    // stays Loading.
-                    val reportsMissing =
-                        freshness == Freshness.LocalOnly && authorization.base.envelope == null
-                    if (publicHasValue || !reportsMissing) {
-                        emitLoadingLocked(preserveProjectionAuthorization = true)
-                    }
-                    if (reportsMissing) emitLocalOnlyMissingLocked()
+                    renderAbsentLocked(authorization)
                     DataDeliveryDecision.Absent
                 }
             }
+
+        /**
+         * Renders an absent projection. Over a confirmed value it is an optimistic delete, which
+         * stays Loading.
+         */
+        private suspend fun renderAbsentLocked(authorization: ProjectionAuthorization<V>) {
+            val hidesConfirmedValue = authorization.base.envelope != null
+            if (hidesConfirmedValue) absenceAnswer = null
+            val fetchCanAnswer =
+                watchedTicket?.outcome?.isCompleted == false || awaitingCommitted != null
+            val answer =
+                when {
+                    hidesConfirmedValue -> null
+                    // A LocalOnly stream never fetches, so confirmed absence is its final answer.
+                    freshness == Freshness.LocalOnly -> AbsenceAnswer.FetchSkipped
+                    fetchCanAnswer -> null
+                    else -> absenceAnswer
+                }
+            val withdrawsValue = publicHasValue
+            if (withdrawsValue || answer == null) {
+                emitLoadingLocked(preserveProjectionAuthorization = true)
+            }
+            when (answer) {
+                AbsenceAnswer.FetchSkipped -> emitLocalOnlyMissingLocked()
+                is AbsenceAnswer.FetchEnded ->
+                    if (withdrawsValue) {
+                        producer.send(StoreResult.Error(answer.error, servedStale = false))
+                    }
+                null -> Unit
+            }
+        }
 
         /** Renders overlay-created data and derives stale-error posture from the authorized base. */
         private suspend fun renderOverlaidLocked(
             authorization: ProjectionAuthorization<V>,
             value: V,
         ): DataDeliveryDecision {
+            if (authorization.base.envelope != null) absenceAnswer = null
             val fingerprint =
                 DataFingerprint(
                     envelope = authorization.base.envelope,
@@ -5631,6 +5690,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val authority: DataDeliveryAuthority,
         var targetGeneration: Long,
     )
+
+    private sealed interface AbsenceAnswer {
+        /** The plan skipped the fetch, so the key is missing. */
+        data object FetchSkipped : AbsenceAnswer
+
+        /** The last fetch failed or reported a deletion. */
+        class FetchEnded(val error: StoreError) : AbsenceAnswer
+    }
 
     private data class TicketLaunchBaselineEntry<V : Any>(
         val ticket: FetchTicket,
