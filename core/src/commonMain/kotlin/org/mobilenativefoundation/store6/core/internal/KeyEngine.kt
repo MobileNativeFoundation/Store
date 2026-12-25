@@ -162,8 +162,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /**
      * The fetch whose slot settled at commit and whose source-of-truth write and success
      * bookkeeping have not yet returned. Residence and durable status still read as stale during
-     * that tail, so fetch-requiring demand other than MustBeFresh joins this ticket instead of
-     * launching another fetch.
+     * that tail, so fetch-requiring demand joins this ticket instead of launching another fetch,
+     * except MustBeFresh and a MaxAge bound that the committing value already exceeds.
      * Read and written only while stateLock is held; cleared when the ticket settles.
      */
     private var committingFetch: FetchTicket? = null
@@ -1367,11 +1367,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     val committingState = committingFetchState
                     // MustBeFresh shares a fetch only while its slot is in flight. A committing ticket
                     // has settled its slot and its value can already be visible to readers, so
-                    // MustBeFresh reserves a new fetch.
+                    // MustBeFresh reserves a new fetch. So does MaxAge once the committing value,
+                    // whose age counts from before its write, exceeds the bound.
                     if (
                         freshness != Freshness.MustBeFresh &&
                         committing != null &&
                         committingState != null &&
+                        withinMaxAge(freshness, committingState.attribution?.meta, now) &&
                         snapshot.fetch is FetchSlot.Idle &&
                         snapshot.clearEpoch == committingState.clearEpoch &&
                         snapshot.staleEpoch == committingState.staleEpoch &&
@@ -1382,6 +1384,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             collectorEligibleResidence = planningResidence,
                             collectorEligibleRevision = planningRevision,
                             plan = plan,
+                            joinedCommittingFetch = true,
                         )
                     }
                     val ticket =
@@ -1436,6 +1439,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 collectorEligibleRevision = reservation.collectorEligibleRevision,
                 plan = reservation.plan,
                 joinedSupersededFetch = reservation.joinedSupersededFetch,
+                joinedCommittingFetch = reservation.joinedCommittingFetch,
             )
         }
     }
@@ -1445,6 +1449,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val slot = snapshot.fetch as? FetchSlot.InFlight ?: return false
         return slot.clearEpochAtLaunch != snapshot.clearEpoch || isBulkClearedSinceLaunch(slot.ticket)
     }
+
+    /** False only when [freshness] is a [Freshness.MaxAge] bound that the age of [meta] exceeds. */
+    private fun withinMaxAge(
+        freshness: Freshness,
+        meta: StoreMeta?,
+        nowEpochMillis: Long,
+    ): Boolean =
+        freshness !is Freshness.MaxAge ||
+            elapsedAge(nowEpochMillis, meta) <= freshness.notOlderThan
 
     /** Returns only the joined/owned identity for non-collector call sites. */
     private suspend fun ensureFetch(freshness: Freshness): FetchTicket? =
@@ -5241,6 +5254,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
     private suspend fun getValue(freshness: Freshness): V {
         ensureOpen()
+        var rejectedJoinedValue = false
         while (true) {
             var snapshot = residenceSnapshot()
             if (snapshot.envelope == null) snapshot = hydrateFromSot()
@@ -5266,16 +5280,39 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             val outcome = awaitOutcome(reservation)
             beforeTicketOutcomeDeliveryTestGate()
             when (outcome) {
-                is FetchOutcome.Committed ->
-                    return serve(committedValue(outcome), outcome.attribution.origin)
+                is FetchOutcome.Committed -> {
+                    // A committing value was stamped before this demand joined it, so its age can
+                    // pass a MaxAge bound during the rest of the save. At most one such value is
+                    // rejected, because every later fetch starts after that join. Later values are
+                    // accepted however long their save takes. Otherwise saves slower than the bound
+                    // would make this loop endless.
+                    if (
+                        rejectedJoinedValue ||
+                        !reservation.joinedCommittingFetch ||
+                        withinMaxAge(
+                            freshness = freshness,
+                            meta = outcome.attribution.meta,
+                            nowEpochMillis = wallClock.nowEpochMillis(),
+                        )
+                    ) {
+                        return serve(committedValue(outcome), outcome.attribution.origin)
+                    }
+                    rejectedJoinedValue = true
+                }
 
                 is FetchOutcome.Revalidated -> {
                     val snapshot = residenceSnapshot()
                     if (snapshot.envelope === outcome.envelope) {
+                        // Demand joins a revalidation before it is stamped, so its age is judged
+                        // at the stamp and a save slower than a MaxAge bound does not reject it.
+                        val stampedAt = snapshot.envelope.meta?.writtenAtEpochMillis
                         val plan =
                             planFor(
                                 freshness = freshness,
-                                snapshot = snapshot,
+                                snapshot =
+                                    snapshot.copy(
+                                        nowEpochMillis = stampedAt ?: snapshot.nowEpochMillis,
+                                    ),
                             )
                         if (revalidatedSatisfiesDemand(freshness, snapshot, plan)) {
                             snapshot.envelope?.let { return serve(it.value, it.origin) }
@@ -5574,6 +5611,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val collectorEligibleRevision: Long,
         val plan: FetchPlan,
         val joinedSupersededFetch: Boolean = false,
+        val joinedCommittingFetch: Boolean = false,
     )
 
     private data class FetchReservation<V : Any>(
@@ -5583,6 +5621,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val plan: FetchPlan,
         /** True when a clear had already superseded [ticket] before this demand joined it. */
         val joinedSupersededFetch: Boolean,
+        /** True when [ticket] had already stamped its value before this demand joined it. */
+        val joinedCommittingFetch: Boolean,
     )
 
     /** Marks an engine-side raw-stamping defect so the adapter retry boundary rethrows it. */
