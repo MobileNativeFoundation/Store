@@ -4244,9 +4244,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         emitLoadingLocked()
                         return
                     }
-                if (decision != DataDeliveryDecision.ObsoleteProjection) {
-                    return
-                }
+                if (decision != DataDeliveryDecision.ObsoleteProjection) return
+                // The same residence gives the same decision, so try again only after it changed.
+                if (residenceSnapshot().revision == snapshot.revision) return
             }
         }
 
@@ -4935,7 +4935,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             )
         }
 
-        /** Waits on snapshot and residence flows only; no engine lock is reacquired. */
+        /**
+         * Waits on snapshot and residence flows only; no engine lock is reacquired. After another
+         * caller's 304, the projection of the refreshed envelope also serves the authorized one,
+         * because both carry the same value.
+         */
         private suspend fun awaitProjectionReadiness(
             authorization: ProjectionAuthorization<V>,
         ): ProjectionReadiness<V> {
@@ -4943,7 +4947,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             val residences = checkNotNull(projectionResidence)
             while (true) {
                 val residence = residences.value
-                if (!residence.base.matches(authorization.base)) {
+                if (!residence.base.projectsFor(authorization.base)) {
                     return ProjectionReadiness.Obsolete
                 }
                 val snapshot = snapshots.value
@@ -4952,14 +4956,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         throw OverlayProjectionException(snapshot.failure)
 
                     is ProjectionSnapshot.Pending ->
-                        if (snapshot.base.matches(authorization.base)) {
+                        if (snapshot.base.matches(residence.base)) {
                             authorization.targetGeneration =
                                 maxOf(authorization.targetGeneration, snapshot.generation)
                         }
 
                     is ProjectionSnapshot.Ready ->
                         if (
-                            snapshot.base.matches(authorization.base) &&
+                            snapshot.base.matches(residence.base) &&
                             snapshot.generation >= authorization.targetGeneration
                         ) {
                             authorization.targetGeneration =
@@ -5115,9 +5119,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
 
                 publicHasValue &&
-                    ready.base.envelope?.directRevalidationOwner != null &&
-                    authorization.base.envelope != null &&
-                    ready.base.envelope.value === authorization.base.envelope.value ->
+                    ready.base.projectsFor(authorization.base) ->
                     renderProjectionLocked(authorization, ready.projection)
             }
         }
@@ -5772,6 +5774,13 @@ private class ProjectionBase<V : Any>(
 ) {
     fun matches(other: ProjectionBase<V>): Boolean =
         envelope === other.envelope && revision == other.revision
+
+    /** True for [other] itself, and for a 304 refresh of the value that [other] carries. */
+    fun projectsFor(other: ProjectionBase<V>): Boolean =
+        matches(other) ||
+            (envelope?.directRevalidationOwner != null &&
+                other.envelope != null &&
+                envelope.value === other.envelope.value)
 
     fun isConfirmFreshAuthorizationSuccessorOf(previous: ProjectionBase<V>): Boolean {
         val currentEnvelope = envelope ?: return false
