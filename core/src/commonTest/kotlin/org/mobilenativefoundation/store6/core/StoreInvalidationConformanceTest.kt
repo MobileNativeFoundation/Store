@@ -757,6 +757,49 @@ open class StoreInvalidationConformanceTest : SourceOfTruthSubstitutionTest() {
         }
     }
 
+    // Clear all on an active stream: absent transition (Loading), then refetched data.
+    @Test
+    fun clearAll_activeStream_emitsLoadingThenRefetchedData() = runTest {
+        var calls = 0
+        val releaseRefetch = CompletableDeferred<Unit>()
+        val key = NamespacedTestKey("a", "1")
+        val store = testStore<NamespacedTestKey, String> {
+            fetcher {
+                val call = ++calls
+                if (call > 1) releaseRefetch.await() // hold refetches so Loading is observable
+                "v$call"
+            }
+        }
+
+        try {
+            assertEquals("v1", store.get(key))
+            turbineScope {
+                val collector = store.stream(key).testIn(backgroundScope)
+                assertEquals("v1", assertIs<StoreResult.Data<String>>(collector.awaitItem()).value)
+                awaitCurrentReaderFirstDelivery(key)
+
+                store.clearAll()
+
+                // One duplicate Data frame from before the clear can already be queued.
+                var frame = collector.awaitItem()
+                if (frame !is StoreResult.Loading) {
+                    assertEquals("v1", assertIs<StoreResult.Data<String>>(frame).value)
+                    frame = collector.awaitItem()
+                }
+                assertIs<StoreResult.Loading>(frame)
+
+                releaseRefetch.complete(Unit)
+                val fresh = collector.awaitFreshDataAfterClear(forbidden = "v1")
+                // A refetch that starts between the two sweeps is superseded and fetched again.
+                assertEquals("v$calls", fresh.value)
+                collector.cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            releaseRefetch.complete(Unit)
+            store.closeAndSettleForTest()
+        }
+    }
+
     @Test
     fun maintenanceAfterClose_failsFastWithDeterministicException() = runTest {
         val store = testStore<TestKey, String> { fetcher { "v" } }

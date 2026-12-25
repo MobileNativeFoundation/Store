@@ -27,7 +27,10 @@ import kotlin.coroutines.cancellation.CancellationException
  * database/namespace-set. Multiple logical stores sharing a database also share its monotone
  * sequence as one store-local order.
  *
- * [recordSuccess], [recordFailure], and [forget] absorb non-cancellation storage failures.
+ * [recordSuccess], [recordFailure], and [forget] absorb non-cancellation storage failures, except
+ * inside [SqlDelightSourceOfTruth.withTransaction] on the same driver. There they throw, because
+ * the failure also affects the other writes in that transaction. In a transaction that the app
+ * opened with SQLDelight, they absorb the failure, and SQLDelight can roll that transaction back.
  * [status] propagates storage failures so callers can distinguish unavailable metadata from a
  * missing record. Explicitly thrown cancellation and virtual-machine failures (kotlin.Error)
  * propagate. After cancellable admission, mutations settle their transaction before returning
@@ -37,7 +40,7 @@ import kotlin.coroutines.cancellation.CancellationException
 @ExperimentalStoreApi
 @OptIn(DelicateStoreApi::class)
 public class SqlDelightBookkeeper(
-    driver: SqlDriver,
+    private val driver: SqlDriver,
     private val transacter: Transacter,
 ) : Bookkeeper {
     private val sidecar = MetaSidecar(driver, transacter)
@@ -46,23 +49,13 @@ public class SqlDelightBookkeeper(
     public override suspend fun recordSuccess(key: StoreKey, meta: StoreMeta) {
         val ns = key.namespace
         val canonicalId = key.canonicalId()
-        absorbing {
-            driverAccess.withMutationAccess {
-                transacter.transaction { sidecar.recordSuccess(ns.value, canonicalId, meta) }
-            }
-        }
+        absorbingUnlessJoined { sidecar.recordSuccess(ns.value, canonicalId, meta) }
     }
 
     public override suspend fun recordFailure(key: StoreKey, atEpochMillis: Long) {
         val ns = key.namespace
         val canonicalId = key.canonicalId()
-        absorbing {
-            driverAccess.withMutationAccess {
-                transacter.transaction {
-                    sidecar.recordFailure(ns.value, canonicalId, atEpochMillis)
-                }
-            }
-        }
+        absorbingUnlessJoined { sidecar.recordFailure(ns.value, canonicalId, atEpochMillis) }
     }
 
     public override suspend fun status(key: StoreKey): KeyStatus? {
@@ -76,11 +69,7 @@ public class SqlDelightBookkeeper(
     public override suspend fun forget(key: StoreKey) {
         val ns = key.namespace
         val canonicalId = key.canonicalId()
-        absorbing {
-            driverAccess.withMutationAccess {
-                transacter.transaction { sidecar.forget(ns.value, canonicalId) }
-            }
-        }
+        absorbingUnlessJoined { sidecar.forget(ns.value, canonicalId) }
     }
 
     public override suspend fun markStale(key: StoreKey) {
@@ -115,12 +104,17 @@ public class SqlDelightBookkeeper(
         }
     }
 
-    private suspend inline fun absorbing(crossinline block: suspend () -> Unit) {
+    private suspend fun absorbingUnlessJoined(statements: () -> Unit) {
+        // An open transaction alone is not proof: an in-memory JDBC driver also reports one that
+        // another thread opened. The lease alone is not either, because drivers can share a gate.
+        val joined = driverAccess.isHeldByCaller() && driver.currentTransaction() != null
         try {
-            block()
+            driverAccess.withMutationAccess {
+                transacter.transaction { statements() }
+            }
         } catch (exception: Throwable) {
-            // Storage failures stay absorbed; cancellation and kotlin.Error propagate.
-            if (exception is CancellationException || exception is Error) throw exception
+            // Standalone storage failures stay absorbed; cancellation and kotlin.Error propagate.
+            if (joined || exception is CancellationException || exception is Error) throw exception
         }
     }
 }

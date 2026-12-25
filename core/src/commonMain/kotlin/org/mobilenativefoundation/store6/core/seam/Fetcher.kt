@@ -19,9 +19,10 @@ import org.mobilenativefoundation.store6.core.StoreResult
  * for the fetch, even when the coroutine of that caller is still active. `get` and `collect` throw
  * the exception, and the stream emits no [StoreResult.Error]. A `withTimeout` timeout inside
  * [fetch] has this effect, because [TimeoutCancellationException] is a [CancellationException].
- * [FetcherResult.Error] with a [CancellationException] as its cause does too. To report a timeout
- * as a fetch failure, catch [TimeoutCancellationException] and return [FetcherResult.Error] with a
- * different exception as its cause.
+ * [FetcherResult.Error] with a [CancellationException] as its cause does too. This does not apply to
+ * a `get` that joined the fetch after a clear had superseded it. That `get` fetches again. To report
+ * a timeout as a fetch failure, catch [TimeoutCancellationException] and return
+ * [FetcherResult.Error] with a different exception as its cause.
  *
  * @param K the key type accepted by the fetcher
  * @param V the non-null value type produced by the fetcher

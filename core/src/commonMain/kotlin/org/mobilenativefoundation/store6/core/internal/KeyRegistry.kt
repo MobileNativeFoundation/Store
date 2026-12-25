@@ -23,7 +23,7 @@ import org.mobilenativefoundation.store6.core.StoreKey
  * - Bulk sweeps retain each snapshotted engine for the action's duration, preserving the
  *   double-sweep-under-fence semantics: watermarks cover engines missed by a snapshot; an engine
  *   inserted between bulk-clear sweeps is included by purge or remains fenced until maintenance
- *   releases.
+ *   releases, and a fetch it launched before the purge finished is then superseded.
  * - Creation still runs [verifyStableCanonicalId] once per residency.
  */
 internal class KeyRegistry<K : StoreKey, V : Any>(
