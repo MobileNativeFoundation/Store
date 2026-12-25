@@ -297,7 +297,6 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             throw RawObservationFailure(failure)
                         }
                     }
-                    .conflate()
                     .onCompletion { cause ->
                         if (cause == null) {
                             error(
@@ -316,6 +315,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         delay(READER_RETRY_DELAY_MILLIS)
                         true
                     }
+                    // Retry above this buffer. A failure that crosses it cancels the mapping below,
+                    // and `retryWhen` rethrows a failure that also stopped its own collector.
+                    .conflate()
                     .mapNotNull { event ->
                         when (event) {
                             is RawReaderEvent.Row -> {
@@ -328,6 +330,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
                     .retryWhen { failure, _ ->
                         if (failure is RestartRawReaderSession) {
+                            // The restart can drop a failure that was still in the buffer.
+                            failureReportedForEpisode = false
                             true
                         } else {
                             throw failure

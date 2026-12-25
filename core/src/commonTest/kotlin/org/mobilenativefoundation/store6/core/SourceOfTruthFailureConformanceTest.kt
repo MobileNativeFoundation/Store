@@ -12,10 +12,13 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -80,6 +83,47 @@ class SourceOfTruthFailureConformanceTest {
 
             assertEquals("durable", assertIs<StoreResult.Data<String>>(awaitItem()).value)
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun readerFailureDuringAWrite_activeStreamEmitsTypedPersistenceAndRecovers() = runTest {
+        val boom = IllegalStateException("reader outage")
+        val sot = FailureDuringWriteSourceOfTruth(initial = "seed", failure = boom)
+        val key = TestKey("key")
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val store =
+            store<TestKey, String> {
+                fetcher { "fetched" }
+                persistence(sot)
+                dispatcher(testDispatcher)
+            }
+        try {
+            store.stream(key, Freshness.LocalOnly).test {
+                assertEquals("seed", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                val fetch = launch { store.get(key, Freshness.MustBeFresh) }
+                // The reader has delivered the row of the write, and the write has not returned.
+                sot.rowPublished.await()
+                runCurrent()
+
+                sot.readerFails.value = true
+                runCurrent()
+                sot.releaseWrite.complete(Unit)
+                fetch.join()
+
+                assertEquals("fetched", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                assertPersistenceFailure(awaitItem(), boom)
+
+                sot.readerFails.value = false
+                sot.rows.value = "recovered"
+                advanceTimeBy(READER_RETRY_MILLIS)
+                runCurrent()
+
+                assertEquals("recovered", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
         }
     }
 
@@ -408,6 +452,33 @@ class SourceOfTruthFailureConformanceTest {
         fun recoverWith(value: String) {
             row = value
             retryFailuresRemaining = 0
+        }
+    }
+
+    /** Publishes a written row to its readers before the write returns. */
+    private class FailureDuringWriteSourceOfTruth(
+        initial: String?,
+        private val failure: Throwable,
+    ) : SingleRowTestSourceOfTruth<String> {
+        val rows = MutableStateFlow(initial)
+        val readerFails = MutableStateFlow(false)
+        val rowPublished = CompletableDeferred<Unit>()
+        val releaseWrite = CompletableDeferred<Unit>()
+
+        override fun reader(key: TestKey): Flow<String?> =
+            combine(rows, readerFails) { row, fails -> if (fails) throw failure else row }
+
+        override suspend fun write(
+            key: TestKey,
+            value: String,
+        ) {
+            rows.value = value
+            rowPublished.complete(Unit)
+            releaseWrite.await()
+        }
+
+        override suspend fun delete(key: TestKey) {
+            rows.value = null
         }
     }
 

@@ -401,6 +401,53 @@ class CommitAcknowledgementTest {
         }
     }
 
+    /** The reader fails before the write does, so the restart finds a failure that nobody saw yet. */
+    @Test
+    fun failureAfterTheCommit_whileTheReaderFails_openStreamReportsTheReaderFailureOnce() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val store =
+            store<TestKey, String> {
+                fetcher { error("unexpected fetch") }
+                persistence(source)
+                bookkeeper(bookkeeper)
+                dispatcher(dispatcher)
+            }
+        try {
+            val handle = assertNotNull(store.runtime()).writeHandle
+            handle.applyAcknowledgement(key, "before", null, handle.captureFreshness(key))
+            store.stream(key, Freshness.LocalOnly).test {
+                awaitValue("before")
+                source.readerStarted.first { started -> started }
+                testScheduler.runCurrent()
+                source.readerFailure = IllegalStateException("reader outage")
+                source.commitFailure = JointSource.CommitFailure(committed = true)
+                source.failAfterReaderDelivery = true
+
+                assertFailsWith<StoreException> {
+                    handle.commitAcknowledgement(
+                        key,
+                        "accepted",
+                        null,
+                        handle.captureFreshness(key),
+                        null,
+                        transaction(),
+                    )
+                }
+                testScheduler.advanceTimeBy(1_000)
+
+                assertIs<StoreError.Persistence>(assertIs<StoreResult.Error>(awaitItem()).error)
+                expectNoEvents()
+
+                source.readerFailure = null
+                testScheduler.advanceTimeBy(1_000)
+                awaitValue("accepted")
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
+        }
+    }
+
     @Test
     fun deletionThatFailsAfterTheCommit_supersedesAnEarlierFetch() = runTest {
         val fetchStarted = CompletableDeferred<Unit>()
@@ -559,6 +606,9 @@ private class JointSource(
     /** Holds [commitFailure] back until an open reader has emitted the committed row. */
     var failAfterReaderDelivery = false
     val readerStarted = MutableStateFlow(false)
+
+    /** Fails the open reader after its next row, and every new reader before its first row. */
+    var readerFailure: Throwable? = null
     val sessions = MutableStateFlow(0)
     var onReaderEnd: () -> Unit = {}
 
@@ -586,6 +636,7 @@ private class JointSource(
         flow {
             sessions.update { count -> count + 1 }
             try {
+                readerFailure?.let { throw it }
                 committed.collect { row ->
                     gates[row.value]?.let { gate ->
                         waiting.value = row.value
@@ -594,6 +645,7 @@ private class JointSource(
                     emit(row.value)
                     delivered.value = row
                     readerStarted.value = true
+                    readerFailure?.let { throw it }
                 }
             } finally {
                 onReaderEnd()
