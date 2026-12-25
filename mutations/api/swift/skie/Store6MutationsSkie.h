@@ -6,9 +6,9 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSValue.h>
 
-@class SMS__SkieTypeExportsKt, SMS__SkieSuspendWrappersKt, SMSUShort, SMSULong, SMSUInt, SMSUByte, SMSStaleSet<K>, SMSSkie_SuspendResultSuccess, SMSSkie_SuspendResultError, SMSSkie_SuspendResultCanceled, SMSSkie_SuspendResult, SMSSkie_SuspendHandler, SMSSkie_CancellationHandler, SMSSkieKotlinStateFlow<T>, SMSSkieKotlinSharedFlow<T>, SMSSkieKotlinOptionalStateFlow<T>, SMSSkieKotlinOptionalSharedFlow<T>, SMSSkieKotlinOptionalMutableStateFlow<T>, SMSSkieKotlinOptionalMutableSharedFlow<T>, SMSSkieKotlinOptionalFlow<T>, SMSSkieKotlinMutableStateFlow<T>, SMSSkieKotlinMutableSharedFlow<T>, SMSSkieKotlinFlow<T>, SMSSkieColdFlowIterator<E>, SMSShort, SMSPoisonedIntent, SMSPendingIntent, SMSNumber, SMSMutatorRegistryKt, SMSMutatorRegistryBuilder<K, V>, SMSMutatorRegistry<K, V>, SMSMutatorRef<K, V, A>, SMSMutationTombstoneState, SMSMutationStoreKt, SMSMutationStoreBuilder<K, V>, SMSMutationStore<K, V>, SMSMutationRetirementAck, SMSMutationRetirement, SMSMutationRetired, SMSMutationPush<K, V>, SMSMutationPresentAck<K, V>, SMSMutationPresenceState, SMSMutationPresencePresent<V>, SMSMutationPresenceAbsent, SMSMutationPreconditionCandidate<K, V>, SMSMutationPendingState, SMSMutationParked, SMSMutationKeyTombstoneRecord, SMSMutationKeyIdentity, SMSMutationKeyAliasRecord, SMSMutationIntentRecord, SMSMutationFailureRecord, SMSMutationFailureKind, SMSMutationFailure, SMSMutationFailed, SMSMutationExecutionRecord, SMSMutationExecutionPhase, SMSMutationEnqueued, SMSMutationEffectSkipped, SMSMutationEffectRecord, SMSMutationEffectKind, SMSMutationEffectDisposition, SMSMutationEffectApplied, SMSMutationConflictResolutionServerWins, SMSMutationConflictResolutionRetry<V>, SMSMutationConflictObserved, SMSMutationConflictBuilder<K, V>, SMSMutationClientRecord, SMSMutationCheckpointFailed, SMSMutationCheckpointConfirmed, SMSMutationAttempted, SMSMutationAttemptRecord, SMSMutationAliasState, SMSMutationAdopted, SMSMutationAcknowledged, SMSMutationAckRecord, SMSMutationAbsentAck<K, V>, SMSMutableSet<ObjectType>, SMSMutableDictionary<KeyType, ObjectType>, SMSLong, SMSKotlinUnit, SMSKotlinThrowable, SMSKotlinRuntimeException, SMSKotlinIllegalStateException, SMSKotlinException, SMSKotlinEnumCompanion, SMSKotlinEnum<E>, SMSKotlinCancellationException, SMSKotlinByteIterator, SMSKotlinByteArray, SMSKotlinArray<T>, SMSInt, SMSInMemoryMutationJournalStorage, SMSFloat, SMSDouble, SMSDeadLetter, SMSCoreStoreResultRevalidated, SMSCoreStoreResultLoading, SMSCoreStoreResultError, SMSCoreStoreResultData<V>, SMSCoreStoreNamespace, SMSCoreStoreErrorPersistence, SMSCoreStoreErrorMissing, SMSCoreStoreErrorFreshnessUnsatisfiable, SMSCoreStoreErrorFetch, SMSCoreStoreErrorConversion, SMSCoreStoreErrorConflict, SMSCoreStoreError, SMSCoreOrigin, SMSCoreKeyStatus, SMSCoreKeyEvents, SMSCoreFreshnessStaleIfError, SMSCoreFreshnessMustBeFresh, SMSCoreFreshnessMaxAge, SMSCoreFreshnessLocalOnly, SMSCoreFreshnessContext, SMSCoreFreshnessCachedOrFetch, SMSCoreFetcherResultSuccess<V>, SMSCoreFetcherResultNotModified, SMSCoreFetcherResultError, SMSCoreFetcherResultDeleted, SMSCoreFetchPlanSkip, SMSCoreFetchPlanFetch, SMSCoreFetchPlanConditional, SMSByte, SMSBoolean, SMSBase, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
+@class SMS__SkieTypeExportsKt, SMS__SkieSuspendWrappersKt, SMSUShort, SMSULong, SMSUInt, SMSUByte, SMSStaleSet<K>, SMSSkie_SuspendResultSuccess, SMSSkie_SuspendResultError, SMSSkie_SuspendResultCanceled, SMSSkie_SuspendResult, SMSSkie_SuspendHandler, SMSSkie_CancellationHandler, SMSSkieKotlinStateFlow<T>, SMSSkieKotlinSharedFlow<T>, SMSSkieKotlinOptionalStateFlow<T>, SMSSkieKotlinOptionalSharedFlow<T>, SMSSkieKotlinOptionalMutableStateFlow<T>, SMSSkieKotlinOptionalMutableSharedFlow<T>, SMSSkieKotlinOptionalFlow<T>, SMSSkieKotlinMutableStateFlow<T>, SMSSkieKotlinMutableSharedFlow<T>, SMSSkieKotlinFlow<T>, SMSSkieColdFlowIterator<E>, SMSShort, SMSPoisonedIntent, SMSPendingIntent, SMSNumber, SMSMutatorRegistryKt, SMSMutatorRegistryBuilder<K, V>, SMSMutatorRegistry<K, V>, SMSMutatorRef<K, V, A>, SMSMutationTombstoneState, SMSMutationStoreKt, SMSMutationStoreBuilder<K, V>, SMSMutationStore<K, V>, SMSMutationRetirementAck, SMSMutationRetirement, SMSMutationRetired, SMSMutationPush<K, V>, SMSMutationPresentAck<K, V>, SMSMutationPresenceState, SMSMutationPresencePresent<V>, SMSMutationPresenceAbsent, SMSMutationPreconditionCandidate<K, V>, SMSMutationPendingState, SMSMutationParked, SMSMutationKeyTombstoneRecord, SMSMutationKeyIdentity, SMSMutationKeyAliasRecord, SMSMutationIntentRecord, SMSMutationFailureRecord, SMSMutationFailureKind, SMSMutationFailure, SMSMutationFailed, SMSMutationExecutionRecord, SMSMutationExecutionPhase, SMSMutationEnqueued, SMSMutationEffectSkipped, SMSMutationEffectRecord, SMSMutationEffectKind, SMSMutationEffectDisposition, SMSMutationEffectApplied, SMSMutationDiscarded, SMSMutationConflictResolutionServerWins, SMSMutationConflictResolutionRetry<V>, SMSMutationConflictObserved, SMSMutationConflictBuilder<K, V>, SMSMutationClientRecord, SMSMutationCheckpointFailed, SMSMutationCheckpointConfirmed, SMSMutationAttempted, SMSMutationAttemptRecord, SMSMutationAliasState, SMSMutationAdopted, SMSMutationAcknowledged, SMSMutationAckRecord, SMSMutationAcceptance, SMSMutationAbsentAck<K, V>, SMSMutableSet<ObjectType>, SMSMutableDictionary<KeyType, ObjectType>, SMSLong, SMSKotlinx_coroutines_coreCoroutineDispatcherKey, SMSKotlinx_coroutines_coreCoroutineDispatcher, SMSKotlinUnit, SMSKotlinThrowable, SMSKotlinRuntimeException, SMSKotlinIllegalStateException, SMSKotlinException, SMSKotlinEnumCompanion, SMSKotlinEnum<E>, SMSKotlinCancellationException, SMSKotlinByteIterator, SMSKotlinByteArray, SMSKotlinArray<T>, SMSKotlinAbstractCoroutineContextKey<B, E>, SMSKotlinAbstractCoroutineContextElement, SMSInt, SMSInMemoryMutationJournalStorage, SMSFloat, SMSDouble, SMSDeadLetter, SMSCoreStoreResultRevalidated, SMSCoreStoreResultLoading, SMSCoreStoreResultError, SMSCoreStoreResultData<V>, SMSCoreStoreNamespace, SMSCoreStoreErrorPersistence, SMSCoreStoreErrorMissing, SMSCoreStoreErrorFreshnessUnsatisfiable, SMSCoreStoreErrorFetch, SMSCoreStoreErrorConversion, SMSCoreStoreErrorConflict, SMSCoreStoreError, SMSCoreOrigin, SMSCoreKeyStatus, SMSCoreKeyEvents, SMSCoreFreshnessStaleIfError, SMSCoreFreshnessMustBeFresh, SMSCoreFreshnessMaxAge, SMSCoreFreshnessLocalOnly, SMSCoreFreshnessContext, SMSCoreFreshnessCachedOrFetch, SMSCoreFetcherResultSuccess<V>, SMSCoreFetcherResultNotModified, SMSCoreFetcherResultError, SMSCoreFetcherResultDeleted, SMSCoreFetchPlanSkip, SMSCoreFetchPlanFetch, SMSCoreFetchPlanConditional, SMSByte, SMSBoolean, SMSBase, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
 
-@protocol SMSTransactionalMutationJournalStorage, SMSSkie_DispatcherDelegate, SMSMutationServer, SMSMutationPresence, SMSMutationKeyResolver, SMSMutationJournalTransaction, SMSMutationJournalStorage, SMSMutationIntentEvent, SMSMutationEvent, SMSMutationConflictResolution, SMSMutationCodec, SMSMutationAck, SMSKotlinx_coroutines_coreStateFlow, SMSKotlinx_coroutines_coreSharedFlow, SMSKotlinx_coroutines_coreRunnable, SMSKotlinx_coroutines_coreMutableStateFlow, SMSKotlinx_coroutines_coreMutableSharedFlow, SMSKotlinx_coroutines_coreFlowCollector, SMSKotlinx_coroutines_coreFlow, SMSKotlinSuspendFunction1, SMSKotlinIterator, SMSKotlinFunction, SMSKotlinComparable, SMSCoreWallClock, SMSCoreTransactionParticipant, SMSCoreStoreTelemetry, SMSCoreStoreResult, SMSCoreStoreMeta, SMSCoreStoreKey, SMSCoreStore, SMSCoreSourceOfTruth, SMSCoreFreshnessValidator, SMSCoreFreshness, SMSCoreFetcherResult, SMSCoreFetcher, SMSCoreFetchPlan, SMSCoreBookkeeper, NSCopying;
+@protocol SMSTransactionalMutationJournalStorage, SMSSkie_DispatcherDelegate, SMSMutationServer, SMSMutationPresence, SMSMutationKeyResolver, SMSMutationJournalTransaction, SMSMutationJournalStorage, SMSMutationIntentEvent, SMSMutationEvent, SMSMutationConflictResolution, SMSMutationCodec, SMSMutationAck, SMSKotlinx_coroutines_coreStateFlow, SMSKotlinx_coroutines_coreSharedFlow, SMSKotlinx_coroutines_coreRunnable, SMSKotlinx_coroutines_coreMutableStateFlow, SMSKotlinx_coroutines_coreMutableSharedFlow, SMSKotlinx_coroutines_coreFlowCollector, SMSKotlinx_coroutines_coreFlow, SMSKotlinx_coroutines_coreCoroutineScope, SMSKotlinSuspendFunction1, SMSKotlinIterator, SMSKotlinFunction, SMSKotlinCoroutineContextKey, SMSKotlinCoroutineContextElement, SMSKotlinCoroutineContext, SMSKotlinContinuationInterceptor, SMSKotlinContinuation, SMSKotlinComparable, SMSCoreWallClock, SMSCoreTransactionParticipant, SMSCoreStoreTelemetry, SMSCoreStoreResult, SMSCoreStoreMeta, SMSCoreStoreKey, SMSCoreStore, SMSCoreSourceOfTruth, SMSCoreFreshnessValidator, SMSCoreFreshness, SMSCoreFetcherResult, SMSCoreFetcher, SMSCoreFetchPlan, SMSCoreBookkeeper, NSCopying;
 
 // Due to an Obj-C/Swift interop limitation, SKIE cannot generate Swift types with a lambda type argument.
 // Example of such type is: A<() -> Unit> where A<T> is a generic class.
@@ -490,6 +490,7 @@ __attribute__((swift_name("Skie_SuspendResult.Success")))
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("DeadLetter")))
 @interface SMSDeadLetter : SMSBase
+@property (readonly) SMSMutationAcceptance *acceptance __attribute__((swift_name("acceptance")));
 @property (readonly) int32_t attempts __attribute__((swift_name("attempts")));
 @property (readonly) NSString *canonicalId __attribute__((swift_name("canonicalId")));
 @property (readonly) SMSMutationFailure *failure __attribute__((swift_name("failure")));
@@ -498,6 +499,11 @@ __attribute__((swift_name("DeadLetter")))
 @property (readonly) NSString *mutatorId __attribute__((swift_name("mutatorId")));
 @property (readonly, getter=namespace) NSString *namespace_ __attribute__((swift_name("namespace_")));
 @property (readonly) int64_t parkedAtEpochMillis __attribute__((swift_name("parkedAtEpochMillis")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
 
 /**
  * @note annotations
@@ -571,6 +577,42 @@ __attribute__((swift_name("MutationAbsentAck")))
  * @note annotations
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
+@end
+
+__attribute__((swift_name("KotlinComparable")))
+@protocol SMSKotlinComparable
+@required
+- (int32_t)compareToOther:(id _Nullable)other __attribute__((swift_name("compareTo(other:)")));
+@end
+
+__attribute__((swift_name("KotlinEnum")))
+@interface SMSKotlinEnum<E> : SMSBase <SMSKotlinComparable>
+@property (class, readonly, getter=companion) SMSKotlinEnumCompanion *companion __attribute__((swift_name("companion")));
+@property (readonly) NSString *name __attribute__((swift_name("name")));
+@property (readonly) int32_t ordinal __attribute__((swift_name("ordinal")));
+- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer));
+- (int32_t)compareToOther:(E)other __attribute__((swift_name("compareTo(other:)")));
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+- (NSString *)description __attribute__((swift_name("description()")));
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationAcceptance")))
+@interface SMSMutationAcceptance : SMSKotlinEnum<SMSMutationAcceptance *>
+@property (class, readonly) SMSMutationAcceptance *notAccepted __attribute__((swift_name("notAccepted")));
+@property (class, readonly) SMSMutationAcceptance *unknown __attribute__((swift_name("unknown")));
+@property (class, readonly) SMSMutationAcceptance *accepted __attribute__((swift_name("accepted")));
+@property (class, readonly) NSArray<SMSMutationAcceptance *> *entries __attribute__((swift_name("entries")));
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
+- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
++ (SMSKotlinArray<SMSMutationAcceptance *> *)values __attribute__((swift_name("values()")));
 @end
 
 
@@ -930,6 +972,46 @@ __attribute__((swift_name("MutationConflictResolutionServerWins")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 __attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationDiscarded")))
+@interface SMSMutationDiscarded : SMSBase <SMSMutationIntentEvent>
+@property (readonly) int32_t generation __attribute__((swift_name("generation")));
+@property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
+@property (readonly) NSString * _Nullable requeuedAs __attribute__((swift_name("requeuedAs")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+__attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationEffectApplied")))
 @interface SMSMutationEffectApplied : SMSBase <SMSMutationIntentEvent>
 @property (readonly) int32_t effectIndex __attribute__((swift_name("effectIndex")));
@@ -1122,24 +1204,6 @@ __attribute__((swift_name("MutationFailure")))
  * @note annotations
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
-@end
-
-__attribute__((swift_name("KotlinComparable")))
-@protocol SMSKotlinComparable
-@required
-- (int32_t)compareToOther:(id _Nullable)other __attribute__((swift_name("compareTo(other:)")));
-@end
-
-__attribute__((swift_name("KotlinEnum")))
-@interface SMSKotlinEnum<E> : SMSBase <SMSKotlinComparable>
-@property (class, readonly, getter=companion) SMSKotlinEnumCompanion *companion __attribute__((swift_name("companion")));
-@property (readonly) NSString *name __attribute__((swift_name("name")));
-@property (readonly) int32_t ordinal __attribute__((swift_name("ordinal")));
-- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer));
-- (int32_t)compareToOther:(E)other __attribute__((swift_name("compareTo(other:)")));
-- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
-- (NSUInteger)hash __attribute__((swift_name("hash()")));
-- (NSString *)description __attribute__((swift_name("description()")));
 @end
 
 
@@ -1691,6 +1755,14 @@ __attribute__((swift_name("MutationStore")))
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
+- (void)discardDeadLetterMutationId:(NSString *)mutationId completionHandler:(void (^)(SMSBoolean * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("discardDeadLetter(mutationId:completionHandler:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+ * @note This method converts instances of CancellationException to errors.
+ * Other uncaught Kotlin exceptions are fatal.
+*/
 - (void)drainWithCompletionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("drain(completionHandler:)")));
 
 /**
@@ -1756,6 +1828,22 @@ __attribute__((swift_name("MutationStore")))
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)pendingWritesWithCompletionHandler:(void (^)(NSArray<SMSPendingIntent *> * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("pendingWrites(completionHandler:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+ * @note This method converts instances of CancellationException to errors.
+ * Other uncaught Kotlin exceptions are fatal.
+*/
+- (void)requeueDeadLetterMutationId:(NSString *)mutationId completionHandler:(void (^)(NSString * _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("requeueDeadLetter(mutationId:completionHandler:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+ * @note This method converts instances of CancellationException to errors.
+ * Other uncaught Kotlin exceptions are fatal.
+*/
+- (void)requeueDeadLetterMutationId:(NSString *)mutationId allowDuplicate:(BOOL)allowDuplicate completionHandler:(void (^)(NSString * _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("requeueDeadLetter(mutationId:allowDuplicate:completionHandler:)")));
 - (id<SMSKotlinx_coroutines_coreFlow>)streamKey:(K)key freshness:(id<SMSCoreFreshness>)freshness __attribute__((swift_name("stream(key:freshness:)")));
 
 /**
@@ -1805,6 +1893,12 @@ __attribute__((swift_name("MutationStoreBuilder")))
  * @note annotations
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
+- (void)dispatcherDispatcher:(SMSKotlinx_coroutines_coreCoroutineDispatcher *)dispatcher __attribute__((swift_name("dispatcher(dispatcher:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
 - (void)fetcherFetch:(id<SMSKotlinSuspendFunction1>)fetch __attribute__((swift_name("fetcher(fetch:)")));
 
 /**
@@ -1836,6 +1930,12 @@ __attribute__((swift_name("MutationStoreBuilder")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 - (void)maxIdleKeysCount:(int32_t)count __attribute__((swift_name("maxIdleKeys(count:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+- (void)parentScopeScope:(id<SMSKotlinx_coroutines_coreCoroutineScope>)scope __attribute__((swift_name("parentScope(scope:)")));
 
 /**
  * @note annotations
@@ -2691,6 +2791,7 @@ __attribute__((swift_name("MutationJournalTransaction")))
 - (NSArray<SMSMutationIntentRecord *> *)intentsClientId:(NSString *)clientId __attribute__((swift_name("intents(clientId:)")));
 - (void)pruneClientId:(NSString *)clientId serverConfirmedRetiredThroughSequence:(int64_t)serverConfirmedRetiredThroughSequence __attribute__((swift_name("prune(clientId:serverConfirmedRetiredThroughSequence:)")));
 - (void)recordConflictReceiptRecord:(SMSMutationAttemptRecord *)record __attribute__((swift_name("recordConflictReceipt(record:)")));
+- (void)removeParkedIntentClientId:(NSString *)clientId clientSequence:(int64_t)clientSequence __attribute__((swift_name("removeParkedIntent(clientId:clientSequence:)")));
 - (NSArray<SMSMutationKeyTombstoneRecord *> *)tombstones __attribute__((swift_name("tombstones()")));
 @end
 
@@ -2898,41 +2999,44 @@ __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("__SkieSuspendWrappersKt")))
 @interface SMS__SkieSuspendWrappersKt : SMSBase
 + (void)Skie_Suspend__0__resolveDispatchReceiver:(id<SMSMutationKeyResolver>)dispatchReceiver identity:(SMSMutationKeyIdentity *)identity suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__0__resolve(dispatchReceiver:identity:suspendHandler:)")));
-+ (void)Skie_Suspend__10__collectDispatchReceiver:(id<SMSKotlinx_coroutines_coreFlow>)dispatchReceiver collector:(id<SMSKotlinx_coroutines_coreFlowCollector>)collector suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__10__collect(dispatchReceiver:collector:suspendHandler:)")));
-+ (void)Skie_Suspend__11__emitDispatchReceiver:(id<SMSKotlinx_coroutines_coreFlowCollector>)dispatchReceiver value:(id _Nullable)value suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__11__emit(dispatchReceiver:value:suspendHandler:)")));
-+ (void)Skie_Suspend__12__clearDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__12__clear(dispatchReceiver:key:suspendHandler:)")));
-+ (void)Skie_Suspend__13__clearAllDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__13__clearAll(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__14__clearNamespaceDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver namespace:(SMSCoreStoreNamespace *)namespace_ suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__14__clearNamespace(dispatchReceiver:namespace:suspendHandler:)")));
-+ (void)Skie_Suspend__15__getDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver key:(id<SMSCoreStoreKey>)key freshness:(id<SMSCoreFreshness>)freshness suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__15__get(dispatchReceiver:key:freshness:suspendHandler:)")));
-+ (void)Skie_Suspend__16__invalidateDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__16__invalidate(dispatchReceiver:key:suspendHandler:)")));
-+ (void)Skie_Suspend__17__invalidateAllDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__17__invalidateAll(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__18__invalidateNamespaceDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver namespace:(SMSCoreStoreNamespace *)namespace_ suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__18__invalidateNamespace(dispatchReceiver:namespace:suspendHandler:)")));
-+ (void)Skie_Suspend__19__deleteDispatchReceiver:(id<SMSCoreSourceOfTruth>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__19__delete(dispatchReceiver:key:suspendHandler:)")));
++ (void)Skie_Suspend__10__pendingWritesDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__10__pendingWrites(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__11__requeueDeadLetterDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver mutationId:(NSString *)mutationId suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__11__requeueDeadLetter(dispatchReceiver:mutationId:suspendHandler:)")));
++ (void)Skie_Suspend__12__requeueDeadLetterDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver mutationId:(NSString *)mutationId allowDuplicate:(BOOL)allowDuplicate suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__12__requeueDeadLetter(dispatchReceiver:mutationId:allowDuplicate:suspendHandler:)")));
++ (void)Skie_Suspend__13__collectDispatchReceiver:(id<SMSKotlinx_coroutines_coreFlow>)dispatchReceiver collector:(id<SMSKotlinx_coroutines_coreFlowCollector>)collector suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__13__collect(dispatchReceiver:collector:suspendHandler:)")));
++ (void)Skie_Suspend__14__emitDispatchReceiver:(id<SMSKotlinx_coroutines_coreFlowCollector>)dispatchReceiver value:(id _Nullable)value suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__14__emit(dispatchReceiver:value:suspendHandler:)")));
++ (void)Skie_Suspend__15__clearDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__15__clear(dispatchReceiver:key:suspendHandler:)")));
++ (void)Skie_Suspend__16__clearAllDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__16__clearAll(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__17__clearNamespaceDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver namespace:(SMSCoreStoreNamespace *)namespace_ suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__17__clearNamespace(dispatchReceiver:namespace:suspendHandler:)")));
++ (void)Skie_Suspend__18__getDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver key:(id<SMSCoreStoreKey>)key freshness:(id<SMSCoreFreshness>)freshness suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__18__get(dispatchReceiver:key:freshness:suspendHandler:)")));
++ (void)Skie_Suspend__19__invalidateDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__19__invalidate(dispatchReceiver:key:suspendHandler:)")));
 + (void)Skie_Suspend__1__pushDispatchReceiver:(id<SMSMutationServer>)dispatchReceiver request:(SMSMutationPush<id<SMSCoreStoreKey>, id> *)request suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__1__push(dispatchReceiver:request:suspendHandler:)")));
-+ (void)Skie_Suspend__20__deleteAllDispatchReceiver:(id<SMSCoreSourceOfTruth>)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__20__deleteAll(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__21__deleteNamespaceDispatchReceiver:(id<SMSCoreSourceOfTruth>)dispatchReceiver namespace:(SMSCoreStoreNamespace *)namespace_ suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__21__deleteNamespace(dispatchReceiver:namespace:suspendHandler:)")));
-+ (void)Skie_Suspend__22__writeDispatchReceiver:(id<SMSCoreSourceOfTruth>)dispatchReceiver key:(id<SMSCoreStoreKey>)key value:(id)value suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__22__write(dispatchReceiver:key:value:suspendHandler:)")));
-+ (void)Skie_Suspend__23__transactionDispatchReceiver:(id<SMSMutationJournalStorage>)dispatchReceiver block:(id _Nullable (^)(id<SMSMutationJournalTransaction>))block suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__23__transaction(dispatchReceiver:block:suspendHandler:)")));
-+ (void)Skie_Suspend__24__invokeDispatchReceiver:(id<SMSKotlinSuspendFunction1>)dispatchReceiver p1:(id _Nullable)p1 suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__24__invoke(dispatchReceiver:p1:suspendHandler:)")));
-+ (void)Skie_Suspend__25__fetchDispatchReceiver:(id<SMSCoreFetcher>)dispatchReceiver key:(id<SMSCoreStoreKey>)key etag:(NSString * _Nullable)etag suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__25__fetch(dispatchReceiver:key:etag:suspendHandler:)")));
-+ (void)Skie_Suspend__26__advanceGlobalStaleWatermarkDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__26__advanceGlobalStaleWatermark(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__27__advanceStaleWatermarkDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver namespace:(SMSCoreStoreNamespace *)namespace_ suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__27__advanceStaleWatermark(dispatchReceiver:namespace:suspendHandler:)")));
-+ (void)Skie_Suspend__28__forgetDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__28__forget(dispatchReceiver:key:suspendHandler:)")));
-+ (void)Skie_Suspend__29__forgetAllDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__29__forgetAll(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__20__invalidateAllDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__20__invalidateAll(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__21__invalidateNamespaceDispatchReceiver:(id<SMSCoreStore>)dispatchReceiver namespace:(SMSCoreStoreNamespace *)namespace_ suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__21__invalidateNamespace(dispatchReceiver:namespace:suspendHandler:)")));
++ (void)Skie_Suspend__22__deleteDispatchReceiver:(id<SMSCoreSourceOfTruth>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__22__delete(dispatchReceiver:key:suspendHandler:)")));
++ (void)Skie_Suspend__23__deleteAllDispatchReceiver:(id<SMSCoreSourceOfTruth>)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__23__deleteAll(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__24__deleteNamespaceDispatchReceiver:(id<SMSCoreSourceOfTruth>)dispatchReceiver namespace:(SMSCoreStoreNamespace *)namespace_ suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__24__deleteNamespace(dispatchReceiver:namespace:suspendHandler:)")));
++ (void)Skie_Suspend__25__writeDispatchReceiver:(id<SMSCoreSourceOfTruth>)dispatchReceiver key:(id<SMSCoreStoreKey>)key value:(id)value suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__25__write(dispatchReceiver:key:value:suspendHandler:)")));
++ (void)Skie_Suspend__26__transactionDispatchReceiver:(id<SMSMutationJournalStorage>)dispatchReceiver block:(id _Nullable (^)(id<SMSMutationJournalTransaction>))block suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__26__transaction(dispatchReceiver:block:suspendHandler:)")));
++ (void)Skie_Suspend__27__invokeDispatchReceiver:(id<SMSKotlinSuspendFunction1>)dispatchReceiver p1:(id _Nullable)p1 suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__27__invoke(dispatchReceiver:p1:suspendHandler:)")));
++ (void)Skie_Suspend__28__fetchDispatchReceiver:(id<SMSCoreFetcher>)dispatchReceiver key:(id<SMSCoreStoreKey>)key etag:(NSString * _Nullable)etag suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__28__fetch(dispatchReceiver:key:etag:suspendHandler:)")));
++ (void)Skie_Suspend__29__advanceGlobalStaleWatermarkDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__29__advanceGlobalStaleWatermark(dispatchReceiver:suspendHandler:)")));
 + (void)Skie_Suspend__2__retireDispatchReceiver:(id<SMSMutationServer>)dispatchReceiver request:(SMSMutationRetirement *)request suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__2__retire(dispatchReceiver:request:suspendHandler:)")));
-+ (void)Skie_Suspend__30__forgetNamespaceDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver namespace:(SMSCoreStoreNamespace *)namespace_ suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__30__forgetNamespace(dispatchReceiver:namespace:suspendHandler:)")));
-+ (void)Skie_Suspend__31__markStaleDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__31__markStale(dispatchReceiver:key:suspendHandler:)")));
-+ (void)Skie_Suspend__32__recordFailureDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver key:(id<SMSCoreStoreKey>)key atEpochMillis:(int64_t)atEpochMillis suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__32__recordFailure(dispatchReceiver:key:atEpochMillis:suspendHandler:)")));
-+ (void)Skie_Suspend__33__recordSuccessDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver key:(id<SMSCoreStoreKey>)key meta:(id<SMSCoreStoreMeta>)meta suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__33__recordSuccess(dispatchReceiver:key:meta:suspendHandler:)")));
-+ (void)Skie_Suspend__34__statusDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__34__status(dispatchReceiver:key:suspendHandler:)")));
-+ (void)Skie_Suspend__35__hasNextDispatchReceiver:(SMSSkieColdFlowIterator<id> *)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__35__hasNext(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__30__advanceStaleWatermarkDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver namespace:(SMSCoreStoreNamespace *)namespace_ suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__30__advanceStaleWatermark(dispatchReceiver:namespace:suspendHandler:)")));
++ (void)Skie_Suspend__31__forgetDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__31__forget(dispatchReceiver:key:suspendHandler:)")));
++ (void)Skie_Suspend__32__forgetAllDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__32__forgetAll(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__33__forgetNamespaceDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver namespace:(SMSCoreStoreNamespace *)namespace_ suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__33__forgetNamespace(dispatchReceiver:namespace:suspendHandler:)")));
++ (void)Skie_Suspend__34__markStaleDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__34__markStale(dispatchReceiver:key:suspendHandler:)")));
++ (void)Skie_Suspend__35__recordFailureDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver key:(id<SMSCoreStoreKey>)key atEpochMillis:(int64_t)atEpochMillis suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__35__recordFailure(dispatchReceiver:key:atEpochMillis:suspendHandler:)")));
++ (void)Skie_Suspend__36__recordSuccessDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver key:(id<SMSCoreStoreKey>)key meta:(id<SMSCoreStoreMeta>)meta suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__36__recordSuccess(dispatchReceiver:key:meta:suspendHandler:)")));
++ (void)Skie_Suspend__37__statusDispatchReceiver:(id<SMSCoreBookkeeper>)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__37__status(dispatchReceiver:key:suspendHandler:)")));
++ (void)Skie_Suspend__38__hasNextDispatchReceiver:(SMSSkieColdFlowIterator<id> *)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__38__hasNext(dispatchReceiver:suspendHandler:)")));
 + (void)Skie_Suspend__3__deadLettersDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__3__deadLetters(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__4__drainDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__4__drain(dispatchReceiver:key:suspendHandler:)")));
-+ (void)Skie_Suspend__5__drainDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__5__drain(dispatchReceiver:suspendHandler:)")));
-+ (void)Skie_Suspend__6__drainDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver overrideBackoff:(BOOL)overrideBackoff suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__6__drain(dispatchReceiver:overrideBackoff:suspendHandler:)")));
-+ (void)Skie_Suspend__7__mutateDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver key:(id<SMSCoreStoreKey>)key ref:(SMSMutatorRef<id<SMSCoreStoreKey>, id, id> *)ref args:(id)args suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__7__mutate(dispatchReceiver:key:ref:args:suspendHandler:)")));
-+ (void)Skie_Suspend__8__pendingDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__8__pending(dispatchReceiver:key:suspendHandler:)")));
-+ (void)Skie_Suspend__9__pendingWritesDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__9__pendingWrites(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__4__discardDeadLetterDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver mutationId:(NSString *)mutationId suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__4__discardDeadLetter(dispatchReceiver:mutationId:suspendHandler:)")));
++ (void)Skie_Suspend__5__drainDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__5__drain(dispatchReceiver:key:suspendHandler:)")));
++ (void)Skie_Suspend__6__drainDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__6__drain(dispatchReceiver:suspendHandler:)")));
++ (void)Skie_Suspend__7__drainDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver overrideBackoff:(BOOL)overrideBackoff suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__7__drain(dispatchReceiver:overrideBackoff:suspendHandler:)")));
++ (void)Skie_Suspend__8__mutateDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver key:(id<SMSCoreStoreKey>)key ref:(SMSMutatorRef<id<SMSCoreStoreKey>, id, id> *)ref args:(id)args suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__8__mutate(dispatchReceiver:key:ref:args:suspendHandler:)")));
++ (void)Skie_Suspend__9__pendingDispatchReceiver:(SMSMutationStore<id<SMSCoreStoreKey>, id> *)dispatchReceiver key:(id<SMSCoreStoreKey>)key suspendHandler:(SMSSkie_SuspendHandler *)suspendHandler __attribute__((swift_name("Skie_Suspend__9__pending(dispatchReceiver:key:suspendHandler:)")));
 @end
 
 __attribute__((objc_subclassing_restricted))
@@ -3010,26 +3114,6 @@ __attribute__((swift_name("Kotlinx_coroutines_coreRunnable")))
 @end
 
 __attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("KotlinByteArray")))
-@interface SMSKotlinByteArray : SMSBase
-@property (readonly) int32_t size __attribute__((swift_name("size")));
-+ (instancetype)arrayWithSize:(int32_t)size __attribute__((swift_name("init(size:)")));
-+ (instancetype)arrayWithSize:(int32_t)size init:(SMSByte *(^)(SMSInt *))init __attribute__((swift_name("init(size:init:)")));
-+ (instancetype)alloc __attribute__((unavailable));
-+ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
-- (int8_t)getIndex:(int32_t)index __attribute__((swift_name("get(index:)")));
-- (SMSKotlinByteIterator *)iterator __attribute__((swift_name("iterator()")));
-- (void)setIndex:(int32_t)index value:(int8_t)value __attribute__((swift_name("set(index:value:)")));
-@end
-
-__attribute__((swift_name("CoreStoreMeta")))
-@protocol SMSCoreStoreMeta
-@required
-@property (readonly) NSString * _Nullable etag __attribute__((swift_name("etag")));
-@property (readonly) int64_t writtenAtEpochMillis __attribute__((swift_name("writtenAtEpochMillis")));
-@end
-
-__attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("KotlinEnumCompanion")))
 @interface SMSKotlinEnumCompanion : SMSBase
 @property (class, readonly, getter=shared) SMSKotlinEnumCompanion *shared __attribute__((swift_name("shared")));
@@ -3048,6 +3132,26 @@ __attribute__((swift_name("KotlinArray")))
 - (T _Nullable)getIndex:(int32_t)index __attribute__((swift_name("get(index:)")));
 - (id<SMSKotlinIterator>)iterator __attribute__((swift_name("iterator()")));
 - (void)setIndex:(int32_t)index value:(T _Nullable)value __attribute__((swift_name("set(index:value:)")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("KotlinByteArray")))
+@interface SMSKotlinByteArray : SMSBase
+@property (readonly) int32_t size __attribute__((swift_name("size")));
++ (instancetype)arrayWithSize:(int32_t)size __attribute__((swift_name("init(size:)")));
++ (instancetype)arrayWithSize:(int32_t)size init:(SMSByte *(^)(SMSInt *))init __attribute__((swift_name("init(size:init:)")));
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
+- (int8_t)getIndex:(int32_t)index __attribute__((swift_name("get(index:)")));
+- (SMSKotlinByteIterator *)iterator __attribute__((swift_name("iterator()")));
+- (void)setIndex:(int32_t)index value:(int8_t)value __attribute__((swift_name("set(index:value:)")));
+@end
+
+__attribute__((swift_name("CoreStoreMeta")))
+@protocol SMSCoreStoreMeta
+@required
+@property (readonly) NSString * _Nullable etag __attribute__((swift_name("etag")));
+@property (readonly) int64_t writtenAtEpochMillis __attribute__((swift_name("writtenAtEpochMillis")));
 @end
 
 __attribute__((swift_name("CoreStoreKey")))
@@ -3134,6 +3238,70 @@ __attribute__((swift_name("CoreBookkeeper")))
 - (void)statusKey:(id<SMSCoreStoreKey>)key completionHandler:(void (^)(SMSCoreKeyStatus * _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("status(key:completionHandler:)")));
 @end
 
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinCoroutineContext")))
+@protocol SMSKotlinCoroutineContext
+@required
+- (id _Nullable)foldInitial:(id _Nullable)initial operation:(id _Nullable (^)(id _Nullable, id<SMSKotlinCoroutineContextElement>))operation __attribute__((swift_name("fold(initial:operation:)")));
+- (id<SMSKotlinCoroutineContextElement> _Nullable)getKey:(id<SMSKotlinCoroutineContextKey>)key __attribute__((swift_name("get(key:)")));
+- (id<SMSKotlinCoroutineContext>)minusKeyKey:(id<SMSKotlinCoroutineContextKey>)key __attribute__((swift_name("minusKey(key:)")));
+- (id<SMSKotlinCoroutineContext>)plusContext:(id<SMSKotlinCoroutineContext>)context __attribute__((swift_name("plus(context:)")));
+@end
+
+__attribute__((swift_name("KotlinCoroutineContextElement")))
+@protocol SMSKotlinCoroutineContextElement <SMSKotlinCoroutineContext>
+@required
+@property (readonly) id<SMSKotlinCoroutineContextKey> key __attribute__((swift_name("key")));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinAbstractCoroutineContextElement")))
+@interface SMSKotlinAbstractCoroutineContextElement : SMSBase <SMSKotlinCoroutineContextElement>
+@property (readonly) id<SMSKotlinCoroutineContextKey> key __attribute__((swift_name("key")));
+- (instancetype)initWithKey:(id<SMSKotlinCoroutineContextKey>)key __attribute__((swift_name("init(key:)"))) __attribute__((objc_designated_initializer));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinContinuationInterceptor")))
+@protocol SMSKotlinContinuationInterceptor <SMSKotlinCoroutineContextElement>
+@required
+- (id<SMSKotlinContinuation>)interceptContinuationContinuation:(id<SMSKotlinContinuation>)continuation __attribute__((swift_name("interceptContinuation(continuation:)")));
+- (void)releaseInterceptedContinuationContinuation:(id<SMSKotlinContinuation>)continuation __attribute__((swift_name("releaseInterceptedContinuation(continuation:)")));
+@end
+
+__attribute__((swift_name("Kotlinx_coroutines_coreCoroutineDispatcher")))
+@interface SMSKotlinx_coroutines_coreCoroutineDispatcher : SMSKotlinAbstractCoroutineContextElement <SMSKotlinContinuationInterceptor>
+@property (class, readonly, getter=companion) SMSKotlinx_coroutines_coreCoroutineDispatcherKey *companion __attribute__((swift_name("companion")));
+- (instancetype)init __attribute__((swift_name("init()"))) __attribute__((objc_designated_initializer));
++ (instancetype)new __attribute__((availability(swift, unavailable, message="use object initializers instead")));
+- (instancetype)initWithKey:(id<SMSKotlinCoroutineContextKey>)key __attribute__((swift_name("init(key:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
+- (void)dispatchContext:(id<SMSKotlinCoroutineContext>)context block:(id<SMSKotlinx_coroutines_coreRunnable>)block __attribute__((swift_name("dispatch(context:block:)")));
+- (void)dispatchYieldContext:(id<SMSKotlinCoroutineContext>)context block:(id<SMSKotlinx_coroutines_coreRunnable>)block __attribute__((swift_name("dispatchYield(context:block:)")));
+- (id<SMSKotlinContinuation>)interceptContinuationContinuation:(id<SMSKotlinContinuation>)continuation __attribute__((swift_name("interceptContinuation(continuation:)")));
+- (BOOL)isDispatchNeededContext:(id<SMSKotlinCoroutineContext>)context __attribute__((swift_name("isDispatchNeeded(context:)")));
+
+/**
+ * @note annotations
+ *   kotlinx.coroutines.ExperimentalCoroutinesApi
+*/
+- (SMSKotlinx_coroutines_coreCoroutineDispatcher *)limitedParallelismParallelism:(int32_t)parallelism __attribute__((swift_name("limitedParallelism(parallelism:)")));
+- (SMSKotlinx_coroutines_coreCoroutineDispatcher *)plusOther:(SMSKotlinx_coroutines_coreCoroutineDispatcher *)other __attribute__((swift_name("plus(other:)"))) __attribute__((unavailable("Operator '+' on two CoroutineDispatcher objects is meaningless. CoroutineDispatcher is a coroutine context element and `+` is a set-sum operator for coroutine contexts. The dispatcher to the right of `+` just replaces the dispatcher to the left.")));
+- (void)releaseInterceptedContinuationContinuation:(id<SMSKotlinContinuation>)continuation __attribute__((swift_name("releaseInterceptedContinuation(continuation:)")));
+- (NSString *)description __attribute__((swift_name("description()")));
+@end
+
 __attribute__((swift_name("KotlinFunction")))
 @protocol SMSKotlinFunction
 @required
@@ -3177,6 +3345,12 @@ __attribute__((swift_name("CoreFreshnessValidator")))
 @protocol SMSCoreFreshnessValidator
 @required
 - (id<SMSCoreFetchPlan>)planContext:(SMSCoreFreshnessContext *)context __attribute__((swift_name("plan(context:)")));
+@end
+
+__attribute__((swift_name("Kotlinx_coroutines_coreCoroutineScope")))
+@protocol SMSKotlinx_coroutines_coreCoroutineScope
+@required
+@property (readonly) id<SMSKotlinCoroutineContext> coroutineContext __attribute__((swift_name("coroutineContext")));
 @end
 
 
@@ -3507,6 +3681,49 @@ __attribute__((swift_name("CoreKeyStatus")))
 @property (readonly) SMSLong * _Nullable lastSuccessSequence __attribute__((swift_name("lastSuccessSequence")));
 @property (readonly) id<SMSCoreStoreMeta> _Nullable meta __attribute__((swift_name("meta")));
 - (instancetype)initWithMeta:(id<SMSCoreStoreMeta> _Nullable)meta lastSuccessSequence:(SMSLong * _Nullable)lastSuccessSequence lastFailureAtEpochMillis:(SMSLong * _Nullable)lastFailureAtEpochMillis consecutiveFailures:(int32_t)consecutiveFailures durablyStale:(BOOL)durablyStale __attribute__((swift_name("init(meta:lastSuccessSequence:lastFailureAtEpochMillis:consecutiveFailures:durablyStale:)"))) __attribute__((objc_designated_initializer));
+@end
+
+__attribute__((swift_name("KotlinCoroutineContextKey")))
+@protocol SMSKotlinCoroutineContextKey
+@required
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinContinuation")))
+@protocol SMSKotlinContinuation
+@required
+- (void)resumeWithResult:(id _Nullable)result __attribute__((swift_name("resumeWith(result:)")));
+@property (readonly) id<SMSKotlinCoroutineContext> context __attribute__((swift_name("context")));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+ *   kotlin.ExperimentalStdlibApi
+*/
+__attribute__((swift_name("KotlinAbstractCoroutineContextKey")))
+@interface SMSKotlinAbstractCoroutineContextKey<B, E> : SMSBase <SMSKotlinCoroutineContextKey>
+- (instancetype)initWithBaseKey:(id<SMSKotlinCoroutineContextKey>)baseKey safeCast:(E _Nullable (^)(id<SMSKotlinCoroutineContextElement>))safeCast __attribute__((swift_name("init(baseKey:safeCast:)"))) __attribute__((objc_designated_initializer));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.ExperimentalStdlibApi
+*/
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("Kotlinx_coroutines_coreCoroutineDispatcher.Key")))
+@interface SMSKotlinx_coroutines_coreCoroutineDispatcherKey : SMSKotlinAbstractCoroutineContextKey<id<SMSKotlinContinuationInterceptor>, SMSKotlinx_coroutines_coreCoroutineDispatcher *>
+@property (class, readonly, getter=shared) SMSKotlinx_coroutines_coreCoroutineDispatcherKey *shared __attribute__((swift_name("shared")));
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
+- (instancetype)initWithBaseKey:(id<SMSKotlinCoroutineContextKey>)baseKey safeCast:(id<SMSKotlinCoroutineContextElement> _Nullable (^)(id<SMSKotlinCoroutineContextElement>))safeCast __attribute__((swift_name("init(baseKey:safeCast:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
++ (instancetype)key __attribute__((swift_name("init()")));
 @end
 
 

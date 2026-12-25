@@ -28,6 +28,7 @@ import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.AcknowledgementTransaction
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.FreshnessEvidence
+import org.mobilenativefoundation.store6.core.seam.KeyStatus
 import org.mobilenativefoundation.store6.core.seam.Overlay
 import org.mobilenativefoundation.store6.core.seam.SourceAdoption
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
@@ -44,6 +45,7 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationExecutionPhas
 import org.mobilenativefoundation.store6.mutations.storage.MutationExecutionRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationFailureRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationIntentRecord
+import org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction
 import org.mobilenativefoundation.store6.mutations.storage.MutationKeyAliasRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationKeyTombstoneRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationTombstoneState
@@ -62,6 +64,9 @@ private const val BACKOFF_CAP_MILLIS: Long = 300_000L
 
 /** The trailing unchanged-conflict receipt bound. */
 private const val CONFLICT_UNCHANGED_BOUND: Int = 3
+
+/** Reads of one conflicted key's server value in one pass before overlapping clears fail it. */
+internal const val MAX_CONFLICT_THEIRS_READS: Int = 3
 
 /** Stable machine detail for a resolver that returned null during global drain. */
 internal const val DRAIN_FAILURE_DETAIL_RESOLVER_NULL: String = "resolver-null"
@@ -89,6 +94,9 @@ internal const val DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH: String = "conflict-ref
 
 /** Stable machine detail for a conflicted key that could not be read back after its refresh. */
 internal const val DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE: String = "conflict-recapture-failed"
+
+/** Stable machine detail for a server value that the codec can't copy for the merge. */
+internal const val DRAIN_FAILURE_DETAIL_CONFLICT_SERVER_VALUE: String = "conflict-server-value-codec"
 
 /** Stable machine detail for a merged value that the codec can't encode and decode. */
 internal const val DRAIN_FAILURE_DETAIL_CONFLICT_MERGED_VALUE: String = "conflict-merged-value-codec"
@@ -171,6 +179,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     private val namespaceInvalidation: suspend (StoreNamespace) -> Unit = {},
     // Non-null when the source of truth, the bookkeeper, and the journal share one transaction.
     private val acknowledgementJournal: AcknowledgementJournal? = null,
+    // Sees every clear that an app requests through the store that owns this engine.
+    private val clearTracker: MutationClearTracker = MutationClearTracker(),
 ) {
     // The stable installation identity: owned by [journal], persisted on the durable client row,
     // and stamped into every push, attempt, and failure. A journal without a fixed ID resolves it
@@ -405,6 +415,12 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 if (intent != null) durableAcks[intent.mutationId] = ack
             }
 
+            // A removed dead letter leaves an allocated sequence without an intent row.
+            val storedSequences = snapshot.intents.mapTo(mutableSetOf()) { it.clientSequence }
+            for (sequence in client.retiredThroughSequence + 1L..client.lastAllocatedSequence) {
+                if (sequence !in storedSequences) retiredSequences += sequence
+            }
+
             for (intent in snapshot.intents.sortedBy { it.clientSequence }) {
                 val execution = executionsBySequence[intent.clientSequence] ?: continue
                 val phase = execution.phase.toEnginePhase()
@@ -454,6 +470,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                             attempts = execution.attempt,
                             failure = failure.toPublicFailure(),
                             parkedAtEpochMillis = failure.occurredAt,
+                            acceptance =
+                                acceptanceOf(failure, durableAttempts[intent.mutationId]),
                         )
                     continue
                 }
@@ -1062,6 +1080,230 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     internal suspend fun deadLetters(): List<DeadLetter> {
         ensureHydrated()
         return deadLettersByMutationId.values.sortedBy { it.parkedAtEpochMillis }
+    }
+
+    /** Deletes a dead letter's journal rows and releases its sequence to the retirement prefix. */
+    internal suspend fun discardDeadLetter(mutationId: String): Boolean {
+        ensureHydrated()
+        if (deadLettersByMutationId[mutationId] == null) return false
+        return withContext(NonCancellable) {
+            val discarded =
+                retirementPass.withLock {
+                    val execution =
+                        durableExecutions[mutationId]
+                            ?.takeIf { deadLettersByMutationId[mutationId] != null }
+                            ?: return@withLock null
+                    val commit =
+                        requireNotNull(durableJournal).storage.transaction { transaction ->
+                            removeDeadLetterIn(transaction, execution.clientSequence)
+                        }
+                    publishDeadLetterRemovalLocked(mutationId, execution, commit, requeuedAs = null)
+                } ?: return@withContext false
+            eventBus.tryEmit(discarded)
+            true
+        }
+    }
+
+    /**
+     * Replaces a dead letter with a new intent at the terminal identity of its key. PARKED stays
+     * terminal: the parked sequence is removed, and the new intent has its own sequence and
+     * idempotency root.
+     */
+    internal suspend fun requeueDeadLetter(
+        mutationId: String,
+        allowDuplicate: Boolean,
+    ): String? {
+        ensureHydrated()
+        val letter = deadLettersByMutationId[mutationId] ?: return null
+        when (letter.acceptance) {
+            MutationAcceptance.NOT_ACCEPTED -> Unit
+            MutationAcceptance.UNKNOWN ->
+                check(allowDuplicate) {
+                    "The server can have accepted '$mutationId'. Requeue it with " +
+                        "allowDuplicate = true only if applying it twice is safe."
+                }
+            MutationAcceptance.ACCEPTED ->
+                error("The server accepted '$mutationId', so it can't be requeued. Discard it.")
+        }
+        val durable = requireNotNull(durableJournal)
+        val parkedSequence = durableExecutions[mutationId]?.clientSequence ?: return null
+        val parked =
+            durable.storage.transaction { transaction ->
+                transaction.intents(clientId).firstOrNull { it.clientSequence == parkedSequence }
+            } ?: return null
+        // Codec work runs outside the storage transaction and the engine locks.
+        val args = decodeRequeuedArgs(parked)
+        return withContext(NonCancellable) {
+            val requeued =
+                retirementPass.withLock {
+                    mutations.withLock {
+                        requeueDeadLetterLocked(durable, letter, parked, args)
+                    }
+                } ?: return@withContext null
+            signalSink.emit(ProjectionRevisionKey(requeued.identity))
+            eventBus.tryEmit(requeued.discarded)
+            eventBus.tryEmit(requeued.enqueued)
+            mutations.withLock { pendingEnqueuePublications.remove(requeued.enqueued.mutationId) }
+            requeued.enqueued.mutationId
+        }
+    }
+
+    private fun decodeRequeuedArgs(parked: MutationIntentRecord): Any {
+        val registration =
+            checkNotNull(registry.registrations[parked.mutatorId]) {
+                "No mutator '${parked.mutatorId}' is registered, so '${parked.mutationId}' can't be " +
+                    "requeued."
+            }
+        return try {
+            registration.decodeArgs(parked.mutatorVersion, parked.argsBlob)
+        } catch (failure: Throwable) {
+            if (failure is CancellationException) throw failure
+            throw IllegalStateException(
+                "The args codec of mutator '${parked.mutatorId}' can't decode the stored arguments " +
+                    "of '${parked.mutationId}', so it can't be requeued.",
+                failure,
+            )
+        }
+    }
+
+    /** Runs under [retirementPass] and [mutations]. Null means that another call won. */
+    private suspend fun requeueDeadLetterLocked(
+        durable: StorageBackedMutationJournal<V>,
+        letter: DeadLetter,
+        parked: MutationIntentRecord,
+        args: Any,
+    ): RequeuedDeadLetter? {
+        if (deadLettersByMutationId[parked.mutationId] == null) return null
+        val parkedExecution = requireNotNull(durableExecutions[parked.mutationId])
+        val identity = aliasRouter.terminalOf(KeyIdentity(letter.namespace, letter.canonicalId))
+        val sequence = nextMutationSequence + 1L
+        val newId = "mutation-$sequence"
+        val createdAt = wallClock.nowEpochMillis()
+        val execution =
+            MutationExecutionRecord(
+                clientId = clientId,
+                clientSequence = sequence,
+                phase = StoredExecutionPhase.UNPREPARED,
+                currentGeneration = 0,
+                attempt = 0,
+                lastAttemptAt = null,
+                activeFailureId = null,
+                retiredAt = null,
+            )
+        val commit =
+            durable.storage.transaction { transaction ->
+                val removal =
+                    removeDeadLetterIn(
+                        transaction = transaction,
+                        clientSequence = parked.clientSequence,
+                        allocatedSequence = sequence,
+                    )
+                transaction.insertIntent(
+                    recordVersion = parked.recordVersion,
+                    clientId = clientId,
+                    clientSequence = sequence,
+                    mutationId = newId,
+                    namespace = identity.namespace,
+                    canonicalId = identity.canonicalId,
+                    mutatorId = parked.mutatorId,
+                    mutatorVersion = parked.mutatorVersion,
+                    argsBlob = parked.argsBlob,
+                    idempotencyRoot = "$clientId:$sequence",
+                    createdAt = createdAt,
+                )
+                transaction.insertExecution(execution)
+                removal
+            }
+        nextMutationSequence = sequence
+        acceptedIntentIdentities[newId] = identity
+        pendingEnqueuePublications += newId
+        phases[newId] = MutationExecutionPhase.UNPREPARED
+        durableExecutions[newId] = execution
+        val discarded =
+            publishDeadLetterRemovalLocked(
+                mutationId = parked.mutationId,
+                execution = parkedExecution,
+                commit = commit,
+                requeuedAs = newId,
+            )
+        durable.publishCommitted(
+            identity,
+            JournalEntry(
+                mutationId = newId,
+                mutatorId = parked.mutatorId,
+                args = args,
+                clientSequence = sequence,
+                createdAtEpochMillis = createdAt,
+                durableClientSequence = sequence,
+            ),
+        )
+        return RequeuedDeadLetter(
+            identity = identity,
+            discarded = discarded,
+            enqueued =
+                MutationEnqueued(
+                    mutationId = newId,
+                    identity = identity.toEventIdentity(),
+                    occurredAtEpochMillis = createdAt,
+                    clientSequence = sequence,
+                    mutatorId = parked.mutatorId,
+                ),
+        )
+    }
+
+    /** Removes the parked rows and advances the prefix over the removed sequence. */
+    private fun removeDeadLetterIn(
+        transaction: MutationJournalTransaction,
+        clientSequence: Long,
+        allocatedSequence: Long? = null,
+    ): DeadLetterRemovalCommit {
+        val intent = transaction.intents(clientId).single { it.clientSequence == clientSequence }
+        val client = requireNotNull(transaction.client(clientId))
+        transaction.removeParkedIntent(clientId, clientSequence)
+        val gaps = retiredSequences.toMutableSet().apply { add(clientSequence) }
+        var prefix = client.retiredThroughSequence
+        while (gaps.remove(prefix + 1L)) prefix += 1L
+        transaction.advanceClient(
+            MutationClientRecord(
+                recordVersion = client.recordVersion,
+                clientId = client.clientId,
+                lastAllocatedSequence = allocatedSequence ?: client.lastAllocatedSequence,
+                retiredThroughSequence = prefix,
+                serverConfirmedRetiredThroughSequence =
+                    client.serverConfirmedRetiredThroughSequence,
+                createdAt = client.createdAt,
+            ),
+        )
+        return DeadLetterRemovalCommit(
+            acceptedIdentity = KeyIdentity(intent.namespace, intent.canonicalId),
+            retiredThroughSequence = prefix,
+        )
+    }
+
+    /** Publishes the runtime half of a committed removal. Runs under [retirementPass]. */
+    private fun publishDeadLetterRemovalLocked(
+        mutationId: String,
+        execution: MutationExecutionRecord,
+        commit: DeadLetterRemovalCommit,
+        requeuedAs: String?,
+    ): MutationDiscarded {
+        val identity =
+            durableAttempts[mutationId]?.toEventIdentity()
+                ?: commit.acceptedIdentity.toEventIdentity()
+        deadLettersByMutationId.remove(mutationId)
+        releaseEntryCaches(mutationId)
+        retiredSequences += execution.clientSequence
+        while (retiredSequences.remove(retiredThroughSequence + 1L)) {
+            retiredThroughSequence += 1L
+        }
+        check(retiredThroughSequence == commit.retiredThroughSequence)
+        return MutationDiscarded(
+            mutationId = mutationId,
+            identity = identity,
+            occurredAtEpochMillis = wallClock.nowEpochMillis(),
+            generation = execution.currentGeneration,
+            requeuedAs = requeuedAs,
+        )
     }
 
     internal fun projectAll(
@@ -2770,45 +3012,58 @@ internal class MutationEngine<K : StoreKey, V : Any>(
 
     /**
      * A conflict MustBeFresh read is a completion barrier only. `theirs` is recaptured afterward
-     * by the same `status -> LocalOnly` algorithm. StoreError.Missing means authoritative Absent.
-     * Any other barrier or recapture failure is published and preserves the phase, generation, and
-     * backoff state for a later pass. A merged value that the codec can't copy does the same.
+     * by the same `status -> LocalOnly` algorithm. StoreError.Missing means authoritative Absent,
+     * unless a clear overlapped the read; see [readConflictTheirs]. Any other barrier or recapture
+     * failure is published and preserves the phase, generation, and backoff state for a later pass.
+     * A merged value that the codec can't copy does the same. If a merge is registered and the codec
+     * can't copy `theirs` for it, the intent parks instead.
      */
     private suspend fun resumeDurableConflict(
         key: K,
         entry: JournalEntry<V>,
         attempt: MutationAttemptRecord,
     ): DurableConflictOutcome {
-        retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH) {
-            freshnessBarrier(key)
-        }
-        val theirs =
-            retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE) {
-                val recaptured = captureBase(key)
-                CapturedBase(
-                    presence = copiedPresence(recaptured.presence),
-                    meta = snapshotMeta(recaptured.meta),
-                )
-            }
+        val recaptured = readConflictTheirs(key, entry, attempt)
         val (base, mine) =
             decodeAttemptOrPark(key, entry, attempt) ?: return DurableConflictOutcome.PARKED
         val merge = conflicts?.merge
+        if (merge == null) {
+            // Nothing reads the value without a merge, so the server wins even if the codec can't
+            // copy the value.
+            retireDurableServerWins(
+                identity = KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
+                entry = entry,
+            )
+            return DurableConflictOutcome.RETIRED
+        }
+        // The merge gets its own copy, so it can't change the value that a retry stores as its base.
+        val (theirs, mergeInput) =
+            try {
+                val copied = copiedPresence(recaptured.presence)
+                CapturedBase(copied, recaptured.meta) to copiedPresence(copied)
+            } catch (failure: Throwable) {
+                if (failure is CancellationException) throw failure
+                parkDurablePreAck(
+                    identity = key.identity(),
+                    entry = entry,
+                    kind = MutationFailureKind.CODEC,
+                    detail = DRAIN_FAILURE_DETAIL_CONFLICT_SERVER_VALUE,
+                    message = failure.message ?: "Mutation value codec failed without a message.",
+                )
+                return DurableConflictOutcome.PARKED
+            }
         val resolution: MutationConflictResolution<V> =
-            if (merge == null) {
-                MutationConflictResolution.ServerWins
-            } else {
-                try {
-                    merge(base, mine, copiedPresence(theirs.presence))
-                } catch (failure: Throwable) {
-                    if (failure is CancellationException) throw failure
-                    parkDurableConflictFailure(
-                        identity = KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
-                        entry = entry,
-                        detail = "merge-failed",
-                        message = failure.message ?: "Mutation conflict merge failed without a message.",
-                    )
-                    return DurableConflictOutcome.PARKED
-                }
+            try {
+                merge(base, mine, mergeInput)
+            } catch (failure: Throwable) {
+                if (failure is CancellationException) throw failure
+                parkDurableConflictFailure(
+                    identity = KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
+                    entry = entry,
+                    detail = "merge-failed",
+                    message = failure.message ?: "Mutation conflict merge failed without a message.",
+                )
+                return DurableConflictOutcome.PARKED
             }
         return when (resolution) {
             is MutationConflictResolution.Retry -> {
@@ -2848,6 +3103,65 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             }
         }
     }
+
+    /**
+     * Reads the server value for a merge policy. A read that found no value while a clear overlapped
+     * it runs again, because the clear can have discarded a value that the server has, or left an
+     * old row in storage. After [MAX_CONFLICT_THEIRS_READS] such reads the refresh fails, and a
+     * later pass starts over. Without a merge policy nothing uses the value, so one read is enough.
+     */
+    private suspend fun readConflictTheirs(
+        key: K,
+        entry: JournalEntry<V>,
+        attempt: MutationAttemptRecord,
+    ): CapturedBase<V> {
+        val needsServerValue = conflicts?.merge != null
+        repeat(MAX_CONFLICT_THEIRS_READS) {
+            val theirs =
+                clearTracker.reading(key.identity()) { clearOverlapped ->
+                    val refreshed =
+                        retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH) {
+                            completesFreshnessBarrier(key)
+                        }
+                    if (needsServerValue && !refreshed && clearOverlapped()) {
+                        null
+                    } else {
+                        retainingConflictRefreshOwner(
+                            entry,
+                            attempt,
+                            DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE,
+                        ) {
+                            captureBase(key)
+                        }.takeUnless {
+                            needsServerValue &&
+                                it.presence is MutationPresence.Absent &&
+                                clearOverlapped()
+                        }
+                    }
+                }
+            if (theirs != null) return theirs
+        }
+        return retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH) {
+            throw StoreResults.exception(
+                StoreResults.freshnessUnsatisfiable(
+                    "MustBeFresh could not read the server value for conflicted key " +
+                        "'${key.namespace.value}/${key.canonicalId()}', because clears overlapped " +
+                        "$MAX_CONFLICT_THEIRS_READS reads. The write stays queued. Drain again " +
+                        "after the clears finish.",
+                ),
+            )
+        }
+    }
+
+    /** Returns false when the barrier read found no value; every other failure propagates. */
+    private suspend fun completesFreshnessBarrier(key: K): Boolean =
+        try {
+            freshnessBarrier(key)
+            true
+        } catch (failure: StoreException) {
+            if (failure.error !is StoreError.Missing) throw failure
+            false
+        }
 
     /** Reads for a REFRESH_REQUIRED owner under [publishingReadFailure]. */
     private suspend fun <R> retainingConflictRefreshOwner(
@@ -3083,46 +3397,55 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         }
     }
 
-    /** Publishes the runtime half of a committed PARKED accepted-state handoff. */
+    /**
+     * Publishes the runtime half of a committed PARKED accepted-state handoff. A dead letter can be
+     * removed as soon as it is visible. A removal takes [retirementPass], so holding it here keeps
+     * the removal and its event after the state change and [MutationParked]. The overlay signal
+     * comes last, outside the lock, because a slow collector can suspend it.
+     */
     private suspend fun publishDurablePark(
         identity: KeyIdentity,
         entry: JournalEntry<V>,
         commit: DurableParkCommit,
     ) {
         val publicFailure = commit.failure.toPublicFailure()
-        durableExecutions[entry.mutationId] = commit.execution
-        phases[entry.mutationId] = MutationExecutionPhase.PARKED
-        completedAttempts[entry.mutationId] = commit.execution.attempt
-        drainFailures += publicFailure
-        deadLettersByMutationId[entry.mutationId] =
-            DeadLetter(
-                namespace = identity.namespace,
-                canonicalId = identity.canonicalId,
-                mutationId = entry.mutationId,
-                mutatorId = entry.mutatorId,
-                generation = commit.execution.currentGeneration,
-                attempts = commit.execution.attempt,
-                failure = publicFailure,
-                parkedAtEpochMillis = commit.failure.occurredAt,
+        retirementPass.withLock {
+            val attempt = durableAttempts[entry.mutationId]
+            durableExecutions[entry.mutationId] = commit.execution
+            phases[entry.mutationId] = MutationExecutionPhase.PARKED
+            completedAttempts[entry.mutationId] = commit.execution.attempt
+            drainFailures += publicFailure
+            deadLettersByMutationId[entry.mutationId] =
+                DeadLetter(
+                    namespace = identity.namespace,
+                    canonicalId = identity.canonicalId,
+                    mutationId = entry.mutationId,
+                    mutatorId = entry.mutatorId,
+                    generation = commit.execution.currentGeneration,
+                    attempts = commit.execution.attempt,
+                    failure = publicFailure,
+                    parkedAtEpochMillis = commit.failure.occurredAt,
+                    acceptance = acceptanceOf(commit.failure, attempt),
+                )
+            preAckParkCandidates.remove(entry.mutationId)
+            codecBlockedMutationIds.remove(entry.mutationId)
+            journal.retire(identity, entry.mutationId)
+            releaseAcknowledgement(entry.mutationId)
+            val eventIdentity =
+                attempt?.toEventIdentity()
+                    ?: requireNotNull(acceptedIntentIdentities[entry.mutationId]).toEventIdentity()
+            eventBus.tryEmit(
+                MutationParked(
+                    mutationId = entry.mutationId,
+                    identity = eventIdentity,
+                    occurredAtEpochMillis = commit.failure.occurredAt,
+                    generation = commit.execution.currentGeneration,
+                    failure = publicFailure,
+                ),
             )
-        preAckParkCandidates.remove(entry.mutationId)
-        codecBlockedMutationIds.remove(entry.mutationId)
-        journal.retire(identity, entry.mutationId)
-        releaseAcknowledgement(entry.mutationId)
+            acceptedIntentIdentities.remove(entry.mutationId)
+        }
         signalSink.emit(ProjectionRevisionKey(identity))
-        val eventIdentity =
-            durableAttempts[entry.mutationId]?.toEventIdentity()
-                ?: requireNotNull(acceptedIntentIdentities[entry.mutationId]).toEventIdentity()
-        eventBus.tryEmit(
-            MutationParked(
-                mutationId = entry.mutationId,
-                identity = eventIdentity,
-                occurredAtEpochMillis = commit.failure.occurredAt,
-                generation = commit.execution.currentGeneration,
-                failure = publicFailure,
-            ),
-        )
-        acceptedIntentIdentities.remove(entry.mutationId)
     }
 
     private fun buildPushFromDurableAttempt(
@@ -4314,6 +4637,10 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         check(durableExecutions[mutationId]?.phase == StoredExecutionPhase.RETIRED) {
             "Only a retired mutation may release its completed payloads."
         }
+        releaseEntryCaches(mutationId)
+    }
+
+    private fun releaseEntryCaches(mutationId: String) {
         durableExecutions.remove(mutationId)
         durableAttempts.remove(mutationId)
         durableAcks.remove(mutationId)
@@ -4404,9 +4731,15 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * The ordered base-capture loop. A present value accepts the first (pre-value) status
      * metadata, which may match or lag but cannot lead the value under Store's commit ordering.
      * On a missing value, status is read again and absence is accepted only when BOTH bracketing
-     * statuses carry no metadata; otherwise a concurrent fetch-deletion or key/namespace/all-clear
-     * window is open and the loop retries. The loop, not any single bracket, is the correctness
-     * mechanism.
+     * statuses carry no metadata, or BOTH carry the same success. The store reads storage while it
+     * holds the key's write lock, so no write, clear, or fetch deletion of this one key is partly
+     * done at that read. A record that remains without a value is left over. For example, a clear
+     * or a fetch deletion failed to remove it, or a bulk clear has not removed it yet. Waiting for
+     * its removal might never end. A bulk clear (a namespace or all keys) does not hold the lock.
+     * If the source of truth shows null during a bulk delete that then fails and rolls back, the
+     * loop can accept an absence that was never committed. Different successes, or a success on
+     * only one side, mean that a write or a removal ran around the read, and the loop retries. The
+     * loop, not any single bracket, is the correctness mechanism.
      */
     private suspend fun captureBase(key: K): CapturedBase<V> {
         while (true) {
@@ -4419,10 +4752,23 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 )
             }
             val trailing = bookkeeper.status(key)
-            if (leading?.meta == null && trailing?.meta == null) {
+            if (hasSameSuccess(leading, trailing)) {
                 return CapturedBase(presence = MutationPresence.Absent, meta = null)
             }
         }
+    }
+
+    /** Returns whether both statuses carry the same success metadata, or neither carries any. */
+    private fun hasSameSuccess(
+        first: KeyStatus?,
+        second: KeyStatus?,
+    ): Boolean {
+        val firstMeta = first?.meta
+        val secondMeta = second?.meta
+        if (firstMeta == null || secondMeta == null) return firstMeta == null && secondMeta == null
+        return first.lastSuccessSequence == second.lastSuccessSequence &&
+            firstMeta.writtenAtEpochMillis == secondMeta.writtenAtEpochMillis &&
+            firstMeta.etag == secondMeta.etag
     }
 
     private fun project(
@@ -4907,6 +5253,17 @@ private class DurableParkCommit(
     val execution: MutationExecutionRecord,
 )
 
+private class DeadLetterRemovalCommit(
+    val acceptedIdentity: KeyIdentity,
+    val retiredThroughSequence: Long,
+)
+
+private class RequeuedDeadLetter(
+    val identity: KeyIdentity,
+    val discarded: MutationDiscarded,
+    val enqueued: MutationEnqueued,
+)
+
 /** Signal-only key: core matches Overlay.changes solely by namespace/canonical identity. */
 private class ProjectionRevisionKey(
     identity: KeyIdentity,
@@ -4926,6 +5283,22 @@ private fun MutationFailureRecord.toPublicFailure(): MutationFailure =
         message = message,
         occurredAtEpochMillis = occurredAt,
     )
+
+/**
+ * Derives a parked intent's acceptance from its failure and its current attempt, which is null
+ * before the first preparation. An intent reaches a new generation only after the server answered
+ * the previous one with a conflict, so the current attempt decides.
+ */
+private fun acceptanceOf(
+    failure: MutationFailureRecord,
+    attempt: MutationAttemptRecord?,
+): MutationAcceptance =
+    when {
+        failure.kind == MutationFailureKind.PROTOCOL ||
+            failure.detail == DRAIN_FAILURE_DETAIL_ACK_ENCODE -> MutationAcceptance.ACCEPTED
+        attempt == null || attempt.conflictMetaPresent != null -> MutationAcceptance.NOT_ACCEPTED
+        else -> MutationAcceptance.UNKNOWN
+    }
 
 private fun StoredExecutionPhase.toEnginePhase(): MutationExecutionPhase =
     when (this) {

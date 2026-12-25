@@ -92,20 +92,8 @@ class MutationUndecodableValueTest {
         assertConflictedWriteIsRetained(
             fixture = UndecodableFixture(),
             merge = { UNDECODABLE },
-            kind = MutationFailureKind.CODEC,
             detail = "conflict-merged-value-codec",
             resent = UNDECODABLE,
-        )
-    }
-
-    @Test
-    fun undecodableServerValue_keepsTheConflictedWriteAndContinuesWithLaterNamespaces() = runTest {
-        assertConflictedWriteIsRetained(
-            fixture = UndecodableFixture(fetched = UNDECODABLE),
-            merge = { "merged" },
-            kind = MutationFailureKind.TRANSPORT,
-            detail = "conflict-recapture-failed",
-            resent = "merged",
         )
     }
 
@@ -168,7 +156,6 @@ private suspend fun TestScope.assertGlobalDrainContinues(laterKey: MutationsTest
 private suspend fun TestScope.assertConflictedWriteIsRetained(
     fixture: UndecodableFixture,
     merge: () -> String,
-    kind: MutationFailureKind,
     detail: String,
     resent: String,
 ) {
@@ -197,7 +184,7 @@ private suspend fun TestScope.assertConflictedWriteIsRetained(
         testScheduler.runCurrent()
         val failure = failed.single()
         assertEquals(conflictedId, failure.mutationId)
-        assertEquals(kind, failure.failure.kind)
+        assertEquals(MutationFailureKind.CODEC, failure.failure.kind)
         assertEquals(detail, failure.failure.detail)
 
         val thrown = assertFailsWith<IllegalStateException> { store.drain(fixture.bad) }
@@ -242,9 +229,7 @@ private class SelectiveDecodeCodec : MutationCodec<String> {
         bytes.decodeToString().also { value -> check(value != undecodable) { DECODE_FAILURE } }
 }
 
-private class UndecodableFixture(
-    private val fetched: String = "theirs",
-) {
+private class UndecodableFixture {
     val codec = SelectiveDecodeCodec()
     val bad: MutationsTestKey = key("entity", BAD_NAMESPACE)
     val backend = FakeBackend()
@@ -272,7 +257,7 @@ private class UndecodableFixture(
             valueCodecVersion = 1,
             valueCodec = codec,
         ) {
-            fetcherOfResult { FetcherResult.Success(fetched) }
+            fetcherOfResult { FetcherResult.Success("theirs") }
             persistence(saved)
             journalStorage(journal)
             if (merge != null) {

@@ -87,9 +87,39 @@ mutationStore(/* registry, server, keyResolver, codec */) {
 
 Leave `clientId(...)` unset. The journal then creates a random id for the install and keeps it. A fixed id that every install shares makes the server treat all of them as one client.
 
+## Dead letters
+
+`6.0.0-alpha03` adds two functions that remove a write from `deadLetters()`. On an earlier version, a dead letter stays in the journal.
+
+- `discardDeadLetter(mutationId)` deletes the write. It returns `false` if there is no dead letter with that id.
+- `requeueDeadLetter(mutationId)` replaces the write with a new one that has the same mutator, arguments, and key. It returns the new mutation id, or `null` if there is no dead letter with that id. The new write goes to the end of the queue, behind newer writes to the same key, and it needs a drain like any other write.
+
+A requeued write has a new `idempotencyKey`, so the server cannot recognize it as a repeat. Check `acceptance` on the dead letter first:
+
+| `acceptance` | Meaning | `requeueDeadLetter` |
+| --- | --- | --- |
+| `NOT_ACCEPTED` | The write was never sent, or the server last answered it with a conflict. | Works. |
+| `UNKNOWN` | The journal has neither an acknowledgement nor a conflict for the last attempt. | Throws `IllegalStateException` unless you pass `allowDuplicate = true`. Pass it only if applying the write twice is safe. |
+| `ACCEPTED` | The server accepted the write, but the store could not use the acknowledgement. | Always throws `IllegalStateException`. Discard the write, and read the key with `Freshness.MustBeFresh`. |
+
+```kotlin
+@OptIn(ExperimentalStoreApi::class)
+suspend fun retryDeadLetters(users: MutationStore<UserKey, User>) {
+    users.deadLetters().forEach { letter ->
+        when (letter.acceptance) {
+            MutationAcceptance.NOT_ACCEPTED -> users.requeueDeadLetter(letter.mutationId)
+            MutationAcceptance.UNKNOWN -> Unit // show it, and let the user decide
+            MutationAcceptance.ACCEPTED -> users.discardDeadLetter(letter.mutationId)
+        }
+    }
+}
+```
+
+`requeueDeadLetter` also throws `IllegalStateException` when the write's mutator is not registered or its codec cannot decode the stored arguments. The dead letter stays, so you can fix the app and call it again. Fix the cause of the failure before you requeue, because the new write can fail in the same way.
+
 ## Sign out
 
-`clearAll()` removes values and keeps the journal. No API removes one queued write. Give each account its own journal file, for example `journal-<account id>.db`, and on sign out:
+`clearAll()` removes values and keeps the journal. No API removes one queued write from `pendingWrites()`. Give each account its own journal file, for example `journal-<account id>.db`, and on sign out:
 
 1. If `pendingWrites()` is not empty, try once more to send them, or ask the user whether to discard the changes.
 2. Stop the triggers. With a coordinator, call `unregister(name)`. Then cancel every job that runs `watch` or `sendQueuedWrites`, and wait for it with `cancelAndJoin()`. A job that still uses the store after step 3 throws `IllegalStateException`.
@@ -103,4 +133,4 @@ A queued write can come from an older version of the app.
 - Never reuse or remove a mutator `id` while an install can still hold a write with it.
 - When the shape of the arguments changes, increase `version` and keep reading the old one in `decode(version, bytes)`. Do the same for the value codec and `valueCodecVersion`.
 - A write that cannot be decoded, or whose mutator is missing, moves to `deadLetters()` with the kind `CODEC`.
-- From `6.0.0-alpha02`, a write also moves to `deadLetters()` with the kind `CODEC` when the value codec cannot encode the value that the server acknowledged. The failure's `detail` is `ack-value-encode`. The server accepted that write, so do not submit it again. The store still shows the value from before the write, and it does not invalidate the keys that the mutator's `stales` function returns. Read the key with `Freshness.MustBeFresh`, or call `invalidate(key)`, to show the server's value. Fix the codec too, because later writes to that key can move to `deadLetters()` until it can encode the server's value.
+- From `6.0.0-alpha02`, a write also moves to `deadLetters()` with the kind `CODEC` when the value codec cannot encode the value that the server acknowledged. The failure's `detail` is `ack-value-encode`. The server accepted that write, so do not submit it again. From `6.0.0-alpha03`, its `acceptance` is `ACCEPTED`. The store still shows the value from before the write, and it does not invalidate the keys that the mutator's `stales` function returns. Read the key with `Freshness.MustBeFresh`, or call `invalidate(key)`, to show the server's value. Fix the codec too, because later writes to that key can move to `deadLetters()` until it can encode the server's value.

@@ -6,9 +6,9 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSValue.h>
 
-@class Store6MutationsCoreFreshnessContext, Store6MutationsCoreKeyStatus, Store6MutationsCoreOrigin, Store6MutationsCoreStoreError, Store6MutationsCoreStoreNamespace, Store6MutationsDeadLetter, Store6MutationsKotlinArray<T>, Store6MutationsKotlinByteArray, Store6MutationsKotlinByteIterator, Store6MutationsKotlinEnum<E>, Store6MutationsKotlinEnumCompanion, Store6MutationsKotlinException, Store6MutationsKotlinIllegalStateException, Store6MutationsKotlinRuntimeException, Store6MutationsKotlinThrowable, Store6MutationsKotlinUnit, Store6MutationsMutationAckRecord, Store6MutationsMutationAliasState, Store6MutationsMutationAttemptRecord, Store6MutationsMutationClientRecord, Store6MutationsMutationConflictBuilder<K, V>, Store6MutationsMutationConflictResolutionServerWins, Store6MutationsMutationEffectDisposition, Store6MutationsMutationEffectKind, Store6MutationsMutationEffectRecord, Store6MutationsMutationExecutionPhase, Store6MutationsMutationExecutionRecord, Store6MutationsMutationFailure, Store6MutationsMutationFailureKind, Store6MutationsMutationFailureRecord, Store6MutationsMutationIntentRecord, Store6MutationsMutationKeyAliasRecord, Store6MutationsMutationKeyIdentity, Store6MutationsMutationKeyTombstoneRecord, Store6MutationsMutationPendingState, Store6MutationsMutationPreconditionCandidate<K, V>, Store6MutationsMutationPresenceAbsent, Store6MutationsMutationPresenceState, Store6MutationsMutationPush<K, V>, Store6MutationsMutationRetirement, Store6MutationsMutationRetirementAck, Store6MutationsMutationStore<K, V>, Store6MutationsMutationStoreBuilder<K, V>, Store6MutationsMutationTombstoneState, Store6MutationsMutatorRef<K, V, A>, Store6MutationsMutatorRegistry<K, V>, Store6MutationsMutatorRegistryBuilder<K, V>, Store6MutationsPendingIntent, Store6MutationsStaleSet<K>;
+@class Store6MutationsCoreFreshnessContext, Store6MutationsCoreKeyStatus, Store6MutationsCoreOrigin, Store6MutationsCoreStoreError, Store6MutationsCoreStoreNamespace, Store6MutationsDeadLetter, Store6MutationsKotlinAbstractCoroutineContextElement, Store6MutationsKotlinAbstractCoroutineContextKey<B, E>, Store6MutationsKotlinArray<T>, Store6MutationsKotlinByteArray, Store6MutationsKotlinByteIterator, Store6MutationsKotlinEnum<E>, Store6MutationsKotlinEnumCompanion, Store6MutationsKotlinException, Store6MutationsKotlinIllegalStateException, Store6MutationsKotlinRuntimeException, Store6MutationsKotlinThrowable, Store6MutationsKotlinUnit, Store6MutationsKotlinx_coroutines_coreCoroutineDispatcher, Store6MutationsKotlinx_coroutines_coreCoroutineDispatcherKey, Store6MutationsMutationAcceptance, Store6MutationsMutationAckRecord, Store6MutationsMutationAliasState, Store6MutationsMutationAttemptRecord, Store6MutationsMutationClientRecord, Store6MutationsMutationConflictBuilder<K, V>, Store6MutationsMutationConflictResolutionServerWins, Store6MutationsMutationEffectDisposition, Store6MutationsMutationEffectKind, Store6MutationsMutationEffectRecord, Store6MutationsMutationExecutionPhase, Store6MutationsMutationExecutionRecord, Store6MutationsMutationFailure, Store6MutationsMutationFailureKind, Store6MutationsMutationFailureRecord, Store6MutationsMutationIntentRecord, Store6MutationsMutationKeyAliasRecord, Store6MutationsMutationKeyIdentity, Store6MutationsMutationKeyTombstoneRecord, Store6MutationsMutationPendingState, Store6MutationsMutationPreconditionCandidate<K, V>, Store6MutationsMutationPresenceAbsent, Store6MutationsMutationPresenceState, Store6MutationsMutationPush<K, V>, Store6MutationsMutationRetirement, Store6MutationsMutationRetirementAck, Store6MutationsMutationStore<K, V>, Store6MutationsMutationStoreBuilder<K, V>, Store6MutationsMutationTombstoneState, Store6MutationsMutatorRef<K, V, A>, Store6MutationsMutatorRegistry<K, V>, Store6MutationsMutatorRegistryBuilder<K, V>, Store6MutationsPendingIntent, Store6MutationsStaleSet<K>;
 
-@protocol Store6MutationsCoreBookkeeper, Store6MutationsCoreFetchPlan, Store6MutationsCoreFetcher, Store6MutationsCoreFetcherResult, Store6MutationsCoreFreshness, Store6MutationsCoreFreshnessValidator, Store6MutationsCoreSourceOfTruth, Store6MutationsCoreStore, Store6MutationsCoreStoreKey, Store6MutationsCoreStoreMeta, Store6MutationsCoreStoreTelemetry, Store6MutationsCoreTransactionParticipant, Store6MutationsCoreWallClock, Store6MutationsKotlinComparable, Store6MutationsKotlinFunction, Store6MutationsKotlinIterator, Store6MutationsKotlinSuspendFunction1, Store6MutationsKotlinx_coroutines_coreFlow, Store6MutationsKotlinx_coroutines_coreFlowCollector, Store6MutationsKotlinx_coroutines_coreSharedFlow, Store6MutationsMutationAck, Store6MutationsMutationCodec, Store6MutationsMutationConflictResolution, Store6MutationsMutationEvent, Store6MutationsMutationIntentEvent, Store6MutationsMutationJournalStorage, Store6MutationsMutationJournalTransaction, Store6MutationsMutationKeyResolver, Store6MutationsMutationPresence, Store6MutationsMutationServer;
+@protocol Store6MutationsCoreBookkeeper, Store6MutationsCoreFetchPlan, Store6MutationsCoreFetcher, Store6MutationsCoreFetcherResult, Store6MutationsCoreFreshness, Store6MutationsCoreFreshnessValidator, Store6MutationsCoreSourceOfTruth, Store6MutationsCoreStore, Store6MutationsCoreStoreKey, Store6MutationsCoreStoreMeta, Store6MutationsCoreStoreTelemetry, Store6MutationsCoreTransactionParticipant, Store6MutationsCoreWallClock, Store6MutationsKotlinComparable, Store6MutationsKotlinContinuation, Store6MutationsKotlinContinuationInterceptor, Store6MutationsKotlinCoroutineContext, Store6MutationsKotlinCoroutineContextElement, Store6MutationsKotlinCoroutineContextKey, Store6MutationsKotlinFunction, Store6MutationsKotlinIterator, Store6MutationsKotlinSuspendFunction1, Store6MutationsKotlinx_coroutines_coreCoroutineScope, Store6MutationsKotlinx_coroutines_coreFlow, Store6MutationsKotlinx_coroutines_coreFlowCollector, Store6MutationsKotlinx_coroutines_coreRunnable, Store6MutationsKotlinx_coroutines_coreSharedFlow, Store6MutationsMutationAck, Store6MutationsMutationCodec, Store6MutationsMutationConflictResolution, Store6MutationsMutationEvent, Store6MutationsMutationIntentEvent, Store6MutationsMutationJournalStorage, Store6MutationsMutationJournalTransaction, Store6MutationsMutationKeyResolver, Store6MutationsMutationPresence, Store6MutationsMutationServer;
 
 NS_ASSUME_NONNULL_BEGIN
 #pragma clang diagnostic push
@@ -157,6 +157,12 @@ __attribute__((swift_name("DeadLetter")))
  * @note annotations
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
+@property (readonly) Store6MutationsMutationAcceptance *acceptance __attribute__((swift_name("acceptance")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
 @property (readonly) int32_t attempts __attribute__((swift_name("attempts")));
 
 /**
@@ -233,6 +239,42 @@ __attribute__((swift_name("MutationAbsentAck")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 @property (readonly) NSString * _Nullable etag __attribute__((swift_name("etag")));
+@end
+
+__attribute__((swift_name("KotlinComparable")))
+@protocol Store6MutationsKotlinComparable
+@required
+- (int32_t)compareToOther:(id _Nullable)other __attribute__((swift_name("compareTo(other:)")));
+@end
+
+__attribute__((swift_name("KotlinEnum")))
+@interface Store6MutationsKotlinEnum<E> : Store6MutationsBase <Store6MutationsKotlinComparable>
+- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer));
+@property (class, readonly, getter=companion) Store6MutationsKotlinEnumCompanion *companion __attribute__((swift_name("companion")));
+- (int32_t)compareToOther:(E)other __attribute__((swift_name("compareTo(other:)")));
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+- (NSString *)description __attribute__((swift_name("description()")));
+@property (readonly) NSString *name __attribute__((swift_name("name")));
+@property (readonly) int32_t ordinal __attribute__((swift_name("ordinal")));
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationAcceptance")))
+@interface Store6MutationsMutationAcceptance : Store6MutationsKotlinEnum<Store6MutationsMutationAcceptance *>
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
+- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
+@property (class, readonly) Store6MutationsMutationAcceptance *notAccepted __attribute__((swift_name("notAccepted")));
+@property (class, readonly) Store6MutationsMutationAcceptance *unknown __attribute__((swift_name("unknown")));
+@property (class, readonly) Store6MutationsMutationAcceptance *accepted __attribute__((swift_name("accepted")));
++ (Store6MutationsKotlinArray<Store6MutationsMutationAcceptance *> *)values __attribute__((swift_name("values()")));
+@property (class, readonly) NSArray<Store6MutationsMutationAcceptance *> *entries __attribute__((swift_name("entries")));
 @end
 
 
@@ -592,6 +634,46 @@ __attribute__((swift_name("MutationConflictResolutionServerWins")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 __attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationDiscarded")))
+@interface Store6MutationsMutationDiscarded : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) int32_t generation __attribute__((swift_name("generation")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) NSString * _Nullable requeuedAs __attribute__((swift_name("requeuedAs")));
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+__attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationEffectApplied")))
 @interface Store6MutationsMutationEffectApplied : Store6MutationsBase <Store6MutationsMutationIntentEvent>
 
@@ -784,24 +866,6 @@ __attribute__((swift_name("MutationFailure")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 @property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-@end
-
-__attribute__((swift_name("KotlinComparable")))
-@protocol Store6MutationsKotlinComparable
-@required
-- (int32_t)compareToOther:(id _Nullable)other __attribute__((swift_name("compareTo(other:)")));
-@end
-
-__attribute__((swift_name("KotlinEnum")))
-@interface Store6MutationsKotlinEnum<E> : Store6MutationsBase <Store6MutationsKotlinComparable>
-- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer));
-@property (class, readonly, getter=companion) Store6MutationsKotlinEnumCompanion *companion __attribute__((swift_name("companion")));
-- (int32_t)compareToOther:(E)other __attribute__((swift_name("compareTo(other:)")));
-- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
-- (NSUInteger)hash __attribute__((swift_name("hash()")));
-- (NSString *)description __attribute__((swift_name("description()")));
-@property (readonly) NSString *name __attribute__((swift_name("name")));
-@property (readonly) int32_t ordinal __attribute__((swift_name("ordinal")));
 @end
 
 
@@ -1350,6 +1414,14 @@ __attribute__((swift_name("MutationStore")))
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
+- (void)discardDeadLetterMutationId:(NSString *)mutationId completionHandler:(void (^)(Store6MutationsBoolean * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("discardDeadLetter(mutationId:completionHandler:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+ * @note This method converts instances of CancellationException to errors.
+ * Other uncaught Kotlin exceptions are fatal.
+*/
 - (void)drainWithCompletionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("drain(completionHandler:)")));
 
 /**
@@ -1415,6 +1487,22 @@ __attribute__((swift_name("MutationStore")))
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)pendingWritesWithCompletionHandler:(void (^)(NSArray<Store6MutationsPendingIntent *> * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("pendingWrites(completionHandler:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+ * @note This method converts instances of CancellationException to errors.
+ * Other uncaught Kotlin exceptions are fatal.
+*/
+- (void)requeueDeadLetterMutationId:(NSString *)mutationId completionHandler:(void (^)(NSString * _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("requeueDeadLetter(mutationId:completionHandler:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+ * @note This method converts instances of CancellationException to errors.
+ * Other uncaught Kotlin exceptions are fatal.
+*/
+- (void)requeueDeadLetterMutationId:(NSString *)mutationId allowDuplicate:(BOOL)allowDuplicate completionHandler:(void (^)(NSString * _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("requeueDeadLetter(mutationId:allowDuplicate:completionHandler:)")));
 - (id<Store6MutationsKotlinx_coroutines_coreFlow>)streamKey:(K)key freshness:(id<Store6MutationsCoreFreshness>)freshness __attribute__((swift_name("stream(key:freshness:)")));
 
 /**
@@ -1467,6 +1555,12 @@ __attribute__((swift_name("MutationStoreBuilder")))
  * @note annotations
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
+- (void)dispatcherDispatcher:(Store6MutationsKotlinx_coroutines_coreCoroutineDispatcher *)dispatcher __attribute__((swift_name("dispatcher(dispatcher:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
 - (void)fetcherFetch:(id<Store6MutationsKotlinSuspendFunction1>)fetch __attribute__((swift_name("fetcher(fetch:)")));
 
 /**
@@ -1498,6 +1592,12 @@ __attribute__((swift_name("MutationStoreBuilder")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 - (void)maxIdleKeysCount:(int32_t)count __attribute__((swift_name("maxIdleKeys(count:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+- (void)parentScopeScope:(id<Store6MutationsKotlinx_coroutines_coreCoroutineScope>)scope __attribute__((swift_name("parentScope(scope:)")));
 
 /**
  * @note annotations
@@ -2353,6 +2453,7 @@ __attribute__((swift_name("MutationJournalTransaction")))
 - (NSArray<Store6MutationsMutationIntentRecord *> *)intentsClientId:(NSString *)clientId __attribute__((swift_name("intents(clientId:)")));
 - (void)pruneClientId:(NSString *)clientId serverConfirmedRetiredThroughSequence:(int64_t)serverConfirmedRetiredThroughSequence __attribute__((swift_name("prune(clientId:serverConfirmedRetiredThroughSequence:)")));
 - (void)recordConflictReceiptRecord:(Store6MutationsMutationAttemptRecord *)record __attribute__((swift_name("recordConflictReceipt(record:)")));
+- (void)removeParkedIntentClientId:(NSString *)clientId clientSequence:(int64_t)clientSequence __attribute__((swift_name("removeParkedIntent(clientId:clientSequence:)")));
 - (NSArray<Store6MutationsMutationKeyTombstoneRecord *> *)tombstones __attribute__((swift_name("tombstones()")));
 @end
 
@@ -2557,26 +2658,6 @@ __attribute__((swift_name("MutatorRegistryKt")))
 @end
 
 __attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("KotlinByteArray")))
-@interface Store6MutationsKotlinByteArray : Store6MutationsBase
-+ (instancetype)arrayWithSize:(int32_t)size __attribute__((swift_name("init(size:)")));
-+ (instancetype)arrayWithSize:(int32_t)size init:(Store6MutationsByte *(^)(Store6MutationsInt *))init __attribute__((swift_name("init(size:init:)")));
-+ (instancetype)alloc __attribute__((unavailable));
-+ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
-- (int8_t)getIndex:(int32_t)index __attribute__((swift_name("get(index:)")));
-- (Store6MutationsKotlinByteIterator *)iterator __attribute__((swift_name("iterator()")));
-- (void)setIndex:(int32_t)index value:(int8_t)value __attribute__((swift_name("set(index:value:)")));
-@property (readonly) int32_t size __attribute__((swift_name("size")));
-@end
-
-__attribute__((swift_name("CoreStoreMeta")))
-@protocol Store6MutationsCoreStoreMeta
-@required
-@property (readonly) NSString * _Nullable etag __attribute__((swift_name("etag")));
-@property (readonly) int64_t writtenAtEpochMillis __attribute__((swift_name("writtenAtEpochMillis")));
-@end
-
-__attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("KotlinEnumCompanion")))
 @interface Store6MutationsKotlinEnumCompanion : Store6MutationsBase
 + (instancetype)alloc __attribute__((unavailable));
@@ -2595,6 +2676,26 @@ __attribute__((swift_name("KotlinArray")))
 - (id<Store6MutationsKotlinIterator>)iterator __attribute__((swift_name("iterator()")));
 - (void)setIndex:(int32_t)index value:(T _Nullable)value __attribute__((swift_name("set(index:value:)")));
 @property (readonly) int32_t size __attribute__((swift_name("size")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("KotlinByteArray")))
+@interface Store6MutationsKotlinByteArray : Store6MutationsBase
++ (instancetype)arrayWithSize:(int32_t)size __attribute__((swift_name("init(size:)")));
++ (instancetype)arrayWithSize:(int32_t)size init:(Store6MutationsByte *(^)(Store6MutationsInt *))init __attribute__((swift_name("init(size:init:)")));
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
+- (int8_t)getIndex:(int32_t)index __attribute__((swift_name("get(index:)")));
+- (Store6MutationsKotlinByteIterator *)iterator __attribute__((swift_name("iterator()")));
+- (void)setIndex:(int32_t)index value:(int8_t)value __attribute__((swift_name("set(index:value:)")));
+@property (readonly) int32_t size __attribute__((swift_name("size")));
+@end
+
+__attribute__((swift_name("CoreStoreMeta")))
+@protocol Store6MutationsCoreStoreMeta
+@required
+@property (readonly) NSString * _Nullable etag __attribute__((swift_name("etag")));
+@property (readonly) int64_t writtenAtEpochMillis __attribute__((swift_name("writtenAtEpochMillis")));
 @end
 
 __attribute__((swift_name("KotlinThrowable")))
@@ -2759,6 +2860,70 @@ __attribute__((swift_name("CoreBookkeeper")))
 - (void)statusKey:(id<Store6MutationsCoreStoreKey>)key completionHandler:(void (^)(Store6MutationsCoreKeyStatus * _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("status(key:completionHandler:)")));
 @end
 
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinCoroutineContext")))
+@protocol Store6MutationsKotlinCoroutineContext
+@required
+- (id _Nullable)foldInitial:(id _Nullable)initial operation:(id _Nullable (^)(id _Nullable, id<Store6MutationsKotlinCoroutineContextElement>))operation __attribute__((swift_name("fold(initial:operation:)")));
+- (id<Store6MutationsKotlinCoroutineContextElement> _Nullable)getKey:(id<Store6MutationsKotlinCoroutineContextKey>)key __attribute__((swift_name("get(key:)")));
+- (id<Store6MutationsKotlinCoroutineContext>)minusKeyKey:(id<Store6MutationsKotlinCoroutineContextKey>)key __attribute__((swift_name("minusKey(key:)")));
+- (id<Store6MutationsKotlinCoroutineContext>)plusContext:(id<Store6MutationsKotlinCoroutineContext>)context __attribute__((swift_name("plus(context:)")));
+@end
+
+__attribute__((swift_name("KotlinCoroutineContextElement")))
+@protocol Store6MutationsKotlinCoroutineContextElement <Store6MutationsKotlinCoroutineContext>
+@required
+@property (readonly) id<Store6MutationsKotlinCoroutineContextKey> key __attribute__((swift_name("key")));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinAbstractCoroutineContextElement")))
+@interface Store6MutationsKotlinAbstractCoroutineContextElement : Store6MutationsBase <Store6MutationsKotlinCoroutineContextElement>
+- (instancetype)initWithKey:(id<Store6MutationsKotlinCoroutineContextKey>)key __attribute__((swift_name("init(key:)"))) __attribute__((objc_designated_initializer));
+@property (readonly) id<Store6MutationsKotlinCoroutineContextKey> key __attribute__((swift_name("key")));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinContinuationInterceptor")))
+@protocol Store6MutationsKotlinContinuationInterceptor <Store6MutationsKotlinCoroutineContextElement>
+@required
+- (id<Store6MutationsKotlinContinuation>)interceptContinuationContinuation:(id<Store6MutationsKotlinContinuation>)continuation __attribute__((swift_name("interceptContinuation(continuation:)")));
+- (void)releaseInterceptedContinuationContinuation:(id<Store6MutationsKotlinContinuation>)continuation __attribute__((swift_name("releaseInterceptedContinuation(continuation:)")));
+@end
+
+__attribute__((swift_name("Kotlinx_coroutines_coreCoroutineDispatcher")))
+@interface Store6MutationsKotlinx_coroutines_coreCoroutineDispatcher : Store6MutationsKotlinAbstractCoroutineContextElement <Store6MutationsKotlinContinuationInterceptor>
+- (instancetype)init __attribute__((swift_name("init()"))) __attribute__((objc_designated_initializer));
++ (instancetype)new __attribute__((availability(swift, unavailable, message="use object initializers instead")));
+- (instancetype)initWithKey:(id<Store6MutationsKotlinCoroutineContextKey>)key __attribute__((swift_name("init(key:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
+@property (class, readonly, getter=companion) Store6MutationsKotlinx_coroutines_coreCoroutineDispatcherKey *companion __attribute__((swift_name("companion")));
+- (void)dispatchContext:(id<Store6MutationsKotlinCoroutineContext>)context block:(id<Store6MutationsKotlinx_coroutines_coreRunnable>)block __attribute__((swift_name("dispatch(context:block:)")));
+- (void)dispatchYieldContext:(id<Store6MutationsKotlinCoroutineContext>)context block:(id<Store6MutationsKotlinx_coroutines_coreRunnable>)block __attribute__((swift_name("dispatchYield(context:block:)")));
+- (id<Store6MutationsKotlinContinuation>)interceptContinuationContinuation:(id<Store6MutationsKotlinContinuation>)continuation __attribute__((swift_name("interceptContinuation(continuation:)")));
+- (BOOL)isDispatchNeededContext:(id<Store6MutationsKotlinCoroutineContext>)context __attribute__((swift_name("isDispatchNeeded(context:)")));
+
+/**
+ * @note annotations
+ *   kotlinx.coroutines.ExperimentalCoroutinesApi
+*/
+- (Store6MutationsKotlinx_coroutines_coreCoroutineDispatcher *)limitedParallelismParallelism:(int32_t)parallelism __attribute__((swift_name("limitedParallelism(parallelism:)")));
+- (Store6MutationsKotlinx_coroutines_coreCoroutineDispatcher *)plusOther:(Store6MutationsKotlinx_coroutines_coreCoroutineDispatcher *)other __attribute__((swift_name("plus(other:)"))) __attribute__((unavailable("Operator '+' on two CoroutineDispatcher objects is meaningless. CoroutineDispatcher is a coroutine context element and `+` is a set-sum operator for coroutine contexts. The dispatcher to the right of `+` just replaces the dispatcher to the left.")));
+- (void)releaseInterceptedContinuationContinuation:(id<Store6MutationsKotlinContinuation>)continuation __attribute__((swift_name("releaseInterceptedContinuation(continuation:)")));
+- (NSString *)description __attribute__((swift_name("description()")));
+@end
+
 __attribute__((swift_name("KotlinFunction")))
 @protocol Store6MutationsKotlinFunction
 @required
@@ -2802,6 +2967,12 @@ __attribute__((swift_name("CoreFreshnessValidator")))
 @protocol Store6MutationsCoreFreshnessValidator
 @required
 - (id<Store6MutationsCoreFetchPlan>)planContext:(Store6MutationsCoreFreshnessContext *)context __attribute__((swift_name("plan(context:)")));
+@end
+
+__attribute__((swift_name("Kotlinx_coroutines_coreCoroutineScope")))
+@protocol Store6MutationsKotlinx_coroutines_coreCoroutineScope
+@required
+@property (readonly) id<Store6MutationsKotlinCoroutineContext> coroutineContext __attribute__((swift_name("coroutineContext")));
 @end
 
 
@@ -2919,6 +3090,55 @@ __attribute__((swift_name("CoreKeyStatus")))
 @property (readonly) Store6MutationsLong * _Nullable lastFailureAtEpochMillis __attribute__((swift_name("lastFailureAtEpochMillis")));
 @property (readonly) Store6MutationsLong * _Nullable lastSuccessSequence __attribute__((swift_name("lastSuccessSequence")));
 @property (readonly) id<Store6MutationsCoreStoreMeta> _Nullable meta __attribute__((swift_name("meta")));
+@end
+
+__attribute__((swift_name("KotlinCoroutineContextKey")))
+@protocol Store6MutationsKotlinCoroutineContextKey
+@required
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+*/
+__attribute__((swift_name("KotlinContinuation")))
+@protocol Store6MutationsKotlinContinuation
+@required
+- (void)resumeWithResult:(id _Nullable)result __attribute__((swift_name("resumeWith(result:)")));
+@property (readonly) id<Store6MutationsKotlinCoroutineContext> context __attribute__((swift_name("context")));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.SinceKotlin(version="1.3")
+ *   kotlin.ExperimentalStdlibApi
+*/
+__attribute__((swift_name("KotlinAbstractCoroutineContextKey")))
+@interface Store6MutationsKotlinAbstractCoroutineContextKey<B, E> : Store6MutationsBase <Store6MutationsKotlinCoroutineContextKey>
+- (instancetype)initWithBaseKey:(id<Store6MutationsKotlinCoroutineContextKey>)baseKey safeCast:(E _Nullable (^)(id<Store6MutationsKotlinCoroutineContextElement>))safeCast __attribute__((swift_name("init(baseKey:safeCast:)"))) __attribute__((objc_designated_initializer));
+@end
+
+
+/**
+ * @note annotations
+ *   kotlin.ExperimentalStdlibApi
+*/
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("Kotlinx_coroutines_coreCoroutineDispatcher.Key")))
+@interface Store6MutationsKotlinx_coroutines_coreCoroutineDispatcherKey : Store6MutationsKotlinAbstractCoroutineContextKey<id<Store6MutationsKotlinContinuationInterceptor>, Store6MutationsKotlinx_coroutines_coreCoroutineDispatcher *>
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
+- (instancetype)initWithBaseKey:(id<Store6MutationsKotlinCoroutineContextKey>)baseKey safeCast:(id<Store6MutationsKotlinCoroutineContextElement> _Nullable (^)(id<Store6MutationsKotlinCoroutineContextElement>))safeCast __attribute__((swift_name("init(baseKey:safeCast:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
++ (instancetype)key __attribute__((swift_name("init()")));
+@property (class, readonly, getter=shared) Store6MutationsKotlinx_coroutines_coreCoroutineDispatcherKey *shared __attribute__((swift_name("shared")));
+@end
+
+__attribute__((swift_name("Kotlinx_coroutines_coreRunnable")))
+@protocol Store6MutationsKotlinx_coroutines_coreRunnable
+@required
+- (void)run __attribute__((swift_name("run()")));
 @end
 
 

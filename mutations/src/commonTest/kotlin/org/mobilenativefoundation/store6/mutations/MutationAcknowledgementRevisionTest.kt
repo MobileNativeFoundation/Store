@@ -11,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.mobilenativefoundation.store6.core.Freshness
@@ -63,6 +64,14 @@ class MutationAcknowledgementRevisionTest {
         val key = MutationsTestKey("ack-prefix")
         rows.write(key, "base")
         val projectedEcho = CompletableDeferred<String>()
+        // A reader that starts only after the write returned reports the row without proof of the
+        // adoption. If that row comes before the projection, the projection keeps the attempted
+        // value and the write can't retire. Hold the row so that the projection sees the proof.
+        val releaseReader = CompletableDeferred<Unit>()
+        val source = object : SourceOfTruth<MutationsTestKey, String> by rows {
+            override fun reader(key: MutationsTestKey): Flow<String?> =
+                rows.reader(key).onEach { row -> if (row == "confirmed:base+A") releaseReader.await() }
+        }
         val mutations = RevisionAppend { base, projected ->
             if (base.startsWith("confirmed:")) projectedEcho.complete(projected)
         }
@@ -80,7 +89,7 @@ class MutationAcknowledgementRevisionTest {
                 actualBookkeeper.recordSuccess(key, meta)
             }
         }
-        val store = revisionStore(rows, mutations, backend, bookkeeper)
+        val store = revisionStore(source, mutations, backend, bookkeeper)
         try {
             store.stream(key, Freshness.LocalOnly).test(timeout = 30.seconds) {
                 try {
@@ -96,16 +105,19 @@ class MutationAcknowledgementRevisionTest {
 
                     assertEquals("confirmed:base+A+B", projectedEcho.await())
                     assertEquals(2, store.pending(key).size)
+                    releaseReader.complete(Unit)
                     releaseConfirmation.complete(Unit)
                     drain.await()
                     cancelAndIgnoreRemainingEvents()
                 } finally {
                     backend.releaseFirstPush.complete(Unit)
+                    releaseReader.complete(Unit)
                     releaseConfirmation.complete(Unit)
                 }
             }
         } finally {
             backend.releaseFirstPush.complete(Unit)
+            releaseReader.complete(Unit)
             releaseConfirmation.complete(Unit)
             store.close()
         }
@@ -617,7 +629,7 @@ private class RevisionServer(
 }
 
 private fun revisionStore(
-    rows: FakeSourceOfTruth<MutationsTestKey, String>,
+    rows: SourceOfTruth<MutationsTestKey, String>,
     mutations: RevisionAppend,
     backend: RevisionServer,
     bookkeeper: Bookkeeper = FakeBookkeeper(),
