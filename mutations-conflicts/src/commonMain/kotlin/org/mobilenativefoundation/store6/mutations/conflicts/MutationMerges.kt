@@ -13,8 +13,12 @@ public object MutationMerges {
     /**
      * Selects server-wins for every combination of base, local, and authoritative presence.
      *
-     * This is behaviorally identical to registering no merge. It exists so the choice is explicit
-     * in code review, pairs with a caller-supplied `precondition { }`, and names the default.
+     * The resolution is the same as with no merge, but with this policy, as with every merge, the
+     * store needs the authoritative value. If the value codec can't copy that value, the intent
+     * parks with a `CODEC` failure. If clears overlap three reads that find no value, the intent
+     * stays retryable in `REFRESH_REQUIRED`. With no merge, the server wins in both cases. This
+     * policy exists so the choice is explicit in code review, pairs with a caller-supplied
+     * `precondition { }`, and names the default.
      */
     @ExperimentalStoreApi
     public fun <V : Any> serverWins(): MutationMergeFunction<V> =

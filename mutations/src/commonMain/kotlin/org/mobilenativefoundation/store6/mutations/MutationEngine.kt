@@ -94,6 +94,9 @@ internal const val DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH: String = "conflict-ref
 /** Stable machine detail for a conflicted key that could not be read back after its refresh. */
 internal const val DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE: String = "conflict-recapture-failed"
 
+/** Stable machine detail for a server value that the codec can't copy for the merge. */
+internal const val DRAIN_FAILURE_DETAIL_CONFLICT_SERVER_VALUE: String = "conflict-server-value-codec"
+
 /** Stable machine detail for a merged value that the codec can't encode and decode. */
 internal const val DRAIN_FAILURE_DETAIL_CONFLICT_MERGED_VALUE: String = "conflict-merged-value-codec"
 
@@ -2965,33 +2968,55 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * by the same `status -> LocalOnly` algorithm. StoreError.Missing means authoritative Absent,
      * unless a clear overlapped the read; see [readConflictTheirs]. Any other barrier or recapture
      * failure is published and preserves the phase, generation, and backoff state for a later pass.
-     * A merged value that the codec can't copy does the same.
+     * A merged value that the codec can't copy does the same. If a merge is registered and the codec
+     * can't copy `theirs` for it, the intent parks instead.
      */
     private suspend fun resumeDurableConflict(
         key: K,
         entry: JournalEntry<V>,
         attempt: MutationAttemptRecord,
     ): DurableConflictOutcome {
-        val theirs = readConflictTheirs(key, entry, attempt)
+        val recaptured = readConflictTheirs(key, entry, attempt)
         val (base, mine) =
             decodeAttemptOrPark(key, entry, attempt) ?: return DurableConflictOutcome.PARKED
         val merge = conflicts?.merge
+        if (merge == null) {
+            // Nothing reads the value without a merge, so the server wins even if the codec can't
+            // copy the value.
+            retireDurableServerWins(
+                identity = KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
+                entry = entry,
+            )
+            return DurableConflictOutcome.RETIRED
+        }
+        // The merge gets its own copy, so it can't change the value that a retry stores as its base.
+        val (theirs, mergeInput) =
+            try {
+                val copied = copiedPresence(recaptured.presence)
+                CapturedBase(copied, recaptured.meta) to copiedPresence(copied)
+            } catch (failure: Throwable) {
+                if (failure is CancellationException) throw failure
+                parkDurablePreAck(
+                    identity = key.identity(),
+                    entry = entry,
+                    kind = MutationFailureKind.CODEC,
+                    detail = DRAIN_FAILURE_DETAIL_CONFLICT_SERVER_VALUE,
+                    message = failure.message ?: "Mutation value codec failed without a message.",
+                )
+                return DurableConflictOutcome.PARKED
+            }
         val resolution: MutationConflictResolution<V> =
-            if (merge == null) {
-                MutationConflictResolution.ServerWins
-            } else {
-                try {
-                    merge(base, mine, copiedPresence(theirs.presence))
-                } catch (failure: Throwable) {
-                    if (failure is CancellationException) throw failure
-                    parkDurableConflictFailure(
-                        identity = KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
-                        entry = entry,
-                        detail = "merge-failed",
-                        message = failure.message ?: "Mutation conflict merge failed without a message.",
-                    )
-                    return DurableConflictOutcome.PARKED
-                }
+            try {
+                merge(base, mine, mergeInput)
+            } catch (failure: Throwable) {
+                if (failure is CancellationException) throw failure
+                parkDurableConflictFailure(
+                    identity = KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
+                    entry = entry,
+                    detail = "merge-failed",
+                    message = failure.message ?: "Mutation conflict merge failed without a message.",
+                )
+                return DurableConflictOutcome.PARKED
             }
         return when (resolution) {
             is MutationConflictResolution.Retry -> {
@@ -3059,11 +3084,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                             attempt,
                             DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE,
                         ) {
-                            val recaptured = captureBase(key)
-                            CapturedBase(
-                                presence = copiedPresence(recaptured.presence),
-                                meta = snapshotMeta(recaptured.meta),
-                            )
+                            captureBase(key)
                         }.takeUnless {
                             needsServerValue &&
                                 it.presence is MutationPresence.Absent &&
