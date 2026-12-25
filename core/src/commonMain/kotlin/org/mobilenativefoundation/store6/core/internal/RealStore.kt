@@ -176,6 +176,7 @@ internal class RealStore<K : StoreKey, V : Any>(
                         bookkeeper.forgetNamespace(namespace)
                     }
                     registry.forEachResident(namespace.value) { engine -> engine.clearResident() }
+                    maintenanceCoordinator.advanceNamespaceClear(namespace.value)
                     firstSweep
                 }
             }
@@ -192,6 +193,7 @@ internal class RealStore<K : StoreKey, V : Any>(
                     durably("clearAll", "all namespaces") { sot.deleteAll() }
                     durably("clearAll", "all namespaces") { bookkeeper.forgetAll() }
                     registry.forEachResident(namespace = null) { engine -> engine.clearResident() }
+                    maintenanceCoordinator.advanceGlobalClear()
                     firstSweep
                 }
             }

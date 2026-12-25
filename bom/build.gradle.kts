@@ -40,7 +40,7 @@ dependencies {
 
 configure<com.vanniktech.maven.publish.MavenPublishBaseExtension> {
     configure(com.vanniktech.maven.publish.JavaPlatform())
-    publishToMavenCentral(automaticRelease = true)
+    publishToMavenCentral()
 
     if (providers.gradleProperty("signingInMemoryKey").isPresent) {
         signAllPublications()

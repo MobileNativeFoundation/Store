@@ -7,12 +7,19 @@ on:
   pull_request:
     branches: [ main, store6 ]
   workflow_dispatch:
+    inputs:
+      central_trial:
+        description: Upload one deployment to Maven Central, validate it, and drop it. Releases nothing.
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build-and-test:
+    if: ${{ !inputs.central_trial }}
     runs-on: ubuntu-latest
     # The mutations Lincheck budget measured ~58-59m locally and 2h40m-3h13m hosted
     # at the current suite (and once 9h23m locally at an earlier revision). The default
@@ -128,7 +135,7 @@ jobs:
     if: >-
       github.repository == 'MobileNativeFoundation/Store' &&
       ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
-      github.event_name == 'workflow_dispatch')
+      (github.event_name == 'workflow_dispatch' && !inputs.central_trial))
     uses: ./.github/workflows/store6.yml
     permissions:
       contents: read
@@ -137,7 +144,7 @@ jobs:
     if: >-
       github.repository == 'MobileNativeFoundation/Store' &&
       ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
-      github.event_name == 'workflow_dispatch')
+      (github.event_name == 'workflow_dispatch' && !inputs.central_trial))
     uses: ./.github/workflows/store6-full-jvm.yml
     permissions:
       contents: read
@@ -146,7 +153,7 @@ jobs:
     if: |
       github.repository == 'MobileNativeFoundation/Store' && (
         (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
-        github.event_name == 'workflow_dispatch'
+        (github.event_name == 'workflow_dispatch' && !inputs.central_trial)
       )
     runs-on: macos-latest
     needs: [build-and-test, release-matrix, release-full-suite, workflow-fixtures]
@@ -183,7 +190,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/release_control.py reserve
 
-      - name: Publish to Maven Central and record each completed module
+      - name: Publish to Maven Central and record the outcome
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.SONATYPE_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.SONATYPE_PASSWORD }}
@@ -214,5 +221,46 @@ jobs:
           cat >> "${GITHUB_STEP_SUMMARY}" <<'EOF'
           ### Publication requires inspection
 
-          Inspect this run's publication receipt before taking another publication action. A completed Maven publication must be repaired using **Store6 release record repair**, with this run ID and attempt. That workflow only updates GitHub. An incomplete receipt requires reconciling the attempted module with Central; it cannot be repaired as a completed release. The reserved draft release prevents automatic publication of the immutable version again.
+          Inspect `publication_status` in this run's publication receipt before taking another publication action. RELEASING.md lists what each status means for a release and what to do next. The reserved draft release prevents automatic publication of the immutable version again.
           EOF
+
+  # The whole release upload, on the release runner and with the release credentials, for a version
+  # that no release uses. This job has no step that asks Central to publish.
+  central-trial:
+    if: ${{ github.repository == 'MobileNativeFoundation/Store' && github.event_name == 'workflow_dispatch' && inputs.central_trial }}
+    runs-on: macos-latest
+    needs: [workflow-fixtures]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Grant execute permission for Gradlew
+        run: chmod +x gradlew
+
+      - name: Upload, validate, and drop a trial deployment
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.SONATYPE_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.SONATYPE_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
+        run: python3 .github/scripts/release_control.py central-trial --receipt central-trial.json
+
+      - name: Preserve the trial record
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: central-trial-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: central-trial.json
+          if-no-files-found: warn
+          retention-days: 90

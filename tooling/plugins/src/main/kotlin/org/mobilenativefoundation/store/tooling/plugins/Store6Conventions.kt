@@ -132,7 +132,7 @@ internal fun Project.configureStore6Module() {
                 androidVariantsToPublish = listOf("release"),
             ),
         )
-        publishToMavenCentral(automaticRelease = true)
+        publishToMavenCentral()
 
         if (signingKeyPresent) {
             signAllPublications()

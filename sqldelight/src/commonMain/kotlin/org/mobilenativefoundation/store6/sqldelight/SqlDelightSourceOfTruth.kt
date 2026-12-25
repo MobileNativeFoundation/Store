@@ -60,6 +60,13 @@ import kotlin.coroutines.CoroutineContext
  * reporting that failure, preventing cooperatively cancellable work from resuming after rollback.
  * Non-cooperative suspension is unsupported.
  *
+ * Let a failure inside a [withTransaction] block or a mutation callback propagate. If the code
+ * catches the failure of a nested transaction and SQLDelight then rolls everything back, the
+ * enclosing call throws [IllegalStateException]. If another nested transaction succeeds after the
+ * caught failure, SQLDelight commits, and keeps the statements that ran before the failure. In a
+ * transaction that the app opened with SQLDelight, this adapter cannot detect the rollback, and the
+ * app's transaction can return normally.
+ *
  * @param K the key type used to locate a row
  * @param V the non-null row type
  */
@@ -103,7 +110,7 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
         value: V,
     ) {
         driverAccess.withMutationAccess {
-            transacter.transaction {
+            transact {
                 publishAfterCommit(MutationScope.Key(KeyIdentity(key)))
                 writeRow(key, value)
                 sidecar.stampWrite(key.namespace.value, key.canonicalId(), clock.nowEpochMillis())
@@ -113,7 +120,7 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
 
     override suspend fun delete(key: K) {
         driverAccess.withMutationAccess {
-            transacter.transaction {
+            transact {
                 publishAfterCommit(MutationScope.Key(KeyIdentity(key)))
                 deleteRow(key)
                 sidecar.deleteRow(key.namespace.value, key.canonicalId())
@@ -123,7 +130,7 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
 
     override suspend fun deleteNamespace(namespace: StoreNamespace) {
         driverAccess.withMutationAccess {
-            transacter.transaction {
+            transact {
                 publishAfterCommit(MutationScope.Namespace(namespace.value))
                 deleteNamespaceRows(namespace)
                 sidecar.deleteNamespaceRows(namespace.value)
@@ -133,7 +140,7 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
 
     override suspend fun deleteAll() {
         driverAccess.withMutationAccess {
-            transacter.transaction {
+            transact {
                 publishAfterCommit(MutationScope.All)
                 deleteAllRows()
                 sidecar.deleteAllRows()
@@ -144,8 +151,25 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
     override suspend fun <R> withTransaction(block: suspend () -> R): R =
         driverAccess.withMutationAccess {
             val context = currentCoroutineContext()
-            transacter.transactionWithResult { runNonSuspending(context, block) }
+            transact { runNonSuspending(context, block) }
         }
+
+    /**
+     * SQLDelight rolls the outermost transaction back when its last nested transaction failed, even
+     * if the body caught that failure and returned. It then returns the body's result as if it had
+     * committed. This turns that result into a failure. The rollback hook of a nested call moves to
+     * the enclosing transaction, so only the outermost call can throw here.
+     */
+    private fun <R> transact(body: TransactionCallbacks.() -> R): R {
+        var rolledBack = false
+        val result =
+            transacter.transactionWithResult {
+                afterRollback { rolledBack = true }
+                body()
+            }
+        check(!rolledBack) { ROLLED_BACK_MESSAGE }
+        return result
+    }
 
     private fun acquireReader(key: KeyIdentity): MutableStateFlow<Long> {
         while (true) {
@@ -221,3 +245,8 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
         }
     }
 }
+
+private const val ROLLED_BACK_MESSAGE =
+    "The SQLDelight transaction for this store rolled back, so nothing was saved. Either " +
+        "a nested transaction called rollback(), or one failed and the code around it caught the " +
+        "failure. Let failures propagate out of the transaction."

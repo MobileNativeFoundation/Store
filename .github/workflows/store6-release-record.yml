@@ -7,15 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing release tag whose Maven publication completed
+        description: Existing release tag whose artifacts are on Maven Central
         required: true
         type: string
       source_run_id:
-        description: CI run that saved the completed publication receipt
+        description: CI run that saved the publication receipt
         required: true
         type: string
       source_run_attempt:
-        description: Attempt that saved the completed publication receipt
+        description: Attempt that saved the publication receipt
         required: true
         type: string
       dry_run:
@@ -69,6 +69,20 @@ jobs:
           run-id: ${{ inputs.source_run_id }}
           github-token: ${{ github.token }}
           path: publication-record
+
+      # A run can stop after it asked Central to publish. This step only reads the deployment's state
+      # and completes the downloaded receipt when Central has published it. The script comes from the
+      # release tag. Tags before this command existed can only be repaired from a complete receipt.
+      - name: Complete the receipt of a deployment that Central has published
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.SONATYPE_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.SONATYPE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          receipt=publication-record/publication-receipt.json
+          if [[ "$(jq -r .publication_status "${receipt}")" != complete ]]; then
+            python3 .github/scripts/release_control.py reconcile --receipt "${receipt}"
+          fi
 
       - name: Confirm that the GitHub Release exists
         env:

@@ -2,7 +2,11 @@
 
 ### Thank you to all our wonderful contributors and users
 
-## [6.0.0-alpha02] (2026-12-23)
+## [6.0.0-alpha03] (unreleased)
+
+This release targets December 2026.
+
+## [6.0.0-alpha02] (2026-12-24)
 
 This release adds four artifacts, for devtools and for draining queued writes. It adds builder
 options for a store's dispatcher and parent scope. It also fixes bugs in `store6-core`,

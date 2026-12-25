@@ -85,6 +85,13 @@ internal class DriverAccess private constructor(
         }
     }
 
+    /** Whether the caller runs inside an access block of this gate, on that block's job and thread. */
+    suspend fun isHeldByCaller(): Boolean {
+        val context = currentCoroutineContext()
+        return context[HeldDriverAccess]
+            ?.owns(stripe, context[Job], currentExecutionThreadId()) == true
+    }
+
     companion object {
         private const val STRIPE_COUNT = 64
         private val gates = List(STRIPE_COUNT) { Mutex() }
