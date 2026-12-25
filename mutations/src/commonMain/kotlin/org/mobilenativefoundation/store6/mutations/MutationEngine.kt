@@ -25,6 +25,7 @@ import org.mobilenativefoundation.store6.core.StoreException
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
+import org.mobilenativefoundation.store6.core.seam.AcknowledgementTransaction
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.FreshnessEvidence
 import org.mobilenativefoundation.store6.core.seam.KeyStatus
@@ -176,6 +177,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     // focused backoff tests supply a seeded generator before eligibility policy is materialized.
     private val backoffRandom: Random = Random.Default,
     private val namespaceInvalidation: suspend (StoreNamespace) -> Unit = {},
+    // Non-null when the source of truth, the bookkeeper, and the journal share one transaction.
+    private val acknowledgementJournal: AcknowledgementJournal? = null,
     // Sees every clear that an app requests through the store that owns this engine.
     private val clearTracker: MutationClearTracker = MutationClearTracker(),
 ) {
@@ -3810,65 +3813,118 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         entry: JournalEntry<V>,
     ) {
         val ack = requireNotNull(durableAcks[entry.mutationId])
-        when (ack.authoritativePresence) {
-            MutationPresenceState.PRESENT -> {
-                val authoritative =
-                    try {
-                        checkNotNull(valueCodec).decodeCopied(
-                            ack.valueCodecVersion,
-                            checkNotNull(ack.authoritativeBlob),
-                        )
-                    } catch (failure: Throwable) {
-                        if (failure is CancellationException) throw failure
-                        throwPostAckFailureWithEvidence(
-                            primary = failure,
-                            entry = entry,
-                            kind = MutationFailureKind.CODEC,
-                            detail = HYDRATION_FAILURE_DETAIL_VALUE_ACKED,
-                            message =
-                                failure.message
-                                    ?: "Acknowledged value decoding failed without a message.",
-                        )
-                    }
-                try {
-                    val prepared = requireNotNull(acknowledgedProjections[entry.mutationId])
+        val authoritative =
+            when (ack.authoritativePresence) {
+                MutationPresenceState.PRESENT -> decodeAcknowledgedValue(entry, ack)
+                MutationPresenceState.ABSENT -> null
+            }
+        val prepared =
+            if (authoritative == null) null else requireNotNull(acknowledgedProjections[entry.mutationId])
+        val advance = acknowledgementJournal?.let { journal -> AdoptionAdvance(entry, journal) }
+        try {
+            when {
+                advance != null ->
+                    handle.commitAcknowledgement(
+                        key = if (authoritative == null) key else effectiveKey,
+                        value = authoritative,
+                        etag = ack.etag,
+                        freshnessEvidence = prepared?.freshnessEvidence,
+                        adoption = prepared?.adoption,
+                        transaction = advance,
+                    )
+                authoritative == null -> absentAdoption(key)
+                else ->
                     handle.applyAcknowledgement(
                         effectiveKey,
                         authoritative,
                         ack.etag,
-                        prepared.freshnessEvidence,
+                        checkNotNull(prepared).freshnessEvidence,
                         prepared.adoption,
                     )
-                } catch (failure: Throwable) {
-                    if (failure is CancellationException) throw failure
-                    throwPostAckFailureWithEvidence(
-                        primary = failure,
-                        entry = entry,
-                        kind = MutationFailureKind.ADOPTION,
-                        detail = "adoption-failed",
-                        message =
-                            failure.message ?: "Mutation adoption failed without a message.",
-                    )
-                }
             }
-            MutationPresenceState.ABSENT -> {
-                try {
-                    absentAdoption(key)
-                } catch (failure: Throwable) {
-                    if (failure is CancellationException) throw failure
-                    throwPostAckFailureWithEvidence(
-                        primary = failure,
-                        entry = entry,
-                        kind = MutationFailureKind.ADOPTION,
-                        detail = "adoption-failed",
-                        message =
-                            failure.message ?: "Mutation adoption failed without a message.",
-                    )
+        } catch (failure: Throwable) {
+            val journalFailure = advance?.failure
+            if (journalFailure is AlreadyAdoptedException) {
+                publishDurableEffectsPending(entry, journalFailure.saved)
+                return
+            }
+            if (failure is CancellationException) throw failure
+            if (journalFailure != null) throw retryablePostAckFailure(entry, journalFailure)
+            throwPostAckFailureWithEvidence(
+                primary = failure,
+                entry = entry,
+                kind = MutationFailureKind.ADOPTION,
+                detail = "adoption-failed",
+                message = failure.message ?: "Mutation adoption failed without a message.",
+            )
+        }
+        if (advance == null) persistDurableEffectsPending(entry)
+    }
+
+    private suspend fun decodeAcknowledgedValue(
+        entry: JournalEntry<V>,
+        ack: MutationAckRecord,
+    ): V =
+        try {
+            checkNotNull(valueCodec).decodeCopied(
+                ack.valueCodecVersion,
+                checkNotNull(ack.authoritativeBlob),
+            )
+        } catch (failure: Throwable) {
+            if (failure is CancellationException) throw failure
+            throwPostAckFailureWithEvidence(
+                primary = failure,
+                entry = entry,
+                kind = MutationFailureKind.CODEC,
+                detail = HYDRATION_FAILURE_DETAIL_VALUE_ACKED,
+                message =
+                    failure.message ?: "Acknowledged value decoding failed without a message.",
+            )
+        }
+
+    /**
+     * Advances [entry] to EFFECTS_PENDING in the transaction that saves its acknowledged value.
+     *
+     * A commit can succeed and still throw, for example from a query listener. The next attempt then
+     * finds EFFECTS_PENDING saved while memory still says ACKED. It rolls back with
+     * [AlreadyAdoptedException], so the acknowledged value cannot replace a newer one.
+     */
+    private inner class AdoptionAdvance(
+        private val entry: JournalEntry<V>,
+        private val journal: AcknowledgementJournal,
+    ) : AcknowledgementTransaction {
+        private val advanced = adoptedExecution(entry)
+
+        var failure: Throwable? = null
+            private set
+
+        override fun write() {
+            try {
+                journal.join { transaction ->
+                    val saved =
+                        transaction.executions(clientId).single { execution ->
+                            execution.clientSequence == entry.durableClientSequence
+                        }
+                    if (saved.phase == StoredExecutionPhase.EFFECTS_PENDING) {
+                        throw AlreadyAdoptedException(saved)
+                    }
+                    check(saved.phase == StoredExecutionPhase.ACKED) {
+                        "Durable adoption advance requires a saved ACKED, but was ${saved.phase}."
+                    }
+                    transaction.advanceExecution(advanced)
                 }
+            } catch (failure: Throwable) {
+                this.failure = failure
+                throw failure
             }
         }
-        persistDurableEffectsPending(entry)
+
+        override fun onCommitted() = publishDurableEffectsPending(entry, advanced)
     }
+
+    private class AlreadyAdoptedException(
+        val saved: MutationExecutionRecord,
+    ) : RuntimeException("The acknowledged value was already saved.")
 
     /**
      * Executes one stable pending-effect snapshot before attempting retirement finalization. No
@@ -4352,16 +4408,28 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     /** Commits the adoption advance independently of retirement finalization. */
     private suspend fun persistDurableEffectsPending(entry: JournalEntry<V>) {
         val durable = requireNotNull(durableJournal)
-        val previous = requireNotNull(durableExecutions[entry.mutationId])
-        require(previous.phase == StoredExecutionPhase.ACKED) {
-            "Durable adoption advance requires ACKED, but was ${previous.phase}."
-        }
-        val effectsPending = previous.copyExecution(phase = StoredExecutionPhase.EFFECTS_PENDING)
+        val effectsPending = adoptedExecution(entry)
         retryablePostAckPersistence(entry) {
             durable.storage.transaction { transaction ->
                 transaction.advanceExecution(effectsPending)
             }
         }
+        publishDurableEffectsPending(entry, effectsPending)
+    }
+
+    private fun adoptedExecution(entry: JournalEntry<V>): MutationExecutionRecord {
+        val previous = requireNotNull(durableExecutions[entry.mutationId])
+        require(previous.phase == StoredExecutionPhase.ACKED) {
+            "Durable adoption advance requires ACKED, but was ${previous.phase}."
+        }
+        return previous.copyExecution(phase = StoredExecutionPhase.EFFECTS_PENDING)
+    }
+
+    /** Publishes the runtime half of a committed adoption advance. */
+    private fun publishDurableEffectsPending(
+        entry: JournalEntry<V>,
+        effectsPending: MutationExecutionRecord,
+    ) {
         durableExecutions[entry.mutationId] = effectsPending
         phases[entry.mutationId] = MutationExecutionPhase.EFFECTS_PENDING
         val attempt = requireNotNull(durableAttempts[entry.mutationId])

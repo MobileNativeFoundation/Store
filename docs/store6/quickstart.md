@@ -288,8 +288,9 @@ Two properties of a mutation store affect how you use it:
 Store records `ACKED` durably before it adopts the server echo, and then it retires the journal
 row after adoption and effects. Recovery from durable `ACKED` resumes those steps without another
 push. If a crash happens before the acknowledgement receipt is durable, Store can send the same
-idempotency key again. This recovery after process death requires durable journal storage. See
-[the stability policy](../../STABILITY.md#mutations).
+idempotency key again. This recovery after process death requires durable journal storage. To adopt
+the echo and advance the journal in one transaction, see
+[the stability policy](../../STABILITY.md#atomic-acknowledgement).
 
 ---
 

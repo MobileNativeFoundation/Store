@@ -309,6 +309,7 @@ public final class org/mobilenativefoundation/store6/mutations/MutationStoreBuil
 	public final fun maxIdleKeys (I)V
 	public final fun parentScope (Lkotlinx/coroutines/CoroutineScope;)V
 	public final fun persistence (Lorg/mobilenativefoundation/store6/core/seam/SourceOfTruth;)V
+	public final fun requireAtomicAcknowledgement ()V
 	public final fun telemetry (Lorg/mobilenativefoundation/store6/core/seam/StoreTelemetry;)V
 	public final fun wallClock (Lorg/mobilenativefoundation/store6/core/seam/WallClock;)V
 }
@@ -572,5 +573,9 @@ public final class org/mobilenativefoundation/store6/mutations/storage/MutationT
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lorg/mobilenativefoundation/store6/mutations/storage/MutationTombstoneState;
 	public static fun values ()[Lorg/mobilenativefoundation/store6/mutations/storage/MutationTombstoneState;
+}
+
+public abstract interface class org/mobilenativefoundation/store6/mutations/storage/TransactionalMutationJournalStorage : org/mobilenativefoundation/store6/core/seam/TransactionParticipant, org/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage {
+	public abstract fun joinTransaction (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 }
 
