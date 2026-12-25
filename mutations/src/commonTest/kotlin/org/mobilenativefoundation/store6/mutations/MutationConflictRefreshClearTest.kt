@@ -134,6 +134,52 @@ class MutationConflictRefreshClearTest {
         assertEquals(0, refresh.pendingWrites)
     }
 
+    @Test
+    fun clearDiscardsUncopyableValue_mergeReceivesServerValue() = runTest {
+        val refresh =
+            refreshConflict(
+                results = listOf(FetcherResult.Success(UNCOPYABLE), FetcherResult.Success("server")),
+                valueCodec = UncopyableValueCodec,
+            ) { clear(KEY) }
+
+        assertNull(refresh.drainFailure)
+        assertEquals("server", assertIs<MutationPresence.Present<String>>(refresh.theirs).value)
+        assertEquals(2, refresh.fetches)
+        assertEquals(emptyList(), refresh.deadLetters)
+    }
+
+    @Test
+    fun uncopyableValueAfterClearDuringRefresh_movesTheWriteToDeadLetters() = runTest {
+        val refresh =
+            refreshConflict(
+                results = listOf(FetcherResult.Success("discarded"), FetcherResult.Success(UNCOPYABLE)),
+                valueCodec = UncopyableValueCodec,
+            ) { clear(KEY) }
+
+        assertNull(refresh.drainFailure)
+        assertNull(refresh.theirs)
+        assertEquals(2, refresh.fetches)
+        assertEquals(0, refresh.pendingWrites)
+        assertEquals("conflict-server-value-codec", refresh.deadLetters.single().failure.detail)
+    }
+
+    @Test
+    fun clearDiscardsUncopyableValueInEveryRefresh_failsTheDrainAndKeepsTheWrite() = runTest {
+        val refresh =
+            refreshConflict(
+                results = List(MAX_CONFLICT_THEIRS_READS + 1) { FetcherResult.Success(UNCOPYABLE) },
+                valueCodec = UncopyableValueCodec,
+                duringLaterFetches = { clear(KEY) },
+            ) { clear(KEY) }
+
+        assertIs<StoreError.FreshnessUnsatisfiable>(
+            assertIs<StoreException>(refresh.drainFailure).error,
+        )
+        assertEquals(MAX_CONFLICT_THEIRS_READS, refresh.fetches)
+        assertEquals(1, refresh.pendingWrites)
+        assertEquals(emptyList(), refresh.deadLetters)
+    }
+
     private suspend fun TestScope.assertMergeReceivesServerValue(
         clear: suspend MutationStore<MutationsTestKey, String>.() -> Unit,
     ) {
@@ -152,6 +198,7 @@ class MutationConflictRefreshClearTest {
         results: List<FetcherResult<String>>,
         sourceOfTruth: SourceOfTruth<MutationsTestKey, String> = MutationSourceOfTruth(),
         bookkeeper: Bookkeeper = MutationBookkeeper(),
+        valueCodec: MutationCodec<String> = FixtureStringArgsCodec,
         merges: Boolean = true,
         duringLaterFetches: suspend MutationStore<MutationsTestKey, String>.() -> Unit = {},
         duringFirstFetch: suspend MutationStore<MutationsTestKey, String>.() -> Unit = {},
@@ -186,7 +233,7 @@ class MutationConflictRefreshClearTest {
                 server = backend,
                 keyResolver = MutationsTestKeyResolver,
                 valueCodecVersion = 1,
-                valueCodec = FixtureStringArgsCodec,
+                valueCodec = valueCodec,
             ) {
                 wallClock(clock)
                 persistence(sourceOfTruth)
@@ -232,6 +279,7 @@ class MutationConflictRefreshClearTest {
                 fetches = fetches,
                 drainFailure = drained.exceptionOrNull(),
                 pendingWrites = store.pending(KEY).size,
+                deadLetters = store.deadLetters(),
             )
         } finally {
             releaseFirstFetch.complete(Unit)
@@ -244,9 +292,19 @@ class MutationConflictRefreshClearTest {
         val fetches: Int,
         val drainFailure: Throwable?,
         val pendingWrites: Int,
+        val deadLetters: List<DeadLetter>,
     )
 
+    /** Can't encode [UNCOPYABLE], so the store can't copy that value for a merge. */
+    private object UncopyableValueCodec : MutationCodec<String> by FixtureStringArgsCodec {
+        override fun encode(value: String): ByteArray {
+            check(value != UNCOPYABLE) { "value can't be encoded" }
+            return FixtureStringArgsCodec.encode(value)
+        }
+    }
+
     private companion object {
+        const val UNCOPYABLE = "uncopyable"
         val KEY = MutationsTestKey("1")
     }
 }
