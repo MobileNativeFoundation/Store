@@ -2685,6 +2685,18 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 if (initialTicket == null) break
                             }
 
+                            // A clear discards the result of the fetch, even a failure. The stream
+                            // still needs a value, so it fetches again, as it does when it finds the
+                            // discarded fetch before this wait.
+                            FetchOutcome.Superseded -> {
+                                delivery.clearInitialTicket(ticket)
+                                initialTicket = ensureFetch(freshness)
+                                if (initialTicket == null) break
+                                // The projection reads the status, which can interrupt this attempt.
+                                trackStartup(initialTicket)
+                                delivery.projectClearedResidence()
+                            }
+
                             is FetchOutcome.Failed -> {
                                 delivery.clearInitialTicket(ticket)
                                 delivery.deliverTerminalOutcome(outcome)
@@ -2695,13 +2707,6 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             is FetchOutcome.Deleted -> {
                                 delivery.clearInitialTicket(ticket)
                                 delivery.deliverTerminalOutcome(outcome)
-                                close()
-                                return@interruptibleChannelFlow
-                            }
-
-                            FetchOutcome.Superseded -> {
-                                delivery.clearInitialTicket(ticket)
-                                delivery.deliverTerminalError(supersededException())
                                 close()
                                 return@interruptibleChannelFlow
                             }
@@ -3876,13 +3881,6 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             mutex.withLock { retainCommittedTicketLocked(ticket, outcome) }
         }
 
-        suspend fun deliverTerminalError(exception: StoreException) {
-            mutex.withLock {
-                emitErrorLocked(exception, servedStaleOverride = false, endsStream = true)
-                streamEnded = true
-            }
-        }
-
         suspend fun deliverTerminalOutcome(outcome: FetchOutcome) {
             mutex.withLock {
                 surfaceTerminalOutcomeLocked(
@@ -3891,6 +3889,24 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     endsStream = true,
                 )
                 streamEnded = true
+            }
+        }
+
+        /**
+         * Authorizes the overlay to project over the absence that a clear left. Without this, the
+         * stream ignores overlay changes until its next fetch settles: its authorization names the
+         * residence from before the clear, or it has none because it started over a withheld value.
+         * Does nothing while a value is present or after a failed reader start.
+         */
+        suspend fun projectClearedResidence() {
+            if (overlay == null) return
+            mutex.withLock {
+                while (true) {
+                    val snapshot = residenceSnapshot()
+                    if (snapshot.envelope != null || suppressMissingUntilReaderRecovery) return
+                    val decision = deliverAbsenceLocked(snapshot.revision) { emitLoadingLocked() }
+                    if (decision != DataDeliveryDecision.ObsoleteProjection) return
+                }
             }
         }
 

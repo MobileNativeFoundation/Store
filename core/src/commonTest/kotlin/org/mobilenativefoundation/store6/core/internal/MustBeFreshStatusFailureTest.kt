@@ -207,17 +207,33 @@ class MustBeFreshStatusFailureTest {
             fixture.bookkeeper.failure = IllegalStateException("status failed")
             fixture.outcomeDelivery.release()
 
-            val errors = mutableListOf<StoreError>()
-            while (true) {
-                when (val event = awaitEvent()) {
-                    is Event.Item -> (event.value as? StoreResult.Error)?.let { errors += it.error }
-                    is Event.Complete -> break
-                    is Event.Error -> throw event.throwable
-                }
-            }
-            assertIs<StoreError.Fetch>(errors.single())
+            assertIs<StoreError.Fetch>(awaitErrorsUntilCompletion().single())
         }
         assertEquals(3, fixture.fetches)
+    }
+
+    @Test
+    fun statusThrowsAfterTheFetchThatFollowsAClearFailed_streamReportsTheFetchFailure() = runTest {
+        val fixture = Fixture(this, overlay = CreateOverlay)
+        fixture.outcomeDelivery.arm()
+
+        fixture.engine.stream(Freshness.MustBeFresh).test {
+            runCurrent()
+            fixture.engine.clear()
+            fixture.settleFetch(0, FetcherResult.Success("discarded"))
+            fixture.outcomeDelivery.awaitEntered()
+            fixture.bookkeeper.beforeStatus = {
+                if (fixture.engine.state.value.fetch is FetchSlot.InFlight) {
+                    fixture.bookkeeper.beforeStatus = {}
+                    fixture.settleFetch(1, FetcherResult.Error(IllegalStateException("offline")))
+                    fixture.bookkeeper.failure = IllegalStateException("status failed")
+                }
+            }
+            fixture.outcomeDelivery.release()
+
+            assertIs<StoreError.Fetch>(awaitErrorsUntilCompletion().single())
+        }
+        assertEquals(2, fixture.fetches)
     }
 
     @Test
@@ -303,6 +319,17 @@ class MustBeFreshStatusFailureTest {
         fixture.initialDelivery.release()
         assertIs<StoreError.Persistence>(awaitStoreError())
         fixture.bookkeeper.failure = null
+    }
+
+    private suspend fun ReceiveTurbine<StoreResult<String>>.awaitErrorsUntilCompletion(): List<StoreError> {
+        val errors = mutableListOf<StoreError>()
+        while (true) {
+            when (val event = awaitEvent()) {
+                is Event.Item -> (event.value as? StoreResult.Error)?.let { errors += it.error }
+                is Event.Complete -> return errors
+                is Event.Error -> throw event.throwable
+            }
+        }
     }
 
     private suspend fun ReceiveTurbine<StoreResult<String>>.awaitStoreError(): StoreError =

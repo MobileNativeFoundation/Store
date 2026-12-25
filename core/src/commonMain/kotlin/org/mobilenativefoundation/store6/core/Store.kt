@@ -30,7 +30,8 @@ public interface Store<K : StoreKey, out V : Any> {
      * [Freshness.CachedOrFetch] serves a resident value and refreshes it after invalidation;
      * [Freshness.MaxAge] withholds an invalidated or over-age resident until a fetch succeeds;
      * [Freshness.MustBeFresh] always withholds residence and treats an initial-cycle failure as
-     * terminal; [Freshness.StaleIfError] serves invalidated residence while reporting a failed
+     * terminal, while a clear that discards its fetch makes it fetch again;
+     * [Freshness.StaleIfError] serves invalidated residence while reporting a failed
      * refresh; and [Freshness.LocalOnly] never fetches.
      *
      * @param key the key to observe
@@ -119,7 +120,7 @@ public interface Store<K : StoreKey, out V : Any> {
      * before the clear can no longer commit. A [get] that was waiting when the clear superseded
      * its fetch fails with [StoreError.Missing]. A [get] that starts after this call returns and
      * needs a fetch waits for an older fetch that is still running, discards its result, and then
-     * fetches again.
+     * fetches again. A [stream] that waits for the older fetch also fetches again.
      * While the call is in flight, an active collector may receive one queued duplicate
      * [StoreResult.Data] frame; under a fast refetch that frame may carry the refetched value
      * and interleave with the [StoreResult.Loading] transition. A stream started after clear
@@ -148,8 +149,7 @@ public interface Store<K : StoreKey, out V : Any> {
      * superseded its fetch fails with [StoreError.Missing]. A [get] that starts after this call
      * returns and needs a fetch waits for a superseded fetch that is still running, discards its
      * result, and then fetches again. A [stream] stays open and fetches again if it still needs a
-     * value, except that a [Freshness.MustBeFresh] stream whose first fetch is superseded can emit
-     * [StoreError.Missing] and complete.
+     * value.
      *
      * While the call is in flight, an already-running read may briefly observe the old row and an
      * active collector may receive one queued duplicate old [StoreResult.Data]. The purge closes the
