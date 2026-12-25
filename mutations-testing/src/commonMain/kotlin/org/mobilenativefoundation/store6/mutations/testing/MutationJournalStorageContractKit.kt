@@ -46,6 +46,7 @@ import kotlin.time.Duration.Companion.seconds
  * `INFLIGHT -> READY` is legal after a transport failure, and `REFRESH_REQUIRED` may advance to a
  * new immutable generation before returning to `READY`. `RETIRED` and `PARKED` are terminal;
  * `ACKED` and `EFFECTS_PENDING` never regress to a pre-ack phase.
+ * [MutationJournalTransaction.removeParkedIntent] deletes a `PARKED` intent and no other.
  *
  * All writes use one generic composable transaction door. A thrown callback commits none of its
  * operations. Ordinary pruning is limited to the persisted server-confirmed retirement prefix;
@@ -2344,6 +2345,116 @@ public abstract class MutationJournalStorageContractKit : JournalStorageKillPoin
             val execution = transaction.executions(CLIENT_ID).single()
             assertEquals(MutationExecutionPhase.PARKED, execution.phase)
             assertEquals(record.failureId, execution.activeFailureId)
+        }
+    }
+
+    @Test
+    public fun removeParkedIntent_deletesEveryRowOfThatIntentOnly(): TestResult = runTest {
+        val storage = createStorage()
+        appendIntent(storage, sequence = 1L)
+        appendIntent(storage, sequence = 2L)
+        appendIntent(storage, sequence = 3L)
+        prepareForPush(storage, sequence = 1L, includeEffect = true)
+        parkForRemoval(storage, sequence = 1L, generation = 1)
+        parkForRemoval(storage, sequence = 3L, generation = 0)
+
+        val failure = Rollback()
+        assertFailsWith<Rollback> {
+            storage.transaction { transaction ->
+                transaction.removeParkedIntent(CLIENT_ID, clientSequence = 1L)
+                throw failure
+            }
+        }
+        storage.transaction { transaction ->
+            assertEquals(listOf(1L, 2L, 3L), transaction.intents(CLIENT_ID).map { it.clientSequence })
+            assertEquals(listOf(1L), transaction.attempts(CLIENT_ID).map { it.clientSequence })
+            assertEquals(listOf(1L), transaction.effects(CLIENT_ID).map { it.clientSequence })
+        }
+
+        storage.transaction { it.removeParkedIntent(CLIENT_ID, clientSequence = 1L) }
+
+        val reopened = reopenStorage(storage)
+        reopened.transaction { transaction ->
+            assertEquals(listOf(2L, 3L), transaction.intents(CLIENT_ID).map { it.clientSequence })
+            assertEquals(listOf(2L, 3L), transaction.executions(CLIENT_ID).map { it.clientSequence })
+            assertEquals(listOf(3L), transaction.failures(CLIENT_ID).map { it.clientSequence })
+            assertTrue(transaction.attempts(CLIENT_ID).isEmpty())
+            assertTrue(transaction.effects(CLIENT_ID).isEmpty())
+            val client = requireNotNull(transaction.client(CLIENT_ID))
+            assertEquals(3L, client.lastAllocatedSequence)
+            assertEquals(0L, client.retiredThroughSequence)
+        }
+    }
+
+    @Test
+    public fun removeParkedIntent_rejectsAnIntentThatIsNotParked(): TestResult = runTest {
+        val storage = createStorage()
+        appendIntent(storage, sequence = 1L)
+
+        assertFailsWith<IllegalArgumentException> {
+            storage.transaction { it.removeParkedIntent(CLIENT_ID, clientSequence = 1L) }
+        }
+        assertFailsWith<IllegalArgumentException> {
+            storage.transaction { it.removeParkedIntent(CLIENT_ID, clientSequence = 2L) }
+        }
+
+        storage.transaction { transaction ->
+            assertEquals(listOf(1L), transaction.intents(CLIENT_ID).map { it.clientSequence })
+        }
+    }
+
+    @Test
+    public fun removedSequence_countsAsRetiredInATruthfulPrefixAdvance(): TestResult = runTest {
+        suspend fun storageWithRemovedSequence(): MutationJournalStorage =
+            causalLowerSuccessorStorage(fault = null).also { storage ->
+                appendIntent(storage, sequence = 4L, canonicalId = "removed")
+                parkForRemoval(storage, sequence = 4L, generation = 0)
+                storage.transaction { it.removeParkedIntent(CLIENT_ID, clientSequence = 4L) }
+            }
+
+        val truthful = storageWithRemovedSequence()
+        truthful.transaction { transaction ->
+            finalizeCausalLowerSuccessor(transaction, CausalFinalizationFault.PREFIX_NOT_ADVANCED)
+            transaction.advanceClient(client(lastAllocated = 4L, retiredThrough = 4L))
+        }
+        assertEquals(4L, causalFinalizationSnapshot(truthful).retiredThroughSequence)
+
+        val stopsAtTheGap = storageWithRemovedSequence()
+        assertFailsWith<IllegalArgumentException> {
+            stopsAtTheGap.transaction { transaction ->
+                finalizeCausalLowerSuccessor(
+                    transaction,
+                    CausalFinalizationFault.PREFIX_NOT_ADVANCED,
+                )
+                transaction.advanceClient(client(lastAllocated = 4L, retiredThrough = 3L))
+            }
+        }
+    }
+
+    private suspend fun parkForRemoval(
+        storage: MutationJournalStorage,
+        sequence: Long,
+        generation: Int,
+    ) {
+        storage.transaction { transaction ->
+            val failure =
+                transaction.appendFailure(
+                    clientId = CLIENT_ID,
+                    clientSequence = sequence,
+                    generation = generation,
+                    kind = MutationFailureKind.CODEC,
+                    detail = "parked-for-removal",
+                    message = "value can't be decoded",
+                    occurredAt = 80L + sequence,
+                )
+            transaction.advanceExecution(
+                execution(
+                    sequence = sequence,
+                    phase = MutationExecutionPhase.PARKED,
+                    generation = generation,
+                    activeFailureId = failure.failureId,
+                ),
+            )
         }
     }
 
