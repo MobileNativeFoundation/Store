@@ -17,6 +17,12 @@ internal const val READER_PIPELINE_GRACE_MILLIS: Long = 100L
 /** Fixed defensive delay before retrying a failed reader subscription. */
 internal const val READER_RETRY_DELAY_MILLIS: Long = 100L
 
+/** How long a `MaxAge` stream waits before it reads a wall clock again that is behind its timer. */
+internal const val CLOCK_CHECK_MILLIS: Long = 100L
+
+/** How often a `MaxAge` stream projects a confirmed value while the overlay keeps changing. */
+internal const val MAX_PROJECTION_ATTEMPTS: Int = 3
+
 /** Creates the deterministic failure for an operation that requires an open store. */
 internal fun storeClosedException(): IllegalStateException =
     IllegalStateException(STORE_CLOSED_MESSAGE)

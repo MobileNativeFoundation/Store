@@ -57,6 +57,11 @@ public class StorePagingBuilder<K : StoreKey, V : Any, PK : Any, Item : Any> int
     /**
      * Selects store freshness for each paging [LoadType]. The default is
      * [Freshness.CachedOrFetch] for every load type.
+     *
+     * With [Freshness.MaxAge], each loaded page that gets older than the bound invalidates the
+     * paging source, and the pager loads again. While a pager is collected, this can happen about
+     * once per bound for each loaded page, or once per second for each page with a shorter bound. If
+     * that load fails, the pager reports the error and does not load again by itself.
      */
     public fun freshness(block: (LoadType) -> Freshness) {
         freshness = block

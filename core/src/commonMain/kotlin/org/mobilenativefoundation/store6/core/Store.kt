@@ -41,6 +41,15 @@ public interface Store<K : StoreKey, out V : Any> {
      * save. The flow can therefore emit a value that is over the bound, with
      * [StoreResult.Data.isStale] set.
      *
+     * When the value gets too old while a [Freshness.MaxAge] flow is collected, the flow emits
+     * [StoreResult.Loading], fetches again and emits the outcome. If that fetch fails, the flow emits
+     * the error, withholds the old value and fetches again after one more bound, or after one second
+     * for a shorter bound. If another caller refreshes the value first, the flow emits that value.
+     * With a bound shorter than one second, a value from before the collection can stay visible for
+     * up to one second after the flow first sees it. A value without freshness metadata counts as
+     * too old. The flow does not repeat a failed fetch for a key that has no value. Flows of one key
+     * share a fetch that is in progress. The flow stops fetching when its collection ends.
+     *
      * @param key the key to observe
      * @param freshness the freshness policy applied to this observation
      * @return a flow of loading, data, revalidation, and error results for the key
