@@ -48,6 +48,9 @@ internal class FetchTicket(
 
     /** Durable bookkeeping posture used to plan this ticket's pre-fetch baseline. */
     val statusAtLaunch: KeyStatus? = null,
+
+    /** Bulk clear versions current at launch; null for a synthetic ticket that never fetches. */
+    val clearVersionsAtLaunch: Pair<Any?, Any>? = null,
 ) {
     /**
      * KMP-safe early classification published with slot settlement, before ordered outcome tails.

@@ -1248,10 +1248,11 @@ class MutationAliasFacadeTest {
                         context = Dispatchers.Unconfined,
                         start = CoroutineStart.UNDISPATCHED,
                     ) {
-                        val applied = users.appliedProjectionStamp(target.identity())
-                        users
-                            .emittedProjectionStamp(target.identity())
-                            .first { emitted -> emitted > applied.value }
+                        // The projection writer can apply the new stamp before this predicate runs,
+                        // so compare with the stamp from before the commit.
+                        val emittedStamps = users.emittedProjectionStamp(target.identity())
+                        val stampBeforeCommit = emittedStamps.value
+                        emittedStamps.first { emitted -> emitted > stampBeforeCommit }
                         freshAttach =
                             backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
                                 users

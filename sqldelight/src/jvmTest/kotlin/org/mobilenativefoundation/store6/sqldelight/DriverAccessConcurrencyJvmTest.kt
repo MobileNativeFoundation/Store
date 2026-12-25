@@ -38,6 +38,43 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 internal class DriverAccessConcurrencyJvmTest {
+    /** The in-memory driver reports a transaction that another thread opened as the current one. */
+    @Test
+    fun bookkeeperFailure_whileAnotherThreadHoldsATransaction_staysAbsorbed() = runTest {
+        withHarness { harness ->
+            val bookkeeper = SqlDelightBookkeeper(harness.driver, harness.transacter)
+            bookkeeper.recordSuccess(KEY_A, TestStoreMeta(1L, "before"))
+            listOf("UPDATE", "DELETE").forEach { event ->
+                harness.executeRaw(
+                    """CREATE TRIGGER store6_test_fail_${event.lowercase()} BEFORE $event ON store6_meta
+                       BEGIN SELECT RAISE(ABORT, 'injected'); END""",
+                )
+            }
+            val transactionOpen = CountDownLatch(1)
+            val releaseTransaction = CountDownLatch(1)
+            val holder =
+                async(Dispatchers.IO) {
+                    harness.transacter.transaction {
+                        transactionOpen.countDown()
+                        assertTrue(releaseTransaction.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    }
+                }
+            try {
+                assertTrue(transactionOpen.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                assertNotNull(harness.driver.currentTransaction())
+
+                bookkeeper.recordSuccess(KEY_A, TestStoreMeta(2L, "after"))
+                bookkeeper.recordFailure(KEY_A, 2L)
+                bookkeeper.forget(KEY_A)
+            } finally {
+                releaseTransaction.countDown()
+                holder.await()
+            }
+
+            assertEquals("before", bookkeeper.status(KEY_A)?.meta?.etag)
+        }
+    }
+
     @Test
     fun cancelledQueuedAccess_doesNotApplyMutationsOrExecuteReaderQuery() = runTest {
         withHarness { harness ->
