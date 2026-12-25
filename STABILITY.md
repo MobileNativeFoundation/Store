@@ -62,7 +62,8 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points for
 fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
 These types are `@ExperimentalStoreApi`, so you must opt in explicitly to implement one. The package
-is a **freeze candidate and is not frozen.**
+is a **freeze candidate and is not frozen.** `TransactionParticipant` is the exception. It is
+`@InternalStoreApi`, and only the adapters that ship with Store may implement it.
 
 The `Overlay` and `StoreWriteHandle` surfaces become frozen only after the atomicity work on the
 acknowledgement path is complete. If that work is not complete at beta01, those two ship
@@ -71,8 +72,9 @@ acknowledgement path is complete. If that work is not complete at beta01, those 
 Recompile custom `StoreWriteHandle` and `Overlay` implementations against this version. The new
 acknowledgement methods and the projection methods that take adoption into account have Kotlin source defaults, but the
 JVM build emits abstract interface methods with `DefaultImpls`. Previously compiled implementations
-do not gain binary compatibility from those defaults. The default acknowledgement implementation
-marks stale and applies without confirming freshness or supplying adoption proof.
+do not gain binary compatibility from those defaults. The default `applyAcknowledgement`
+marks stale and applies without confirming freshness or supplying adoption proof. The default
+`commitAcknowledgement` throws `UnsupportedOperationException`.
 
 For the supported targets, see the [platform matrix](docs/store6/platforms.md).
 
@@ -167,6 +169,27 @@ As a result, design mutation endpoints to treat a repeated idempotency key as th
 repeat can arrive when the server accepted the write but the local acknowledgement transaction did
 not commit.
 
+<a id="atomic-acknowledgement"></a>
+
+From 6.0.0-alpha03, adoption is one transaction when `SqlDelightSourceOfTruth`,
+`SqlDelightBookkeeper`, and `SqlDelightMutationJournalStorage` are constructed with the same
+`SqlDriver` object. The transaction saves the accepted value, its metadata, and the journal's
+progress, so a crash saves all three or none of them, and adoption does not repeat after its commit.
+Every other configuration saves them in separate steps. A crash between those steps makes the next
+drain save the accepted value again, which can replace a value that was fetched in the meantime.
+`requireAtomicAcknowledgement()` on the builder makes `mutationStore` throw
+`IllegalArgumentException` if the configuration needs separate steps. If you move an existing journal
+to the shared driver, send its pending writes first, because they stay in the old database.
+
+The transaction does not cover the time between the receipt and adoption. If a crash or a failure
+ends adoption before its commit, the next drain saves the accepted value, and that can also replace
+a value that was fetched in the meantime.
+
+Store saves a durable stale mark before the transaction when it can't prove that the accepted value
+is still current. Examples are an answer with a different canonical key, an invalidation after the
+push, a restart between the receipt and adoption, and a key that Store evicted from memory. The
+value then stays marked stale until the next fetch.
+
 ### (c) The API surface
 
 The entry point is the `mutationStore` factory. It requires a `MutationKeyResolver`, so that a store
@@ -175,17 +198,31 @@ the mutation engine installs the only overlay.
 
 ### (d) Parked work and retained history
 
-A `PARKED` intent remains durable and appears in `MutationStore.deadLetters()`. It is not
-automatically retried. Its client sequence can pin the retirement high water mark, so later
-completed work does not make all older history eligible for confirmed pruning. Storage can
-continue growing behind that gap. The server can have accepted a parked intent. It accepted every
-one whose failure detail is `ack-value-encode`.
+A `PARKED` intent remains durable and appears in `MutationStore.deadLetters()`. The store never
+sends it again. Until you remove it, its client sequence can pin the retirement high water mark, so
+later completed work does not make all older history eligible for confirmed pruning. Storage can
+continue growing behind that gap.
 
-Inspect the dead letter and retain the codec versions needed to read existing history before
-changing the application. Correcting future writes does not retire an already parked intent.
-The alpha exposes no discard or requeue API for parked work. Recovery that requires changing
-that intent needs a journal migration specific to the application. Normal drain retries do not
-provide it. An `ACKED` adoption failure is a different state: recovery resumes its stored
+You can remove a parked intent in two ways:
+
+* `discardDeadLetter(mutationId)` deletes it from the journal.
+* `requeueDeadLetter(mutationId)` replaces it with a new intent that has the same mutator, stored
+  arguments, and key, in one journal transaction. The new intent goes to the end of the queue with a
+  new mutation ID and a new idempotency key, so the server can't recognize it as a repeat.
+
+`DeadLetter.acceptance` says whether the server accepted the parked intent:
+
+* `NOT_ACCEPTED`: the intent was never sent, or the server answered its last generation with a
+  conflict. You can requeue it.
+* `UNKNOWN`: the journal has neither an acknowledgement nor a conflict for its last generation.
+  `requeueDeadLetter` throws unless you pass `allowDuplicate = true`, and the server can then apply
+  the write twice.
+* `ACCEPTED`: the server acknowledged the intent, and the store could not use the acknowledgement. An
+  example is a failure whose detail is `ack-value-encode`. `requeueDeadLetter` always throws.
+
+Requeuing needs the intent's mutator and a codec that can decode its stored arguments, so retain the
+mutators and codec versions that existing history uses. Correcting future writes does not change an
+already parked intent. An `ACKED` adoption failure is a different state: recovery resumes its stored
 acknowledgement without pushing that generation again.
 
 ### (e) Installation identity

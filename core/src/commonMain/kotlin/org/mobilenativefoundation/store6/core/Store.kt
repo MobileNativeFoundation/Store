@@ -30,8 +30,25 @@ public interface Store<K : StoreKey, out V : Any> {
      * [Freshness.CachedOrFetch] serves a resident value and refreshes it after invalidation;
      * [Freshness.MaxAge] withholds an invalidated or over-age resident until a fetch succeeds;
      * [Freshness.MustBeFresh] always withholds residence and treats an initial-cycle failure as
-     * terminal; [Freshness.StaleIfError] serves invalidated residence while reporting a failed
+     * terminal, while a clear that discards its fetch makes it fetch again;
+     * [Freshness.StaleIfError] serves invalidated residence while reporting a failed
      * refresh; and [Freshness.LocalOnly] never fetches.
+     *
+     * The age of a value counts from before its save, so a save that takes longer than a
+     * [Freshness.MaxAge] bound ends with a value that is already over the bound. A flow accepts the
+     * value anyway if the save began after the collection started: for one more bound after the end
+     * of a save that took longer than the bound, and for at least one second after the end of every
+     * save. The flow can therefore emit a value that is over the bound, with
+     * [StoreResult.Data.isStale] set.
+     *
+     * When the value gets too old while a [Freshness.MaxAge] flow is collected, the flow emits
+     * [StoreResult.Loading], fetches again and emits the outcome. If that fetch fails, the flow emits
+     * the error, withholds the old value and fetches again after one more bound, or after one second
+     * for a shorter bound. If another caller refreshes the value first, the flow emits that value.
+     * With a bound shorter than one second, a value from before the collection can stay visible for
+     * up to one second after the flow first sees it. A value without freshness metadata counts as
+     * too old. The flow does not repeat a failed fetch for a key that has no value. Flows of one key
+     * share a fetch that is in progress. The flow stops fetching when its collection ends.
      *
      * @param key the key to observe
      * @param freshness the freshness policy applied to this observation
@@ -58,9 +75,9 @@ public interface Store<K : StoreKey, out V : Any> {
      * @param freshness the freshness policy applied to this read
      * @return the resolved value
      * @throws StoreException when no value can be returned because fetching or source-of-truth
-     * access failed, a [clear], [clearNamespace], or [clearAll] superseded its fetch,
-     * [Freshness.LocalOnly] found no local value, or the server reported deletion
-     * ([StoreError.Missing])
+     * access failed, a [clear], [clearNamespace], or [clearAll] superseded the fetch
+     * while this call waited for it, [Freshness.LocalOnly] found no local value, or the server
+     * reported deletion ([StoreError.Missing])
      * @throws IllegalStateException if the store is already closed
      */
     public suspend fun get(
@@ -116,7 +133,10 @@ public interface Store<K : StoreKey, out V : Any> {
      *
      * On return, the resident value is gone: active streams observe the absent-value transition
      * ([StoreResult.Loading]) and then refetched data, and an in-flight fetch that started
-     * before the clear can no longer commit — its waiters observe [StoreError.Missing].
+     * before the clear can no longer commit. A [get] that was waiting when the clear superseded
+     * its fetch fails with [StoreError.Missing]. A [get] that starts after this call returns and
+     * needs a fetch waits for an older fetch that is still running, discards its result, and then
+     * fetches again. A [stream] that waits for the older fetch also fetches again.
      * While the call is in flight, an active collector may receive one queued duplicate
      * [StoreResult.Data] frame; under a fast refetch that frame may carry the refetched value
      * and interleave with the [StoreResult.Loading] transition. A stream started after clear
@@ -141,11 +161,11 @@ public interface Store<K : StoreKey, out V : Any> {
      * a purge sweep. A fetcher call may finish while fenced, but its commit waits.
      *
      * A fetch is superseded when it launched before the purge finished and had not begun its commit
-     * when the fence closed. Its value is discarded. A [get] that waits for it fails with
-     * [StoreError.Missing], even when that [get] joined the fetch after this call returned. A
-     * [stream] stays open and fetches again if it still needs a value, except that a
-     * [Freshness.MustBeFresh] stream whose first fetch is superseded can emit [StoreError.Missing]
-     * and complete.
+     * when the fence closed. Its value is discarded. A [get] that was waiting when the clear
+     * superseded its fetch fails with [StoreError.Missing]. A [get] that starts after this call
+     * returns and needs a fetch waits for a superseded fetch that is still running, discards its
+     * result, and then fetches again. A [stream] stays open and fetches again if it still needs a
+     * value.
      *
      * While the call is in flight, an already-running read may briefly observe the old row and an
      * active collector may receive one queued duplicate old [StoreResult.Data]. The purge closes the

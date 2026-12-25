@@ -66,6 +66,7 @@ abstract interface <#A: org.mobilenativefoundation.store6.core/StoreKey, #B: kot
     abstract suspend fun markStale(#A) // org.mobilenativefoundation.store6.core.seam/StoreWriteHandle.markStale|markStale(1:0){}[0]
     open suspend fun applyAcknowledgement(#A, #B, kotlin/String?, org.mobilenativefoundation.store6.core.seam/FreshnessEvidence? = ..., org.mobilenativefoundation.store6.core.seam/SourceAdoption? = ...) // org.mobilenativefoundation.store6.core.seam/StoreWriteHandle.applyAcknowledgement|applyAcknowledgement(1:0;1:1;kotlin.String?;org.mobilenativefoundation.store6.core.seam.FreshnessEvidence?;org.mobilenativefoundation.store6.core.seam.SourceAdoption?){}[0]
     open suspend fun captureFreshness(#A): org.mobilenativefoundation.store6.core.seam/FreshnessEvidence? // org.mobilenativefoundation.store6.core.seam/StoreWriteHandle.captureFreshness|captureFreshness(1:0){}[0]
+    open suspend fun commitAcknowledgement(#A, #B?, kotlin/String?, org.mobilenativefoundation.store6.core.seam/FreshnessEvidence?, org.mobilenativefoundation.store6.core.seam/SourceAdoption?, org.mobilenativefoundation.store6.core.seam/AcknowledgementTransaction) // org.mobilenativefoundation.store6.core.seam/StoreWriteHandle.commitAcknowledgement|commitAcknowledgement(1:0;1:1?;kotlin.String?;org.mobilenativefoundation.store6.core.seam.FreshnessEvidence?;org.mobilenativefoundation.store6.core.seam.SourceAdoption?;org.mobilenativefoundation.store6.core.seam.AcknowledgementTransaction){}[0]
 }
 
 abstract interface <#A: org.mobilenativefoundation.store6.core/StoreKey, #B: kotlin/Any> org.mobilenativefoundation.store6.core.seam/TransactionalSourceOfTruth : org.mobilenativefoundation.store6.core.seam/SourceOfTruth<#A, #B> { // org.mobilenativefoundation.store6.core.seam/TransactionalSourceOfTruth|null[0]
@@ -82,6 +83,11 @@ abstract interface <#A: org.mobilenativefoundation.store6.core/StoreKey, #B: out
     abstract suspend fun invalidate(#A) // org.mobilenativefoundation.store6.core/Store.invalidate|invalidate(1:0){}[0]
     abstract suspend fun invalidateAll() // org.mobilenativefoundation.store6.core/Store.invalidateAll|invalidateAll(){}[0]
     abstract suspend fun invalidateNamespace(org.mobilenativefoundation.store6.core/StoreNamespace) // org.mobilenativefoundation.store6.core/Store.invalidateNamespace|invalidateNamespace(org.mobilenativefoundation.store6.core.StoreNamespace){}[0]
+}
+
+abstract interface org.mobilenativefoundation.store6.core.seam/AcknowledgementTransaction { // org.mobilenativefoundation.store6.core.seam/AcknowledgementTransaction|null[0]
+    abstract fun onCommitted() // org.mobilenativefoundation.store6.core.seam/AcknowledgementTransaction.onCommitted|onCommitted(){}[0]
+    abstract fun write() // org.mobilenativefoundation.store6.core.seam/AcknowledgementTransaction.write|write(){}[0]
 }
 
 abstract interface org.mobilenativefoundation.store6.core.seam/Bookkeeper { // org.mobilenativefoundation.store6.core.seam/Bookkeeper|null[0]
@@ -107,6 +113,11 @@ abstract interface org.mobilenativefoundation.store6.core.seam/StoreTelemetry { 
     open fun onFetchSucceeded(org.mobilenativefoundation.store6.core/StoreKey, kotlin.time/Duration) // org.mobilenativefoundation.store6.core.seam/StoreTelemetry.onFetchSucceeded|onFetchSucceeded(org.mobilenativefoundation.store6.core.StoreKey;kotlin.time.Duration){}[0]
     open fun onInvalidated(org.mobilenativefoundation.store6.core/StoreKey) // org.mobilenativefoundation.store6.core.seam/StoreTelemetry.onInvalidated|onInvalidated(org.mobilenativefoundation.store6.core.StoreKey){}[0]
     open fun onServe(org.mobilenativefoundation.store6.core/StoreKey, org.mobilenativefoundation.store6.core/Origin) // org.mobilenativefoundation.store6.core.seam/StoreTelemetry.onServe|onServe(org.mobilenativefoundation.store6.core.StoreKey;org.mobilenativefoundation.store6.core.Origin){}[0]
+}
+
+abstract interface org.mobilenativefoundation.store6.core.seam/TransactionParticipant { // org.mobilenativefoundation.store6.core.seam/TransactionParticipant|null[0]
+    abstract val transactionOwner // org.mobilenativefoundation.store6.core.seam/TransactionParticipant.transactionOwner|{}transactionOwner[0]
+        abstract fun <get-transactionOwner>(): kotlin/Any // org.mobilenativefoundation.store6.core.seam/TransactionParticipant.transactionOwner.<get-transactionOwner>|<get-transactionOwner>(){}[0]
 }
 
 abstract interface org.mobilenativefoundation.store6.core.seam/WallClock { // org.mobilenativefoundation.store6.core.seam/WallClock|null[0]

@@ -15,7 +15,14 @@ import org.mobilenativefoundation.store6.core.StoreKey
 @ExperimentalStoreApi
 @SubclassOptInRequired(DelicateStoreApi::class)
 public interface TransactionalSourceOfTruth<K : StoreKey, V : Any> : SourceOfTruth<K, V> {
-    /** Runs [block] atomically with respect to writes made through this source. */
+    /**
+     * Runs [block] atomically with respect to writes made through this source.
+     *
+     * Normal return means that every write in [block] committed. If this throws, none of them did,
+     * with one exception: code that the app runs after the commit, such as a query listener, can
+     * throw too. The [reader] collections that [block] affected receive the committed rows in both
+     * cases, and never before the commit.
+     */
     // docs:snippet:guides-persistence-transaction-signature
     public suspend fun <R> withTransaction(block: suspend () -> R): R
     // docs:snippet:end

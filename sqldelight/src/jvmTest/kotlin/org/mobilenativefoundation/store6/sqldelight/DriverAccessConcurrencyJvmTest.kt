@@ -11,6 +11,7 @@ import app.cash.sqldelight.db.SqlCursor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -18,6 +19,7 @@ import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest as coroutineRunTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.mobilenativefoundation.store6.testing.TestStoreMeta
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -72,6 +74,98 @@ internal class DriverAccessConcurrencyJvmTest {
             }
 
             assertEquals("before", bookkeeper.status(KEY_A)?.meta?.etag)
+        }
+    }
+
+    /** A reader's caller, such as a main thread that waits for a store, can be blocked. */
+    @Test
+    fun readerWithABlockedCallerThread_releasesTheDriverAfterItsQuery() = runTest {
+        withHarness { harness ->
+            val queryStarted = CountDownLatch(1)
+            val callerBlocked = CountDownLatch(1)
+            val releaseCaller = CountDownLatch(1)
+            val query =
+                object : Query<String>({ cursor -> cursor.getString(0)!! }) {
+                    private val delegate = harness.selectRow(KEY_A.ns, KEY_A.id)
+
+                    override fun <R> execute(mapper: (SqlCursor) -> QueryResult<R>): QueryResult<R> {
+                        queryStarted.countDown()
+                        assertTrue(callerBlocked.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                        return delegate.execute(mapper)
+                    }
+
+                    override fun addListener(listener: Listener) = delegate.addListener(listener)
+
+                    override fun removeListener(listener: Listener) =
+                        delegate.removeListener(listener)
+                }
+            val sourceOfTruth = sourceOfTruth(harness, readQuery = { query }) { key, value ->
+                harness.upsertRow(key.ns, key.id, value)
+            }
+            val executor = Executors.newSingleThreadExecutor()
+            val callerThread = executor.asCoroutineDispatcher()
+            try {
+                val read = async(callerThread) { sourceOfTruth.reader(KEY_A).first() }
+                assertTrue(queryStarted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                executor.execute {
+                    callerBlocked.countDown()
+                    // Longer than the write's timeout, so a write that needs this thread fails.
+                    releaseCaller.await(6 * TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                }
+                withContext(Dispatchers.Default) {
+                    withTimeout(5.seconds) { sourceOfTruth.write(KEY_A, "written") }
+                }
+                assertFalse(read.isCompleted)
+                releaseCaller.countDown()
+                assertNull(read.await())
+            } finally {
+                callerBlocked.countDown()
+                releaseCaller.countDown()
+                callerThread.close()
+            }
+        }
+    }
+
+    @Test
+    fun readerWhoseCallerThreadBlocksWhileItWaits_doesNotKeepTheDriver() = runTest {
+        withHarness { harness ->
+            val sourceOfTruth = sourceOfTruth(harness) { key, value ->
+                harness.upsertRow(key.ns, key.id, value)
+            }
+            val transactionOpen = CountDownLatch(1)
+            val releaseTransaction = CountDownLatch(1)
+            val callerBlocked = CountDownLatch(1)
+            val releaseCaller = CountDownLatch(1)
+            val executor = Executors.newSingleThreadExecutor()
+            val callerThread = executor.asCoroutineDispatcher()
+            try {
+                val holder =
+                    async(Dispatchers.IO) {
+                        sourceOfTruth.withTransaction {
+                            transactionOpen.countDown()
+                            releaseTransaction.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                        }
+                    }
+                assertTrue(transactionOpen.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                val read = async(callerThread) { sourceOfTruth.reader(KEY_A).first() }
+                // The single caller thread starts the read before it runs this task.
+                executor.execute {
+                    callerBlocked.countDown()
+                    releaseCaller.await(6 * TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                }
+                assertTrue(callerBlocked.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                releaseTransaction.countDown()
+                holder.await()
+                withContext(Dispatchers.Default) {
+                    withTimeout(5.seconds) { sourceOfTruth.write(KEY_A, "written") }
+                }
+                releaseCaller.countDown()
+                read.await()
+            } finally {
+                releaseTransaction.countDown()
+                releaseCaller.countDown()
+                callerThread.close()
+            }
         }
     }
 

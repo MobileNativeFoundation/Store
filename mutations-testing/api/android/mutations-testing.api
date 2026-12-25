@@ -54,6 +54,9 @@ public abstract class org/mobilenativefoundation/store6/mutations/testing/Mutati
 	public final fun preparation_attemptEffectsAndReadyCommitAtomically ()V
 	public final fun prune_preservesAliasesAndActiveTombstoneGeneration ()V
 	public final fun prune_stopsAtServerConfirmedPrefix ()V
+	public final fun removeParkedIntent_deletesEveryRowOfThatIntentOnly ()V
+	public final fun removeParkedIntent_rejectsAnIntentThatIsNotParked ()V
+	public final fun removedSequence_countsAsRetiredInATruthfulPrefixAdvance ()V
 	public abstract fun reopenStorage (Lorg/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage;)Lorg/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage;
 	public final fun reopen_roundTripsAliasAndTombstoneRecords ()V
 	public final fun reopen_roundTripsAttemptAndAckRecords ()V

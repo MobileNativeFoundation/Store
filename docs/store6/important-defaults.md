@@ -18,6 +18,15 @@ See [Freshness policies](https://store.mattramotar.dev/docs/store6/concepts/fres
   served without a second fetch (`defaultFreshness_isCachedOrFetch_zeroConfig`).
 - **`MaxAge` within its bound serves the resident value without a second fetch**
   (`maxAgeWithinBoundServesResidentWithoutSecondFetch`).
+- **An open `MaxAge` stream fetches again when its value passes the bound.** The stream emits
+  `Loading`, fetches, and emits the new value (`valuePassesTheBound_streamFetchesAgain`). If the
+  server answers that the value is not modified, the stream emits `Revalidated`, which does not carry
+  the value (`serverConfirmsTheValue_boundCountsFromTheConfirmation`). If that fetch fails, the
+  stream emits the error, withholds the old value, and tries again after one more bound
+  (`refetchFails_streamShowsTheErrorAndTriesAgainAfterOneMoreBound`). The stream fetches about once
+  per bound for as long as you collect it. For a bound shorter than one second, it fetches about once
+  per second (`boundShorterThanOneSecond_fetchesOncePerSecond`). Stop collecting when the user can't
+  see the data.
 - **`MustBeFresh` always fetches**, even against a fresh resident value
   (`mustBeFreshRefetchesFreshResident`).
 - **`LocalOnly` never fetches.** It serves the resident value
@@ -35,11 +44,13 @@ See [Freshness policies](https://store.mattramotar.dev/docs/store6/concepts/fres
 
 - **The engine does not retry your fetcher or back off.** A failed fetch schedules no background
   retry, whether the caller is a `get` or a live `stream` collector that survives the failure. A
-  later call is new demand (`fetcherFailure_isNotRetried_zeroConfig`). If you want retries, put them
+  later call is new demand (`fetcherFailure_isNotRetried_zeroConfig`). The one exception is a
+  `MaxAge` stream whose value is too old, as described above. If you want retries, put them
   in your fetcher, where you control the policy.
 - **A `CancellationException` from your fetcher is not a fetch failure.** It cancels every `get` call
   and `stream` collector that waits for the fetch, even when the caller's coroutine is still active.
-  A `withTimeout` timeout in the fetcher has this effect. See
+  A `withTimeout` timeout in the fetcher has this effect. This does not apply to a `get` that joined
+  the fetch after a clear had superseded it. That `get` fetches again. See
   [Time out a fetch](#time-out-a-fetch).
 - **The source of truth reader subscription heals itself.** If the reader pipeline drops, the engine
   subscribes again after a fixed internal delay. You cannot configure the delay, and it is not part
@@ -53,6 +64,8 @@ ends without a `StoreResult.Error` (`fetcherTimeout_cancelsEveryWaiterWithoutErr
 
 - A stream that has already served a value also ends when its refresh times out
   (`fetcherTimeoutDuringRefresh_cancelsStreamThatServedValue`).
+- A `get` that joined the fetch after a clear had superseded it does not throw the exception. It
+  fetches again (`olderFetchIsCancelledByItsFetcher_readFetchesAgain`).
 - A `get` with `Freshness.StaleIfError` that waits for the fetch throws the exception. It does not
   fall back to the stale value.
 - A `get` with `Freshness.CachedOrFetch` that finds a stale value still returns it, because it does

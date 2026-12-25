@@ -42,8 +42,18 @@ The following examples use a `Note` type that the application defines, with `tit
 
 ## `serverWins`
 
-`serverWins()` keeps the recaptured authoritative state for every conflict. This policy
-behaves identically to registering no merge policy.
+`serverWins()` keeps the recaptured authoritative state for every conflict. The resolution is
+the same as with no merge policy. Only a policy needs the authoritative value, so the two differ
+in two cases:
+
+- The value codec can't encode the authoritative value or decode the result. With
+  `serverWins()`, as with every policy, the intent moves to `deadLetters()`. With no merge
+  policy, the server wins. In both cases, later writes for that key move to `deadLetters()` while
+  the codec can't copy the stored value.
+- A clear of the key overlaps the refresh, and the refresh finds no value. With `serverWins()`, as
+  with every policy, the store reads again. After three such reads, the refresh fails and the
+  intent remains retryable in `REFRESH_REQUIRED`. With no merge policy, the server wins after one
+  read.
 
 | base | mine | theirs | Resolution |
 | --- | --- | --- | --- |
@@ -248,6 +258,9 @@ private fun <K : StoreKey> MutationStoreBuilder<K, Note>.installFieldMerge() {
   `SKIPPED` (`MutationEffectSkipped`).
 - An affirmative `Retry` remains a `Retry` even when its merged value equals `theirs`.
 - A policy that throws parks the intent with kind `CONFLICT` and detail `"merge-failed"`.
+- The authoritative value must survive a round trip through the registered value codec,
+  because `theirs` is a copy. If it doesn't, the store doesn't call the policy, and it parks the
+  intent with kind `CODEC` and detail `"conflict-server-value-codec"`.
 - Every returned `Retry` value must survive a round trip through the registered value codec. If
   the codec rejects it, the intent remains retryable in `REFRESH_REQUIRED`, and the store emits
   `MutationFailed` with the kind `CODEC`. `drain(key)` also throws the failure. `drain()` continues

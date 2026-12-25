@@ -6,31 +6,48 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.mobilenativefoundation.store6.core.InternalStoreApi
+import org.mobilenativefoundation.store6.sqldelight.sqlDelightDriverLock
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
 /**
- * Serializes access to synchronous SQLDelight drivers without retaining driver instances. Drivers
- * map onto a bounded, power-of-two set of mutexes; a collision can only over-serialize unrelated
- * drivers. A live context lease makes same-driver adapter calls reentrant inside
- * `withTransaction`, while job and execution-thread identity prevent launched or concurrently
- * resumed continuations from escaping that lease.
+ * Serializes access to a synchronous SQLDelight driver through [sqlDelightDriverLock]. A live
+ * context lease makes same-driver adapter calls reentrant inside `withTransaction`, while job and
+ * execution-thread identity prevent launched or concurrently resumed continuations from escaping
+ * that lease.
  */
 internal class DriverAccess private constructor(
-    private val stripe: Int,
+    private val gate: Mutex,
 ) {
+    /**
+     * Runs [query] in [queryContext], and takes and releases the lock there. A blocked caller
+     * thread therefore cannot keep the lock from other adapters.
+     */
+    suspend fun <R> withQueryAccess(
+        queryContext: CoroutineContext,
+        query: () -> R,
+    ): R {
+        val context = currentCoroutineContext()
+        if (context[HeldDriverAccess]?.owns(gate, context[Job], currentExecutionThreadId()) == true) {
+            context.ensureActive()
+            return withContext(queryContext) { query() }
+        }
+        return withContext(queryContext) { gate.withLock { query() } }
+    }
+
     suspend fun <R> withAccess(block: suspend () -> R): R {
         val context = currentCoroutineContext()
         val ownerJob = context[Job]
         val callingThreadId = currentExecutionThreadId()
         val heldAccess = context[HeldDriverAccess]
-        if (heldAccess?.owns(stripe, ownerJob, callingThreadId) == true) {
+        if (heldAccess?.owns(gate, ownerJob, callingThreadId) == true) {
             context.ensureActive()
             return block()
         }
 
-        val gate = gates[stripe]
         gate.lock()
         val lease = Job()
         return try {
@@ -38,7 +55,7 @@ internal class DriverAccess private constructor(
             val acquiredThreadId = currentExecutionThreadId()
             withContext(
                 HeldDriverAccess(
-                    stripe = stripe,
+                    gate = gate,
                     ownerJob = ownerJob,
                     ownerThreadId = acquiredThreadId,
                     lease = lease,
@@ -56,18 +73,17 @@ internal class DriverAccess private constructor(
     suspend fun <R> withMutationAccess(block: suspend () -> R): R {
         val context = currentCoroutineContext()
         val heldAccess = context[HeldDriverAccess]
-        if (heldAccess?.owns(stripe, context[Job], currentExecutionThreadId()) == true) {
+        if (heldAccess?.owns(gate, context[Job], currentExecutionThreadId()) == true) {
             context.ensureActive()
             return block()
         }
 
-        val gate = gates[stripe]
         gate.lock()
         val lease = Job()
         return try {
             context.ensureActive()
             val acquiredAccess = HeldDriverAccess(
-                stripe = stripe,
+                gate = gate,
                 ownerJob = null,
                 ownerThreadId = currentExecutionThreadId(),
                 lease = lease,
@@ -89,15 +105,12 @@ internal class DriverAccess private constructor(
     suspend fun isHeldByCaller(): Boolean {
         val context = currentCoroutineContext()
         return context[HeldDriverAccess]
-            ?.owns(stripe, context[Job], currentExecutionThreadId()) == true
+            ?.owns(gate, context[Job], currentExecutionThreadId()) == true
     }
 
     companion object {
-        private const val STRIPE_COUNT = 64
-        private val gates = List(STRIPE_COUNT) { Mutex() }
-
-        fun forDriver(driver: SqlDriver): DriverAccess =
-            DriverAccess(driver.hashCode() and (STRIPE_COUNT - 1))
+        @OptIn(InternalStoreApi::class)
+        fun forDriver(driver: SqlDriver): DriverAccess = DriverAccess(sqlDelightDriverLock(driver))
     }
 }
 
@@ -108,7 +121,7 @@ internal fun CoroutineContext.rebindDriverAccessOwner(ownerJob: Job): CoroutineC
 }
 
 private class HeldDriverAccess(
-    private val stripe: Int,
+    private val gate: Mutex,
     private var ownerJob: Job?,
     private val ownerThreadId: Long,
     private val lease: Job,
@@ -119,14 +132,14 @@ private class HeldDriverAccess(
     }
 
     fun owns(
-        candidateStripe: Int,
+        candidateGate: Mutex,
         candidateOwnerJob: Job?,
         candidateThreadId: Long,
     ): Boolean {
         var candidate: HeldDriverAccess? = this
         while (candidate != null) {
             if (
-                candidate.stripe == candidateStripe &&
+                candidate.gate === candidateGate &&
                 candidate.ownerJob === candidateOwnerJob &&
                 candidate.ownerThreadId == candidateThreadId &&
                 candidate.lease.isActive
@@ -140,7 +153,7 @@ private class HeldDriverAccess(
 
     fun withOwner(ownerJob: Job): HeldDriverAccess =
         HeldDriverAccess(
-            stripe = stripe,
+            gate = gate,
             ownerJob = ownerJob,
             ownerThreadId = ownerThreadId,
             lease = lease,

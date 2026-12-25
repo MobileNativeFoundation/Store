@@ -330,10 +330,16 @@ class OverlayProjectionProtocolTest {
 
                 suffix = "latest"
                 overlay.signals.emit(key)
-                assertEquals("v", overlay.awaitCall())
+                overlay.awaitOutput("v+latest")
                 fetch.release()
 
-                assertEquals("v+latest", awaitDataValue().value)
+                // The refresh that started the failed fetch delivers the current projection, so it
+                // can publish the old value before the failure flush.
+                var flushed = awaitDataValue()
+                if (flushed.value == "v+old") {
+                    flushed = assertIs<StoreResult.Data<String>>(awaitItem())
+                }
+                assertEquals("v+latest", flushed.value)
                 assertIs<StoreError.Fetch>(assertIs<StoreResult.Error>(awaitItem()).error)
 
                 oldDelivery.release()
@@ -2214,6 +2220,7 @@ class OverlayProjectionProtocolTest {
 
         val signals = MutableSharedFlow<StoreKey>(replay = 1)
         private val calls = Channel<V?>(Channel.UNLIMITED)
+        private val outputs = Channel<V?>(Channel.UNLIMITED)
         var callCount: Int = 0
             private set
 
@@ -2223,7 +2230,7 @@ class OverlayProjectionProtocolTest {
         ): V? {
             callCount += 1
             check(calls.trySend(base).isSuccess)
-            return transform(base)
+            return transform(base).also { output -> check(outputs.trySend(output).isSuccess) }
         }
 
         override val changes: Flow<StoreKey>
@@ -2247,8 +2254,21 @@ class OverlayProjectionProtocolTest {
             while (awaitCall() != expected) Unit
         }
 
+        /**
+         * Waits for a call that returns [expected]. The reader's echo of a committed fetch can
+         * trigger one more projection of the same value, and that call can come after [clearCalls].
+         * A test that takes the next call for the one its signal triggered can then continue too
+         * early.
+         */
+        suspend fun awaitOutput(expected: V) {
+            withContext(Dispatchers.Default) {
+                while (outputs.receive() != expected) Unit
+            }
+        }
+
         fun clearCalls() {
             while (calls.tryReceive().isSuccess) Unit
+            while (outputs.tryReceive().isSuccess) Unit
         }
     }
 
