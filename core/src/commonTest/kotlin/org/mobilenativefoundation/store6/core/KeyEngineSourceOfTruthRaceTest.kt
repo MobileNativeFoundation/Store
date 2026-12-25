@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -372,9 +373,13 @@ class KeyEngineSourceOfTruthRaceTest {
     fun successfulReturnConvergesFinalWriterOverMutationEraIntermediate() = runTest {
         val sourceOfTruth = GatedWriteSourceOfTruth()
         val key = TestKey("key")
+        val testDispatcher = StandardTestDispatcher(testScheduler)
         val store = store<TestKey, String> {
             persistence(sourceOfTruth)
             fetcher { "fetched" }
+            // The reader must deliver "external" before the write returns. A later delivery would
+            // count as a newer change of the source.
+            dispatcher(testDispatcher)
         }
 
         try {
@@ -383,15 +388,15 @@ class KeyEngineSourceOfTruthRaceTest {
                 val collector = store.stream(key).testIn(backgroundScope)
                 assertEquals("seed", assertIs<StoreResult.Data<String>>(collector.awaitItem()).value)
                 sourceOfTruth.liveReaderStarted.await()
-                withContext(Dispatchers.Default) {
-                    sourceOfTruth.writeStarted.await()
-                }
+                sourceOfTruth.writeStarted.await()
 
                 sourceOfTruth.publishExternal("external")
                 runCurrent()
                 collector.expectNoEvents()
                 sourceOfTruth.releaseWrite.complete(Unit)
                 runCurrent()
+                // The write has returned, and the reader still has "external" as its last row.
+                sourceOfTruth.releaseFinalRow.complete(Unit)
                 val committed = assertIs<StoreResult.Data<String>>(collector.awaitItem())
                 assertEquals("fetched", committed.value)
                 assertEquals(Origin.FETCHER, committed.origin)
@@ -400,6 +405,7 @@ class KeyEngineSourceOfTruthRaceTest {
             }
         } finally {
             sourceOfTruth.releaseWrite.complete(Unit)
+            sourceOfTruth.releaseFinalRow.complete(Unit)
             store.close()
         }
     }
@@ -546,11 +552,15 @@ class KeyEngineSourceOfTruthRaceTest {
         val writeStarted = CompletableDeferred<Unit>()
         val releaseWrite = CompletableDeferred<Unit>()
 
+        /** Holds back the reader's row for the end of the write. */
+        val releaseFinalRow = CompletableDeferred<Unit>()
+
         override fun reader(key: TestKey): Flow<String?> {
             readerCalls += 1
             if (readerCalls >= 2) liveReaderStarted.complete(Unit)
             return flow {
                 rows.collect { row ->
+                    if (releaseWrite.isCompleted) releaseFinalRow.await()
                     emit(row)
                 }
             }
