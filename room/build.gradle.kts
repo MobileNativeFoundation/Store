@@ -5,10 +5,13 @@ plugins {
 }
 
 kotlin {
+    android {
+        namespace = "org.mobilenativefoundation.store6.room"
+    }
+
     // EXACT Room-3.0.0-supported subset. room3 publishes no iosX64 variant, and no js/wasmJs/
-    // mingwX64 artifacts for this module's scope; androidTarget() is mandatory under the subset
-    // plugin. js/wasmJs are Room-3-supported and tracked as a separate follow-up issue.
-    androidTarget()
+    // mingwX64 artifacts for this module's scope; the subset plugin adds the Android target.
+    // js/wasmJs are Room-3-supported and tracked as a separate follow-up issue.
     jvm()
 
     iosArm64()
@@ -80,8 +83,4 @@ dependencies {
 // no schema JSON is generated; the directory is declared to satisfy the plugin's contract.
 room3 {
     schemaDirectory("$projectDir/schemas")
-}
-
-android {
-    namespace = "org.mobilenativefoundation.store6.room"
 }

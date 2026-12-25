@@ -20,6 +20,10 @@ val linuxSqliteLibraryDirectory = providers.exec {
 }
 
 kotlin {
+    android {
+        namespace = "org.mobilenativefoundation.store6.mutations.sqldelight"
+    }
+
     // Mirrors SQLDelight's linkSqlite() without applying its codegen/database plugin.
     targets
         .filterIsInstance<KotlinNativeTarget>()
@@ -66,7 +70,7 @@ kotlin {
                 implementation(libs.sqldelight.sqlite.driver)
             }
         }
-        val androidUnitTest by getting {
+        val androidHostTest by getting {
             dependsOn(commonSqlTest)
             dependencies {
                 implementation(libs.sqldelight.sqlite.driver)
@@ -89,10 +93,6 @@ kotlin {
     }
 }
 
-android {
-    namespace = "org.mobilenativefoundation.store6.mutations.sqldelight"
-}
-
 tasks.withType<KotlinNativeLink>().configureEach {
     if (binary is TestExecutable) {
         val targetFamily = binary.target.konanTarget.family
@@ -105,9 +105,9 @@ tasks.withType<KotlinNativeLink>().configureEach {
 }
 
 tasks.withType<KotlinNativeTest>().configureEach {
-    // KGP 2.1.21 can race native-test stdout/stderr handlers and corrupt Gradle
-    // 8.11.1's captured-output index after an executable succeeds. Keep JUnit
-    // testcase/failure XML, but do not read the affected output index.
+    // KGP can race native-test stdout/stderr handlers and corrupt Gradle's captured
+    // output after an executable succeeds (seen with KGP 2.1.21 and Gradle 8.11.1).
+    // Keep JUnit testcase/failure XML, but do not read the captured output.
     reports.html.required.set(false)
     reports.junitXml.apply {
         isOutputPerTestCase = false
@@ -116,13 +116,12 @@ tasks.withType<KotlinNativeTest>().configureEach {
     }
 
     doLast {
-        // allTests aggregates binary test results and would reopen the same index.
-        // Preserve results.bin while omitting only captured output from its report.
-        listOf("output.bin", "output.bin.idx").forEach { fileName ->
-            val outputFile = binaryResultsDirectory.file(fileName).get().asFile
-            check(!outputFile.exists() || outputFile.delete()) {
-                "Could not remove corrupt Gradle test-output file: $outputFile"
-            }
+        // allTests aggregates binary test results and would reopen the captured output.
+        // Keep the results while omitting only captured output from its report. Gradle
+        // 9.6 stores that output in output-events.bin.
+        val outputFile = binaryResultsDirectory.file("output-events.bin").get().asFile
+        check(!outputFile.exists() || outputFile.delete()) {
+            "Could not remove captured Gradle test output: $outputFile"
         }
     }
 }

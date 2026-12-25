@@ -11,7 +11,6 @@ class Store6MultiplatformConventionPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         project.configureStore6Module()
         project.extensions.configure<KotlinMultiplatformExtension> {
-            androidTarget()
             jvm()
             iosX64()
             iosArm64()

@@ -8,7 +8,7 @@ pluginManagement {
 }
 
 plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "0.8.0"
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
@@ -58,6 +58,8 @@ include ':benchmarks'
 include ':devtools'
 include ':devtools-inspector'
 include ':devtools-demo'
+include ':devtools-demo-android'
+project(':devtools-demo-android').projectDir = file('devtools-demo/android')
 include ':mutations'
 include ':mutations-quickstart'
 include ':mutations-testing'
