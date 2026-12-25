@@ -1404,6 +1404,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         collectorEligibleResidence = planningResidence,
                         collectorEligibleRevision = planningRevision,
                         plan = plan,
+                        joinedSupersededFetch =
+                            result.effect is KeyEffect.Join && isFetchSupersededLocked(snapshot),
                     )
                 }
 
@@ -1433,8 +1435,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 collectorEligibleResidence = reservation.collectorEligibleResidence,
                 collectorEligibleRevision = reservation.collectorEligibleRevision,
                 plan = reservation.plan,
+                joinedSupersededFetch = reservation.joinedSupersededFetch,
             )
         }
+    }
+
+    /** Returns whether a clear already superseded the fetch in [snapshot]'s slot. */
+    private fun isFetchSupersededLocked(snapshot: KeyState): Boolean {
+        val slot = snapshot.fetch as? FetchSlot.InFlight ?: return false
+        return slot.clearEpochAtLaunch != snapshot.clearEpoch || isBulkClearedSinceLaunch(slot.ticket)
     }
 
     /** Returns only the joined/owned identity for non-collector call sites. */
@@ -1478,8 +1487,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 FetcherResult.Deleted -> commitDeleted(ticket)
                             }
                         } catch (cancellation: CancellationException) {
-                            ticket.outcome.cancel(cancellation)
+                            // Settle first, so a waiter that fetches again never joins this ticket.
                             settleFetch(ticket)
+                            ticket.outcome.cancel(cancellation)
                             throw cancellation
                         } catch (failure: Throwable) {
                             FetchOutcome.Failed(
@@ -1506,10 +1516,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
      * commit admission held, so no bulk clear of this key overlaps the comparison.
      */
     private fun supersedeIfBulkClearedLocked(ticket: FetchTicket) {
-        val launched = ticket.clearVersionsAtLaunch ?: return
-        if (launched == maintenanceCoordinator.clearVersions(keyId.namespace)) return
+        if (!isBulkClearedSinceLaunch(ticket)) return
         mutableState.value =
             transition(mutableState.value, KeyEvent.SupersedeFetch(ticket)).state
+    }
+
+    private fun isBulkClearedSinceLaunch(ticket: FetchTicket): Boolean {
+        val launched = ticket.clearVersionsAtLaunch ?: return false
+        return launched != maintenanceCoordinator.clearVersions(keyId.namespace)
     }
 
     /** Persists a value, closes raw source order at normal return, then converges the writer. */
@@ -2160,8 +2174,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
             }
         } catch (cancellation: CancellationException) {
-            ticket.outcome.cancel(cancellation)
+            // Settle first, so a waiter that fetches again never joins this ticket.
             settleFetch(ticket)
+            ticket.outcome.cancel(cancellation)
             throw cancellation
         }
 
@@ -5246,8 +5261,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 return serve(envelope.value, envelope.origin)
             }
 
-            val ticket = ensureFetch(freshness) ?: continue
-            val outcome = ticket.outcome.await()
+            val reservation = reserveFetch(freshness) ?: continue
+            val ticket = reservation.ticket
+            val outcome = awaitOutcome(reservation)
             beforeTicketOutcomeDeliveryTestGate()
             when (outcome) {
                 is FetchOutcome.Committed ->
@@ -5289,11 +5305,28 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
                 }
 
-                FetchOutcome.Superseded -> throw supersededException()
+                // Only a clear that supersedes the fetch while this read waits fails the read. If the
+                // fetch was already superseded when the read joined it, the read fetches again.
+                FetchOutcome.Superseded ->
+                    if (!reservation.joinedSupersededFetch) throw supersededException()
+
                 is FetchOutcome.Deleted -> throw serverDeletedException()
             }
         }
     }
+
+    /**
+     * Awaits the reserved fetch. If a clear superseded that fetch before this demand joined it, its
+     * cancellation counts as superseded and does not cancel the waiting read.
+     */
+    private suspend fun awaitOutcome(reservation: FetchReservation<V>): FetchOutcome =
+        try {
+            reservation.ticket.outcome.await()
+        } catch (cancellation: CancellationException) {
+            if (!reservation.joinedSupersededFetch || !engineJob.isActive) throw cancellation
+            currentCoroutineContext().ensureActive()
+            FetchOutcome.Superseded
+        }
 
     @Suppress("UNCHECKED_CAST")
     private fun committedValue(outcome: FetchOutcome.Committed): V = outcome.value as V
@@ -5540,6 +5573,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val collectorEligibleResidence: ValueEnvelope<V>?,
         val collectorEligibleRevision: Long,
         val plan: FetchPlan,
+        val joinedSupersededFetch: Boolean = false,
     )
 
     private data class FetchReservation<V : Any>(
@@ -5547,6 +5581,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val collectorEligibleResidence: ValueEnvelope<V>?,
         val collectorEligibleRevision: Long,
         val plan: FetchPlan,
+        /** True when a clear had already superseded [ticket] before this demand joined it. */
+        val joinedSupersededFetch: Boolean,
     )
 
     /** Marks an engine-side raw-stamping defect so the adapter retry boundary rethrows it. */
