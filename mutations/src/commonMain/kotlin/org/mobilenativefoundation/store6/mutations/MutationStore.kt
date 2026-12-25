@@ -6,7 +6,9 @@
 package org.mobilenativefoundation.store6.mutations
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -64,8 +66,15 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
     /** The exact advisory event flow captured from the delegate runtime during construction. */
     @ExperimentalStoreApi
     public val keyEvents: Flow<KeyEvents>,
+
+    /** Completes when the store closes. If it has a parent, cancelling the parent closes the store. */
+    private val lifetime: CompletableJob = Job(),
 ) : Store<K, V> by delegate {
     private val closed = MutableStateFlow(false)
+
+    init {
+        lifetime.invokeOnCompletion { closeEverything() }
+    }
 
     /**
      * Observes retrieval state and values for the terminal canonical identity of [key].
@@ -269,8 +278,9 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * the codec can't encode also parks the intent, with a `CODEC` failure. A push failure remains
      * retryable and stops normally; adoption failure propagates, as does a failed read of the
      * confirmed base or a failed `MustBeFresh` read of an intent in conflict, and both leave the
-     * intent retryable; an alias-protocol violation
-     * parks the intent with a `PROTOCOL` failure. Terminal resolution makes one attempt and returns
+     * intent retryable. With a merge policy, that `MustBeFresh` read runs again when it finds no
+     * value while a clear of the key overlaps it, and fails after three such reads. An
+     * alias-protocol violation parks the intent with a `PROTOCOL` failure. Terminal resolution makes one attempt and returns
      * normally after parking an affected pre-ack head. Once transport becomes possible or
      * uncertain, that durable execution owns its client namespace until it parks or retires: a
      * keyed drain for another key in that namespace returns without transport. Different
@@ -397,6 +407,14 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
         engine.tombstoneSnapshot(KeyIdentity(namespace, canonicalId))
 
     override fun close() {
+        // Closing here, and not only from the completion handler, keeps close() from returning while
+        // a concurrent parent cancellation is still running that handler.
+        closeEverything()
+        lifetime.complete()
+    }
+
+    /** Every step is idempotent, so [close] and the end of [lifetime] can both run this. */
+    private fun closeEverything() {
         // The stateful transition wakes any stream suspended on a resolver-retry subscription:
         // the waiter observes the closed signal, cancels promptly, and its `first` releases the
         // retry subscription.
@@ -538,6 +556,7 @@ public fun <K : StoreKey, V : Any> mutationStore(
     }
     val configuration = MutationStoreBuilder<K, V>().apply(configure).snapshot()
     var boundDelegate: Store<K, V>? = null
+    val clearTracker = MutationClearTracker()
     val engine =
         MutationEngine(
             registry = registry,
@@ -557,13 +576,17 @@ public fun <K : StoreKey, V : Any> mutationStore(
             bookkeeper = configuration.bookkeeper,
             sourceOfTruth = configuration.sourceOfTruth,
             baseReader = { key -> checkNotNull(boundDelegate).confirmedBaseOrNull(key) },
-            freshnessBarrier = { key -> checkNotNull(boundDelegate).completeFreshnessBarrier(key) },
+            freshnessBarrier = { key -> checkNotNull(boundDelegate).get(key, Freshness.MustBeFresh) },
             absentAdoption = { key -> checkNotNull(boundDelegate).clear(key) },
             namespaceInvalidation = { namespace ->
                 checkNotNull(boundDelegate).invalidateNamespace(namespace)
             },
             wallClock = configuration.wallClock ?: MutationsSystemWallClock,
+            clearTracker = clearTracker,
         )
+    // A parent cancels its children in the order they were added, so this job comes before the
+    // delegate's. The facade is then closed before the delegate cancels its work, as in close().
+    val lifetime = Job(configuration.parentScope?.coroutineContext?.get(Job))
     val delegate =
         store<K, V> {
             configuration.applyCoreConfiguration(this)
@@ -573,23 +596,11 @@ public fun <K : StoreKey, V : Any> mutationStore(
     val runtime = checkNotNull(delegate.runtime())
     engine.bind(runtime.writeHandle)
     return MutationStore(
-        delegate = delegate,
+        delegate = ClearTrackingStore(delegate, clearTracker),
         engine = engine,
         keyEvents = runtime.keyEvents,
+        lifetime = lifetime,
     )
-}
-
-/**
- * Completes the conflict freshness barrier without using its returned value as authoritative
- * `theirs`. A server-confirmed deletion satisfies the barrier; every other failure propagates.
- */
-private suspend fun <K : StoreKey, V : Any> Store<K, V>.completeFreshnessBarrier(key: K) {
-    try {
-        get(key, Freshness.MustBeFresh)
-        Unit
-    } catch (failure: StoreException) {
-        if (failure.error !is StoreError.Missing) throw failure
-    }
 }
 
 /**

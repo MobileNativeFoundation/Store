@@ -587,9 +587,9 @@ class MutationAckPathTest {
     }
 
     // Absence is accepted only from the exact loop status -> LocalOnly Missing -> status
-    // with BOTH bracketing statuses carrying no metadata.
+    // with BOTH bracketing statuses carrying no metadata, or BOTH carrying the same success.
     @Test
-    fun stableAbsentCapture_requiresBothBracketingStatusesWithoutMetadata() = runTest {
+    fun absentCapture_acceptsBothBracketingStatusesWithoutMetadata() = runTest {
         lateinit var createRef: MutatorRef<MutationsTestKey, String, String>
         val registry =
             mutatorRegistry<MutationsTestKey, String> {
@@ -630,7 +630,7 @@ class MutationAckPathTest {
     }
 
     @Test
-    fun absentCapture_retriesWhenEitherBracketingStatusHasMetadata() = runTest {
+    fun absentCapture_retriesWhenBracketingStatusesDiffer() = runTest {
         // Leading bracket carries metadata: the window is open and the loop must retry.
         assertAbsentCaptureRetries(
             statuses =
@@ -655,6 +655,17 @@ class MutationAckPathTest {
                     ),
                 ),
         )
+        // Both brackets carry metadata, but of different successes: a write ran around the read.
+        val leading = keyStatus(CaptureMeta(writtenAtEpochMillis = 9L, etag = "a"))
+        listOf(
+            keyStatus(CaptureMeta(writtenAtEpochMillis = 9L, etag = "a"), lastSuccessSequence = 2L),
+            keyStatus(CaptureMeta(writtenAtEpochMillis = 10L, etag = "a")),
+            keyStatus(CaptureMeta(writtenAtEpochMillis = 9L, etag = "b")),
+        ).forEach { trailing ->
+            assertAbsentCaptureRetries(
+                statuses = ArrayDeque(listOf(leading, trailing, null, null)),
+            )
+        }
     }
 
     // A FetcherResult.Deleted window — the destructive clear that forgets freshness —
@@ -1334,10 +1345,13 @@ private class CaptureMeta(
     override val etag: String?,
 ) : StoreMeta
 
-private fun keyStatus(meta: StoreMeta?): KeyStatus =
+private fun keyStatus(
+    meta: StoreMeta?,
+    lastSuccessSequence: Long = 1L,
+): KeyStatus =
     KeyStatus(
         meta = meta,
-        lastSuccessSequence = 1L,
+        lastSuccessSequence = lastSuccessSequence,
         lastFailureAtEpochMillis = null,
         consecutiveFailures = 0,
         durablyStale = false,

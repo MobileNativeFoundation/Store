@@ -27,6 +27,7 @@ import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.FreshnessEvidence
+import org.mobilenativefoundation.store6.core.seam.KeyStatus
 import org.mobilenativefoundation.store6.core.seam.Overlay
 import org.mobilenativefoundation.store6.core.seam.SourceAdoption
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
@@ -61,6 +62,9 @@ private const val BACKOFF_CAP_MILLIS: Long = 300_000L
 
 /** The trailing unchanged-conflict receipt bound. */
 private const val CONFLICT_UNCHANGED_BOUND: Int = 3
+
+/** Reads of one conflicted key's server value in one pass before overlapping clears fail it. */
+internal const val MAX_CONFLICT_THEIRS_READS: Int = 3
 
 /** Stable machine detail for a resolver that returned null during global drain. */
 internal const val DRAIN_FAILURE_DETAIL_RESOLVER_NULL: String = "resolver-null"
@@ -168,6 +172,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     // focused backoff tests supply a seeded generator before eligibility policy is materialized.
     private val backoffRandom: Random = Random.Default,
     private val namespaceInvalidation: suspend (StoreNamespace) -> Unit = {},
+    // Sees every clear that an app requests through the store that owns this engine.
+    private val clearTracker: MutationClearTracker = MutationClearTracker(),
 ) {
     // The stable installation identity: owned by [journal], persisted on the durable client row,
     // and stamped into every push, attempt, and failure. A journal without a fixed ID resolves it
@@ -2723,26 +2729,17 @@ internal class MutationEngine<K : StoreKey, V : Any>(
 
     /**
      * A conflict MustBeFresh read is a completion barrier only. `theirs` is recaptured afterward
-     * by the same `status -> LocalOnly` algorithm. StoreError.Missing means authoritative Absent.
-     * Any other barrier or recapture failure is published and preserves the phase, generation, and
-     * backoff state for a later pass. A merged value that the codec can't copy does the same.
+     * by the same `status -> LocalOnly` algorithm. StoreError.Missing means authoritative Absent,
+     * unless a clear overlapped the read; see [readConflictTheirs]. Any other barrier or recapture
+     * failure is published and preserves the phase, generation, and backoff state for a later pass.
+     * A merged value that the codec can't copy does the same.
      */
     private suspend fun resumeDurableConflict(
         key: K,
         entry: JournalEntry<V>,
         attempt: MutationAttemptRecord,
     ): DurableConflictOutcome {
-        retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH) {
-            freshnessBarrier(key)
-        }
-        val theirs =
-            retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE) {
-                val recaptured = captureBase(key)
-                CapturedBase(
-                    presence = copiedPresence(recaptured.presence),
-                    meta = snapshotMeta(recaptured.meta),
-                )
-            }
+        val theirs = readConflictTheirs(key, entry, attempt)
         val (base, mine) =
             decodeAttemptOrPark(key, entry, attempt) ?: return DurableConflictOutcome.PARKED
         val merge = conflicts?.merge
@@ -2801,6 +2798,69 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             }
         }
     }
+
+    /**
+     * Reads the server value for a merge policy. A read that found no value while a clear overlapped
+     * it runs again, because the clear can have discarded a value that the server has, or left an
+     * old row in storage. After [MAX_CONFLICT_THEIRS_READS] such reads the refresh fails, and a
+     * later pass starts over. Without a merge policy nothing uses the value, so one read is enough.
+     */
+    private suspend fun readConflictTheirs(
+        key: K,
+        entry: JournalEntry<V>,
+        attempt: MutationAttemptRecord,
+    ): CapturedBase<V> {
+        val needsServerValue = conflicts?.merge != null
+        repeat(MAX_CONFLICT_THEIRS_READS) {
+            val theirs =
+                clearTracker.reading(key.identity()) { clearOverlapped ->
+                    val refreshed =
+                        retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH) {
+                            completesFreshnessBarrier(key)
+                        }
+                    if (needsServerValue && !refreshed && clearOverlapped()) {
+                        null
+                    } else {
+                        retainingConflictRefreshOwner(
+                            entry,
+                            attempt,
+                            DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE,
+                        ) {
+                            val recaptured = captureBase(key)
+                            CapturedBase(
+                                presence = copiedPresence(recaptured.presence),
+                                meta = snapshotMeta(recaptured.meta),
+                            )
+                        }.takeUnless {
+                            needsServerValue &&
+                                it.presence is MutationPresence.Absent &&
+                                clearOverlapped()
+                        }
+                    }
+                }
+            if (theirs != null) return theirs
+        }
+        return retainingConflictRefreshOwner(entry, attempt, DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH) {
+            throw StoreResults.exception(
+                StoreResults.freshnessUnsatisfiable(
+                    "MustBeFresh could not read the server value for conflicted key " +
+                        "'${key.namespace.value}/${key.canonicalId()}', because clears overlapped " +
+                        "$MAX_CONFLICT_THEIRS_READS reads. The write stays queued. Drain again " +
+                        "after the clears finish.",
+                ),
+            )
+        }
+    }
+
+    /** Returns false when the barrier read found no value; every other failure propagates. */
+    private suspend fun completesFreshnessBarrier(key: K): Boolean =
+        try {
+            freshnessBarrier(key)
+            true
+        } catch (failure: StoreException) {
+            if (failure.error !is StoreError.Missing) throw failure
+            false
+        }
 
     /** Reads for a REFRESH_REQUIRED owner under [publishingReadFailure]. */
     private suspend fun <R> retainingConflictRefreshOwner(
@@ -4292,9 +4352,15 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * The ordered base-capture loop. A present value accepts the first (pre-value) status
      * metadata, which may match or lag but cannot lead the value under Store's commit ordering.
      * On a missing value, status is read again and absence is accepted only when BOTH bracketing
-     * statuses carry no metadata; otherwise a concurrent fetch-deletion or key/namespace/all-clear
-     * window is open and the loop retries. The loop, not any single bracket, is the correctness
-     * mechanism.
+     * statuses carry no metadata, or BOTH carry the same success. The store reads storage while it
+     * holds the key's write lock, so no write, clear, or fetch deletion of this one key is partly
+     * done at that read. A record that remains without a value is left over. For example, a clear
+     * or a fetch deletion failed to remove it, or a bulk clear has not removed it yet. Waiting for
+     * its removal might never end. A bulk clear (a namespace or all keys) does not hold the lock.
+     * If the source of truth shows null during a bulk delete that then fails and rolls back, the
+     * loop can accept an absence that was never committed. Different successes, or a success on
+     * only one side, mean that a write or a removal ran around the read, and the loop retries. The
+     * loop, not any single bracket, is the correctness mechanism.
      */
     private suspend fun captureBase(key: K): CapturedBase<V> {
         while (true) {
@@ -4307,10 +4373,23 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 )
             }
             val trailing = bookkeeper.status(key)
-            if (leading?.meta == null && trailing?.meta == null) {
+            if (hasSameSuccess(leading, trailing)) {
                 return CapturedBase(presence = MutationPresence.Absent, meta = null)
             }
         }
+    }
+
+    /** Returns whether both statuses carry the same success metadata, or neither carries any. */
+    private fun hasSameSuccess(
+        first: KeyStatus?,
+        second: KeyStatus?,
+    ): Boolean {
+        val firstMeta = first?.meta
+        val secondMeta = second?.meta
+        if (firstMeta == null || secondMeta == null) return firstMeta == null && secondMeta == null
+        return first.lastSuccessSequence == second.lastSuccessSequence &&
+            firstMeta.writtenAtEpochMillis == secondMeta.writtenAtEpochMillis &&
+            firstMeta.etag == secondMeta.etag
     }
 
     private fun project(

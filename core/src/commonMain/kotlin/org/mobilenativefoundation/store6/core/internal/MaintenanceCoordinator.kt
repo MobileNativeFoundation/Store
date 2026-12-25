@@ -37,9 +37,11 @@ internal class MaintenanceCoordinator {
     private val activeCommits = mutableMapOf<String, Int>()
     private val blockedNamespaces = mutableSetOf<String>()
     private var globalMaintenance = false
-    private val freshnessVersions = MutableStateFlow(FreshnessVersions())
+    private val freshnessVersions = MutableStateFlow(ScopeVersions())
+    private val clearVersions = MutableStateFlow(ScopeVersions())
 
-    private data class FreshnessVersions(
+    /** Identity tokens replaced by the latest maintenance of one namespace and of every namespace. */
+    private data class ScopeVersions(
         val namespaces: Map<String, Any> = emptyMap(),
         val global: Any = Any(),
     )
@@ -57,6 +59,23 @@ internal class MaintenanceCoordinator {
         freshnessVersions.update { it.copy(global = Any()) }
     }
 
+    /**
+     * Versions that change when a bulk clear covering [namespace] finishes. A fetch captures them
+     * at launch and compares them after admission through [withCommit], which no bulk clear of the
+     * same scope overlaps.
+     */
+    fun clearVersions(namespace: String): Pair<Any?, Any> =
+        clearVersions.value.let { it.namespaces[namespace] to it.global }
+
+    /** Called as the last step of a namespace clear while its maintenance fence is held. */
+    fun advanceNamespaceClear(namespace: String) {
+        clearVersions.update { it.copy(namespaces = it.namespaces + (namespace to Any())) }
+    }
+
+    /** Called as the last step of a store clear while the global maintenance fence is held. */
+    fun advanceGlobalClear() {
+        clearVersions.update { it.copy(global = Any()) }
+    }
 
     suspend fun <T> withCommit(
         namespace: String,

@@ -135,7 +135,7 @@ internal fun Project.configureStore6Module() {
                 sourcesJar = SourcesJar.Sources(),
             ),
         )
-        publishToMavenCentral(automaticRelease = true)
+        publishToMavenCentral()
 
         if (signingKeyPresent) {
             signAllPublications()

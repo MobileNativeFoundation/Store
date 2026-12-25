@@ -9,6 +9,7 @@ for a release marked as released. For API tiers, the deprecation cycle, and the 
 | Release | Target | Contents |
 |---|---|---|
 | 6.0.0-alpha01 | Released 2026-12-21 | The read core, mutations, and the first adapters and integrations. |
+| 6.0.0-alpha02 | Released 2026-12-24 | The devtools and the drain scheduler. |
 | 6.0.0-beta01 | Q1 to Q2 2027 | Core API freeze candidate, the Swift facade, and Store 5 interop. |
 | 6.0.0 | Q3 2027 | Stable core, testing, adapters, Store 5 interop, and BOM. |
 | 6.1 | After 6.0.0 | First review of mutations for graduation to stable. |
@@ -36,6 +37,22 @@ Every artifact except `store6-core` and `store6-bom` is experimental. The
 Not in alpha01: the devtools artifacts (`store6-devtools`, `store6-devtools-inspector`), the drain
 scheduler (`store6-mutations-drain`, `store6-mutations-drain-meeseeks`), and the Swift facade.
 
+### 6.0.0-alpha02: released 2026-12-24
+
+This release adds four experimental artifacts to the alpha01 artifacts:
+
+| Artifact | Contents |
+|---|---|
+| `store6-devtools` | A telemetry logger, and a monitor that keeps its state in memory. |
+| `store6-devtools-inspector` | A Compose Multiplatform inspector for the monitor. |
+| `store6-mutations-drain` | The drain coordinator, a scheduler that runs while the process is alive, and optional iOS helpers. |
+| `store6-mutations-drain-meeseeks` | A drain scheduler for Android, iOS, JVM, and JS that uses Meeseeks. |
+
+`store6-bom` aligns the versions of all nineteen libraries. For the full list of changes, see the
+[changelog](CHANGELOG.md).
+
+Not in alpha02: the Swift facade and Store 5 interop.
+
 ### 6.0.0-beta01: target Q1 to Q2 2027
 
 - beta01 is the core API freeze candidate. From beta01 forward, no core change breaks source
@@ -59,8 +76,8 @@ graduation to stable is roughly 6.3. No date triggers graduation. For the criter
 
 ## Cadence
 
-Alphas ship monthly from 6.0.0-alpha01. Each release's notes name the next release's target month.
-For the full policy, see [STABILITY.md](./STABILITY.md#cadence).
+Alphas ship at least monthly from 6.0.0-alpha01. Each release's notes name the next release's target
+month. For the full policy, see [STABILITY.md](./STABILITY.md#cadence).
 
 ## Contributing
 

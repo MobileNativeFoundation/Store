@@ -16,9 +16,12 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest as coroutineRunTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.mobilenativefoundation.store6.core.internal.InMemoryBookkeeper
 import org.mobilenativefoundation.store6.core.internal.InMemorySourceOfTruth
+import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.FetcherResult
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
+import org.mobilenativefoundation.store6.core.seam.runtime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -228,6 +231,176 @@ class StoreScopedMaintenanceRaceTest {
     }
 
     @Test
+    fun clearNamespace_supersedesFetchStartedDuringPurgeSweep() = runTest {
+        assertPurgeSweepSupersedesLateFetch { clearNamespace(StoreNamespace("a")) }
+    }
+
+    @Test
+    fun clearAll_supersedesFetchStartedDuringPurgeSweep() = runTest {
+        assertPurgeSweepSupersedesLateFetch { clearAll() }
+    }
+
+    @Test
+    fun clearNamespace_supersedesFailureOfFetchStartedDuringPurgeSweep() = runTest {
+        assertPurgeSweepSupersedesWithoutFailureRecord(
+            FetcherResult.Error(IllegalStateException("offline")),
+        )
+    }
+
+    @Test
+    fun clearNamespace_supersedesNotModifiedOfFetchStartedDuringPurgeSweep() = runTest {
+        assertPurgeSweepSupersedesWithoutFailureRecord(FetcherResult.NotModified())
+    }
+
+    @Test
+    fun clearNamespace_fetchStartedDuringPurgeSweepNeverReplacesLaterWrite() = runTest {
+        assertLateResultKeepsLaterWrite(FetcherResult.Success("a/late-v1"))
+    }
+
+    @Test
+    fun clearNamespace_deletionFetchedDuringPurgeSweepNeverRemovesLaterWrite() = runTest {
+        assertLateResultKeepsLaterWrite(FetcherResult.Deleted)
+    }
+
+    /** Lets the late fetch return only after the clear returned and another write committed. */
+    private suspend fun TestScope.assertLateResultKeepsLaterWrite(result: FetcherResult<String>) {
+        val releaseResult = CompletableDeferred<Unit>()
+        withPurgeSweepHeld(
+            clear = { clearNamespace(StoreNamespace("a")) },
+            lateResult = {
+                releaseResult.await()
+                result
+            },
+        ) { fixture ->
+            val late = backgroundScope.async { runCatching { fixture.store.get(fixture.lateKey) } }
+            testScheduler.runCurrent()
+            awaitFromDefault { fixture.lateFetchStarted.await() }
+            fixture.finishClear()
+            checkNotNull(fixture.store.runtime()).writeHandle.apply(fixture.lateKey, "written")
+
+            releaseResult.complete(Unit)
+
+            assertMissingResult(awaitFromDefault { late.await() })
+            assertEquals(listOf("written"), fixture.gated.writes)
+            assertEquals("written", fixture.store.get(fixture.lateKey, Freshness.LocalOnly))
+        }
+    }
+
+    private suspend fun TestScope.assertPurgeSweepSupersedesWithoutFailureRecord(
+        result: FetcherResult<String>,
+    ) {
+        val durableBookkeeper = InMemoryBookkeeper()
+        withPurgeSweepHeld(
+            clear = { clearNamespace(StoreNamespace("a")) },
+            durableBookkeeper = durableBookkeeper,
+            lateResult = { result },
+        ) { fixture ->
+            val late = backgroundScope.async { runCatching { fixture.store.get(fixture.lateKey) } }
+            testScheduler.runCurrent()
+            awaitFromDefault { fixture.lateFetchStarted.await() }
+
+            fixture.finishClear()
+
+            assertMissingResult(awaitFromDefault { late.await() })
+            assertNull(durableBookkeeper.status(fixture.lateKey)?.lastFailureAtEpochMillis)
+        }
+    }
+
+    @Test
+    fun clearNamespace_streamStartedDuringPurgeSweepFetchesAgain() = runTest {
+        withPurgeSweepHeld({ clearNamespace(StoreNamespace("a")) }) { fixture ->
+            withTurbineTimeout(TURBINE_DEADLINE) {
+                turbineScope {
+                    val collector = fixture.store.stream(fixture.lateKey).testIn(backgroundScope)
+                    assertIs<StoreResult.Loading>(collector.awaitItem())
+                    awaitFromDefault { fixture.lateFetchStarted.await() }
+
+                    fixture.finishClear()
+
+                    var frame = collector.awaitItem()
+                    while (frame is StoreResult.Loading) frame = collector.awaitItem()
+                    val refetched = assertIs<StoreResult.Data<String>>(frame)
+                    assertEquals("a/late-v2", refetched.value)
+                    assertEquals(listOf("a/late-v2"), fixture.gated.writes)
+                    collector.cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+    }
+
+    /** A fetch that starts after the purge sweep took its snapshot is not in that snapshot. */
+    private suspend fun TestScope.assertPurgeSweepSupersedesLateFetch(
+        clear: suspend Store<NamespacedTestKey, String>.() -> Unit,
+    ) {
+        withPurgeSweepHeld(clear) { fixture ->
+            val late = backgroundScope.async { runCatching { fixture.store.get(fixture.lateKey) } }
+            testScheduler.runCurrent()
+            awaitFromDefault { fixture.lateFetchStarted.await() }
+
+            fixture.finishClear()
+
+            assertMissingResult(awaitFromDefault { late.await() })
+            assertEquals(emptyList(), fixture.gated.writes)
+            assertLocalOnlyMissing(fixture.store, fixture.lateKey)
+            assertEquals("a/late-v2", fixture.store.get(fixture.lateKey))
+        }
+    }
+
+    /**
+     * Holds a bulk clear inside its purge sweep. A read of another key in the scope owns that
+     * key's write lock while its source of truth reader is gated, so the sweep waits for it after
+     * the bulk delete returned and after the sweep took its registry snapshot.
+     */
+    private suspend fun TestScope.withPurgeSweepHeld(
+        clear: suspend Store<NamespacedTestKey, String>.() -> Unit,
+        durableBookkeeper: Bookkeeper = InMemoryBookkeeper(),
+        lateResult: suspend (call: Int) -> FetcherResult<String> = { FetcherResult.Success("a/late-v$it") },
+        block: suspend (PurgeSweepFixture) -> Unit,
+    ) {
+        val sweptKey = NamespacedTestKey("a", "swept")
+        val gated = PurgeSweepGateSourceOfTruth(InMemorySourceOfTruth(), sweptKey)
+        val lateFetchStarted = CompletableDeferred<Unit>()
+        var calls = 0
+        val store = store<NamespacedTestKey, String> {
+            fetcherOfResult {
+                lateFetchStarted.complete(Unit)
+                lateResult(++calls)
+            }
+            persistence(gated)
+            bookkeeper(durableBookkeeper)
+        }
+        try {
+            val clearing = backgroundScope.async { store.clear() }
+            testScheduler.runCurrent()
+            assertTrue(gated.deleted.isCompleted, "clear must reach the bulk delete")
+            val sweptRead =
+                backgroundScope.async { runCatching { store.get(sweptKey, Freshness.LocalOnly) } }
+            testScheduler.runCurrent()
+            assertTrue(gated.readEntered.isCompleted, "the read must own the write lock")
+            gated.releaseDelete.complete(Unit)
+            testScheduler.runCurrent()
+            assertFalse(clearing.isCompleted, "the purge sweep must wait for the read")
+
+            block(
+                PurgeSweepFixture(
+                    store = store,
+                    lateKey = NamespacedTestKey("a", "late"),
+                    gated = gated,
+                    lateFetchStarted = lateFetchStarted,
+                ) {
+                    gated.releaseRead.complete(Unit)
+                    awaitFromDefault { clearing.await() }
+                    assertMissingResult(awaitFromDefault { sweptRead.await() })
+                },
+            )
+        } finally {
+            gated.releaseDelete.complete(Unit)
+            gated.releaseRead.complete(Unit)
+            store.close()
+        }
+    }
+
+    @Test
     fun clearNamespace_activeCollectorNeverRehydratesRowPendingBulkDelete() = runTest {
         assertNoRehydrationWhileBulkDeletePending(NamespacedTestKey("a", "1")) {
             clearNamespace(StoreNamespace("a"))
@@ -361,5 +534,56 @@ private class PreDeleteGateSourceOfTruth<K : StoreKey, V : Any>(
         deleteEntered.complete(Unit)
         releaseDelete.await()
         delegate.deleteAll()
+    }
+}
+
+private class PurgeSweepFixture(
+    val store: Store<NamespacedTestKey, String>,
+    val lateKey: NamespacedTestKey,
+    val gated: PurgeSweepGateSourceOfTruth,
+    val lateFetchStarted: CompletableDeferred<Unit>,
+    val finishClear: suspend () -> Unit,
+)
+
+/** Holds a bulk delete after it is durable, and holds reads of [gatedKey]. Records writes. */
+@OptIn(DelicateStoreApi::class, ExperimentalStoreApi::class)
+private class PurgeSweepGateSourceOfTruth(
+    private val delegate: SourceOfTruth<NamespacedTestKey, String>,
+    private val gatedKey: NamespacedTestKey,
+) : SourceOfTruth<NamespacedTestKey, String> by delegate {
+    val deleted = CompletableDeferred<Unit>()
+    val releaseDelete = CompletableDeferred<Unit>()
+    val readEntered = CompletableDeferred<Unit>()
+    val releaseRead = CompletableDeferred<Unit>()
+    private val recordedWrites = MutableStateFlow(emptyList<String>())
+    val writes: List<String> get() = recordedWrites.value
+
+    override fun reader(key: NamespacedTestKey): Flow<String?> =
+        flow {
+            if (key === gatedKey) {
+                readEntered.complete(Unit)
+                releaseRead.await()
+            }
+            emitAll(delegate.reader(key))
+        }
+
+    override suspend fun write(
+        key: NamespacedTestKey,
+        value: String,
+    ) {
+        recordedWrites.update { it + value }
+        delegate.write(key, value)
+    }
+
+    override suspend fun deleteNamespace(namespace: StoreNamespace) {
+        delegate.deleteNamespace(namespace)
+        deleted.complete(Unit)
+        releaseDelete.await()
+    }
+
+    override suspend fun deleteAll() {
+        delegate.deleteAll()
+        deleted.complete(Unit)
+        releaseDelete.await()
     }
 }
