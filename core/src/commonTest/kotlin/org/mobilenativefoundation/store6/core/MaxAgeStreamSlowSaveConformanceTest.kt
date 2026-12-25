@@ -171,6 +171,42 @@ class MaxAgeStreamSlowSaveConformanceTest {
     }
 
     @Test
+    fun otherRowAppearsAfterASaveOutlastedTheBound_openStreamJoinsThatSave() = runTest {
+        val sourceOfTruth = SlowSourceOfTruth(Duration.ZERO, visibleDuringWrite = false)
+        val fixture = fixture(sourceOfTruth = sourceOfTruth)
+        val results = collect(fixture.store)
+        advanceTimeBy(1.milliseconds)
+        sourceOfTruth.save = SAVE
+        backgroundScope.launch { fixture.store.get(KEY, Freshness.MustBeFresh) }
+        advanceTimeBy(BOUND + 1.milliseconds)
+
+        sourceOfTruth.report("external")
+        advanceTimeBy(SAVE - BOUND)
+        runCurrent()
+
+        assertEquals("FETCHER value-2", results.last())
+        assertEquals(2, fixture.fetches())
+        fixture.store.close()
+    }
+
+    @Test
+    fun valueExpiresAfterASaveOutlastedTheBound_openStreamJoinsThatSave() = runTest {
+        val sourceOfTruth = SlowSourceOfTruth(Duration.ZERO, visibleDuringWrite = false)
+        val fixture = fixture(sourceOfTruth = sourceOfTruth)
+        // The stream accepts its value for one second, so the bound of the next save ends first.
+        val results = collect(fixture.store, bound = 500.milliseconds)
+        advanceTimeBy(100.milliseconds)
+        sourceOfTruth.save = SAVE
+        backgroundScope.launch { fixture.store.get(KEY, Freshness.MustBeFresh) }
+        advanceTimeBy(SAVE + 1.milliseconds)
+        runCurrent()
+
+        assertEquals(listOf("Loading", "FETCHER value-1", "Loading", "FETCHER value-2"), results)
+        assertEquals(2, fixture.fetches())
+        fixture.store.close()
+    }
+
+    @Test
     fun rowReportedAgainAfterTheBound_streamFetchesAgain() = runTest {
         val sourceOfTruth = SlowSourceOfTruth(SAVE, visibleDuringWrite = true)
         val fixture = fixture(sourceOfTruth = sourceOfTruth)
