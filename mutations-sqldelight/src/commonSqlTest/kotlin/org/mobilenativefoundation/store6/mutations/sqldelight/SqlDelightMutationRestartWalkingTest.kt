@@ -118,6 +118,54 @@ class SqlDelightMutationRestartWalkingTest {
         }
 
     @Test
+    fun discardAndRequeue_surviveReopen() =
+        runTest(timeout = 25.seconds) {
+            val harness = freshJournalHarness()
+            val sourceOfTruth = RestartSqlSourceOfTruth()
+            val key = RestartSqlKey("dead-letters")
+            val server = RestartSqlServer().apply { online = true }
+            lateinit var replace: MutatorRef<RestartSqlKey, String, String>
+            val registry =
+                mutatorRegistry<RestartSqlKey, String> {
+                    replace =
+                        upsert(
+                            id = "replace",
+                            version = 1,
+                            codec = RestartSqlStringCodec,
+                            stales = { _, _ -> StaleSet(emptySet(), emptySet()) },
+                        ) { _, value -> MutationPresence.Present(value) }
+                }
+
+            try {
+                openRestartSqlStore(harness.storage(), sourceOfTruth, registry, server).use { store ->
+                    store.mutate(key, replace, "discarded")
+                    store.mutate(key, replace, "requeued")
+                }
+                val withoutMutator = mutatorRegistry<RestartSqlKey, String> {}
+                openRestartSqlStore(harness.storage(), sourceOfTruth, withoutMutator, server).use { store ->
+                    store.drain(key)
+                    assertEquals(
+                        listOf("mutation-1", "mutation-2"),
+                        store.deadLetters().map { it.mutationId },
+                    )
+                }
+                openRestartSqlStore(harness.storage(), sourceOfTruth, registry, server).use { store ->
+                    assertTrue(store.discardDeadLetter("mutation-1"))
+                    assertEquals("mutation-3", store.requeueDeadLetter("mutation-2"))
+                }
+                openRestartSqlStore(harness.storage(), sourceOfTruth, registry, server).use { store ->
+                    assertEquals(emptyList(), store.deadLetters())
+                    assertEquals(listOf("mutation-3"), store.pendingWrites().map { it.mutationId })
+                    store.drain(key)
+                    assertEquals(emptyList(), store.pendingWrites())
+                    assertEquals(listOf("push:3", "retire:3"), server.calls)
+                }
+            } finally {
+                harness.driver.close()
+            }
+        }
+
+    @Test
     fun mutateAndDrain_runJournalSqlOffTheCallerThread() =
         runTest(timeout = 25.seconds) {
             val driver = ThreadRecordingDriver(freshJournalHarness().driver)

@@ -175,17 +175,31 @@ the mutation engine installs the only overlay.
 
 ### (d) Parked work and retained history
 
-A `PARKED` intent remains durable and appears in `MutationStore.deadLetters()`. It is not
-automatically retried. Its client sequence can pin the retirement high water mark, so later
-completed work does not make all older history eligible for confirmed pruning. Storage can
-continue growing behind that gap. The server can have accepted a parked intent. It accepted every
-one whose failure detail is `ack-value-encode`.
+A `PARKED` intent remains durable and appears in `MutationStore.deadLetters()`. The store never
+sends it again. Until you remove it, its client sequence can pin the retirement high water mark, so
+later completed work does not make all older history eligible for confirmed pruning. Storage can
+continue growing behind that gap.
 
-Inspect the dead letter and retain the codec versions needed to read existing history before
-changing the application. Correcting future writes does not retire an already parked intent.
-The alpha exposes no discard or requeue API for parked work. Recovery that requires changing
-that intent needs a journal migration specific to the application. Normal drain retries do not
-provide it. An `ACKED` adoption failure is a different state: recovery resumes its stored
+You can remove a parked intent in two ways:
+
+* `discardDeadLetter(mutationId)` deletes it from the journal.
+* `requeueDeadLetter(mutationId)` replaces it with a new intent that has the same mutator, stored
+  arguments, and key, in one journal transaction. The new intent goes to the end of the queue with a
+  new mutation ID and a new idempotency key, so the server can't recognize it as a repeat.
+
+`DeadLetter.acceptance` says whether the server accepted the parked intent:
+
+* `NOT_ACCEPTED`: the intent was never sent, or the server answered its last generation with a
+  conflict. You can requeue it.
+* `UNKNOWN`: the journal has neither an acknowledgement nor a conflict for its last generation.
+  `requeueDeadLetter` throws unless you pass `allowDuplicate = true`, and the server can then apply
+  the write twice.
+* `ACCEPTED`: the server acknowledged the intent, and the store could not use the acknowledgement. An
+  example is a failure whose detail is `ack-value-encode`. `requeueDeadLetter` always throws.
+
+Requeuing needs the intent's mutator and a codec that can decode its stored arguments, so retain the
+mutators and codec versions that existing history uses. Correcting future writes does not change an
+already parked intent. An `ACKED` adoption failure is a different state: recovery resumes its stored
 acknowledgement without pushing that generation again.
 
 ### (e) Installation identity

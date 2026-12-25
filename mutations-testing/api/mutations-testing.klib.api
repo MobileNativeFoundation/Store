@@ -150,6 +150,15 @@ abstract class org.mobilenativefoundation.store6.mutations.testing/MutationJourn
     final fun prune_stopsAtServerConfirmedPrefix() // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.prune_stopsAtServerConfirmedPrefix|prune_stopsAtServerConfirmedPrefix(){}[0]
 
     // Targets: [native]
+    final fun removeParkedIntent_deletesEveryRowOfThatIntentOnly() // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.removeParkedIntent_deletesEveryRowOfThatIntentOnly|removeParkedIntent_deletesEveryRowOfThatIntentOnly(){}[0]
+
+    // Targets: [native]
+    final fun removeParkedIntent_rejectsAnIntentThatIsNotParked() // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.removeParkedIntent_rejectsAnIntentThatIsNotParked|removeParkedIntent_rejectsAnIntentThatIsNotParked(){}[0]
+
+    // Targets: [native]
+    final fun removedSequence_countsAsRetiredInATruthfulPrefixAdvance() // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.removedSequence_countsAsRetiredInATruthfulPrefixAdvance|removedSequence_countsAsRetiredInATruthfulPrefixAdvance(){}[0]
+
+    // Targets: [native]
     final fun reopen_roundTripsAliasAndTombstoneRecords() // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.reopen_roundTripsAliasAndTombstoneRecords|reopen_roundTripsAliasAndTombstoneRecords(){}[0]
 
     // Targets: [native]
@@ -237,6 +246,15 @@ abstract class org.mobilenativefoundation.store6.mutations.testing/MutationJourn
     final fun prune_stopsAtServerConfirmedPrefix(): kotlin.js/Promise<kotlin/Unit> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.prune_stopsAtServerConfirmedPrefix|prune_stopsAtServerConfirmedPrefix(){}[0]
 
     // Targets: [js]
+    final fun removeParkedIntent_deletesEveryRowOfThatIntentOnly(): kotlin.js/Promise<kotlin/Unit> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.removeParkedIntent_deletesEveryRowOfThatIntentOnly|removeParkedIntent_deletesEveryRowOfThatIntentOnly(){}[0]
+
+    // Targets: [js]
+    final fun removeParkedIntent_rejectsAnIntentThatIsNotParked(): kotlin.js/Promise<kotlin/Unit> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.removeParkedIntent_rejectsAnIntentThatIsNotParked|removeParkedIntent_rejectsAnIntentThatIsNotParked(){}[0]
+
+    // Targets: [js]
+    final fun removedSequence_countsAsRetiredInATruthfulPrefixAdvance(): kotlin.js/Promise<kotlin/Unit> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.removedSequence_countsAsRetiredInATruthfulPrefixAdvance|removedSequence_countsAsRetiredInATruthfulPrefixAdvance(){}[0]
+
+    // Targets: [js]
     final fun reopen_roundTripsAliasAndTombstoneRecords(): kotlin.js/Promise<kotlin/Unit> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.reopen_roundTripsAliasAndTombstoneRecords|reopen_roundTripsAliasAndTombstoneRecords(){}[0]
 
     // Targets: [js]
@@ -322,6 +340,15 @@ abstract class org.mobilenativefoundation.store6.mutations.testing/MutationJourn
 
     // Targets: [wasmJs]
     final fun prune_stopsAtServerConfirmedPrefix(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.prune_stopsAtServerConfirmedPrefix|prune_stopsAtServerConfirmedPrefix(){}[0]
+
+    // Targets: [wasmJs]
+    final fun removeParkedIntent_deletesEveryRowOfThatIntentOnly(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.removeParkedIntent_deletesEveryRowOfThatIntentOnly|removeParkedIntent_deletesEveryRowOfThatIntentOnly(){}[0]
+
+    // Targets: [wasmJs]
+    final fun removeParkedIntent_rejectsAnIntentThatIsNotParked(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.removeParkedIntent_rejectsAnIntentThatIsNotParked|removeParkedIntent_rejectsAnIntentThatIsNotParked(){}[0]
+
+    // Targets: [wasmJs]
+    final fun removedSequence_countsAsRetiredInATruthfulPrefixAdvance(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.removedSequence_countsAsRetiredInATruthfulPrefixAdvance|removedSequence_countsAsRetiredInATruthfulPrefixAdvance(){}[0]
 
     // Targets: [wasmJs]
     final fun reopen_roundTripsAliasAndTombstoneRecords(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.reopen_roundTripsAliasAndTombstoneRecords|reopen_roundTripsAliasAndTombstoneRecords(){}[0]

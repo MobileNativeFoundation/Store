@@ -73,6 +73,6 @@ fun MutationStoreBuilder<NoteKey, Note>.keepTitleEdit() {
 }
 ```
 
-A merge must be pure, because it can run again for the same conflict. A merge that throws moves the write to `deadLetters()`.
+A merge must be pure, because it can run again for the same conflict. A merge that throws moves the write to `deadLetters()`. From `6.0.0-alpha03`, you can [requeue or discard](journal.md#dead-letters) that write.
 
 `conflicts { precondition { } }` selects which metadata goes into `request.baseMeta`. Without it, the store sends the metadata that it saved with the confirmed value, including the etag. Most apps don't need it.
