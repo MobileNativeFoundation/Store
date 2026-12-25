@@ -23,7 +23,8 @@ import org.mobilenativefoundation.store6.core.StoreNamespace
  * interface. Cooperative cancellation may still propagate. An implementation may also throw when
  * the caller runs the operation inside [TransactionalSourceOfTruth.withTransaction] on the same
  * database, because an absorbed failure there could undo the caller's other writes without
- * reporting it. [recordSuccess] clears the prior failure timestamp and count.
+ * reporting it. An implementation that is a [TransactionParticipant] must throw there.
+ * [recordSuccess] clears the prior failure timestamp and count.
  *
  * The maintenance methods [markStale], [advanceStaleWatermark],
  * [advanceGlobalStaleWatermark], [forgetNamespace], and [forgetAll] may report storage failures by

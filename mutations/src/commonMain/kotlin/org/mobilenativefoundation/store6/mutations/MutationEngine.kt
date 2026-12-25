@@ -25,6 +25,7 @@ import org.mobilenativefoundation.store6.core.StoreException
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
+import org.mobilenativefoundation.store6.core.seam.AcknowledgementTransaction
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.FreshnessEvidence
 import org.mobilenativefoundation.store6.core.seam.KeyStatus
@@ -44,6 +45,7 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationExecutionPhas
 import org.mobilenativefoundation.store6.mutations.storage.MutationExecutionRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationFailureRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationIntentRecord
+import org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction
 import org.mobilenativefoundation.store6.mutations.storage.MutationKeyAliasRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationKeyTombstoneRecord
 import org.mobilenativefoundation.store6.mutations.storage.MutationTombstoneState
@@ -92,6 +94,9 @@ internal const val DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH: String = "conflict-ref
 
 /** Stable machine detail for a conflicted key that could not be read back after its refresh. */
 internal const val DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE: String = "conflict-recapture-failed"
+
+/** Stable machine detail for a server value that the codec can't copy for the merge. */
+internal const val DRAIN_FAILURE_DETAIL_CONFLICT_SERVER_VALUE: String = "conflict-server-value-codec"
 
 /** Stable machine detail for a merged value that the codec can't encode and decode. */
 internal const val DRAIN_FAILURE_DETAIL_CONFLICT_MERGED_VALUE: String = "conflict-merged-value-codec"
@@ -172,6 +177,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     // focused backoff tests supply a seeded generator before eligibility policy is materialized.
     private val backoffRandom: Random = Random.Default,
     private val namespaceInvalidation: suspend (StoreNamespace) -> Unit = {},
+    // Non-null when the source of truth, the bookkeeper, and the journal share one transaction.
+    private val acknowledgementJournal: AcknowledgementJournal? = null,
     // Sees every clear that an app requests through the store that owns this engine.
     private val clearTracker: MutationClearTracker = MutationClearTracker(),
 ) {
@@ -293,9 +300,10 @@ internal class MutationEngine<K : StoreKey, V : Any>(
 
     /**
      * Projects confirmed residence through the current pending intents. An acknowledged head
-     * uses observed residence only when its exact source-adoption identity is present. Otherwise
-     * its immutable attempted result remains the pending projection basis, including after
-     * restart or engine eviction; queued siblings still project over that basis.
+     * uses observed residence when its exact source-adoption identity is present, or when the
+     * journal says that its result is already saved under this key. Otherwise its immutable
+     * attempted result remains the pending projection basis, including after restart or engine
+     * eviction. Queued siblings still project over that basis.
      *
      * Store stamps a changed projection with `OVERLAY` origin, zero age, and no staleness.
      * `OVERLAY` is therefore the pending-write affordance; staleness is not. The shared [changes]
@@ -407,6 +415,12 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 if (intent != null) durableAcks[intent.mutationId] = ack
             }
 
+            // A removed dead letter leaves an allocated sequence without an intent row.
+            val storedSequences = snapshot.intents.mapTo(mutableSetOf()) { it.clientSequence }
+            for (sequence in client.retiredThroughSequence + 1L..client.lastAllocatedSequence) {
+                if (sequence !in storedSequences) retiredSequences += sequence
+            }
+
             for (intent in snapshot.intents.sortedBy { it.clientSequence }) {
                 val execution = executionsBySequence[intent.clientSequence] ?: continue
                 val phase = execution.phase.toEnginePhase()
@@ -456,6 +470,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                             attempts = execution.attempt,
                             failure = failure.toPublicFailure(),
                             parkedAtEpochMillis = failure.occurredAt,
+                            acceptance =
+                                acceptanceOf(failure, durableAttempts[intent.mutationId]),
                         )
                     continue
                 }
@@ -1066,6 +1082,230 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         return deadLettersByMutationId.values.sortedBy { it.parkedAtEpochMillis }
     }
 
+    /** Deletes a dead letter's journal rows and releases its sequence to the retirement prefix. */
+    internal suspend fun discardDeadLetter(mutationId: String): Boolean {
+        ensureHydrated()
+        if (deadLettersByMutationId[mutationId] == null) return false
+        return withContext(NonCancellable) {
+            val discarded =
+                retirementPass.withLock {
+                    val execution =
+                        durableExecutions[mutationId]
+                            ?.takeIf { deadLettersByMutationId[mutationId] != null }
+                            ?: return@withLock null
+                    val commit =
+                        requireNotNull(durableJournal).storage.transaction { transaction ->
+                            removeDeadLetterIn(transaction, execution.clientSequence)
+                        }
+                    publishDeadLetterRemovalLocked(mutationId, execution, commit, requeuedAs = null)
+                } ?: return@withContext false
+            eventBus.tryEmit(discarded)
+            true
+        }
+    }
+
+    /**
+     * Replaces a dead letter with a new intent at the terminal identity of its key. PARKED stays
+     * terminal: the parked sequence is removed, and the new intent has its own sequence and
+     * idempotency root.
+     */
+    internal suspend fun requeueDeadLetter(
+        mutationId: String,
+        allowDuplicate: Boolean,
+    ): String? {
+        ensureHydrated()
+        val letter = deadLettersByMutationId[mutationId] ?: return null
+        when (letter.acceptance) {
+            MutationAcceptance.NOT_ACCEPTED -> Unit
+            MutationAcceptance.UNKNOWN ->
+                check(allowDuplicate) {
+                    "The server can have accepted '$mutationId'. Requeue it with " +
+                        "allowDuplicate = true only if applying it twice is safe."
+                }
+            MutationAcceptance.ACCEPTED ->
+                error("The server accepted '$mutationId', so it can't be requeued. Discard it.")
+        }
+        val durable = requireNotNull(durableJournal)
+        val parkedSequence = durableExecutions[mutationId]?.clientSequence ?: return null
+        val parked =
+            durable.storage.transaction { transaction ->
+                transaction.intents(clientId).firstOrNull { it.clientSequence == parkedSequence }
+            } ?: return null
+        // Codec work runs outside the storage transaction and the engine locks.
+        val args = decodeRequeuedArgs(parked)
+        return withContext(NonCancellable) {
+            val requeued =
+                retirementPass.withLock {
+                    mutations.withLock {
+                        requeueDeadLetterLocked(durable, letter, parked, args)
+                    }
+                } ?: return@withContext null
+            signalSink.emit(ProjectionRevisionKey(requeued.identity))
+            eventBus.tryEmit(requeued.discarded)
+            eventBus.tryEmit(requeued.enqueued)
+            mutations.withLock { pendingEnqueuePublications.remove(requeued.enqueued.mutationId) }
+            requeued.enqueued.mutationId
+        }
+    }
+
+    private fun decodeRequeuedArgs(parked: MutationIntentRecord): Any {
+        val registration =
+            checkNotNull(registry.registrations[parked.mutatorId]) {
+                "No mutator '${parked.mutatorId}' is registered, so '${parked.mutationId}' can't be " +
+                    "requeued."
+            }
+        return try {
+            registration.decodeArgs(parked.mutatorVersion, parked.argsBlob)
+        } catch (failure: Throwable) {
+            if (failure is CancellationException) throw failure
+            throw IllegalStateException(
+                "The args codec of mutator '${parked.mutatorId}' can't decode the stored arguments " +
+                    "of '${parked.mutationId}', so it can't be requeued.",
+                failure,
+            )
+        }
+    }
+
+    /** Runs under [retirementPass] and [mutations]. Null means that another call won. */
+    private suspend fun requeueDeadLetterLocked(
+        durable: StorageBackedMutationJournal<V>,
+        letter: DeadLetter,
+        parked: MutationIntentRecord,
+        args: Any,
+    ): RequeuedDeadLetter? {
+        if (deadLettersByMutationId[parked.mutationId] == null) return null
+        val parkedExecution = requireNotNull(durableExecutions[parked.mutationId])
+        val identity = aliasRouter.terminalOf(KeyIdentity(letter.namespace, letter.canonicalId))
+        val sequence = nextMutationSequence + 1L
+        val newId = "mutation-$sequence"
+        val createdAt = wallClock.nowEpochMillis()
+        val execution =
+            MutationExecutionRecord(
+                clientId = clientId,
+                clientSequence = sequence,
+                phase = StoredExecutionPhase.UNPREPARED,
+                currentGeneration = 0,
+                attempt = 0,
+                lastAttemptAt = null,
+                activeFailureId = null,
+                retiredAt = null,
+            )
+        val commit =
+            durable.storage.transaction { transaction ->
+                val removal =
+                    removeDeadLetterIn(
+                        transaction = transaction,
+                        clientSequence = parked.clientSequence,
+                        allocatedSequence = sequence,
+                    )
+                transaction.insertIntent(
+                    recordVersion = parked.recordVersion,
+                    clientId = clientId,
+                    clientSequence = sequence,
+                    mutationId = newId,
+                    namespace = identity.namespace,
+                    canonicalId = identity.canonicalId,
+                    mutatorId = parked.mutatorId,
+                    mutatorVersion = parked.mutatorVersion,
+                    argsBlob = parked.argsBlob,
+                    idempotencyRoot = "$clientId:$sequence",
+                    createdAt = createdAt,
+                )
+                transaction.insertExecution(execution)
+                removal
+            }
+        nextMutationSequence = sequence
+        acceptedIntentIdentities[newId] = identity
+        pendingEnqueuePublications += newId
+        phases[newId] = MutationExecutionPhase.UNPREPARED
+        durableExecutions[newId] = execution
+        val discarded =
+            publishDeadLetterRemovalLocked(
+                mutationId = parked.mutationId,
+                execution = parkedExecution,
+                commit = commit,
+                requeuedAs = newId,
+            )
+        durable.publishCommitted(
+            identity,
+            JournalEntry(
+                mutationId = newId,
+                mutatorId = parked.mutatorId,
+                args = args,
+                clientSequence = sequence,
+                createdAtEpochMillis = createdAt,
+                durableClientSequence = sequence,
+            ),
+        )
+        return RequeuedDeadLetter(
+            identity = identity,
+            discarded = discarded,
+            enqueued =
+                MutationEnqueued(
+                    mutationId = newId,
+                    identity = identity.toEventIdentity(),
+                    occurredAtEpochMillis = createdAt,
+                    clientSequence = sequence,
+                    mutatorId = parked.mutatorId,
+                ),
+        )
+    }
+
+    /** Removes the parked rows and advances the prefix over the removed sequence. */
+    private fun removeDeadLetterIn(
+        transaction: MutationJournalTransaction,
+        clientSequence: Long,
+        allocatedSequence: Long? = null,
+    ): DeadLetterRemovalCommit {
+        val intent = transaction.intents(clientId).single { it.clientSequence == clientSequence }
+        val client = requireNotNull(transaction.client(clientId))
+        transaction.removeParkedIntent(clientId, clientSequence)
+        val gaps = retiredSequences.toMutableSet().apply { add(clientSequence) }
+        var prefix = client.retiredThroughSequence
+        while (gaps.remove(prefix + 1L)) prefix += 1L
+        transaction.advanceClient(
+            MutationClientRecord(
+                recordVersion = client.recordVersion,
+                clientId = client.clientId,
+                lastAllocatedSequence = allocatedSequence ?: client.lastAllocatedSequence,
+                retiredThroughSequence = prefix,
+                serverConfirmedRetiredThroughSequence =
+                    client.serverConfirmedRetiredThroughSequence,
+                createdAt = client.createdAt,
+            ),
+        )
+        return DeadLetterRemovalCommit(
+            acceptedIdentity = KeyIdentity(intent.namespace, intent.canonicalId),
+            retiredThroughSequence = prefix,
+        )
+    }
+
+    /** Publishes the runtime half of a committed removal. Runs under [retirementPass]. */
+    private fun publishDeadLetterRemovalLocked(
+        mutationId: String,
+        execution: MutationExecutionRecord,
+        commit: DeadLetterRemovalCommit,
+        requeuedAs: String?,
+    ): MutationDiscarded {
+        val identity =
+            durableAttempts[mutationId]?.toEventIdentity()
+                ?: commit.acceptedIdentity.toEventIdentity()
+        deadLettersByMutationId.remove(mutationId)
+        releaseEntryCaches(mutationId)
+        retiredSequences += execution.clientSequence
+        while (retiredSequences.remove(retiredThroughSequence + 1L)) {
+            retiredThroughSequence += 1L
+        }
+        check(retiredThroughSequence == commit.retiredThroughSequence)
+        return MutationDiscarded(
+            mutationId = mutationId,
+            identity = identity,
+            occurredAtEpochMillis = wallClock.nowEpochMillis(),
+            generation = execution.currentGeneration,
+            requeuedAs = requeuedAs,
+        )
+    }
+
     internal fun projectAll(
         key: K,
         base: V?,
@@ -1073,11 +1313,20 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     ): V? {
         val identity = key.identity()
         val tombstones = hydratedTombstones.toList()
-        // Retirement removes journal membership before releasing its projection snapshot.
+        // Retirement removes journal membership before releasing its projection snapshot, and
+        // before it advances the execution past EFFECTS_PENDING.
+        val executions = durableExecutions.snapshot()
+        val attempts = durableAttempts.snapshot()
+        val acks = durableAcks.snapshot()
         val acknowledged = acknowledgedProjections.snapshot()
         val snapshot = journal.runtimeSnapshot()
         val entries = snapshot.entries[identity].orEmpty()
-        val pending = orderedPending(identity, entries, snapshot.aliases, tombstones)
+        val pending =
+            orderedPending(identity, entries, snapshot.aliases, tombstones)
+                .filterNot { entry ->
+                    executions[entry.mutationId]?.phase == StoredExecutionPhase.EFFECTS_PENDING &&
+                        savedIdentity(attempts[entry.mutationId], acks[entry.mutationId]) == identity
+                }
         val head =
             pending.firstOrNull { entry ->
                 adoption != null && acknowledged[entry.mutationId]?.adoption === adoption
@@ -1100,6 +1349,18 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             }
         }
         return (projected as? MutationPresence.Present)?.value
+    }
+
+    /** The key whose source row receives an acknowledged result. A redirect names another key. */
+    private fun savedIdentity(
+        attempt: MutationAttemptRecord?,
+        ack: MutationAckRecord?,
+    ): KeyIdentity? {
+        if (attempt == null || ack == null) return null
+        return KeyIdentity(
+            ack.canonicalTargetNamespace ?: attempt.effectiveNamespace,
+            ack.canonicalTargetId ?: attempt.effectiveCanonicalId,
+        )
     }
 
     // -----------------------------------------------------------------------------------------
@@ -1947,15 +2208,35 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 initialEntry = cursor.entry,
             )
         } else {
-            drainIdentityDurable(
-                key = cursor.processingKey,
-                lockKey = cursor.lockKey,
-                sequenceBound = sequenceBound,
-                overrideBackoff = overrideBackoff,
-                initialEntry = cursor.entry,
-                effectTargets = cursor.effectTargets,
+            var adopted: JournalEntry<V>? = null
+            try {
+                drainIdentityDurable(
+                    key = cursor.processingKey,
+                    lockKey = cursor.lockKey,
+                    sequenceBound = sequenceBound,
+                    overrideBackoff = overrideBackoff,
+                    initialEntry = cursor.entry,
+                    effectTargets = cursor.effectTargets,
+                    onAdoption = { entry -> adopted = entry },
+                )
+            } finally {
+                adopted?.let { entry -> signalUnretiredAdoption(entry) }
+            }
+        }
+
+    /**
+     * Refreshes the overlay of a saved write that this pass did not retire. A source row can arrive
+     * before the phase advances, and only retirement signals the overlay after that.
+     */
+    private suspend fun signalUnretiredAdoption(entry: JournalEntry<V>) {
+        if (durableExecutions[entry.mutationId]?.phase != StoredExecutionPhase.EFFECTS_PENDING) return
+        val attempt = requireNotNull(durableAttempts[entry.mutationId])
+        withContext(NonCancellable) {
+            signalSink.emit(
+                ProjectionRevisionKey(KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId)),
             )
         }
+    }
 
     /** The path taken by direct, codec-less engine constructions in module tests. */
     private suspend fun drainIdentityLegacy(
@@ -2120,6 +2401,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         overrideBackoff: Boolean,
         initialEntry: JournalEntry<V>?,
         effectTargets: Map<KeyIdentity, TerminalKeyResolution<K>>,
+        onAdoption: (JournalEntry<V>) -> Unit,
     ): DrainStep<K, V>? {
         val lockIdentity = lockKey.identity()
         var currentKey = key
@@ -2190,6 +2472,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                     }
                     val effectiveKey =
                         if (effectiveIdentity == currentKey.identity()) currentKey else lockKey
+                    onAdoption(entry)
                     resumeDurableAck(currentKey, effectiveKey, entry)
                     entryHint = entry
                     continue
@@ -2732,33 +3015,55 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * by the same `status -> LocalOnly` algorithm. StoreError.Missing means authoritative Absent,
      * unless a clear overlapped the read; see [readConflictTheirs]. Any other barrier or recapture
      * failure is published and preserves the phase, generation, and backoff state for a later pass.
-     * A merged value that the codec can't copy does the same.
+     * A merged value that the codec can't copy does the same. If a merge is registered and the codec
+     * can't copy `theirs` for it, the intent parks instead.
      */
     private suspend fun resumeDurableConflict(
         key: K,
         entry: JournalEntry<V>,
         attempt: MutationAttemptRecord,
     ): DurableConflictOutcome {
-        val theirs = readConflictTheirs(key, entry, attempt)
+        val recaptured = readConflictTheirs(key, entry, attempt)
         val (base, mine) =
             decodeAttemptOrPark(key, entry, attempt) ?: return DurableConflictOutcome.PARKED
         val merge = conflicts?.merge
+        if (merge == null) {
+            // Nothing reads the value without a merge, so the server wins even if the codec can't
+            // copy the value.
+            retireDurableServerWins(
+                identity = KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
+                entry = entry,
+            )
+            return DurableConflictOutcome.RETIRED
+        }
+        // The merge gets its own copy, so it can't change the value that a retry stores as its base.
+        val (theirs, mergeInput) =
+            try {
+                val copied = copiedPresence(recaptured.presence)
+                CapturedBase(copied, recaptured.meta) to copiedPresence(copied)
+            } catch (failure: Throwable) {
+                if (failure is CancellationException) throw failure
+                parkDurablePreAck(
+                    identity = key.identity(),
+                    entry = entry,
+                    kind = MutationFailureKind.CODEC,
+                    detail = DRAIN_FAILURE_DETAIL_CONFLICT_SERVER_VALUE,
+                    message = failure.message ?: "Mutation value codec failed without a message.",
+                )
+                return DurableConflictOutcome.PARKED
+            }
         val resolution: MutationConflictResolution<V> =
-            if (merge == null) {
-                MutationConflictResolution.ServerWins
-            } else {
-                try {
-                    merge(base, mine, copiedPresence(theirs.presence))
-                } catch (failure: Throwable) {
-                    if (failure is CancellationException) throw failure
-                    parkDurableConflictFailure(
-                        identity = KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
-                        entry = entry,
-                        detail = "merge-failed",
-                        message = failure.message ?: "Mutation conflict merge failed without a message.",
-                    )
-                    return DurableConflictOutcome.PARKED
-                }
+            try {
+                merge(base, mine, mergeInput)
+            } catch (failure: Throwable) {
+                if (failure is CancellationException) throw failure
+                parkDurableConflictFailure(
+                    identity = KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
+                    entry = entry,
+                    detail = "merge-failed",
+                    message = failure.message ?: "Mutation conflict merge failed without a message.",
+                )
+                return DurableConflictOutcome.PARKED
             }
         return when (resolution) {
             is MutationConflictResolution.Retry -> {
@@ -2826,11 +3131,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                             attempt,
                             DRAIN_FAILURE_DETAIL_CONFLICT_RECAPTURE,
                         ) {
-                            val recaptured = captureBase(key)
-                            CapturedBase(
-                                presence = copiedPresence(recaptured.presence),
-                                meta = snapshotMeta(recaptured.meta),
-                            )
+                            captureBase(key)
                         }.takeUnless {
                             needsServerValue &&
                                 it.presence is MutationPresence.Absent &&
@@ -3096,46 +3397,55 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         }
     }
 
-    /** Publishes the runtime half of a committed PARKED accepted-state handoff. */
+    /**
+     * Publishes the runtime half of a committed PARKED accepted-state handoff. A dead letter can be
+     * removed as soon as it is visible. A removal takes [retirementPass], so holding it here keeps
+     * the removal and its event after the state change and [MutationParked]. The overlay signal
+     * comes last, outside the lock, because a slow collector can suspend it.
+     */
     private suspend fun publishDurablePark(
         identity: KeyIdentity,
         entry: JournalEntry<V>,
         commit: DurableParkCommit,
     ) {
         val publicFailure = commit.failure.toPublicFailure()
-        durableExecutions[entry.mutationId] = commit.execution
-        phases[entry.mutationId] = MutationExecutionPhase.PARKED
-        completedAttempts[entry.mutationId] = commit.execution.attempt
-        drainFailures += publicFailure
-        deadLettersByMutationId[entry.mutationId] =
-            DeadLetter(
-                namespace = identity.namespace,
-                canonicalId = identity.canonicalId,
-                mutationId = entry.mutationId,
-                mutatorId = entry.mutatorId,
-                generation = commit.execution.currentGeneration,
-                attempts = commit.execution.attempt,
-                failure = publicFailure,
-                parkedAtEpochMillis = commit.failure.occurredAt,
+        retirementPass.withLock {
+            val attempt = durableAttempts[entry.mutationId]
+            durableExecutions[entry.mutationId] = commit.execution
+            phases[entry.mutationId] = MutationExecutionPhase.PARKED
+            completedAttempts[entry.mutationId] = commit.execution.attempt
+            drainFailures += publicFailure
+            deadLettersByMutationId[entry.mutationId] =
+                DeadLetter(
+                    namespace = identity.namespace,
+                    canonicalId = identity.canonicalId,
+                    mutationId = entry.mutationId,
+                    mutatorId = entry.mutatorId,
+                    generation = commit.execution.currentGeneration,
+                    attempts = commit.execution.attempt,
+                    failure = publicFailure,
+                    parkedAtEpochMillis = commit.failure.occurredAt,
+                    acceptance = acceptanceOf(commit.failure, attempt),
+                )
+            preAckParkCandidates.remove(entry.mutationId)
+            codecBlockedMutationIds.remove(entry.mutationId)
+            journal.retire(identity, entry.mutationId)
+            releaseAcknowledgement(entry.mutationId)
+            val eventIdentity =
+                attempt?.toEventIdentity()
+                    ?: requireNotNull(acceptedIntentIdentities[entry.mutationId]).toEventIdentity()
+            eventBus.tryEmit(
+                MutationParked(
+                    mutationId = entry.mutationId,
+                    identity = eventIdentity,
+                    occurredAtEpochMillis = commit.failure.occurredAt,
+                    generation = commit.execution.currentGeneration,
+                    failure = publicFailure,
+                ),
             )
-        preAckParkCandidates.remove(entry.mutationId)
-        codecBlockedMutationIds.remove(entry.mutationId)
-        journal.retire(identity, entry.mutationId)
-        releaseAcknowledgement(entry.mutationId)
+            acceptedIntentIdentities.remove(entry.mutationId)
+        }
         signalSink.emit(ProjectionRevisionKey(identity))
-        val eventIdentity =
-            durableAttempts[entry.mutationId]?.toEventIdentity()
-                ?: requireNotNull(acceptedIntentIdentities[entry.mutationId]).toEventIdentity()
-        eventBus.tryEmit(
-            MutationParked(
-                mutationId = entry.mutationId,
-                identity = eventIdentity,
-                occurredAtEpochMillis = commit.failure.occurredAt,
-                generation = commit.execution.currentGeneration,
-                failure = publicFailure,
-            ),
-        )
-        acceptedIntentIdentities.remove(entry.mutationId)
     }
 
     private fun buildPushFromDurableAttempt(
@@ -3547,65 +3857,118 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         entry: JournalEntry<V>,
     ) {
         val ack = requireNotNull(durableAcks[entry.mutationId])
-        when (ack.authoritativePresence) {
-            MutationPresenceState.PRESENT -> {
-                val authoritative =
-                    try {
-                        checkNotNull(valueCodec).decodeCopied(
-                            ack.valueCodecVersion,
-                            checkNotNull(ack.authoritativeBlob),
-                        )
-                    } catch (failure: Throwable) {
-                        if (failure is CancellationException) throw failure
-                        throwPostAckFailureWithEvidence(
-                            primary = failure,
-                            entry = entry,
-                            kind = MutationFailureKind.CODEC,
-                            detail = HYDRATION_FAILURE_DETAIL_VALUE_ACKED,
-                            message =
-                                failure.message
-                                    ?: "Acknowledged value decoding failed without a message.",
-                        )
-                    }
-                try {
-                    val prepared = requireNotNull(acknowledgedProjections[entry.mutationId])
+        val authoritative =
+            when (ack.authoritativePresence) {
+                MutationPresenceState.PRESENT -> decodeAcknowledgedValue(entry, ack)
+                MutationPresenceState.ABSENT -> null
+            }
+        val prepared =
+            if (authoritative == null) null else requireNotNull(acknowledgedProjections[entry.mutationId])
+        val advance = acknowledgementJournal?.let { journal -> AdoptionAdvance(entry, journal) }
+        try {
+            when {
+                advance != null ->
+                    handle.commitAcknowledgement(
+                        key = if (authoritative == null) key else effectiveKey,
+                        value = authoritative,
+                        etag = ack.etag,
+                        freshnessEvidence = prepared?.freshnessEvidence,
+                        adoption = prepared?.adoption,
+                        transaction = advance,
+                    )
+                authoritative == null -> absentAdoption(key)
+                else ->
                     handle.applyAcknowledgement(
                         effectiveKey,
                         authoritative,
                         ack.etag,
-                        prepared.freshnessEvidence,
+                        checkNotNull(prepared).freshnessEvidence,
                         prepared.adoption,
                     )
-                } catch (failure: Throwable) {
-                    if (failure is CancellationException) throw failure
-                    throwPostAckFailureWithEvidence(
-                        primary = failure,
-                        entry = entry,
-                        kind = MutationFailureKind.ADOPTION,
-                        detail = "adoption-failed",
-                        message =
-                            failure.message ?: "Mutation adoption failed without a message.",
-                    )
-                }
             }
-            MutationPresenceState.ABSENT -> {
-                try {
-                    absentAdoption(key)
-                } catch (failure: Throwable) {
-                    if (failure is CancellationException) throw failure
-                    throwPostAckFailureWithEvidence(
-                        primary = failure,
-                        entry = entry,
-                        kind = MutationFailureKind.ADOPTION,
-                        detail = "adoption-failed",
-                        message =
-                            failure.message ?: "Mutation adoption failed without a message.",
-                    )
+        } catch (failure: Throwable) {
+            val journalFailure = advance?.failure
+            if (journalFailure is AlreadyAdoptedException) {
+                publishDurableEffectsPending(entry, journalFailure.saved)
+                return
+            }
+            if (failure is CancellationException) throw failure
+            if (journalFailure != null) throw retryablePostAckFailure(entry, journalFailure)
+            throwPostAckFailureWithEvidence(
+                primary = failure,
+                entry = entry,
+                kind = MutationFailureKind.ADOPTION,
+                detail = "adoption-failed",
+                message = failure.message ?: "Mutation adoption failed without a message.",
+            )
+        }
+        if (advance == null) persistDurableEffectsPending(entry)
+    }
+
+    private suspend fun decodeAcknowledgedValue(
+        entry: JournalEntry<V>,
+        ack: MutationAckRecord,
+    ): V =
+        try {
+            checkNotNull(valueCodec).decodeCopied(
+                ack.valueCodecVersion,
+                checkNotNull(ack.authoritativeBlob),
+            )
+        } catch (failure: Throwable) {
+            if (failure is CancellationException) throw failure
+            throwPostAckFailureWithEvidence(
+                primary = failure,
+                entry = entry,
+                kind = MutationFailureKind.CODEC,
+                detail = HYDRATION_FAILURE_DETAIL_VALUE_ACKED,
+                message =
+                    failure.message ?: "Acknowledged value decoding failed without a message.",
+            )
+        }
+
+    /**
+     * Advances [entry] to EFFECTS_PENDING in the transaction that saves its acknowledged value.
+     *
+     * A commit can succeed and still throw, for example from a query listener. The next attempt then
+     * finds EFFECTS_PENDING saved while memory still says ACKED. It rolls back with
+     * [AlreadyAdoptedException], so the acknowledged value cannot replace a newer one.
+     */
+    private inner class AdoptionAdvance(
+        private val entry: JournalEntry<V>,
+        private val journal: AcknowledgementJournal,
+    ) : AcknowledgementTransaction {
+        private val advanced = adoptedExecution(entry)
+
+        var failure: Throwable? = null
+            private set
+
+        override fun write() {
+            try {
+                journal.join { transaction ->
+                    val saved =
+                        transaction.executions(clientId).single { execution ->
+                            execution.clientSequence == entry.durableClientSequence
+                        }
+                    if (saved.phase == StoredExecutionPhase.EFFECTS_PENDING) {
+                        throw AlreadyAdoptedException(saved)
+                    }
+                    check(saved.phase == StoredExecutionPhase.ACKED) {
+                        "Durable adoption advance requires a saved ACKED, but was ${saved.phase}."
+                    }
+                    transaction.advanceExecution(advanced)
                 }
+            } catch (failure: Throwable) {
+                this.failure = failure
+                throw failure
             }
         }
-        persistDurableEffectsPending(entry)
+
+        override fun onCommitted() = publishDurableEffectsPending(entry, advanced)
     }
+
+    private class AlreadyAdoptedException(
+        val saved: MutationExecutionRecord,
+    ) : RuntimeException("The acknowledged value was already saved.")
 
     /**
      * Executes one stable pending-effect snapshot before attempting retirement finalization. No
@@ -4089,16 +4452,28 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     /** Commits the adoption advance independently of retirement finalization. */
     private suspend fun persistDurableEffectsPending(entry: JournalEntry<V>) {
         val durable = requireNotNull(durableJournal)
-        val previous = requireNotNull(durableExecutions[entry.mutationId])
-        require(previous.phase == StoredExecutionPhase.ACKED) {
-            "Durable adoption advance requires ACKED, but was ${previous.phase}."
-        }
-        val effectsPending = previous.copyExecution(phase = StoredExecutionPhase.EFFECTS_PENDING)
+        val effectsPending = adoptedExecution(entry)
         retryablePostAckPersistence(entry) {
             durable.storage.transaction { transaction ->
                 transaction.advanceExecution(effectsPending)
             }
         }
+        publishDurableEffectsPending(entry, effectsPending)
+    }
+
+    private fun adoptedExecution(entry: JournalEntry<V>): MutationExecutionRecord {
+        val previous = requireNotNull(durableExecutions[entry.mutationId])
+        require(previous.phase == StoredExecutionPhase.ACKED) {
+            "Durable adoption advance requires ACKED, but was ${previous.phase}."
+        }
+        return previous.copyExecution(phase = StoredExecutionPhase.EFFECTS_PENDING)
+    }
+
+    /** Publishes the runtime half of a committed adoption advance. */
+    private fun publishDurableEffectsPending(
+        entry: JournalEntry<V>,
+        effectsPending: MutationExecutionRecord,
+    ) {
         durableExecutions[entry.mutationId] = effectsPending
         phases[entry.mutationId] = MutationExecutionPhase.EFFECTS_PENDING
         val attempt = requireNotNull(durableAttempts[entry.mutationId])
@@ -4262,6 +4637,10 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         check(durableExecutions[mutationId]?.phase == StoredExecutionPhase.RETIRED) {
             "Only a retired mutation may release its completed payloads."
         }
+        releaseEntryCaches(mutationId)
+    }
+
+    private fun releaseEntryCaches(mutationId: String) {
         durableExecutions.remove(mutationId)
         durableAttempts.remove(mutationId)
         durableAcks.remove(mutationId)
@@ -4874,6 +5253,17 @@ private class DurableParkCommit(
     val execution: MutationExecutionRecord,
 )
 
+private class DeadLetterRemovalCommit(
+    val acceptedIdentity: KeyIdentity,
+    val retiredThroughSequence: Long,
+)
+
+private class RequeuedDeadLetter(
+    val identity: KeyIdentity,
+    val discarded: MutationDiscarded,
+    val enqueued: MutationEnqueued,
+)
+
 /** Signal-only key: core matches Overlay.changes solely by namespace/canonical identity. */
 private class ProjectionRevisionKey(
     identity: KeyIdentity,
@@ -4893,6 +5283,22 @@ private fun MutationFailureRecord.toPublicFailure(): MutationFailure =
         message = message,
         occurredAtEpochMillis = occurredAt,
     )
+
+/**
+ * Derives a parked intent's acceptance from its failure and its current attempt, which is null
+ * before the first preparation. An intent reaches a new generation only after the server answered
+ * the previous one with a conflict, so the current attempt decides.
+ */
+private fun acceptanceOf(
+    failure: MutationFailureRecord,
+    attempt: MutationAttemptRecord?,
+): MutationAcceptance =
+    when {
+        failure.kind == MutationFailureKind.PROTOCOL ||
+            failure.detail == DRAIN_FAILURE_DETAIL_ACK_ENCODE -> MutationAcceptance.ACCEPTED
+        attempt == null || attempt.conflictMetaPresent != null -> MutationAcceptance.NOT_ACCEPTED
+        else -> MutationAcceptance.UNKNOWN
+    }
 
 private fun StoredExecutionPhase.toEnginePhase(): MutationExecutionPhase =
     when (this) {

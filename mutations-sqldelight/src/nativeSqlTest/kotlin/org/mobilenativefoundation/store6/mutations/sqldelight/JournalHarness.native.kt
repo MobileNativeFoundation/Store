@@ -35,7 +35,7 @@ internal actual fun freshJournalHarness(): JournalHarness =
     )
 
 /** Drops SQLiter diagnostics; statement failures still reach the caller as exceptions. */
-private object SilentSqliterLogger : Logger {
+internal object SilentSqliterLogger : Logger {
     override val vActive: Boolean = false
     override val eActive: Boolean = false
 

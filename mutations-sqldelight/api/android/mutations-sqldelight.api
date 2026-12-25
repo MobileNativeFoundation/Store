@@ -1,6 +1,8 @@
-public final class org/mobilenativefoundation/store6/mutations/sqldelight/SqlDelightMutationJournalStorage : org/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage {
+public final class org/mobilenativefoundation/store6/mutations/sqldelight/SqlDelightMutationJournalStorage : org/mobilenativefoundation/store6/mutations/storage/TransactionalMutationJournalStorage {
 	public fun <init> (Lapp/cash/sqldelight/db/SqlDriver;Lapp/cash/sqldelight/Transacter;Lkotlinx/coroutines/CoroutineDispatcher;)V
 	public synthetic fun <init> (Lapp/cash/sqldelight/db/SqlDriver;Lapp/cash/sqldelight/Transacter;Lkotlinx/coroutines/CoroutineDispatcher;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getTransactionOwner ()Ljava/lang/Object;
+	public fun joinTransaction (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public fun transaction (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

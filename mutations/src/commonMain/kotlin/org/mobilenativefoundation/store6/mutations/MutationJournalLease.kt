@@ -1,6 +1,7 @@
 @file:OptIn(
     org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
     org.mobilenativefoundation.store6.core.DelicateStoreApi::class,
+    org.mobilenativefoundation.store6.core.InternalStoreApi::class,
 )
 
 package org.mobilenativefoundation.store6.mutations
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.mobilenativefoundation.store6.mutations.storage.MutationJournalStorage
 import org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction
+import org.mobilenativefoundation.store6.mutations.storage.TransactionalMutationJournalStorage
 
 /**
  * One open store's exclusive use of one client's rows in [delegate]. The store reads and writes the
@@ -40,6 +42,27 @@ internal class MutationJournalLease(
             checkNotReleased()
             block(transaction)
         }
+
+    /**
+     * This lease's view of [delegate] when [delegate] can join an open transaction, or null. Like
+     * [transaction], it checks for release inside the transaction.
+     */
+    val transactional: TransactionalMutationJournalStorage? =
+        (delegate as? TransactionalMutationJournalStorage)?.let(::TransactionalView)
+
+    private inner class TransactionalView(
+        private val joinable: TransactionalMutationJournalStorage,
+    ) : TransactionalMutationJournalStorage,
+        MutationJournalStorage by this@MutationJournalLease {
+        override val transactionOwner: Any
+            get() = joinable.transactionOwner
+
+        override fun <R> joinTransaction(block: (MutationJournalTransaction) -> R): R =
+            joinable.joinTransaction { transaction ->
+                checkNotReleased()
+                block(transaction)
+            }
+    }
 
     /**
      * Takes the rows of [clientId] or fails without taking them. A second call replaces the first,

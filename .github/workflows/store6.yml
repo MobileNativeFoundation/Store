@@ -324,6 +324,9 @@ jobs:
         run: |
           set -euo pipefail
           status=0
+          # The SQLDelight adapters and the mutation journal join one transaction through API that is
+          # public only because Kotlin has no visibility between modules.
+          internal_api_modules=" sqldelight mutations mutations-sqldelight "
           for module in extension-probe testing sqldelight compose compose-demo room benchmarks devtools devtools-inspector devtools-demo mutations mutations-quickstart mutations-testing mutations-sqldelight mutations-drain mutations-drain/sample mutations-drain-meeseeks mutations-conflicts paging-androidx paging-androidx/sample graphql graphql/sample realtime realtime/sample file file/sample ktor ktor/sample opentelemetry opentelemetry/sample; do
             source_dir="${module}/src"
             if [[ ! -d "${source_dir}" ]]; then
@@ -331,7 +334,11 @@ jobs:
               status=1
               continue
             fi
-            if grep -rnE 'InternalStoreApi|org[.]mobilenativefoundation[.]store6[.]core[.]internal' "${source_dir}"; then
+            pattern='InternalStoreApi|org[.]mobilenativefoundation[.]store6[.]core[.]internal'
+            if [[ "${internal_api_modules}" == *" ${module} "* ]]; then
+              pattern='org[.]mobilenativefoundation[.]store6[.]core[.]internal'
+            fi
+            if grep -rnE "${pattern}" "${source_dir}"; then
               echo "ERROR: ${module} accesses core internals" >&2
               status=1
             else
@@ -350,6 +357,7 @@ jobs:
           set -euo pipefail
           seam_dir="core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam"
           expected=(
+            AcknowledgementTransaction.kt
             Bookkeeper.kt
             Fetcher.kt
             FetcherResult.kt
@@ -363,6 +371,7 @@ jobs:
             StoreRuntime.kt
             StoreTelemetry.kt
             StoreWriteHandle.kt
+            TransactionParticipant.kt
             TransactionalSourceOfTruth.kt
             WallClock.kt
           )

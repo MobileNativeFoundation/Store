@@ -4,11 +4,13 @@ import app.cash.sqldelight.Transacter
 import app.cash.sqldelight.db.SqlDriver
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+import org.mobilenativefoundation.store6.core.InternalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.KeyStatus
+import org.mobilenativefoundation.store6.core.seam.TransactionParticipant
 import org.mobilenativefoundation.store6.sqldelight.internal.DriverAccess
 import org.mobilenativefoundation.store6.sqldelight.internal.MetaSidecar
 import kotlin.coroutines.cancellation.CancellationException
@@ -38,13 +40,17 @@ import kotlin.coroutines.cancellation.CancellationException
  * transactions remain exception-atomic.
  */
 @ExperimentalStoreApi
-@OptIn(DelicateStoreApi::class)
+@OptIn(DelicateStoreApi::class, InternalStoreApi::class)
 public class SqlDelightBookkeeper(
     private val driver: SqlDriver,
     private val transacter: Transacter,
-) : Bookkeeper {
+) : Bookkeeper, TransactionParticipant {
     private val sidecar = MetaSidecar(driver, transacter)
     private val driverAccess = DriverAccess.forDriver(driver)
+
+    @InternalStoreApi
+    override val transactionOwner: Any
+        get() = driver
 
     public override suspend fun recordSuccess(key: StoreKey, meta: StoreMeta) {
         val ns = key.namespace

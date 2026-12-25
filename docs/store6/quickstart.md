@@ -269,11 +269,12 @@ A write moves through four stages:
    acknowledgement. For background draining that the OS schedules, see
    [`mutations-drain`](../../mutations-drain/README.md).
 4. **Confirm.** The server's echo becomes the committed value. An active collector that observes
-   proven source adoption stops applying the acknowledged optimistic head. Later writes that are
-   still queued remain projected over the echo. The journal retains recovery data until
-   retirement. Adoption does not fetch the echo again. Later invalidations, or freshness evidence
-   lost after a restart, an eviction, or a change of canonical key, can still cause the read policy
-   to refresh.
+   proven source adoption stops applying the acknowledged optimistic head. After a restart, `stream`
+   shows the value in a durable source of truth if the journal recorded that the echo was saved,
+   unless the server answered with a different key. Later writes that are still queued remain
+   projected over that value. The journal retains recovery data until retirement. Adoption does not
+   fetch the echo again. Later invalidations, or freshness evidence lost after a restart, an
+   eviction, or a change of canonical key, can still cause the read policy to refresh.
 
 Two properties of a mutation store affect how you use it:
 
@@ -288,8 +289,9 @@ Two properties of a mutation store affect how you use it:
 Store records `ACKED` durably before it adopts the server echo, and then it retires the journal
 row after adoption and effects. Recovery from durable `ACKED` resumes those steps without another
 push. If a crash happens before the acknowledgement receipt is durable, Store can send the same
-idempotency key again. This recovery after process death requires durable journal storage. See
-[the stability policy](../../STABILITY.md#mutations).
+idempotency key again. This recovery after process death requires durable journal storage. To adopt
+the echo and advance the journal in one transaction, see
+[the stability policy](../../STABILITY.md#atomic-acknowledgement).
 
 ---
 

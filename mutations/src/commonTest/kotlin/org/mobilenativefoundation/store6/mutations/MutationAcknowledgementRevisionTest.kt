@@ -9,16 +9,20 @@ import app.cash.turbine.test
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.mobilenativefoundation.store6.core.Freshness
+import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.Store
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.FreshnessEvidence
+import org.mobilenativefoundation.store6.core.seam.Overlay
 import org.mobilenativefoundation.store6.core.seam.SourceAdoption
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.StoreResults
@@ -27,11 +31,13 @@ import org.mobilenativefoundation.store6.core.seam.runtime
 import org.mobilenativefoundation.store6.core.store
 import org.mobilenativefoundation.store6.mutations.storage.InMemoryMutationJournalStorage
 import org.mobilenativefoundation.store6.mutations.storage.MutationJournalStorage
+import org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction
 import org.mobilenativefoundation.store6.testing.FakeBookkeeper
 import org.mobilenativefoundation.store6.testing.FakeSourceOfTruth
 import org.mobilenativefoundation.store6.testing.TestStoreMeta
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -128,8 +134,184 @@ class MutationAcknowledgementRevisionTest {
     }
 
     @Test
-    fun reopenedEffectsPending_keepsFrozenPrefixAndSuffix() = runTest(timeout = 25.seconds) {
-        assertRestartProjection(JournalFailPointBoundary.ADOPTION_ADVANCE, afterCommit = true)
+    fun reopenedEffectsPending_projectsSuffixOverSavedResult() = runTest(timeout = 25.seconds) {
+        assertRestartProjection(
+            JournalFailPointBoundary.ADOPTION_ADVANCE,
+            afterCommit = true,
+            expected = "confirmed:base+A+B",
+        )
+    }
+
+    /** The source row can be newer than the acknowledged result, and it wins. */
+    @Test
+    fun reopenedEffectsPending_showsTheSourceRow() = runTest(timeout = 25.seconds) {
+        val rows = FakeSourceOfTruth<MutationsTestKey, String>()
+        val key = MutationsTestKey("restart-saved")
+        val reopened = reopenEffectsPending(rows, key)
+        try {
+            reopened.stream(key, Freshness.LocalOnly).test(timeout = 30.seconds) {
+                val saved = awaitData()
+                assertEquals("confirmed:base+A", saved.value)
+                assertNotEquals(Origin.OVERLAY, saved.origin)
+                rows.write(key, "newer")
+                val newer = awaitData()
+                assertEquals("newer", newer.value)
+                assertNotEquals(Origin.OVERLAY, newer.origin)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, reopened.pending(key).size)
+            reopened.drain(key)
+            assertTrue(reopened.pending(key).isEmpty())
+            assertEquals("newer", rows.reader(key).first())
+        } finally {
+            reopened.close()
+        }
+    }
+
+    /** A row that appeared after the deletion was saved is newer than the deletion. */
+    @Test
+    fun reopenedEffectsPending_afterADeletion_showsANewerRow() = runTest(timeout = 25.seconds) {
+        val rows = FakeSourceOfTruth<MutationsTestKey, String>()
+        val key = MutationsTestKey("restart-deleted")
+        val reopened = reopenEffectsPending(rows, key, delete = true)
+        try {
+            assertEquals(null, rows.reader(key).first())
+            rows.write(key, "newer")
+            reopened.stream(key, Freshness.LocalOnly).test(timeout = 30.seconds) {
+                val shown = awaitData()
+                assertEquals("newer", shown.value)
+                assertNotEquals(Origin.OVERLAY, shown.origin)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(1, reopened.pending(key).size)
+        } finally {
+            reopened.close()
+        }
+    }
+
+    /** A redirected result is saved under the target, so the old key's row does not hold it. */
+    @Test
+    fun reopenedEffectsPending_afterARedirect_keepsTheAttemptedResult() = runTest(timeout = 25.seconds) {
+        val rows = FakeSourceOfTruth<MutationsTestKey, String>()
+        val key = MutationsTestKey("restart-redirected")
+        val target = MutationsTestKey("restart-target")
+        val reopened = reopenEffectsPending(rows, key, canonicalTarget = target)
+        try {
+            assertEquals("confirmed:base+A", rows.reader(target).first())
+            reopened.stream(key, Freshness.LocalOnly).test(timeout = 30.seconds) {
+                val shown = awaitData()
+                assertEquals("base+A", shown.value)
+                assertEquals(Origin.OVERLAY, shown.origin)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            reopened.close()
+        }
+    }
+
+    /** The newer row arrives after the result is saved and before the journal records that. */
+    @Test
+    fun rowThatArrivesBeforeTheJournalAdvances_isShownWhenRetirementFails() = runTest(timeout = 25.seconds) {
+        val rows = FakeSourceOfTruth<MutationsTestKey, String>()
+        val key = MutationsTestKey("adoption-window")
+        rows.write(key, "base")
+        val saved = CompletableDeferred<Unit>()
+        val source =
+            object : SourceOfTruth<MutationsTestKey, String> by rows {
+                override suspend fun write(key: MutationsTestKey, value: String) {
+                    rows.write(key, value)
+                    saved.complete(Unit)
+                }
+            }
+        val projectedBases = MutableStateFlow(emptySet<String?>())
+        val journal = InMemoryMutationJournalStorage()
+        val retirementFailure = IllegalStateException("The retirement was not saved.")
+        var transactionsAfterSave = 0
+        val storage =
+            object : MutationJournalStorage {
+                override suspend fun <R> transaction(block: (MutationJournalTransaction) -> R): R {
+                    if (saved.isCompleted) {
+                        transactionsAfterSave += 1
+                        if (transactionsAfterSave > 1) throw retirementFailure
+                        rows.write(key, "newer")
+                        projectedBases.first { bases -> "newer" in bases }
+                    }
+                    return journal.transaction(block)
+                }
+            }
+        val mutations = RevisionAppend()
+        val backend = RevisionServer()
+        backend.releaseFirstPush.complete(Unit)
+        val bookkeeper = FakeBookkeeper()
+        lateinit var store: Store<MutationsTestKey, String>
+        val engine = MutationEngine(
+            registry = mutations.registry,
+            server = backend,
+            journal = StorageBackedMutationJournal(
+                storage = storage,
+                registrations = mutations.registry.registrations,
+                hydrateOnFirstUse = true,
+            ),
+            sourceOfTruth = source,
+            bookkeeper = bookkeeper,
+            keyResolver = MutationsTestKeyResolver,
+            valueCodecVersion = 1,
+            valueCodec = FixtureStringArgsCodec,
+            baseReader = { store.get(it, Freshness.LocalOnly) },
+        )
+        // Records a base after its projection, so the wait above ends once the old phase was used.
+        val recordingOverlay =
+            object : Overlay<MutationsTestKey, String> {
+                override val changes: Flow<StoreKey> = engine.overlay.changes
+
+                override fun apply(key: MutationsTestKey, base: String?): String? = apply(key, base, adoption = null)
+
+                override fun apply(key: MutationsTestKey, base: String?, adoption: SourceAdoption?): String? =
+                    engine.overlay.apply(key, base, adoption).also { projectedBases.update { bases -> bases + base } }
+            }
+        store = org.mobilenativefoundation.store6.core.store<MutationsTestKey, String> {
+            persistence(source)
+            bookkeeper(bookkeeper)
+            overlay(recordingOverlay)
+            fetcher { error("The adoption window test must not fetch") }
+        }
+        engine.bind(requireNotNull(store.runtime()).writeHandle)
+        try {
+            engine.mutate(key, mutations.append, "+A")
+            engine.mutate(key, mutations.append, "+B")
+            store.stream(key, Freshness.LocalOnly).test(timeout = 10.seconds) {
+                assertEquals("base+A+B", awaitData().value)
+                val drain = async { runCatching { engine.drain(key) } }
+                while (awaitData().value != "newer+B") Unit
+                assertEquals(retirementFailure.message, drain.await().exceptionOrNull()?.message)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
+        }
+    }
+
+    /** Stops the first store right after it saved the result of one write, and opens another. */
+    private suspend fun reopenEffectsPending(
+        rows: FakeSourceOfTruth<MutationsTestKey, String>,
+        key: MutationsTestKey,
+        canonicalTarget: MutationsTestKey? = null,
+        delete: Boolean = false,
+    ): MutationStore<MutationsTestKey, String> {
+        rows.write(key, "base")
+        val storage = FailPointJournalStorage(InMemoryMutationJournalStorage())
+        val backend = RevisionServer(canonicalTarget = canonicalTarget)
+        backend.releaseFirstPush.complete(Unit)
+        val mutations = RevisionAppend()
+        val first = revisionStore(rows, mutations, backend, storage = storage)
+        try {
+            if (delete) first.mutate(key, mutations.remove, Unit) else first.mutate(key, mutations.append, "+A")
+            storage.armKillAfterCommit(JournalFailPointBoundary.ADOPTION_ADVANCE)
+            assertNotNull(runCatching { first.drain(key) }.exceptionOrNull())
+        } finally {
+            first.close()
+        }
+        return revisionStore(rows, mutations, backend, storage = storage)
     }
 
     @Test
@@ -342,6 +524,7 @@ class MutationAcknowledgementRevisionTest {
     private suspend fun assertRestartProjection(
         boundary: JournalFailPointBoundary,
         afterCommit: Boolean,
+        expected: String = "base+A+B",
     ) = kotlinx.coroutines.coroutineScope {
         val rows = FakeSourceOfTruth<MutationsTestKey, String>()
         val key = MutationsTestKey("restart-ack")
@@ -368,7 +551,7 @@ class MutationAcknowledgementRevisionTest {
         try {
             assertEquals(2, reopened.pending(key).size)
             reopened.stream(key, Freshness.LocalOnly).test(timeout = 30.seconds) {
-                assertEquals("base+A+B", awaitData().value)
+                assertEquals(expected, awaitData().value)
                 cancelAndIgnoreRemainingEvents()
             }
             reopened.drain(key)
@@ -384,7 +567,9 @@ private class RevisionAppend(
     onSuffixProjection: (base: String, projected: String) -> Unit = { _, _ -> },
 ) {
     lateinit var append: MutatorRef<MutationsTestKey, String, String>
+    lateinit var remove: MutatorRef<MutationsTestKey, String, Unit>
     val registry = mutatorRegistry<MutationsTestKey, String> {
+        remove = delete(id = "remove", stales = noStales())
         append = upsert(
             id = "append",
             version = 1,
@@ -425,11 +610,15 @@ private class RevisionServer(
             if (holdSecondPush) releaseSecondPush.await()
         }
         val ack = acknowledgements.getOrPut(request.idempotencyKey) {
-            MutationPresentAck(
-                authoritative = "confirmed:${(request.mine as MutationPresence.Present).value}",
-                etag = "ack-$pushes",
-                canonicalKey = canonicalTarget,
-            )
+            when (val mine = request.mine) {
+                is MutationPresence.Present ->
+                    MutationPresentAck(
+                        authoritative = "confirmed:${mine.value}",
+                        etag = "ack-$pushes",
+                        canonicalKey = canonicalTarget,
+                    )
+                MutationPresence.Absent -> MutationAbsentAck(etag = "ack-$pushes")
+            }
         }
         if (pushes == 1) firstFailure?.let { throw it }
         return ack
