@@ -1,6 +1,6 @@
 # Durable journal
 
-The default journal, `InMemoryMutationJournalStorage`, loses every queued write when the process ends. `SqlDelightMutationJournalStorage` keeps them in SQLite. Use it even if the app stores its values with Room. The journal then has its own SQLite file. If the app stores its values with SQLDelight, a new app on `6.0.0-alpha03` or later can put the journal in the same database. See [Save accepted writes in one transaction](#save-accepted-writes-in-one-transaction).
+The default journal, `InMemoryMutationJournalStorage`, loses every queued write when the process ends. `SqlDelightMutationJournalStorage` keeps them in SQLite. Use it even if the app stores its values with Room. The journal then has its own SQLite file. If the app stores its values with SQLDelight, the journal can share that database from `6.0.0-alpha03`. See [Save accepted writes in one transaction](#save-accepted-writes-in-one-transaction).
 
 ## All three parts must be durable
 
@@ -55,7 +55,7 @@ Drivers for JS and Wasm are asynchronous, and this storage does not support them
 
 ## Save accepted writes in one transaction
 
-After the server accepts a write, the store saves the accepted value, its metadata, and the journal's progress. From `6.0.0-alpha03`, it saves them in one transaction when the source of truth, the bookkeeper, and the journal are the SQLDelight adapters and share one `SqlDriver` object:
+After the server accepts a write, the store saves the accepted value, its metadata, and the journal's record of that save. From `6.0.0-alpha03`, it saves them in one transaction when the source of truth, the bookkeeper, and the journal are the SQLDelight adapters and share one `SqlDriver` object:
 
 ```kotlin
 val sourceOfTruth = SqlDelightSourceOfTruth<UserKey, User>(driver = driver, transacter = db, /* queries */)
@@ -70,8 +70,9 @@ mutationStore(/* registry, server, keyResolver, codec */) {
 
 - Pass the same driver object three times. Two drivers for one file don't count.
 - Create the driver with the app's own schema. The adapters add their tables to it.
-- Only one mutation store can use the journal in a database. If the app has two mutation stores, give each its own database file, with its values and its journal.
+- Don't open two mutation stores on the journal in one database. If the app has two mutation stores, give each its own database file, with its values and its journal.
 - With Room, a custom source of truth, or a second driver, the store saves in separate steps, as in earlier releases. After a crash between those steps, the next drain saves the accepted value again, which can replace a newer fetched value. Don't call `requireAtomicAcknowledgement()` there.
+- One transaction does not remove that risk completely. If the app stops after the store recorded the server's answer and before the transaction commits, the next drain still saves the accepted value and can replace a newer fetched value.
 
 **Moving an existing journal.** Changing the driver does not move the queue. Writes that are still queued stay in the old file and are never sent, and the dead letters and the records of redirected keys stay there too. Before you create the store on the shared driver, open the old journal with the old setup, drain until `pendingWrites()` is empty, and handle `deadLetters()`. If you can't be sure that every install did that, keep the separate journal.
 
@@ -82,8 +83,8 @@ mutationStore(/* registry, server, keyResolver, codec */) {
 - **One process for each journal.** Don't open it from an app extension or a second Android process.
 - **Don't let the app's own SQL overlap a journal transaction on the same driver.** From `6.0.0-alpha03`, the three SQLDelight adapters take turns on a driver that they share, but they can't see SQL that the app runs itself. Run that SQL inside `sourceOfTruth.withTransaction { }`, which waits for its turn. This matters most with an in memory `JdbcSqliteDriver`, which shares one transaction between all threads, so app SQL can end up in a transaction that rolls back. `AndroidSqliteDriver`, `NativeSqliteDriver`, and a `JdbcSqliteDriver` on a file keep one transaction for each thread. In earlier releases, or with Room, give the journal its own driver.
 - **Construct the storage off the main thread when you can.** The constructor creates or checks the tables on the calling thread. If you register the store in `Application.onCreate`, as [background-drain.md](background-drain.md#android) shows, construct it there, on the main thread.
-- **On `6.0.0-alpha01`, call the store off the main thread too.** Journal SQL runs on the thread that calls `mutate` or `drain`, or that starts to collect `stream`. From `6.0.0-alpha02`, it runs on `Dispatchers.IO`, or on the `transactionDispatcher` that you pass to the constructor. From `6.0.0-alpha03`, the transaction that saves an accepted write on a shared driver runs on the thread that calls `drain`.
-- **Don't call the store in `runBlocking` on the main thread.** From `6.0.0-alpha02`, `mutate` and `drain` can deadlock there with another call on the same store. Until the store has read its journal once, `get`, `stream`, and `pending` can too. When the journal shares a driver with the source of truth and the bookkeeper, `get`, `stream`, `mutate`, and `drain` can always deadlock there, on every store that uses that driver.
+- **On `6.0.0-alpha01`, call the store off the main thread too.** Journal SQL runs on the thread that calls `mutate` or `drain`, or that starts to collect `stream`. From `6.0.0-alpha02`, it runs on `Dispatchers.IO`, or on the `transactionDispatcher` that you pass to the constructor. From `6.0.0-alpha03`, the transaction that saves an accepted write on a shared driver runs on the thread that calls `drain`, so call `drain` off the main thread there.
+- **Don't call the store in `runBlocking` on the main thread.** From `6.0.0-alpha02`, `mutate` and `drain` can deadlock there with another call on the same store. From `6.0.0-alpha03`, so can `discardDeadLetter` and `requeueDeadLetter`. Until the store has read its journal once, `get`, `stream`, and `pending` can too. When the journal shares a driver with the source of truth and the bookkeeper, `get`, `stream`, `mutate`, `drain`, `discardDeadLetter`, and `requeueDeadLetter` can deadlock there at any time, also after the first read of the journal, on every store that uses that driver.
 
 Leave `clientId(...)` unset. The journal then creates a random id for the install and keeps it. A fixed id that every install shares makes the server treat all of them as one client.
 
@@ -98,17 +99,20 @@ A requeued write has a new `idempotencyKey`, so the server cannot recognize it a
 
 | `acceptance` | Meaning | `requeueDeadLetter` |
 | --- | --- | --- |
-| `NOT_ACCEPTED` | The write was never sent, or the server last answered it with a conflict. | Works. |
-| `UNKNOWN` | The journal has neither an acknowledgement nor a conflict for the last attempt. | Throws `IllegalStateException` unless you pass `allowDuplicate = true`. Pass it only if applying the write twice is safe. |
+| `NOT_ACCEPTED` | The write was never sent, or the server answered its last version with a conflict. | Queues the write again. |
+| `UNKNOWN` | The store prepared the write's last version for sending, and the journal has neither an acknowledgement nor a conflict for it. The server can have accepted it. | Throws `IllegalStateException` unless you pass `allowDuplicate = true`. Pass it only if applying the write twice is safe. |
 | `ACCEPTED` | The server accepted the write, but the store could not use the acknowledgement. | Always throws `IllegalStateException`. Discard the write, and read the key with `Freshness.MustBeFresh`. |
 
 ```kotlin
 @OptIn(ExperimentalStoreApi::class)
+// Call this after you fixed the cause of the failure.
 suspend fun retryDeadLetters(users: MutationStore<UserKey, User>) {
     users.deadLetters().forEach { letter ->
         when (letter.acceptance) {
+            // Throws if the mutator is missing or the arguments cannot be decoded.
             MutationAcceptance.NOT_ACCEPTED -> users.requeueDeadLetter(letter.mutationId)
             MutationAcceptance.UNKNOWN -> Unit // show it, and let the user decide
+            // Then read the key with Freshness.MustBeFresh.
             MutationAcceptance.ACCEPTED -> users.discardDeadLetter(letter.mutationId)
         }
     }
@@ -124,7 +128,7 @@ suspend fun retryDeadLetters(users: MutationStore<UserKey, User>) {
 1. If `pendingWrites()` is not empty, try once more to send them, or ask the user whether to discard the changes.
 2. Stop the triggers. With a coordinator, call `unregister(name)`. Then cancel every job that runs `watch` or `sendQueuedWrites`, and wait for it with `cancelAndJoin()`. A job that still uses the store after step 3 throws `IllegalStateException`.
 3. Call `clearAll()`, then `close()` on the store, then close the driver.
-4. To discard the unsent writes, delete that account's journal database, including its `-wal` and `-shm` files. If the journal shares a database with the values, that deletes every table in the file, so use one database file for each account and keep data that must survive a sign out in another file. To send them after the next sign in, keep it, and open it only for the same account. `clearAll()` removed the confirmed values that a queued `update` changes, so after that sign in, call `get` for each key in `pendingWrites()` before you drain. Ignore `StoreError.Missing`, which a queued `create` causes. With a coordinator, register the new store under the same name and start its jobs again.
+4. To discard the unsent writes, delete that account's journal database, including its `-wal` and `-shm` files. To send the unsent writes after the next sign in, keep that database, and open it only for the same account. If the journal shares a database with the values, deleting it deletes every table in the file, so use one database file for each account and keep data that must survive a sign out in another file. `clearAll()` removed the confirmed values that a queued `update` changes, so after that sign in, call `get` for each key in `pendingWrites()` before you drain. Ignore `StoreError.Missing`, which a queued `create` causes. With a coordinator, register the new store under the same name and start its jobs again.
 
 ## App updates
 

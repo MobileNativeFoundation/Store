@@ -46,7 +46,7 @@ The adapter creates four tables. No `.sq` changes. `user_version` is never touch
 | Rule | Law |
 | --- | --- |
 | Round trip | After `writeRow(key, value)` returns, `readQuery(key)` must return the equivalent `value`. |
-| One `SqlDriver` | `driver`, `transacter`, every generated query, every mutation callback, and `SqlDelightBookkeeper` must use the same `SqlDriver`. For a mutation store, `SqlDelightMutationJournalStorage` can use it too: see the `syncing-offline-writes-with-store6` skill. |
+| One `SqlDriver` | `driver`, `transacter`, every generated query, every mutation callback, and `SqlDelightBookkeeper` must use the same `SqlDriver`. From `6.0.0-alpha03`, `SqlDelightMutationJournalStorage` can use it too: see the `syncing-offline-writes-with-store6` skill. In earlier releases, give the journal its own driver. |
 | `withTransaction` is synchronous | A block that actually suspends throws `IllegalStateException`, cancels its child job, and rolls the transaction back. |
 
 ## Instances

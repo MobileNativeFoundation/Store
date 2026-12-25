@@ -22,14 +22,14 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
     implementation("org.mobilenativefoundation.store:store6-sqldelight")
     implementation("app.cash.sqldelight:sqlite-driver:2.1.0") // JVM sample
 }
 ```
 
 Without the BOM, write the version on the adapter instead:
-`org.mobilenativefoundation.store:store6-sqldelight:6.0.0-alpha02`. For `6.0.0-SNAPSHOT`
+`org.mobilenativefoundation.store:store6-sqldelight:6.0.0-alpha03`. For `6.0.0-SNAPSHOT`
 builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
 ### 2. Keep your existing schema
@@ -81,9 +81,9 @@ val store = store<UserKey, User> {
 Follow four rules:
 
 1. **Round trip:** after `writeRow(key, value)` returns, `readQuery(key)` must return the equivalent `value`.
-2. **One driver:** `driver`, `transacter`, every generated query, every mutation callback, and `SqlDelightBookkeeper` must address the same database through the same `SqlDriver`. Sharing one driver is what makes each update of a value and its metadata atomic. Construct both adapters before you expose the driver to concurrent work, because sidecar schema setup is synchronous. Afterward, adapter reads and transactions that share that driver are serialized. For a mutation store, construct `SqlDelightMutationJournalStorage` with the same `SqlDriver` object too. Store then saves an accepted write, its metadata, and the journal's progress in one transaction. See [the stability policy](../STABILITY.md#atomic-acknowledgement).
+2. **One driver:** `driver`, `transacter`, every generated query, every mutation callback, and `SqlDelightBookkeeper` must address the same database through the same `SqlDriver`. Sharing one driver is what makes each update of a value and its metadata atomic. Construct both adapters before you expose the driver to concurrent work, because sidecar schema setup is synchronous. Afterward, adapter reads and transactions that share that driver are serialized. In a mutation store, you can also construct `SqlDelightMutationJournalStorage` with the same `SqlDriver` object. Store then saves an accepted value, its metadata, and the journal's record of that save in one transaction. If the app already has a journal in another database, its queued writes stay there, so send them before you change the driver. See [the stability policy](../STABILITY.md#atomic-acknowledgement).
 3. **Synchronous transactions:** `withTransaction` is for statements on the same database that complete without suspension and remain on the calling thread. Do network calls, delays, dispatcher changes, and other asynchronous work before or after it. A block that actually suspends throws `IllegalStateException`, cancels its child job, and rolls the transaction back. Noncooperative suspension is unsupported.
-4. **Let failures propagate:** don't catch the failure of a nested transaction, or of a Store call, inside `withTransaction` or a mutation callback. SQLDelight can still roll the whole transaction back, and the call then throws `IllegalStateException`. If another nested transaction succeeds after the failure, SQLDelight commits instead, and keeps the statements that ran before the failure. If your code opened the outer transaction with SQLDelight, that transaction can still roll back and return normally. Inside `withTransaction`, `recordSuccess`, `recordFailure` and `forget` on `SqlDelightBookkeeper` throw their storage failures. Outside it, they hide them.
+4. **Let failures propagate:** don't catch the failure of a nested transaction, or of a Store call, inside `withTransaction` or a mutation callback. SQLDelight can still roll the whole transaction back, and the outer `withTransaction`, `write`, or delete call on `SqlDelightSourceOfTruth` then throws `IllegalStateException`. Store reports that failure as `StoreError.Persistence`. If another nested transaction succeeds after the failure, SQLDelight commits instead, and also saves the rows that the failed transaction wrote before it failed. If your code opened the outer transaction with SQLDelight, that transaction can still roll back and return normally. Inside `withTransaction`, `recordSuccess`, `recordFailure` and `forget` on `SqlDelightBookkeeper` throw their storage failures. Outside it, they return normally when the storage fails.
 
 Writes and deletes that the adapter owns notify matching active readers after commit, including rewrites of an equal value. Reader signals are scoped to one instance: direct SQL inside `withTransaction` and commits made through another adapter instance do not wake a reader that is already active. A new collection still reads those external changes from the database.
 

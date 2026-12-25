@@ -21,7 +21,7 @@ Store 6 is a redesigned API, not a renamed Store 5. **The Store 5 builder, reque
 - **Results:** `StoreResult` has exactly four kinds: `Loading`, `Data(value, origin, age, isStale, refreshing)`, `Revalidated(age)`, `Error(error, servedStale)`. `StoreReadResponse`, `Initial`, `NoNewData`, `requireData()`, and `dataOrNull()` do not exist. One failure channel: `stream` emits errors and never throws retrieval failures. `get` returns a value or throws `StoreException`.
 - **Persistence:** the seam `SourceOfTruth<K, V>` is installed through `persistence(...)`. Both are `@ExperimentalStoreApi`, and implementing the interface additionally requires that you opt in to `DelicateStoreApi`. Prefer the `store6-room` or `store6-sqldelight` adapters. Validate custom implementations with the `store6-testing` contract kit.
 - **Maintenance:** `invalidate`/`invalidateNamespace`/`invalidateAll` mark data stale and keep it. `clear`/`clearNamespace`/`clearAll` destructively remove it. Decision test: clear when the value is wrong to show, invalidate when it is merely old. Lifecycle is explicit: release a store with `close()`, or from `6.0.0-alpha02` tie it to a scope with `parentScope(...)`.
-- **Engine behavior you no longer build:** single flight fetch deduplication per key, stale while revalidate, invalidation (stale marks survive a restart only with a durable bookkeeper), and a bound on quiescent idle keys (`maxIdleKeys`, default 128). Store performs no retries and no fallback chain. That policy belongs inside your fetcher.
+- **Engine behavior you no longer build:** single flight fetch deduplication per key, stale while revalidate, invalidation (stale marks survive a restart only with a durable bookkeeper), and a bound on quiescent idle keys (`maxIdleKeys`, default 128). Store performs no retries and no fallback chain. The one exception, from `6.0.0-alpha03`, is an open `MaxAge` stream: after a failed refetch, it tries again after one more bound. Retry, backoff, and fallback policy belong inside your fetcher.
 
 ## Workflow: one screen at a time
 
@@ -61,4 +61,4 @@ About to type `StoreBuilder`, `Fetcher.of`, `SourceOfTruth.of`, `StoreReadReques
 
 ---
 
-Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`), except `parentScope` and `dispatcher`, which `6.0.0-alpha02` adds. Verify spellings again if you target another release.
+Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`), except `parentScope` and `dispatcher`, which `6.0.0-alpha02` adds, and the retry of an open `MaxAge` stream, which was verified against commit `7ae0d20d` before `6.0.0-alpha03` was released. Verify spellings again if you target another release.

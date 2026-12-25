@@ -70,7 +70,7 @@ If the backend cannot do the first item, a retry can apply a write twice. Say so
 | Offline, timed out, or HTTP 5xx | Let the exception through | The write stays queued, and a later drain sends it again with the same key. |
 | Rejected for good, for example HTTP 422 | Same as above | **The store retries without a limit, and the write blocks every later write in its namespace.** `push` has no permanent failure result. |
 
-Never let a permanent rejection through as an ordinary exception. Prevent the write before `mutate` when you can, and throw a conflict for any that the server still rejects. With no merge policy, a later drain then drops the write and keeps the server's value. The edit is lost, so tell the user. With a merge that returns `Retry`, the write moves to `deadLetters()` after three identical conflicts, and the store does not send it again. Tell the user. From `6.0.0-alpha03`, you can [requeue or discard](journal.md#dead-letters) that write.
+Never let a permanent rejection through as an ordinary exception. Prevent the write before `mutate` when you can, and throw a conflict for any that the server still rejects. With no merge policy, a later drain then drops the write and keeps the server's value. With a merge that returns `Retry`, the write moves to `deadLetters()` after three identical conflicts, and the store does not send it again. In both cases, tell the user that the edit was not saved. From `6.0.0-alpha03`, you can [discard](journal.md#dead-letters) the dead letter, or requeue it if the reason for the rejection is gone.
 
 Never catch `CancellationException` and turn it into a result.
 

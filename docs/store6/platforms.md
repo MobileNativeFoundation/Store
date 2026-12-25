@@ -1,7 +1,7 @@
 # Platform targets
 
 This page lists the Kotlin targets of each Store 6 library and the platform limitations that affect
-how you use them. For the 6.0.0-alpha02 coordinates, see the [quickstart](./quickstart.md#install).
+how you use them. For the 6.0.0-alpha03 coordinates, see the [quickstart](./quickstart.md#install).
 For API tiers, see the [stability policy](../../STABILITY.md).
 
 ## Library targets
@@ -54,7 +54,7 @@ or later, and core library desugaring. See its
 
 ## Swift
 
-6.0.0-alpha02 does not include the [Swift facade](../../store6-swift/README.md). Its local
+6.0.0-alpha03 does not include the [Swift facade](../../store6-swift/README.md). Its local
 XCFramework declares `iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`. The
 [Swift package](../../store6-swift/Package.swift) supports iOS 15 and macOS 12 or later. It declares no watchOS
 or tvOS product.
