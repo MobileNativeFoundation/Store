@@ -278,8 +278,9 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * the codec can't encode also parks the intent, with a `CODEC` failure. A push failure remains
      * retryable and stops normally; adoption failure propagates, as does a failed read of the
      * confirmed base or a failed `MustBeFresh` read of an intent in conflict, and both leave the
-     * intent retryable; an alias-protocol violation
-     * parks the intent with a `PROTOCOL` failure. Terminal resolution makes one attempt and returns
+     * intent retryable. With a merge policy, that `MustBeFresh` read runs again when it finds no
+     * value while a clear of the key overlaps it, and fails after three such reads. An
+     * alias-protocol violation parks the intent with a `PROTOCOL` failure. Terminal resolution makes one attempt and returns
      * normally after parking an affected pre-ack head. Once transport becomes possible or
      * uncertain, that durable execution owns its client namespace until it parks or retires: a
      * keyed drain for another key in that namespace returns without transport. Different
@@ -555,6 +556,7 @@ public fun <K : StoreKey, V : Any> mutationStore(
     }
     val configuration = MutationStoreBuilder<K, V>().apply(configure).snapshot()
     var boundDelegate: Store<K, V>? = null
+    val clearTracker = MutationClearTracker()
     val engine =
         MutationEngine(
             registry = registry,
@@ -574,12 +576,13 @@ public fun <K : StoreKey, V : Any> mutationStore(
             bookkeeper = configuration.bookkeeper,
             sourceOfTruth = configuration.sourceOfTruth,
             baseReader = { key -> checkNotNull(boundDelegate).confirmedBaseOrNull(key) },
-            freshnessBarrier = { key -> checkNotNull(boundDelegate).completeFreshnessBarrier(key) },
+            freshnessBarrier = { key -> checkNotNull(boundDelegate).get(key, Freshness.MustBeFresh) },
             absentAdoption = { key -> checkNotNull(boundDelegate).clear(key) },
             namespaceInvalidation = { namespace ->
                 checkNotNull(boundDelegate).invalidateNamespace(namespace)
             },
             wallClock = configuration.wallClock ?: MutationsSystemWallClock,
+            clearTracker = clearTracker,
         )
     // A parent cancels its children in the order they were added, so this job comes before the
     // delegate's. The facade is then closed before the delegate cancels its work, as in close().
@@ -593,24 +596,11 @@ public fun <K : StoreKey, V : Any> mutationStore(
     val runtime = checkNotNull(delegate.runtime())
     engine.bind(runtime.writeHandle)
     return MutationStore(
-        delegate = delegate,
+        delegate = ClearTrackingStore(delegate, clearTracker),
         engine = engine,
         keyEvents = runtime.keyEvents,
         lifetime = lifetime,
     )
-}
-
-/**
- * Completes the conflict freshness barrier without using its returned value as authoritative
- * `theirs`. A server-confirmed deletion satisfies the barrier; every other failure propagates.
- */
-private suspend fun <K : StoreKey, V : Any> Store<K, V>.completeFreshnessBarrier(key: K) {
-    try {
-        get(key, Freshness.MustBeFresh)
-        Unit
-    } catch (failure: StoreException) {
-        if (failure.error !is StoreError.Missing) throw failure
-    }
 }
 
 /**
