@@ -19,7 +19,7 @@ fun Project.configureKotlin() {
 
 fun Project.configureMavenPublishing() =
     extensions.configure<MavenPublishBaseExtension> {
-        publishToMavenCentral(automaticRelease = true)
+        publishToMavenCentral()
         signAllPublications()
     }
 

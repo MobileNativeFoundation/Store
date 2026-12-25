@@ -49,7 +49,8 @@ See [Freshness policies](https://store.mattramotar.dev/docs/store6/concepts/fres
   in your fetcher, where you control the policy.
 - **A `CancellationException` from your fetcher is not a fetch failure.** It cancels every `get` call
   and `stream` collector that waits for the fetch, even when the caller's coroutine is still active.
-  A `withTimeout` timeout in the fetcher has this effect. See
+  A `withTimeout` timeout in the fetcher has this effect. This does not apply to a `get` that joined
+  the fetch after a clear had superseded it. That `get` fetches again. See
   [Time out a fetch](#time-out-a-fetch).
 - **The source of truth reader subscription heals itself.** If the reader pipeline drops, the engine
   subscribes again after a fixed internal delay. You cannot configure the delay, and it is not part
@@ -63,6 +64,8 @@ ends without a `StoreResult.Error` (`fetcherTimeout_cancelsEveryWaiterWithoutErr
 
 - A stream that has already served a value also ends when its refresh times out
   (`fetcherTimeoutDuringRefresh_cancelsStreamThatServedValue`).
+- A `get` that joined the fetch after a clear had superseded it does not throw the exception. It
+  fetches again (`olderFetchIsCancelledByItsFetcher_readFetchesAgain`).
 - A `get` with `Freshness.StaleIfError` that waits for the fetch throws the exception. It does not
   fall back to the stale value.
 - A `get` with `Freshness.CachedOrFetch` that finds a stale value still returns it, because it does

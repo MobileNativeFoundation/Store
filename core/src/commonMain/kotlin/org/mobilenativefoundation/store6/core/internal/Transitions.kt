@@ -47,6 +47,14 @@ internal sealed interface KeyEvent {
         val ticket: FetchTicket,
     ) : KeyEvent
 
+    /**
+     * Reports that a bulk clear finished after the fetch represented by [ticket] launched. Its
+     * purge sweep can have advanced this key's clear epoch already.
+     */
+    class SupersedeFetch(
+        val ticket: FetchTicket,
+    ) : KeyEvent
+
     /** Marks the key stale without removing its value. */
     data object Invalidate : KeyEvent
 
@@ -123,9 +131,9 @@ internal data class KeyTransition(
  * newer fetch's slot. A successful commit settles the slot before its ordered source-of-truth
  * tail; the reducer permits another demand to reserve the next ticket, while the engine's write
  * lock serializes both mutations and the settled ticket's disposition preserves exact attribution
- * until its outcome is published. The engine joins fetch-requiring demand other than MustBeFresh
- * to the committing ticket during that tail rather than reserving a new one. Epoch fields are
- * monotone and are never reset by any event.
+ * until its outcome is published. The engine joins fetch-requiring demand to the committing ticket
+ * during that tail rather than reserving a new one, except MustBeFresh and a MaxAge bound that the
+ * committing value exceeds. Epoch fields are monotone and are never reset by any event.
  */
 @OptIn(ExperimentalStoreApi::class)
 internal fun transition(
@@ -269,6 +277,25 @@ internal fun transition(
                 FetchSlot.Idle ->
                     KeyTransition(state = state, effect = KeyEffect.Ignored)
             }
+
+        is KeyEvent.SupersedeFetch -> {
+            val slot = state.fetch as? FetchSlot.InFlight
+            // Only the clear epoch advances. A later write can already own residence, and it is
+            // not part of the clear, so its value, freshness, and reader generation stay.
+            when {
+                slot?.ticket !== event.ticket ->
+                    KeyTransition(state = state, effect = KeyEffect.Ignored)
+
+                slot.clearEpochAtLaunch != state.clearEpoch ->
+                    KeyTransition(state = state, effect = KeyEffect.Superseded)
+
+                else ->
+                    KeyTransition(
+                        state = state.copy(clearEpoch = state.clearEpoch + 1),
+                        effect = KeyEffect.Superseded,
+                    )
+            }
+        }
 
         KeyEvent.Invalidate ->
             KeyTransition(

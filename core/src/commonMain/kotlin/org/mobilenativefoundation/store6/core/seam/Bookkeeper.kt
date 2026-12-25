@@ -20,8 +20,10 @@ import org.mobilenativefoundation.store6.core.StoreNamespace
  *
  * [recordSuccess], [recordFailure], and operational per-key [forget] are operationally infallible:
  * implementations absorb or report their own storage failures and do not throw them through this
- * interface. Cooperative cancellation may still propagate. [recordSuccess] clears the prior
- * failure timestamp and count.
+ * interface. Cooperative cancellation may still propagate. An implementation may also throw when
+ * the caller runs the operation inside [TransactionalSourceOfTruth.withTransaction] on the same
+ * database, because an absorbed failure there could undo the caller's other writes without
+ * reporting it. [recordSuccess] clears the prior failure timestamp and count.
  *
  * The maintenance methods [markStale], [advanceStaleWatermark],
  * [advanceGlobalStaleWatermark], [forgetNamespace], and [forgetAll] may report storage failures by
