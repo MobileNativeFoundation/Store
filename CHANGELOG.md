@@ -107,6 +107,11 @@ build with `overlay(...)`.
   saved when another caller gets such an answer just after the save.
   ([#880](https://github.com/MobileNativeFoundation/Store/issues/880),
   [#870](https://github.com/MobileNativeFoundation/Store/issues/870))
+* If the reader of the source of truth throws while a write of the same key is running, the store
+  now restarts the reader, and open streams of that key show later changes. If the reader still
+  fails when the write ends, the streams also emit the error. Before, the exception could reach the
+  uncaught exception handler, and those streams got neither that error nor any later row.
+  ([#895](https://github.com/MobileNativeFoundation/Store/issues/895))
 * Closing a mutation store now ends its active `stream` collectors with a `CancellationException`,
   as closing a plain store does. Before, they stayed active without results until something else
   cancelled them. ([#837](https://github.com/MobileNativeFoundation/Store/issues/837))
@@ -180,11 +185,11 @@ build with `overlay(...)`.
   write, the store can show the value from before the write. The server keeps the new value, and the
   next fetch corrects the store. See
   [#893](https://github.com/MobileNativeFoundation/Store/issues/893).
-* If the reader of the source of truth throws while a write of the same key is running, the
-  exception can reach the uncaught exception handler, and the open streams of that key can stop. See
-  [#895](https://github.com/MobileNativeFoundation/Store/issues/895).
-* An open stream can stop, or keep showing an error, after a bookkeeping or source of truth failure.
-  See [#871](https://github.com/MobileNativeFoundation/Store/issues/871) and
+* If `clear` runs while a fetched value is being saved and the bookkeeper's `recordSuccess` then
+  fails, an open stream can stop. It stays on `Error`, and `invalidate` no longer makes it fetch.
+  See [#871](https://github.com/MobileNativeFoundation/Store/issues/871).
+* If the reader of the source of truth fails and then works again with the same value, an open
+  stream does not emit the value again, so its last result is still the error. See
   [#874](https://github.com/MobileNativeFoundation/Store/issues/874).
 
 **Community issues**
