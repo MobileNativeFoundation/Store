@@ -15,6 +15,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest as coroutineRunTest
@@ -33,6 +35,7 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.StoreError
+import org.mobilenativefoundation.store6.core.StoreException
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreResult
 import org.mobilenativefoundation.store6.core.TestKey
@@ -44,6 +47,7 @@ import org.mobilenativefoundation.store6.core.seam.StoreTelemetry
 import org.mobilenativefoundation.store6.core.seam.runtime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -326,10 +330,16 @@ class OverlayProjectionProtocolTest {
 
                 suffix = "latest"
                 overlay.signals.emit(key)
-                assertEquals("v", overlay.awaitCall())
+                overlay.awaitOutput("v+latest")
                 fetch.release()
 
-                assertEquals("v+latest", awaitDataValue().value)
+                // The refresh that started the failed fetch delivers the current projection, so it
+                // can publish the old value before the failure flush.
+                var flushed = awaitDataValue()
+                if (flushed.value == "v+old") {
+                    flushed = assertIs<StoreResult.Data<String>>(awaitItem())
+                }
+                assertEquals("v+latest", flushed.value)
                 assertIs<StoreError.Fetch>(assertIs<StoreResult.Error>(awaitItem()).error)
 
                 oldDelivery.release()
@@ -1728,6 +1738,50 @@ class OverlayProjectionProtocolTest {
         }
     }
 
+    /** Reading the row again during a write must not detach streams from the overlay. */
+    @Test
+    fun equalRowDuringAFailedWrite_keepsStreamsOnTheOverlay() = runTest {
+        val rows = MutableSharedFlow<String?>(replay = 1).also { check(it.tryEmit("row")) }
+        val source =
+            object : SourceOfTruth<TestKey, String> by ContractSourceOfTruth() {
+                override fun reader(key: TestKey): Flow<String?> = rows
+
+                override suspend fun write(key: TestKey, value: String) {
+                    rows.emit("row")
+                    delay(1)
+                    error("The write failed.")
+                }
+            }
+        val suffix = MutableStateFlow("")
+        val overlay = CountingOverlay<String>({ base -> base?.plus(suffix.value) })
+        val store = store<TestKey, String> {
+            dispatcher(StandardTestDispatcher(testScheduler))
+            persistence(source)
+            overlay(overlay)
+            fetcher { awaitCancellation() }
+        }
+
+        try {
+            store.stream(key, Freshness.LocalOnly).test {
+                awaitDataValue("row")
+                delay(1)
+                assertFailsWith<StoreException> { store.runtime()!!.writeHandle.apply(key, "rejected") }
+
+                suffix.value = "+edit"
+                overlay.signals.emit(key)
+
+                awaitDataValue("row+edit")
+                store.stream(key, Freshness.LocalOnly).test {
+                    awaitDataValue("row+edit")
+                    cancelAndIgnoreRemainingEvents()
+                }
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
+        }
+    }
+
     @Test
     fun nullOverlay_preservesLandedBehaviorWithoutProjectionCallbacks() = runTest {
         val neverInstalled = CountingOverlay<String>({ error("must never run") })
@@ -2166,6 +2220,7 @@ class OverlayProjectionProtocolTest {
 
         val signals = MutableSharedFlow<StoreKey>(replay = 1)
         private val calls = Channel<V?>(Channel.UNLIMITED)
+        private val outputs = Channel<V?>(Channel.UNLIMITED)
         var callCount: Int = 0
             private set
 
@@ -2175,7 +2230,7 @@ class OverlayProjectionProtocolTest {
         ): V? {
             callCount += 1
             check(calls.trySend(base).isSuccess)
-            return transform(base)
+            return transform(base).also { output -> check(outputs.trySend(output).isSuccess) }
         }
 
         override val changes: Flow<StoreKey>
@@ -2199,8 +2254,21 @@ class OverlayProjectionProtocolTest {
             while (awaitCall() != expected) Unit
         }
 
+        /**
+         * Waits for a call that returns [expected]. The reader's echo of a committed fetch can
+         * trigger one more projection of the same value, and that call can come after [clearCalls].
+         * A test that takes the next call for the one its signal triggered can then continue too
+         * early.
+         */
+        suspend fun awaitOutput(expected: V) {
+            withContext(Dispatchers.Default) {
+                while (outputs.receive() != expected) Unit
+            }
+        }
+
         fun clearCalls() {
             while (calls.tryReceive().isSuccess) Unit
+            while (outputs.tryReceive().isSuccess) Unit
         }
     }
 

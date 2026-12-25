@@ -23,6 +23,9 @@ import org.mobilenativefoundation.store6.core.StoreError
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreResult
 import org.mobilenativefoundation.store6.core.store
+import org.mobilenativefoundation.store6.core.seam.FetchPlan
+import org.mobilenativefoundation.store6.core.seam.FreshnessContext
+import org.mobilenativefoundation.store6.core.seam.FreshnessValidator
 import org.mobilenativefoundation.store6.core.seam.FetcherResult
 import org.mobilenativefoundation.store6.core.seam.StoreWriteHandle
 import kotlin.test.Test
@@ -206,6 +209,49 @@ class MutationOverlayTest {
                 store.mutate(key, delete, Unit)
                 assertIs<StoreResult.Loading>(awaitItem())
                 store.drain()
+                assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun streamWhoseValidatorSkipsFetch_reportsMissingAfterQueuedDeleteOfQueuedCreate() = runTest {
+        lateinit var create: MutatorRef<MutationsTestKey, String, String>
+        lateinit var delete: MutatorRef<MutationsTestKey, String, Unit>
+        val registry =
+            mutatorRegistry<MutationsTestKey, String> {
+                create = create("create", 1, FixtureStringArgsCodec, noStales()) { it }
+                delete = delete("delete", noStales())
+            }
+        val store =
+            mutationStore(
+                registry,
+                echoingMutationServer(),
+                MutationsTestKeyResolver,
+                1,
+                FixtureStringArgsCodec,
+            ) {
+                fetcher { error("a skipped fetch must not run") }
+                freshnessValidator(
+                    object : FreshnessValidator {
+                        override fun plan(context: FreshnessContext): FetchPlan = FetchPlan.Skip
+                    },
+                )
+            }
+        val key = MutationsTestKey("skipped")
+
+        try {
+            store.mutate(key, create, "draft")
+            store.stream(key).test {
+                var item = awaitItem()
+                if (item is StoreResult.Loading) item = awaitItem()
+                assertEquals("draft", assertIs<StoreResult.Data<String>>(item).value)
+
+                store.mutate(key, delete, Unit)
+                assertIs<StoreResult.Loading>(awaitItem())
                 assertIs<StoreError.Missing>(assertIs<StoreResult.Error>(awaitItem()).error)
                 cancelAndIgnoreRemainingEvents()
             }

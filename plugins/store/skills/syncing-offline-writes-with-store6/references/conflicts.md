@@ -8,6 +8,7 @@ A conflict starts only when `push` throws `StoreResults.exception(StoreResults.c
 2. A later drain fetches the server's current value. `drain()` waits for the retry backoff first, and `drain(key)` does not. If the fetch fails, `drain(key)` throws. On `6.0.0-alpha01`, `drain()` throws too, and it then skips the remaining keys in every namespace. Until the conflict is resolved, no other key in the namespace is sent.
 3. With no merge policy, the server wins. The write leaves the queue without being sent again, and nothing appears in `deadLetters()`.
 4. With a merge policy, the result is either `ServerWins` or `Retry(value)`. `Retry` sends a new version of the write with a new idempotency key, in the same pass.
+5. From `6.0.0-alpha03`, a value codec that cannot encode the server's current value, or decode the result, no longer blocks the namespace. With no merge policy, the server wins. With one, `serverWins()` included, the write moves to `deadLetters()` with the kind `CODEC`, and the store does not call the policy. Fix the codec, because later writes to that key also move to `deadLetters()` until it can encode and decode the value.
 
 The coordinator in [background-drain.md](background-drain.md) schedules the later pass. iOS does not run that pass while the app is open, so follow the [iOS](background-drain.md#ios) section there. Without the coordinator, use the function in [SKILL.md](../SKILL.md#send-queued-writes).
 
@@ -73,6 +74,6 @@ fun MutationStoreBuilder<NoteKey, Note>.keepTitleEdit() {
 }
 ```
 
-A merge must be pure, because it can run again for the same conflict. A merge that throws moves the write to `deadLetters()`.
+A merge must be pure, because it can run again for the same conflict. A merge that throws moves the write to `deadLetters()`. From `6.0.0-alpha03`, you can [requeue or discard](journal.md#dead-letters) that write.
 
 `conflicts { precondition { } }` selects which metadata goes into `request.baseMeta`. Without it, the store sends the metadata that it saved with the confirmed value, including the etag. Most apps don't need it.
