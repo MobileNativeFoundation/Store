@@ -262,6 +262,49 @@ class StoreScopedMaintenanceRaceTest {
         assertLateResultKeepsLaterWrite(FetcherResult.Deleted)
     }
 
+    @Test
+    fun getAfterClearNamespace_whileFetchFromPurgeSweepStillRuns_fetchesAgain() = runTest {
+        assertGetAfterBulkClearFetchesAgain { clearNamespace(StoreNamespace("a")) }
+    }
+
+    @Test
+    fun getAfterClearAll_whileFetchFromPurgeSweepStillRuns_fetchesAgain() = runTest {
+        assertGetAfterBulkClearFetchesAgain { clearAll() }
+    }
+
+    private suspend fun TestScope.assertGetAfterBulkClearFetchesAgain(
+        clear: suspend Store<NamespacedTestKey, String>.() -> Unit,
+    ) {
+        val firstCounted = CompletableDeferred<Unit>()
+        val releaseFirst = CompletableDeferred<Unit>()
+        var calls = 0
+        withPurgeSweepHeld(
+            clear = clear,
+            lateResult = { call ->
+                calls = call
+                if (call == 1) {
+                    firstCounted.complete(Unit)
+                    releaseFirst.await()
+                }
+                FetcherResult.Success("a/late-v$call")
+            },
+        ) { fixture ->
+            val during = backgroundScope.async { runCatching { fixture.store.get(fixture.lateKey) } }
+            testScheduler.runCurrent()
+            awaitFromDefault { firstCounted.await() }
+            fixture.finishClear()
+
+            val after = backgroundScope.async { runCatching { fixture.store.get(fixture.lateKey) } }
+            testScheduler.runCurrent()
+            assertEquals(1, calls, "the read must wait for the fetch that still runs")
+            releaseFirst.complete(Unit)
+
+            assertMissingResult(awaitFromDefault { during.await() })
+            assertEquals("a/late-v2", awaitFromDefault { after.await() }.getOrThrow())
+            assertEquals(listOf("a/late-v2"), fixture.gated.writes)
+        }
+    }
+
     /** Lets the late fetch return only after the clear returned and another write committed. */
     private suspend fun TestScope.assertLateResultKeepsLaterWrite(result: FetcherResult<String>) {
         val releaseResult = CompletableDeferred<Unit>()
