@@ -2,7 +2,7 @@
 
 ### Thank you to all our wonderful contributors and users
 
-## [6.0.0-alpha03] (2026-12-30)
+## [6.0.0-alpha03] (2026-12-26)
 
 This release lets an app discard or requeue a write that can't be sent, saves an accepted write in
 one transaction when the SQLDelight adapters share a driver, and refetches an open `MaxAge` stream
