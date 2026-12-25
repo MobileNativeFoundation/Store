@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.mobilenativefoundation.store6.core.StoreException
 import org.mobilenativefoundation.store6.core.StoreNamespace
+import org.mobilenativefoundation.store6.core.StoreResult
 import org.mobilenativefoundation.store6.mutations.storage.InMemoryMutationJournalStorage
 import org.mobilenativefoundation.store6.mutations.storage.MutationJournalStorage
 import kotlin.coroutines.ContinuationInterceptor
@@ -101,6 +102,33 @@ class MutationStoreCoroutineConfigTest {
             assertEquals("Store is closed.", failure.message)
             fetchCancelled.await()
             assertStoreClosed(store, fixture)
+        }
+
+    @Test
+    fun cancellingParentScope_endsAnActiveStream() =
+        runTest(timeout = 25.seconds) {
+            val fixture = ConfigFixture()
+            val parent = CoroutineScope(Job())
+            val store =
+                fixture.open {
+                    fetcher { "value" }
+                    parentScope(parent)
+                }
+            val received = CompletableDeferred<Unit>()
+            val collector =
+                async {
+                    runCatching {
+                        store.stream(key).collect { result ->
+                            if (result is StoreResult.Data) received.complete(Unit)
+                        }
+                    }
+                }
+            received.await()
+
+            parent.cancel()
+
+            val failure = assertIs<CancellationException>(collector.await().exceptionOrNull())
+            assertEquals("Store is closed.", failure.message)
         }
 
     @Test
