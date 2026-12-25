@@ -10,6 +10,7 @@ for a release marked as released. For API tiers, the deprecation cycle, and the 
 |---|---|---|
 | 6.0.0-alpha01 | Released 2026-12-21 | The read core, mutations, and the first adapters and integrations. |
 | 6.0.0-alpha02 | Released 2026-12-24 | The devtools and the drain scheduler. |
+| 6.0.0-alpha03 | Released 2026-12-30 | Ways to discard or requeue a write that the store no longer sends, one transaction for an accepted write, and refetching for open `MaxAge` streams. |
 | 6.0.0-beta01 | Q1 to Q2 2027 | Core API freeze candidate, the Swift facade, and Store 5 interop. |
 | 6.0.0 | Q3 2027 | Stable core, testing, adapters, Store 5 interop, and BOM. |
 | 6.1 | After 6.0.0 | First review of mutations for graduation to stable. |
@@ -52,6 +53,20 @@ This release adds four experimental artifacts to the alpha01 artifacts:
 [changelog](CHANGELOG.md).
 
 Not in alpha02: the Swift facade and Store 5 interop.
+
+### 6.0.0-alpha03: released 2026-12-30
+
+This release adds no artifacts. It changes the alpha02 artifacts:
+
+- An app can discard or requeue a write that is in `deadLetters()`.
+- An app can set the dispatcher and the parent scope of a mutation store.
+- A mutation store saves an accepted value, its metadata, and the journal's record of that save in
+  one transaction when the SQLDelight adapters share a driver.
+- An open stream with `Freshness.MaxAge` fetches again when its value gets older than the bound.
+
+For the full list of changes, see the [changelog](CHANGELOG.md).
+
+Not in alpha03: the Swift facade and Store 5 interop.
 
 ### 6.0.0-beta01: target Q1 to Q2 2027
 

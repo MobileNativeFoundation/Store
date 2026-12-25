@@ -19,10 +19,11 @@ the same immutable generation with the same idempotency key again, so endpoints 
 or keyed by mutation identity. Once `ACKED` is durable, recovery can repeat adoption, effects, or
 retirement, but it never calls `push` again for that generation.
 
-To save the accepted value, its metadata, and the journal's progress in one transaction, construct
-`SqlDelightSourceOfTruth`, `SqlDelightBookkeeper`, and `SqlDelightMutationJournalStorage` with the
-same `SqlDriver` object. To reject any other configuration, call `requireAtomicAcknowledgement()` on
-the builder.
+To save the accepted value, its metadata, and the journal's record that adoption is done in one
+transaction, construct `SqlDelightSourceOfTruth`, `SqlDelightBookkeeper`, and
+`SqlDelightMutationJournalStorage` with the same `SqlDriver` object. Adoption then does not repeat
+after that transaction commits. If you call `requireAtomicAcknowledgement()` on the builder,
+`mutationStore` throws `IllegalArgumentException` for any other configuration.
 
 Return to [Docs home](https://store.mobilenativefoundation.org/docs), or use the
 [Store 6 overview](https://store.mobilenativefoundation.org/docs/store6/overview) for guides and

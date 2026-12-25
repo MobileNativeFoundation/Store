@@ -22,7 +22,7 @@ Store 5 centers reads on `stream(StoreReadRequest)`. Store 6 uses `stream(key, f
 
 Store 5's `FetcherResult.Data` and three error shapes become `FetcherResult.Success(value, etag)` and `FetcherResult.Error(cause)`. Store 6 adds `NotModified(etag)`, which produces one `StoreResult.Revalidated` (or `StoreError.Missing` when there is no local value), and `Deleted`, which clears the resident value without an automatic refetch.
 
-The engine has no fallback chain. Store performs zero retries. Compose retry, backoff, or fallback endpoints inside your fetcher.
+The engine has no fallback chain. Store performs zero retries. The one exception, from `6.0.0-alpha03`, is an open `MaxAge` stream: after a failed refetch, it tries again after one more bound. Compose retry, backoff, or fallback endpoints inside your fetcher.
 
 ## SourceOfTruth → the persistence seam
 

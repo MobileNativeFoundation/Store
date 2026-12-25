@@ -46,7 +46,7 @@ for await element in SkieSwiftFlow<AnyObject>(SkieKotlinFlow<AnyObject>(flow)) {
 
 ## `int64_t` trap: `Duration` raw versus epoch millis
 
-ObjC export flattens both Kotlin `Duration` and `Long` to `int64_t`. They are not the same unit. With Kotlin 2.3.20, a raw `Duration` holds a unit tag and a value in nanoseconds or milliseconds, so it is not a number in one fixed unit. Do not pass a bare integer like `5000` as if it were seconds or millis for a `Duration` field.
+ObjC export flattens both Kotlin `Duration` and `Long` to `int64_t`. They are not the same unit. With Kotlin 2.3.20 and 2.3.21, a raw `Duration` holds a unit tag and a value in nanoseconds or milliseconds, so it is not a number in one fixed unit. Do not pass a bare integer like `5000` as if it were seconds or millis for a `Duration` field.
 
 | Field | `int64_t` means |
 | --- | --- |

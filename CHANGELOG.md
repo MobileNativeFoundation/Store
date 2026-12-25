@@ -2,9 +2,203 @@
 
 ### Thank you to all our wonderful contributors and users
 
-## [6.0.0-alpha03] (unreleased)
+## [6.0.0-alpha03] (2026-12-30)
 
-This release targets December 2026.
+This release lets an app discard or requeue a write that can't be sent, saves an accepted write in
+one transaction when the SQLDelight adapters share a driver, and refetches an open `MaxAge` stream
+when its value gets too old. It also fixes bugs in `store6-core`, `store6-mutations`, and
+`store6-sqldelight`. It adds no artifacts. To upgrade, change the version of `store6-bom`, or of
+each Store 6 artifact, to `6.0.0-alpha03`. If you collect a stream with `Freshness.MaxAge` or have a
+custom `MutationJournalStorage`, read **Behavior** first.
+
+The next alpha, `6.0.0-alpha04`, targets January 2027. [STABILITY.md](STABILITY.md#cadence)
+describes the release cadence.
+
+**New features**
+
+* `MutationStoreBuilder.dispatcher(...)` sets the dispatcher that runs a mutation store's fetches
+  and other background work. The default is still `Dispatchers.Default`. `mutate` and `drain` run in
+  the caller's coroutine, as before.
+* `MutationStoreBuilder.parentScope(...)` closes a mutation store when the scope you pass is
+  cancelled. Another store can then open its journal. Queued writes stay in the journal. The store
+  does not take its dispatcher from that scope. Without a parent scope, a mutation store stays open
+  until you call `close()`, as before.
+* `MutationStore.discardDeadLetter(mutationId)` removes a write from `deadLetters()`, the list of
+  writes that the store no longer sends, and from the journal.
+  `MutationStore.requeueDeadLetter(mutationId)` replaces it with a new write at the end of the
+  queue. `DeadLetter.acceptance` shows whether the server accepted the write. You can't requeue a
+  write that the server accepted. If the store doesn't know whether the server accepted it,
+  requeueing needs `allowDuplicate = true`.
+* A mutation store now saves an accepted write, its metadata, and the journal's progress in one
+  transaction when the SQLDelight source of truth, bookkeeper, and journal share one `SqlDriver`.
+  Call `requireAtomicAcknowledgement()` on the builder to make other configurations fail when the
+  store is built. To move an existing journal to the shared driver, first send its pending writes,
+  because they stay in the old database.
+* `StoreWriteHandle.commitAcknowledgement(...)` lets code that writes through the handle save a
+  value, its metadata, and its own rows in one transaction. It needs `SqlDelightSourceOfTruth` and
+  `SqlDelightBookkeeper` on one `SqlDriver`, and throws `IllegalStateException` otherwise.
+
+**Behavior**
+
+* An open `stream` with `Freshness.MaxAge` fetches again each time its value gets older than the
+  bound. The stream emits `Loading`, which carries no value, and then emits the new value. If the
+  server answers `NotModified`, the stream emits `Revalidated`, which confirms the old value but
+  does not carry it, so keep the last value that you received. The stream fetches about once per
+  bound while it is collected, and at most about once per second. If the fetch fails, the stream
+  emits the error, holds back the old value until a fetch succeeds, and tries again after one more
+  bound. While the fetch runs, and after a failed fetch until one succeeds, the stream also does not
+  show optimistic updates of that value. Those writes stay queued.
+  ([#830](https://github.com/MobileNativeFoundation/Store/issues/830))
+* In `store6-paging-androidx`, a page loaded with `Freshness.MaxAge` that gets older than the bound
+  invalidates its paging source, and the pager loads again. If that load fails, the pager reports
+  the error and does not load again by itself.
+* Breaking: `MutationJournalTransaction` has a new function, `removeParkedIntent`, that a custom
+  journal storage must implement. It deletes a write in `deadLetters()` with all of its rows.
+  `MutationIntentEvent` has a new subtype, `MutationDiscarded`, so an exhaustive `when` over
+  `MutationEvent` or `MutationIntentEvent` needs a branch for it.
+* `SqlDelightMutationJournalStorage` uses the same lock as the other SQLDelight adapters on its
+  driver. A caller that blocks a thread with `runBlocking` on one store can now also block every
+  other store that uses the same driver.
+* `SqlDelightSourceOfTruth` now throws `IllegalStateException` when SQLDelight rolls back a
+  transaction that the adapter opened. Before, `withTransaction`, `write`, and the delete calls
+  could return normally with nothing saved. The `SqlDelightBookkeeper` functions `recordSuccess`,
+  `recordFailure`, and `forget` now throw storage failures when you call them inside
+  `withTransaction`. Outside it, they still hide them.
+* The libraries are built with Kotlin 2.3.21 and depend on `kotlin-stdlib` 2.3.21.
+* The Android artifact of `store6-mutations-drain-meeseeks` now contains Java 11 bytecode, as
+  [platforms.md](docs/store6/platforms.md) states. In alpha02 it contained Java 17 bytecode.
+
+**Bug fixes**
+
+The entries that name an overlay apply to every `MutationStore`, and to every other store that you
+build with `overlay(...)`.
+
+* A fetch that starts while `clearNamespace` or `clearAll` runs no longer writes its value after the
+  clear. A `get` that waits for that fetch fails with `StoreError.Missing`, and a stream fetches
+  again. ([#828](https://github.com/MobileNativeFoundation/Store/issues/828))
+* A `get` that starts after a clear returned no longer fails with `StoreError.Missing` because a
+  fetch from before the clear is still running. It waits for that fetch to end and then fetches
+  again, also when that fetch ends with a `CancellationException`.
+  ([#853](https://github.com/MobileNativeFoundation/Store/issues/853))
+* A `get` with `Freshness.MaxAge` can start while another fetch saves its value. If the value is
+  older than the bound when the save ends, `get` now fetches again and does not return it. It also
+  no longer fetches without end when the server answers `NotModified` and each save takes longer
+  than the bound. ([#829](https://github.com/MobileNativeFoundation/Store/issues/829))
+* A `stream` with `Freshness.MaxAge` no longer fetches without end or stays on `Loading` when saving
+  the fetched value takes longer than the bound. It emits the value and accepts it for one more
+  bound after the save. ([#854](https://github.com/MobileNativeFoundation/Store/issues/854))
+* A `MustBeFresh` stream no longer ends with `StoreError.Missing` when `clear`, `clearNamespace`, or
+  `clearAll` runs during its first fetch. It fetches again and stays open.
+  ([#842](https://github.com/MobileNativeFoundation/Store/issues/842))
+* If the first fetch of a `MustBeFresh` stream fails and `Bookkeeper.status()` also throws, the
+  stream now ends with the error of that fetch. Before, it could fetch again and stay open. A stream
+  also no longer throws an internal exception when a status read fails while the collector handles a
+  result. ([#843](https://github.com/MobileNativeFoundation/Store/issues/843))
+* A stream of a store with an overlay no longer ends on `Loading` when a `FreshnessValidator` skips
+  the fetch for a key that has no value. It emits `Error` with `StoreError.Missing`, as a plain
+  store does. If the fetch failed and an optimistic create is then withdrawn, the stream emits the
+  fetch error again. ([#844](https://github.com/MobileNativeFoundation/Store/issues/844))
+* Streams of a store with an overlay no longer stop showing changes for a key after a failed write
+  to the source of truth. This happened when the reader of the source of truth delivered the current
+  row again, unchanged, while that write was running.
+  ([#879](https://github.com/MobileNativeFoundation/Store/issues/879))
+* Streams of a store with an overlay no longer loop without end after another caller gets a "not
+  modified" answer and a later fetch fails. They also no longer miss a value that their own fetch
+  saved when another caller gets such an answer just after the save.
+  ([#880](https://github.com/MobileNativeFoundation/Store/issues/880),
+  [#870](https://github.com/MobileNativeFoundation/Store/issues/870))
+* Closing a mutation store now ends its active `stream` collectors with a `CancellationException`,
+  as closing a plain store does. Before, they stayed active without results until something else
+  cancelled them. ([#837](https://github.com/MobileNativeFoundation/Store/issues/837))
+* A mutation store's `stream` now ends with the `CancellationException` that its fetcher throws, for
+  example from `withTimeout`, as on a plain store. Before, the stream stayed open without results.
+* A write that meets a conflict no longer blocks its namespace when the value codec can't copy the
+  server's current value. With no merge policy, the server wins. With one, the write moves to
+  `deadLetters()` with the kind `CODEC`. In both cases, later writes for the same key move to
+  `deadLetters()` while the codec can't copy that value.
+  ([#836](https://github.com/MobileNativeFoundation/Store/issues/836))
+* With a merge policy, when `clear`, `clearNamespace`, or `clearAll` runs while a mutation store
+  refreshes a conflicted write, the store reads the server value again. Before, `merge` could
+  receive `Absent` although the server still had the value. In one drain, the store reads at most
+  three times for each conflicted write. If a clear overlaps each of those reads, the refresh fails
+  and the write stays queued. ([#855](https://github.com/MobileNativeFoundation/Store/issues/855))
+* `MutationStore.drain` no longer runs without end after `clear`, `clearNamespace`, or `clearAll`
+  deleted a value but failed to delete its bookkeeping record.
+  ([#857](https://github.com/MobileNativeFoundation/Store/issues/857))
+* If the app restarts after a mutation store saved an accepted write and recorded the save in the
+  journal, but before a drain finished that write, `stream` now shows the value in the source of
+  truth. Before, it showed the optimistic value of that write until the next `drain()`. If the
+  server redirected the write to another key, the old key still shows the optimistic value until the
+  next `drain()`.
+
+**Not in this release**
+
+* The Swift package (`store6-swift`) is not distributed in alpha03. See
+  [STABILITY.md](STABILITY.md).
+* `store5-interop` targets 6.0.0 and is not in alpha03.
+
+**Known limitations**
+
+* The known limitations in the [6.0.0-alpha01 release
+  notes](https://github.com/MobileNativeFoundation/Store/releases/tag/v6.0.0-alpha01) and the
+  [6.0.0-alpha02 release
+  notes](https://github.com/MobileNativeFoundation/Store/releases/tag/v6.0.0-alpha02) still apply,
+  except these, which this release fixes:
+  * From alpha01: a `MaxAge` request that joins a fetch with an older value, a read that starts
+    while `clearNamespace` or `clearAll` runs, and an open `stream(MaxAge)` that doesn't refetch.
+  * From alpha02: a conflicted write that the codec can't copy (#836), a stream that stays open
+    after its mutation store closes (#837), and a stream that ends on `Loading` when a
+    `FreshnessValidator` skips the fetch (#844).
+* The alpha02 limitation about `withTransaction`
+  ([#838](https://github.com/MobileNativeFoundation/Store/issues/838)) is fixed only in part. The
+  call now throws after a rollback. SQLDelight does not always roll back: if your code catches the
+  failure of a nested transaction and a later nested transaction succeeds, SQLDelight commits, and
+  the rows that the failed one wrote are saved too. A transaction that your code opened with
+  SQLDelight can still roll back and return normally. Don't catch the failure of a nested
+  transaction.
+* The alpha02 limitation about an accepted write that a drain saves again
+  ([#839](https://github.com/MobileNativeFoundation/Store/issues/839)) is narrower when the
+  SQLDelight adapters share one driver. It then occurs only if one of these happens before the
+  transaction commits: the app stops, the drain is cancelled, or the transaction fails.
+* If the server accepts a queued write while an open `stream(MaxAge)` refetches, and that refetch
+  then fails, the stream shows the accepted value and then the error. After that, it does not show
+  the value again until a fetch succeeds.
+* A `stream(MaxAge)` waits with a coroutine delay, which does not count time while a device sleeps.
+  After a sleep, the stream can show a value older than its bound until the rest of the wait has
+  passed.
+* If the server redirects a write to another key while an earlier write in the same namespace is
+  still queued or is in `deadLetters()`, the store can stop sending writes in that namespace. If the
+  earlier write is in `deadLetters()`, call `requeueDeadLetter` to send it again or
+  `discardDeadLetter` to drop it. See
+  [#848](https://github.com/MobileNativeFoundation/Store/issues/848).
+* After `invalidate`, an open stream fetches again without a pause for as long as the bookkeeper's
+  `recordSuccess` throws. See [#872](https://github.com/MobileNativeFoundation/Store/issues/872).
+* An open stream can still miss a value if the source of truth reports the saved row late, and
+  another caller gets a "not modified" answer between the save and the report. The stream then keeps
+  the old value. See [#884](https://github.com/MobileNativeFoundation/Store/issues/884).
+* If a fetch reads the server before a queued write and finishes after the server accepts that
+  write, the store can show the value from before the write. The server keeps the new value, and the
+  next fetch corrects the store. See
+  [#893](https://github.com/MobileNativeFoundation/Store/issues/893).
+* If the reader of the source of truth throws while a write of the same key is running, the
+  exception can reach the uncaught exception handler, and the open streams of that key can stop. See
+  [#895](https://github.com/MobileNativeFoundation/Store/issues/895).
+* An open stream can stop, or keep showing an error, after a bookkeeping or source of truth failure.
+  See [#871](https://github.com/MobileNativeFoundation/Store/issues/871) and
+  [#874](https://github.com/MobileNativeFoundation/Store/issues/874).
+
+**Community issues**
+
+* Closes [#678](https://github.com/MobileNativeFoundation/Store/issues/678). In Store 6, a
+  conflicted write follows the merge policy that you set in the `conflicts { }` block. The policy
+  can keep the server's value or send the write again. With no policy, the server's value wins. An
+  app can also cancel a write that is in `deadLetters()`. The tests are
+  `serverWinsSkipsEffectsAndRetiresWithoutAnotherPush` and
+  `retryPersistsGenerationPlusOneAndNewIdempotencyKeyBeforePush` in
+  [MutationConflictTest](mutations/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/MutationConflictTest.kt),
+  and `discard_removesTheWriteAndReleasesTheRetirementPrefix` in
+  [MutationDeadLetterActionsTest](mutations/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/MutationDeadLetterActionsTest.kt).
+  Store 5 is unchanged.
 
 ## [6.0.0-alpha02] (2026-12-24)
 

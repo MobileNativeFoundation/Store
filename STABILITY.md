@@ -55,26 +55,27 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
 | `store6-mutations-drain` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. | alpha02 |
 | `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only. | alpha02 |
-| `store6-swift` | Prerelease Swift facade. You build the XCFramework locally. | Distribution deferred. Not an alpha02 Maven artifact. |
+| `store6-swift` | Prerelease Swift facade. You build the XCFramework locally. | Distribution deferred. Not an alpha03 Maven artifact. |
 
-`store5-interop` targets 6.0.0 and is not in alpha02.
+`store5-interop` targets 6.0.0 and is not in alpha03.
 
-Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points for
-fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
+Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points
+for fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
 These types are `@ExperimentalStoreApi`, so you must opt in explicitly to implement one. The package
-is a **freeze candidate and is not frozen.** `TransactionParticipant` is the exception. It is
-`@InternalStoreApi`, and only the adapters that ship with Store may implement it.
+is a **freeze candidate and is not frozen.** One type in it is different: `TransactionParticipant`
+is `@InternalStoreApi`, and only the adapters that ship with Store may implement it.
 
 The `Overlay` and `StoreWriteHandle` surfaces become frozen only after the atomicity work on the
 acknowledgement path is complete. If that work is not complete at beta01, those two ship
 `@ExperimentalStoreApi` outside the frozen tier and the rest of core freezes.
 
 Recompile custom `StoreWriteHandle` and `Overlay` implementations against this version. The new
-acknowledgement methods and the projection methods that take adoption into account have Kotlin source defaults, but the
-JVM build emits abstract interface methods with `DefaultImpls`. Previously compiled implementations
-do not gain binary compatibility from those defaults. The default `applyAcknowledgement`
-marks stale and applies without confirming freshness or supplying adoption proof. The default
-`commitAcknowledgement` throws `UnsupportedOperationException`.
+acknowledgement methods and the projection methods that take adoption into account have Kotlin
+source defaults, but the JVM build emits abstract interface methods with `DefaultImpls`. Previously
+compiled implementations do not gain binary compatibility from those defaults. The default
+`StoreWriteHandle.applyAcknowledgement` marks stale and applies without confirming freshness or
+supplying adoption proof. The default `StoreWriteHandle.commitAcknowledgement` throws
+`UnsupportedOperationException`.
 
 For the supported targets, see the [platform matrix](docs/store6/platforms.md).
 
@@ -130,11 +131,11 @@ You can check the public API of any release from its tag.
   [`core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/`](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/)
   (`*ConformanceTest.kt`).
 
-## 8. Mutations at 6.0.0-alpha02
+## 8. Mutations at 6.0.0-alpha03
 
 <a id="mutations"></a>
 
-The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha02.
+The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha03.
 
 ### (a) The tier
 
@@ -163,7 +164,7 @@ The exception is an acknowledged value that the value codec can't encode. Store 
 
 Once `ACKED` is committed, recovery resumes adoption, effects, and retirement without calling
 `MutationServer.push` again for that generation. After a failure, adoption, effects, and retirement
-can repeat.
+can repeat, except for [adoption in one transaction](#atomic-acknowledgement).
 
 As a result, design mutation endpoints to treat a repeated idempotency key as the same request. A
 repeat can arrive when the server accepted the write but the local acknowledgement transaction did
@@ -173,13 +174,15 @@ not commit.
 
 From 6.0.0-alpha03, adoption is one transaction when `SqlDelightSourceOfTruth`,
 `SqlDelightBookkeeper`, and `SqlDelightMutationJournalStorage` are constructed with the same
-`SqlDriver` object. The transaction saves the accepted value, its metadata, and the journal's
-progress, so a crash saves all three or none of them, and adoption does not repeat after its commit.
-Every other configuration saves them in separate steps. A crash between those steps makes the next
-drain save the accepted value again, which can replace a value that was fetched in the meantime.
-`requireAtomicAcknowledgement()` on the builder makes `mutationStore` throw
-`IllegalArgumentException` if the configuration needs separate steps. If you move an existing journal
-to the shared driver, send its pending writes first, because they stay in the old database.
+`SqlDriver` object. The transaction saves the accepted value, its metadata, and the journal's record
+that adoption is done. After a crash, either all three are saved or none of them is, and adoption
+does not repeat after its commit. Effects and retirement run after that commit and can still repeat.
+Every other configuration saves the three in separate steps. A crash between those steps makes the
+next drain save the accepted value again, which can replace a value that was fetched in the
+meantime. `requireAtomicAcknowledgement()` on the builder makes `mutationStore` throw
+`IllegalArgumentException` if the configuration needs separate steps. If you move to a shared
+driver, the contents of the existing journal stay in the old database. Before you move, send its
+pending writes and handle its dead letters.
 
 The transaction does not cover the time between the receipt and adoption. If a crash or a failure
 ends adoption before its commit, the next drain saves the accepted value, and that can also replace
@@ -188,7 +191,7 @@ a value that was fetched in the meantime.
 Store saves a durable stale mark before the transaction when it can't prove that the accepted value
 is still current. Examples are an answer with a different canonical key, an invalidation after the
 push, a restart between the receipt and adoption, and a key that Store evicted from memory. The
-value then stays marked stale until the next fetch.
+value then stays marked stale until a later fetch or revalidation succeeds.
 
 ### (c) The API surface
 
@@ -214,7 +217,8 @@ You can remove a parked intent in two ways:
 
 * `NOT_ACCEPTED`: the intent was never sent, or the server answered its last generation with a
   conflict. You can requeue it.
-* `UNKNOWN`: the journal has neither an acknowledgement nor a conflict for its last generation.
+* `UNKNOWN`: the store prepared the intent's last generation for sending, and the journal has
+  neither an acknowledgement nor a conflict for it. The server can have accepted it.
   `requeueDeadLetter` throws unless you pass `allowDuplicate = true`, and the server can then apply
   the write twice.
 * `ACCEPTED`: the server acknowledged the intent, and the store could not use the acknowledgement. An

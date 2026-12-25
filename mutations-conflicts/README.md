@@ -22,7 +22,7 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
+                implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
                 implementation("org.mobilenativefoundation.store:store6-mutations-conflicts")
             }
         }
@@ -30,7 +30,7 @@ kotlin {
 }
 ```
 
-Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-mutations-conflicts:6.0.0-alpha02`.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-mutations-conflicts:6.0.0-alpha03`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
 The module uses the full Store6 convention of 12 targets: Android, JVM, `iosArm64`,
@@ -42,18 +42,18 @@ The following examples use a `Note` type that the application defines, with `tit
 
 ## `serverWins`
 
-`serverWins()` keeps the recaptured authoritative state for every conflict. The resolution is
-the same as with no merge policy. Only a policy needs the authoritative value, so the two differ
-in two cases:
+`serverWins()` keeps the recaptured authoritative state for every conflict that it resolves. The
+resolution is the same as with no merge policy. Only a policy needs a copy of the authoritative
+value, so the two differ when the store can't make that copy:
 
-- The value codec can't encode the authoritative value or decode the result. With
-  `serverWins()`, as with every policy, the intent moves to `deadLetters()`. With no merge
-  policy, the server wins. In both cases, later writes for that key move to `deadLetters()` while
-  the codec can't copy the stored value.
-- A clear of the key overlaps the refresh, and the refresh finds no value. With `serverWins()`, as
-  with every policy, the store reads again. After three such reads, the refresh fails and the
-  intent remains retryable in `REFRESH_REQUIRED`. With no merge policy, the server wins after one
-  read.
+- The value codec can't encode the authoritative value and decode it again. With `serverWins()`, as
+  with every policy, the intent moves to `deadLetters()`. With no merge policy, the server wins.
+  With or without a policy, later writes for that key move to `deadLetters()` while the codec can't
+  encode and decode the stored value.
+- A clear of the key overlaps the refresh, which is the read that recaptures the authoritative
+  value, and the refresh finds no value. With `serverWins()`, as with every policy, the store reads
+  again. After three such reads in one drain, the refresh fails and the intent remains retryable in
+  `REFRESH_REQUIRED`. With no merge policy, the server wins after one read.
 
 | base | mine | theirs | Resolution |
 | --- | --- | --- | --- |

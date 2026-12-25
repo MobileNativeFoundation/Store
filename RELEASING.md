@@ -11,9 +11,11 @@ manifest, BOM, and STABILITY release column must describe the same shipping arti
    a named conformance guarantee. Prepare the matching `CHANGELOG.md` section. Immutable releases
    require exactly one `## [VERSION] (YYYY-MM-DD)` heading and nonempty notes without unfinished
    placeholders. Draft notes are not publication evidence.
-2. Set the root `VERSION_NAME`. A release tag requires a version without `-SNAPSHOT`. Manual
-   CI dispatch accepts snapshots only. Module properties must not override the root version.
-   Local publication verification reads this same property, so there is no second version to edit.
+2. Set the root `VERSION_NAME`. A release tag requires a version without `-SNAPSHOT`. Manual CI
+   dispatch publishes snapshots only. With `central_trial=true`, it runs a [trial
+   deployment](#trying-the-release-upload) instead, which publishes nothing. Module properties must
+   not override the root version. Local publication verification reads this same property, so there
+   is no second version to edit.
 3. Regenerate changed modules' JVM, Android, and KLIB ABI output with their `apiDump` tasks.
    If source that is exposed to Swift changed, run `./gradlew refreshSwiftDumps`, inspect generated output,
    and run `./gradlew checkSwiftDumps`. Commit generated output with its source changes.
@@ -25,8 +27,9 @@ manifest, BOM, and STABILITY release column must describe the same shipping arti
    `docs-sync-ack` label. The label acknowledges the synchronization work. It does not establish
    that the documentation site has synchronized. Verify the site separately before claiming it
    is ready.
-6. When the publication setup or the list of shipping artifacts changed since the last release, run a
-   [trial deployment](#trying-the-release-upload) from the release branch.
+6. If the Gradle publication setup, `release_control.py`, `ci.yml`, or the list of shipping
+   artifacts changed since the last trial or release, run a [trial
+   deployment](#trying-the-release-upload) from the branch of the release pull request.
 7. After the release owner approves, merge and tag the release commit, then push the tag to
    `MobileNativeFoundation/Store`. The tag must be exactly `v${VERSION_NAME}`. A new source,
    configuration, or version change requires validation at that new revision.
@@ -137,9 +140,10 @@ and a later snapshot replaces an earlier one.
 ### Trying the release upload
 
 A trial runs steps 1 through 4 with the release credentials and then drops the deployment. It never
-sends the publish request. It uses a version that no release uses, such as
-`6.0.0-trial50853509674.1`, made from the root version, the run ID, and the attempt. To start one, name
-the branch to try:
+sends the publish request. It uses a version that no release uses, made from the root version
+without `-SNAPSHOT`, the run ID, and the attempt. For `6.0.0-SNAPSHOT`, an example is
+`6.0.0-trial50853509674.1`. To start a trial, name the branch to try after `--ref`. This command
+tries `store6`:
 
 ```shell
 gh workflow run ci.yml --repo MobileNativeFoundation/Store --ref store6 -f central_trial=true
@@ -188,9 +192,9 @@ Published Maven versions are immutable, and removing a GitHub record does not un
 | --- | --- | --- |
 | `staging` | The build or the check of the staged files failed. Nothing was uploaded. | Start again. |
 | `uploading` | The upload failed, or its answer was lost. Nothing is released. | Look for the deployment on the [Central deployments page](https://central.sonatype.com/publishing/deployments) and drop it if it exists. Then start again. |
-| `validating` | Central rejected the deployment, or CI did not see `VALIDATED` within 60 minutes. CI did not send the publish request. | Read the error in the run log. Drop the deployment and start again. If someone published the deployment by hand, run the record repair when its state is `PUBLISHED`. |
+| `validating` | Central rejected the deployment, or CI did not see `VALIDATED` within 60 minutes. CI did not send the publish request. | Read the error in the run log. If Central is still validating, wait for the result, because Central refuses to drop a deployment that it is validating. Then drop the deployment and start again. If someone published the deployment by hand, run the record repair when its state is `PUBLISHED`. |
 | `validated` | The artifacts that Central reports differ from the staged publications. Nothing is released. | Read the difference in the run log. Drop the deployment and start again. |
-| `releasing` | CI sent the publish request but did not see `PUBLISHED`. Central refused a request, publication failed, or CI waited more than 120 minutes. | Open `deployment_id` on the Central deployments page. If its state is still `VALIDATED`, publish it there. When its state is `PUBLISHED`, run the record repair. If its state is `FAILED`, don't start again. Contact [Central support](mailto:central-support@sonatype.com). |
+| `releasing` | CI sent the publish request but did not see `PUBLISHED`. Central refused the publish request or a status request, publication failed, or CI waited more than 120 minutes. | Open `deployment_id` on the Central deployments page. If its state is still `VALIDATED`, publish it there. If its state is `PUBLISHING`, wait. When its state is `PUBLISHED`, run the record repair. If its state is `FAILED`, don't start again. Contact [Central support](mailto:central-support@sonatype.com). |
 | `complete` | Every module is released. | If the GitHub record failed, run the record repair. |
 
 If the run saved no receipt, look on the Central deployments page for a deployment with the name
@@ -200,16 +204,17 @@ result. If its state is `VALIDATED`, drop it and start again. If its state is `F
 because the run may have sent the publish request. Contact Central support. If its state is `PUBLISHED`,
 complete the GitHub Release by hand, because the record repair needs a receipt.
 
-Releases through `6.0.0-alpha02` used one deployment for each module. In their receipts, `partial` means
-that the modules in `published_modules` were sent for release and the state of `attempting_module` is
-unknown. The record repair rejects these receipts. Don't start again. Check each module on Central first.
+Releases through `6.0.0-alpha02` used one deployment for each module. In their receipts, `partial`
+means that the modules in `published_modules` were sent for release and the state of
+`attempting_module` is unknown. The record repair rejects a `partial` receipt. Don't start again,
+because some modules can already be released. Check each module on Central.
 
 To start again, delete the draft GitHub Release and keep the tag, then rerun all jobs of the run. Rerunning
 only the failed jobs is rejected, because every validation job must belong to the same attempt. If the
 fix needs a new commit, merge it, delete the tag, and tag the new commit. The version is still unused on
 Central.
 
-A snapshot run that fails can be started again at any time.
+If a snapshot run fails, you can start a new one at any time.
 
 When the release is on Central but the GitHub record is incomplete, run
 [`Store6 release record repair`](./.github/workflows/store6-release-record.yml) with the release
