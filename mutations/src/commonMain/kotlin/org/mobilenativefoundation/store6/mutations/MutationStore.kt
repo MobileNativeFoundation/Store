@@ -9,12 +9,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
@@ -22,7 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
@@ -87,8 +88,10 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * non-stream facade resolution attempt — then retries; its own attempt never advances the
      * revision, and a new collection attempts resolution immediately. On success it collects the
      * terminal delegate stream and, after a later activation redirects the identity, re-resolves
-     * and swaps to the new canonical delegate stream. [close] cancels a waiting collector
-     * promptly and releases its retry subscription.
+     * and swaps to the new canonical delegate stream. If the delegate stream ends with an
+     * exception, such as the cancellation of its fetch, the collector ends with it too, unless an
+     * activation has redirected the identity. [close] ends every active collector with a
+     * [CancellationException].
      */
     override fun stream(
         key: K,
@@ -96,14 +99,9 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
     ): Flow<StoreResult<V>> =
         flow {
             if (closed.value) throw IllegalStateException("Store is closed.")
-            engine.ensureHydrated()
-            var firstAttempt = true
+            cancelOnClose { engine.ensureHydrated() }
             while (true) {
-                if (closed.value) {
-                    if (firstAttempt) throw IllegalStateException("Store is closed.")
-                    throw CancellationException("Store is closed.")
-                }
-                firstAttempt = false
+                if (closed.value) throw CancellationException("Store is closed.")
                 // Snapshot the mutation-owned stateful signals BEFORE resolving so an
                 // activation or facade attempt landing mid-resolution can never be lost.
                 val signalSnapshot = facadeSignalSnapshot(key.identity())
@@ -112,7 +110,7 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
                 val resolutionPulses = signalSnapshot.resolutionPulses
                 val aliasSnapshot = signalSnapshot.aliasRevisionBaseline
                 val pulseSnapshot = signalSnapshot.resolutionPulseBaseline
-                val resolution = engine.resolveTerminalKey(key)
+                val resolution = cancelOnClose { engine.resolveTerminalKey(key) }
                 if (resolution.identity != terminal) {
                     // An activation moved the terminal between the snapshot and the attempt;
                     // the snapshots guard the wrong identity, so re-attempt immediately.
@@ -159,16 +157,15 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
                         var rerouted = false
                         val guarded =
                             merge(
-                                delegate
-                                    .stream(resolution.key, freshness)
-                                    .map<StoreResult<V>, FacadeStreamElement<V>> { result ->
-                                        FacadeStreamElement.Emission(result)
+                                // merge ignores a flow that ends with a cancellation, so the
+                                // failure travels as an element. Closing the store or cancelling
+                                // a fetch ends the delegate stream that way.
+                                flow<FacadeStreamElement<V>> {
+                                    delegate.stream(resolution.key, freshness).collect { result ->
+                                        emit(FacadeStreamElement.Emission(result))
                                     }
-                                    .onCompletion { failure ->
-                                        if (failure == null) {
-                                            emit(FacadeStreamElement.Completed)
-                                        }
-                                    },
+                                    emit(FacadeStreamElement.Completed)
+                                }.catch { failure -> emit(FacadeStreamElement.Failed(failure)) },
                                 aliasRevisions
                                     .filter { revision -> revision > aliasSnapshot }
                                     .map<Long, FacadeStreamElement<V>> {
@@ -197,6 +194,13 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
                                         rerouted = true
                                         false
                                     }
+                                    is FacadeStreamElement.Failed ->
+                                        if (engine.terminalIdentityOf(terminal) != terminal) {
+                                            rerouted = true
+                                            false
+                                        } else {
+                                            throw closeAsCancellation(element.failure)
+                                        }
                                 }
                             },
                         )
@@ -415,9 +419,10 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
 
     /** Every step is idempotent, so [close] and the end of [lifetime] can both run this. */
     private fun closeEverything() {
-        // The stateful transition wakes any stream suspended on a resolver-retry subscription:
-        // the waiter observes the closed signal, cancels promptly, and its `first` releases the
-        // retry subscription.
+        // The stateful transition wakes any stream suspended on hydration, key resolution, the
+        // projection fence, or a resolver-retry subscription: the waiter observes the closed
+        // signal, cancels promptly, and its `first` releases the retry subscription. Closing the
+        // delegate ends the other streams.
         closed.value = true
         delegate.close()
         engine.releaseJournal()
@@ -428,6 +433,39 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
             throw IllegalStateException("Store is closed.")
         }
     }
+
+    /**
+     * Runs [block], or cancels it when the store closes so that a stream doesn't wait for it. Its
+     * failure goes through [closeAsCancellation].
+     */
+    private suspend fun <T> cancelOnClose(block: suspend () -> T): T =
+        try {
+            coroutineScope {
+                val work = this
+                val watcher =
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        closed.first { it }
+                        work.cancel(CancellationException("Store is closed."))
+                    }
+                block().also { watcher.cancel() }
+            }
+        } catch (failure: IllegalStateException) {
+            throw closeAsCancellation(failure)
+        }
+
+    /**
+     * Returns the failure that an active collector receives for [failure]. An operation that starts
+     * after [close] fails with [IllegalStateException], but a collector that started earlier ends
+     * with a cancellation.
+     */
+    private fun closeAsCancellation(failure: Throwable): Throwable =
+        if (
+            closed.value && failure is IllegalStateException && failure !is CancellationException
+        ) {
+            CancellationException("Store is closed.", failure)
+        } else {
+            failure
+        }
 
     private suspend fun facadeSignalSnapshot(identity: KeyIdentity): FacadeSignalSnapshot {
         val snapshot =
@@ -514,7 +552,7 @@ private enum class ProjectionFenceOutcome {
     Closed,
 }
 
-/** One element of the alias-guarded facade stream: an emission, completion, or reroute marker. */
+/** One element of the alias-guarded facade stream: an emission, or a marker that ends the flow. */
 private sealed interface FacadeStreamElement<out V> {
     class Emission<V>(
         val result: StoreResult<V>,
@@ -523,6 +561,10 @@ private sealed interface FacadeStreamElement<out V> {
     object Completed : FacadeStreamElement<Nothing>
 
     object Rerouted : FacadeStreamElement<Nothing>
+
+    class Failed(
+        val failure: Throwable,
+    ) : FacadeStreamElement<Nothing>
 }
 
 /**
