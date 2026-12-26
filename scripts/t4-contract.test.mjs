@@ -1270,7 +1270,7 @@ test("llms copy preserves its locked link inventory and maps every target on-sit
   const canonicalPaths = new Set(pages.map(page => page.canonicalPath));
   for (const link of targetLinks) {
     const url = new URL(link);
-    assert.equal(url.origin, LIVE_ORIGIN, link);
+    assert.equal(url.origin, config.origin, link);
     assert.equal(url.search, "", link);
     if (url.hash) {
       assert.ok(canonicalPaths.has(url.pathname), link);

@@ -1,8 +1,8 @@
 # Pending write UI
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/mutations/pending-write-ui
+Canonical page: https\://store.mattramotar.dev/docs/store6/mutations/pending-write-ui
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md
+Markdown: https\://store.mattramotar.dev/llms/store6/mutations/pending-write-ui.md
 
 Source kind: site-authored; source path: content/docs/store6/mutations/pending-write-ui.mdx
 
@@ -10,7 +10,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/pending-w
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
 > `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
-> policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
+> policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 ## Distinguish pending writes from freshness
 
@@ -64,7 +64,7 @@ then reads the committed value without projection. An optimistic mutation is the
 `get`, even while `stream` can show its projection.
 
 Observe `stream` when the screen must see its own optimistic write. The
-[read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) explains why Store keeps point reads and
+[read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md) explains why Store keeps point reads and
 observation separate.
 
 ## Follow the change from OVERLAY to SOT
@@ -94,7 +94,7 @@ acknowledgement receipt transaction commits, the last durable phase remains `INF
 explicit drain can replay the same immutable generation and `idempotencyKey`. Replay after process
 death requires journal storage that survives restart. Once `ACKED` is durable, recovery can repeat
 adoption, effects, or retirement, but never the push. Keep the endpoint idempotent. The
-[server guide](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md) defines that contract.
+[server guide](https://store.mattramotar.dev/llms/store6/mutations/server.md) defines that contract.
 
 ## Optimistic creates and deletes on screen
 
@@ -134,7 +134,7 @@ and lossy. Its shared flow has replay `0`, extra buffer capacity `64`, and `DROP
 Events can disappear under pressure, new collectors receive no history, and restart replays no
 completed events. Never treat event delivery as proof of a drain, acknowledgement, retry, or
 settlement. Read durable inspection again instead. The [inspection
-guide](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) covers pending state, dead letters, and advisory telemetry
+guide](https://store.mattramotar.dev/llms/store6/mutations/inspection.md) covers pending state, dead letters, and advisory telemetry
 together.
 
 ## In Compose
@@ -145,4 +145,4 @@ The Compose adapter's `collectAsState`, lifecycle aware collectors, and
 therefore not equivalent, even when the value is equal, so an affordance keyed on origin recomposes on
 the observed flip.
 
-See [store6-compose](https://store.mobilenativefoundation.org/llms/store6/compose.md) for collection and recomposition details.
+See [store6-compose](https://store.mattramotar.dev/llms/store6/compose.md) for collection and recomposition details.

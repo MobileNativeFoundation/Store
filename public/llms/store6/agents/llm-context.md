@@ -1,8 +1,8 @@
 # LLM context
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/agents/llm-context
+Canonical page: https\://store.mattramotar.dev/docs/store6/agents/llm-context
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/agents/llm-context.md
+Markdown: https\://store.mattramotar.dev/llms/store6/agents/llm-context.md
 
 Source kind: site-authored; source path: content/docs/store6/agents/llm-context.mdx
 
@@ -10,28 +10,28 @@ Find Markdown guides and understand their recorded source identity.
 
 ## Find the right amount of documentation
 
-[/llms.txt](https://store.mobilenativefoundation.org/llms.txt) is the discovery index. It links to individual guides and the complete Store 6
+[/llms.txt](https://store.mattramotar.dev/llms.txt) is the discovery index. It links to individual guides and the complete Store 6
 guide corpus. It does not contain the complete documentation itself.
 
 Use **View as Markdown** from a page's dropdown or open a URL such as
-[/llms/store6/quickstart.md](https://store.mobilenativefoundation.org/llms/store6/quickstart.md). **Copy Markdown** copies that complete Markdown
+[/llms/store6/quickstart.md](https://store.mattramotar.dev/llms/store6/quickstart.md). **Copy Markdown** copies that complete Markdown
 document, including its title and source information, when your browser permits clipboard access.
 
 **Copy Prompt** copies instructions that tell a coding agent to install the
-[Store 6 skills](https://store.mobilenativefoundation.org/llms/store6/agents/agent-skills.md) in your project and verify the setup. Paste it into
+[Store 6 skills](https://store.mattramotar.dev/llms/store6/agents/agent-skills.md) in your project and verify the setup. Paste it into
 your coding agent.
 
 The dropdown also links to editor setup guides and opens ChatGPT or Claude with the page's public
 Markdown URL in a prompt. These chats use the public site, so they cannot read unpublished local
 preview changes. If the page is unavailable to the chat, paste its content with **Copy Markdown**.
 
-For a tool with a larger context window, [/llms-full.txt](https://store.mobilenativefoundation.org/llms-full.txt) contains all Store 6 guides
+For a tool with a larger context window, [/llms-full.txt](https://store.mattramotar.dev/llms-full.txt) contains all Store 6 guides
 and agent setup pages. It excludes Store 5 documentation and generated Dokka API HTML. Links to
 those references remain available.
 
 ## Read the provenance
 
-[/llms/store6-manifest.json](https://store.mobilenativefoundation.org/llms/store6-manifest.json) records the bundle identity, Store 6 source
+[/llms/store6-manifest.json](https://store.mattramotar.dev/llms/store6-manifest.json) records the bundle identity, Store 6 source
 revision, exact page hashes, and canonical and Markdown URLs.
 
 * A page synced from Store (`kind` is `source-synced`) records its upstream path, revision, and source file hash.

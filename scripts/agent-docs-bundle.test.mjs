@@ -163,13 +163,13 @@ test('buildAgentDocs emits one Markdown file per configured page plus manifest a
     [
       {
         id: 'meeseeks',
-        canonicalUrl: `${ORIGIN}/docs/store6/meeseeks`,
-        markdownUrl: `${ORIGIN}/llms/store6/meeseeks.md`,
+        canonicalUrl: `${config.origin}/docs/store6/meeseeks`,
+        markdownUrl: `${config.origin}/llms/store6/meeseeks.md`,
       },
       {
         id: 'mutations/background-work',
-        canonicalUrl: `${ORIGIN}/docs/store6/mutations/background-work`,
-        markdownUrl: `${ORIGIN}/llms/store6/mutations/background-work.md`,
+        canonicalUrl: `${config.origin}/docs/store6/mutations/background-work`,
+        markdownUrl: `${config.origin}/llms/store6/mutations/background-work.md`,
       },
     ],
   );

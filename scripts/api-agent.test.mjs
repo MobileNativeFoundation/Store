@@ -131,7 +131,7 @@ test("OpenAPI 3.1 describes the existing static search API and problem responses
   assert.equal(spec.openapi, "3.1.1");
   assert.equal(typeof spec.info.title, "string");
   assert.equal(typeof spec.info.version, "string");
-  assert.deepEqual(spec.servers, [{ url: "https://store.mobilenativefoundation.org" }]);
+  assert.deepEqual(spec.servers, [{ url: "/" }]);
   assert.deepEqual(spec.security, []);
   assert.deepEqual(Object.keys(spec.paths), ["/api/search"]);
   const search = spec.paths["/api/search"];

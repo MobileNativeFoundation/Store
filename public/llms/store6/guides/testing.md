@@ -1,8 +1,8 @@
 # Testing with store6-testing
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/guides/testing
+Canonical page: https\://store.mattramotar.dev/docs/store6/guides/testing
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/guides/testing.md
+Markdown: https\://store.mattramotar.dev/llms/store6/guides/testing.md
 
 Source kind: site-authored; source path: content/docs/store6/guides/testing.mdx
 
@@ -15,7 +15,7 @@ policy decisions. Choose the tier by the behavior the test needs to prove.
 > `store6-testing` is experimental. Every public declaration in the artifact carries
 > `@ExperimentalStoreApi` and can change or be removed in any release. Tests that use it must opt
 > in.
-> See [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) for the stability contract.
+> See [API tiers](https://store.mattramotar.dev/llms/store6/concepts/api-tiers.md) for the stability contract.
 
 ## Choose a tier
 
@@ -26,8 +26,8 @@ policy decisions. Choose the tier by the behavior the test needs to prove.
 
 `FakeStore` records the `Freshness` passed to `stream` and `get`, but it never applies that policy.
 Use a real store when a test must prove the behavior in the
-[freshness contract](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) or the
-[read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md).
+[freshness contract](https://store.mattramotar.dev/llms/store6/concepts/freshness.md) or the
+[read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md).
 
 `FakeStore.runtime()` returns `null`. The fake produces no key events and doesn't project overlays.
 Test runtime events, overlays, and engine policy with a real store.
@@ -112,7 +112,7 @@ Put the seam fakes into a real `store { }` when the test is about the engine's d
 * `FakeFetcher` holds a FIFO queue of `FetcherResult` values for each key. Its ordered
   `invocations` include the nullable ETag that a conditional fetch plan passed. A call with no
   scripted result returns a descriptive `FetcherResult.Error` unless the test replaces
-  `onUnscripted`. The [fetcher guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md) explains conditional requests
+  `onUnscripted`. The [fetcher guide](https://store.mattramotar.dev/llms/store6/guides/fetchers.md) explains conditional requests
   and the result types.
 * `FakeSourceOfTruth` uses versioned cells, so writing an equal value still emits. Deletes emit
   `null`, readers never complete, and the fake passes `SourceOfTruthContractKit` on every target.
@@ -143,7 +143,7 @@ fun userStoreForPolicyTests(): Store<UserKey, User> {
 This tier runs the real engine with controlled boundaries. Add the seam configuration that the
 policy under test needs, such as an overlay. Don't expect `FakeStore` to approximate it.
 
-The [mutations testing guide](https://store.mobilenativefoundation.org/llms/store6/mutations/testing.md) covers journal storage, deterministic
+The [mutations testing guide](https://store.mattramotar.dev/llms/store6/mutations/testing.md) covers journal storage, deterministic
 crash scenarios, and projector purity.
 
 ### Run fetches in virtual time
@@ -210,9 +210,9 @@ fun cancelledCaller() = mutations_cancelledCaller_obeyOutcome()
 
 Checks that take a fixture parameter also need a fault fixture wired into your storage boundary.
 
-Read the [persistence guide](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md) for the contracts these suites
-certify. The [Room adapter](https://store.mobilenativefoundation.org/llms/store6/room.md) and
-[SQLDelight adapter](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md) are concrete implementations that run the kits.
+Read the [persistence guide](https://store.mattramotar.dev/llms/store6/guides/persistence.md) for the contracts these suites
+certify. The [Room adapter](https://store.mattramotar.dev/llms/store6/room.md) and
+[SQLDelight adapter](https://store.mattramotar.dev/llms/store6/sqldelight.md) are concrete implementations that run the kits.
 
 ## Build results in tests
 

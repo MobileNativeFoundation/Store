@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { reconcileOwnedOutputs, verifyOwnedOutputs } from "./generated-output-transaction.mjs";
 import proseEdits from "./store6-prose-edits.json" with { type: "json" };
 import agentDocsConfig from "./agent-docs/config.json" with { type: "json" };
-import { pageIdentity, rewriteAgentLink } from "./agent-docs/links.mjs";
+import { pageIdentity, rewriteAgentLink, SITE_ORIGINS } from "./agent-docs/links.mjs";
 
 const execFile = promisify(execFileCallback);
 const ROOT = resolve(import.meta.dirname, "..");
@@ -18,8 +18,6 @@ const OWNED_TARGETS_PATH = "evidence/T4-owned-targets.json";
 const OUTPUT_OWNER = "sync-store6-docs";
 const GITHUB_ROOT = "https://github.com/MobileNativeFoundation/Store";
 const GITHUB_BRANCH = "store6";
-// Store6 sources link to site pages with one of these origins so that the links also work on GitHub.
-const SITE_ORIGINS = [agentDocsConfig.origin, "https://store.mattramotar.dev"];
 const QUICKSTART_EXPERIMENTAL_QUOTE = [
   "> **Experimental.** `store6-mutations` is a separate artifact, and every public symbol is",
   "> `@ExperimentalStoreApi`. Add `org.mobilenativefoundation.store:store6-mutations`, on its own or",
@@ -215,6 +213,7 @@ export function applyPublishedProseEdits(source, sourceRelative, edits = proseEd
 }
 
 export function rewriteRepoUrl(rawTarget, sourcePath, sourceRootValue, routes) {
+  // Store6 sources link to site pages with a site origin so that the links also work on GitHub.
   const siteOrigin = SITE_ORIGINS.find((origin) => rawTarget.startsWith(`${origin}/`));
   if (siteOrigin) return rawTarget.slice(siteOrigin.length);
   if (rawTarget.startsWith("#") || rawTarget.startsWith("/") || /^(?:https?|mailto|tel):/i.test(rawTarget)) {

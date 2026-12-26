@@ -24,19 +24,20 @@ JDK 11 toolchain) produced:
 - `mutations/build/dokka/html/`
 
 They replaced only these destinations, followed by
-`node scripts/sync-reference-icons.mjs`:
+`node scripts/sync-reference-icons.mjs` and `node scripts/sync-reference-links.mjs`:
 
 - `public/reference/store6-core/`
 - `public/reference/store6-mutations/`
 
-No generated HTML contains `data-unresolved-link`. Tree digests after the icon
-sync, computed in each module directory with
+No generated HTML contains `data-unresolved-link`. `sync-reference-links.mjs` makes the links to
+this site relative to the site root. Tree digests after both scripts, computed in each module
+directory with
 `find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`:
 
 | Module | Files | HTML files | Symlinks | Bytes | SHA-256 tree digest |
 | --- | ---: | ---: | ---: | ---: | --- |
-| `store6-core` | 254 | 199 | 0 | 3394641 | `9c6dc8b0d4fcaba151dee98fd10a55bffbd656025768283ddf7344dd85deb0a7` |
-| `store6-mutations` | 494 | 439 | 0 | 6334721 | `3a0fc2f029d5f6ad09a72012b1b80366e6b88b206df2cc85be49b81979b61c69` |
+| `store6-core` | 254 | 199 | 0 | 3394521 | `533706705cafbb80f4d289d9552b0965f60c1e725d68fe033beb3bda003e8d2a` |
+| `store6-mutations` | 494 | 439 | 0 | 6304401 | `45417c93489cc8db153f6c81645e85d095c5a6aa2b9ad4c4070b19af2d605878` |
 
 Both root `index.html` files are nonempty regular files. Their titles and
 visible module framing identify `store6-core` and `store6-mutations`.

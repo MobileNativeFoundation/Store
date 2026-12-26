@@ -1,8 +1,8 @@
 # Quickstart
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/quickstart
+Canonical page: https\://store.mattramotar.dev/docs/store6/quickstart
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/quickstart.md
+Markdown: https\://store.mattramotar.dev/llms/store6/quickstart.md
 
 Source kind: source-synced; source path: docs/store6/quickstart.md
 
@@ -75,7 +75,7 @@ kotlin {
 ```
 
 The 6.0.0-alpha03 BOM covers these 19 libraries. The artifact table in
-[STABILITY.md](https://store.mobilenativefoundation.org/llms/store6/stability.md) gives the tier of each one.
+[STABILITY.md](https://store.mattramotar.dev/llms/store6/stability.md) gives the tier of each one.
 
 | Artifact                          | What it is                                                                         |
 | --------------------------------- | ---------------------------------------------------------------------------------- |
@@ -183,7 +183,7 @@ private object FakeApi {
 
 A `StoreKey` gives Store two things: a `namespace`, which groups related records so you can
 invalidate or clear them together, and a `canonicalId()`, which distinguishes one record from
-another inside that namespace. For key design, see [Keys and Namespaces](https://store.mobilenativefoundation.org/llms/store6/key-design.md).
+another inside that namespace. For key design, see [Keys and Namespaces](https://store.mattramotar.dev/llms/store6/key-design.md).
 
 The `main` function builds the store, collects two results, and reads one value:
 
@@ -225,8 +225,8 @@ long as you collect it. The example takes the first two frames, `Loading` and th
 stops. In an app, you collect for the lifetime of the screen instead, and you call `close()` on the
 store when you are done with it.
 
-Continue with [the read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) for result and failure
-semantics, then [freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) for choosing how each read
+Continue with [the read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md) for result and failure
+semantics, then [freshness policies](https://store.mattramotar.dev/llms/store6/concepts/freshness.md) for choosing how each read
 uses resident and fetched data.
 
 ## Write path (experimental)
@@ -235,7 +235,7 @@ uses resident and fetched data.
 >
 > **Experimental.** `store6-mutations` is a separate artifact, and every public symbol is
 > `@ExperimentalStoreApi`. Add `org.mobilenativefoundation.store:store6-mutations`, on its own or
-> through the BOM in [Install](https://store.mobilenativefoundation.org/docs/store6/quickstart#install).
+> through the BOM in [Install](https://store.mattramotar.dev/docs/store6/quickstart#install).
 >
 > The API of this module can change in any release.
 
@@ -286,7 +286,7 @@ Two properties of a mutation store affect how you use it:
 * **A pending write has `origin == OVERLAY`, and `isStale` is not set.** Store never sets `isStale`
   on an overlay frame. Show a "saving…" indicator while the origin is `OVERLAY`, and hide it on any
   other origin. A pending delete emits `Loading` instead of `Data`. See [the stability
-  policy](https://store.mobilenativefoundation.org/docs/store6/stability#9-reading-pending-writes-and-staleness). Also, `get` is unprojected:
+  policy](https://store.mattramotar.dev/docs/store6/stability#9-reading-pending-writes-and-staleness). Also, `get` is unprojected:
   overlays apply only to `stream`.
 
 Store records `ACKED` durably before it adopts the server echo, and then it retires the journal
@@ -294,7 +294,7 @@ row after adoption and effects. Recovery from durable `ACKED` resumes those step
 push. If a crash happens before the acknowledgement receipt is durable, Store can send the same
 idempotency key again. This recovery after process death requires durable journal storage. To adopt
 the echo and advance the journal in one transaction, see
-[the stability policy](https://store.mobilenativefoundation.org/docs/store6/stability#atomic-acknowledgement).
+[the stability policy](https://store.mattramotar.dev/docs/store6/stability#atomic-acknowledgement).
 
 ***
 

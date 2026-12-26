@@ -1,8 +1,8 @@
 # Journal storage
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/mutations/journal-storage
+Canonical page: https\://store.mattramotar.dev/docs/store6/mutations/journal-storage
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md
+Markdown: https\://store.mattramotar.dev/llms/store6/mutations/journal-storage.md
 
 Source kind: site-authored; source path: content/docs/store6/mutations/journal-storage.mdx
 
@@ -11,7 +11,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/journal-s
 > **Experimental tier.** `store6-mutations` and `store6-mutations-sqldelight` are separate
 > experimental artifacts. Their public declarations carry `@ExperimentalStoreApi` and can change or be
 > removed in any release. The SQLDelight artifact has one public type:
-> `SqlDelightMutationJournalStorage`. Read the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before
+> `SqlDelightMutationJournalStorage`. Read the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before
 > adopting either artifact.
 
 > **Note**
@@ -35,7 +35,7 @@ Each in memory transaction takes one mutex and works on a private snapshot. A no
 validates and commits the whole snapshot. Any thrown `Throwable` discards it. This makes the default
 useful for optimistic UI and queued work within one process run, not for a durable offline queue.
 Use durable storage before depending on replay after process death. The
-[drain and restart guide](https://store.mobilenativefoundation.org/llms/store6/mutations/drain-and-restart.md) covers the hydration and replay
+[drain and restart guide](https://store.mattramotar.dev/llms/store6/mutations/drain-and-restart.md) covers the hydration and replay
 contract.
 
 ## The SQLDelight journal
@@ -59,7 +59,7 @@ their transactions run one at a time. The lock is one of 64 that Store picks by 
 so unrelated drivers can share one.
 
 Each journal transaction runs on the third constructor parameter, `transactionDispatcher`. The one
-exception is the [shared transaction](https://store.mobilenativefoundation.org/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction). The default
+exception is the [shared transaction](https://store.mattramotar.dev/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction). The default
 dispatcher is `Dispatchers.IO` on JVM, Android, and native targets. If you pass a dispatcher with a
 single thread, don't block that thread while you wait for the store, because the journal then waits
 for it. Keep the dispatcher open while the storage is in use.
@@ -107,7 +107,7 @@ drain saves the accepted value again, which can replace a newer value that was f
 
 Store saves all three in one transaction when `persistence`, `bookkeeper`, and `journalStorage` are
 the SQLDelight adapters and all three were constructed with the same `SqlDriver` object. The
-[Store SQLDelight adapter](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md) is a separate artifact that has the first two.
+[Store SQLDelight adapter](https://store.mattramotar.dev/llms/store6/sqldelight.md) is a separate artifact that has the first two.
 Two drivers over the same database file don't count as the same object.
 
 With any other configuration, Store uses separate steps and doesn't report it. Call
@@ -219,4 +219,4 @@ Extend `MutationJournalStorageContractKit` in a consumer test source set. Implem
 `createStorage()` with a fresh journal and `reopenStorage(previous)` with a new adapter over the same
 durable store, then run every inherited test on every supported target. The kit also includes
 crash scenarios on both sides of the commit boundaries for retirement finalization and pruning. The
-[mutations testing guide](https://store.mobilenativefoundation.org/llms/store6/mutations/testing.md) shows the contract kit setup.
+[mutations testing guide](https://store.mattramotar.dev/llms/store6/mutations/testing.md) shows the contract kit setup.

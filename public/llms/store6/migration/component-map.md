@@ -1,8 +1,8 @@
 # Store 5 component to Store 6 map
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/migration/component-map
+Canonical page: https\://store.mattramotar.dev/docs/store6/migration/component-map
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/migration/component-map.md
+Markdown: https\://store.mattramotar.dev/llms/store6/migration/component-map.md
 
 Source kind: site-authored; source path: content/docs/store6/migration/component-map.mdx
 
@@ -25,15 +25,15 @@ behavior.
 > opt in. The mutation rows are in the separate experimental `store6-mutations` artifact, where every
 > public symbol is experimental.
 
-| Store 5 component             | Store 6 replacement                                                                                                                                                                                         | Learn it here                                                                                                                                                                                                                                     |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Store`                       | `Store<K, V>` with `stream(key, freshness)`, suspending `get`, invalidation and clear by namespace, and explicit `close()`                                                                                  | [Read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md), [invalidate or clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md)                                               |
-| `Fetcher`                     | `fetcher { }`, `fetcherOfResult { }`, or the experimental seam `Fetcher`                                                                                                                                    | [Fetchers](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md)                                                                                                                                                               |
-| `SourceOfTruth`               | The two parameter persistence seam, or a Room or SQLDelight adapter                                                                                                                                         | [Persistence](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md), [Room](https://store.mobilenativefoundation.org/llms/store6/room.md), [SQLDelight](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md) |
-| `Converter`                   | **No direct equivalent.** Map data in fetcher and persistence callbacks.                                                                                                                                    | [Fetchers](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md), [Persistence](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md)                                                                    |
-| `Validator`                   | A native `Freshness` policy on each call, durable invalidation, and the advanced `FreshnessValidator` seam that plans reads                                                                                 | [Freshness](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md), [Important defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md)                                                         |
-| `MutableStore` + `Updater`    | `MutableStore` becomes `mutationStore` plus typed `mutate`. **Updater has no direct equivalent.** Its transport job moves to a `MutationServer` that your app implements and that foreground `drain` calls. | [Mutations](https://store.mobilenativefoundation.org/llms/store6/mutations.md), [MutationServer](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md)                                                                        |
-| `Bookkeeper` for failed syncs | **No direct equivalent.** Durable mutation journal records and inspection replace the job. Store 6 core has a different `Bookkeeper` for freshness.                                                         | [Journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md), [Inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md)                                                  |
+| Store 5 component             | Store 6 replacement                                                                                                                                                                                         | Learn it here                                                                                                                                                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Store`                       | `Store<K, V>` with `stream(key, freshness)`, suspending `get`, invalidation and clear by namespace, and explicit `close()`                                                                                  | [Read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md), [invalidate or clear](https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md)                                    |
+| `Fetcher`                     | `fetcher { }`, `fetcherOfResult { }`, or the experimental seam `Fetcher`                                                                                                                                    | [Fetchers](https://store.mattramotar.dev/llms/store6/guides/fetchers.md)                                                                                                                                         |
+| `SourceOfTruth`               | The two parameter persistence seam, or a Room or SQLDelight adapter                                                                                                                                         | [Persistence](https://store.mattramotar.dev/llms/store6/guides/persistence.md), [Room](https://store.mattramotar.dev/llms/store6/room.md), [SQLDelight](https://store.mattramotar.dev/llms/store6/sqldelight.md) |
+| `Converter`                   | **No direct equivalent.** Map data in fetcher and persistence callbacks.                                                                                                                                    | [Fetchers](https://store.mattramotar.dev/llms/store6/guides/fetchers.md), [Persistence](https://store.mattramotar.dev/llms/store6/guides/persistence.md)                                                         |
+| `Validator`                   | A native `Freshness` policy on each call, durable invalidation, and the advanced `FreshnessValidator` seam that plans reads                                                                                 | [Freshness](https://store.mattramotar.dev/llms/store6/concepts/freshness.md), [Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md)                                              |
+| `MutableStore` + `Updater`    | `MutableStore` becomes `mutationStore` plus typed `mutate`. **Updater has no direct equivalent.** Its transport job moves to a `MutationServer` that your app implements and that foreground `drain` calls. | [Mutations](https://store.mattramotar.dev/llms/store6/mutations.md), [MutationServer](https://store.mattramotar.dev/llms/store6/mutations/server.md)                                                             |
+| `Bookkeeper` for failed syncs | **No direct equivalent.** Durable mutation journal records and inspection replace the job. Store 6 core has a different `Bookkeeper` for freshness.                                                         | [Journal storage](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md), [Inspection](https://store.mattramotar.dev/llms/store6/mutations/inspection.md)                                       |
 
 ## Store to Store
 
@@ -51,7 +51,7 @@ and their freshness records for each key. Clearing doesn't reset namespace and g
 Store 6 also makes the lifecycle explicit through `close()` and `parentScope(...)`.
 
 The request and response translation tables are in
-[Migrating from Store 5](https://store.mobilenativefoundation.org/llms/store6/migration/from-store5.md).
+[Migrating from Store 5](https://store.mattramotar.dev/llms/store6/migration/from-store5.md).
 
 ## Fetcher to fetcher, fetcherOfResult, or the seam Fetcher
 
@@ -153,10 +153,10 @@ accepts a push before the local acknowledgement receipt commits, the durable pha
 recovery can repeat local adoption, effects, and retirement, but it never calls
 `MutationServer.push` again for that generation.
 
-Continue with [Authoring mutators](https://store.mobilenativefoundation.org/llms/store6/mutations/mutators.md),
-[Implementing a MutationServer](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md),
-[Conflict resolution](https://store.mobilenativefoundation.org/llms/store6/mutations/conflicts.md), and
-[Draining and restart](https://store.mobilenativefoundation.org/llms/store6/mutations/drain-and-restart.md).
+Continue with [Authoring mutators](https://store.mattramotar.dev/llms/store6/mutations/mutators.md),
+[Implementing a MutationServer](https://store.mattramotar.dev/llms/store6/mutations/server.md),
+[Conflict resolution](https://store.mattramotar.dev/llms/store6/mutations/conflicts.md), and
+[Draining and restart](https://store.mattramotar.dev/llms/store6/mutations/drain-and-restart.md).
 
 ## Bookkeeper to the journal, with a name collision
 
@@ -187,4 +187,4 @@ Store 5's builder `scope(...)` becomes `parentScope(...)`, which closes the stor
 cancelled. It doesn't set the dispatcher. `dispatcher(...)` does. Without a parent scope, a store
 runs until you call `close()`.
 
-Read [Memory and lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md) for both boundaries.
+Read [Memory and lifecycle](https://store.mattramotar.dev/llms/store6/concepts/memory-and-lifecycle.md) for both boundaries.

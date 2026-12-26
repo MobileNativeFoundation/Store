@@ -1,8 +1,8 @@
 # Migrating from Store 4
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/migration/from-store4
+Canonical page: https\://store.mattramotar.dev/docs/store6/migration/from-store4
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/migration/from-store4.md
+Markdown: https\://store.mattramotar.dev/llms/store6/migration/from-store4.md
 
 Source kind: site-authored; source path: content/docs/store6/migration/from-store4.mdx
 
@@ -31,17 +31,17 @@ Store 5 added `MutableStore`, `Validator`, fallback mechanisms, write conflict r
 `NoNewData`. A Store 4 app has none of these to translate.
 
 Per call freshness policies and the journaled mutation path are new in Store 6. Adopt them when you
-need them. Use the [component map](https://store.mobilenativefoundation.org/llms/store6/migration/component-map.md) for the rows that remain:
+need them. Use the [component map](https://store.mattramotar.dev/llms/store6/migration/component-map.md) for the rows that remain:
 Store, Fetcher, SourceOfTruth, and Converter.
 
 ## Map the remaining components
 
-| Store 4 responsibility     | Store 6 path                                                                                        | Detail                                                                                                                                                                                                                                                     |
-| -------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fetcher                    | `fetcher { }`, `fetcherOfResult { }`, or the experimental seam `Fetcher`                            | A fetcher is the only required Store 6 builder input. See [Fetchers](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md).                                                                                                             |
-| Persister or SourceOfTruth | The two parameter persistence seam, or a Room or SQLDelight adapter                                 | See [Persistence](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md), [Room](https://store.mobilenativefoundation.org/llms/store6/room.md), and [SQLDelight](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md). |
-| Converter                  | No direct Store 6 equivalent. Convert data in the fetcher and in the persistence adapter callbacks. | See the [component map](https://store.mobilenativefoundation.org/llms/store6/migration/component-map.md).                                                                                                                                                  |
-| Read sites                 | `get(key, freshness)` for one value, or `stream(key, freshness)` for an ongoing result flow         | The request and response tables are in [Migrating from Store 5](https://store.mobilenativefoundation.org/llms/store6/migration/from-store5.md).                                                                                                            |
+| Store 4 responsibility     | Store 6 path                                                                                        | Detail                                                                                                                                                                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fetcher                    | `fetcher { }`, `fetcherOfResult { }`, or the experimental seam `Fetcher`                            | A fetcher is the only required Store 6 builder input. See [Fetchers](https://store.mattramotar.dev/llms/store6/guides/fetchers.md).                                                                                       |
+| Persister or SourceOfTruth | The two parameter persistence seam, or a Room or SQLDelight adapter                                 | See [Persistence](https://store.mattramotar.dev/llms/store6/guides/persistence.md), [Room](https://store.mattramotar.dev/llms/store6/room.md), and [SQLDelight](https://store.mattramotar.dev/llms/store6/sqldelight.md). |
+| Converter                  | No direct Store 6 equivalent. Convert data in the fetcher and in the persistence adapter callbacks. | See the [component map](https://store.mattramotar.dev/llms/store6/migration/component-map.md).                                                                                                                            |
+| Read sites                 | `get(key, freshness)` for one value, or `stream(key, freshness)` for an ongoing result flow         | The request and response tables are in [Migrating from Store 5](https://store.mattramotar.dev/llms/store6/migration/from-store5.md).                                                                                      |
 
 Store 5's KDoc keeps two Store 4 read calls: `store.fresh(key)` and
 `store.cached(key, refresh = true)`. In Store 6:
@@ -74,7 +74,7 @@ when (result) {
 
 Store 6 artifacts use the group `org.mobilenativefoundation.store` and packages under
 `org.mobilenativefoundation.store6.*`. 6.0.0-alpha03 is on Maven Central. See
-[Install](https://store.mobilenativefoundation.org/docs/store6/quickstart#install) in the quickstart.
+[Install](https://store.mattramotar.dev/docs/store6/quickstart#install) in the quickstart.
 
 Store 6 makes no coexistence promise for Store 4. If your Store 4 dependency still resolves, keep
 it while you add the `store6-*` artifacts, and move one complete screen at a time.
@@ -85,6 +85,6 @@ not in alpha03. There is no Store 4 interop artifact.
 
 ## Next steps
 
-Continue with [Migrating from Store 5](https://store.mobilenativefoundation.org/llms/store6/migration/from-store5.md), the
-[component map](https://store.mobilenativefoundation.org/llms/store6/migration/component-map.md), and the
-[Store 6 quickstart](https://store.mobilenativefoundation.org/llms/store6/quickstart.md).
+Continue with [Migrating from Store 5](https://store.mattramotar.dev/llms/store6/migration/from-store5.md), the
+[component map](https://store.mattramotar.dev/llms/store6/migration/component-map.md), and the
+[Store 6 quickstart](https://store.mattramotar.dev/llms/store6/quickstart.md).

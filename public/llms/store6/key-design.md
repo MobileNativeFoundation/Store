@@ -1,8 +1,8 @@
 # Keys and namespaces
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/key-design
+Canonical page: https\://store.mattramotar.dev/docs/store6/key-design
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/key-design.md
+Markdown: https\://store.mattramotar.dev/llms/store6/key-design.md
 
 Source kind: source-synced; source path: docs/store6/key-design.md
 
@@ -123,7 +123,7 @@ With keys designed this way, you can use these operations:
   stored value as stale.
 
 Whether you want invalidate or clear is a separate decision with its own guide:
-[Invalidate or Clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md).
+[Invalidate or Clear](https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md).
 
 ## Namespace equality
 

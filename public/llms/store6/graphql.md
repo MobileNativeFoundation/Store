@@ -1,8 +1,8 @@
 # graphql
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/graphql
+Canonical page: https\://store.mattramotar.dev/docs/store6/graphql
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/graphql.md
+Markdown: https\://store.mattramotar.dev/llms/store6/graphql.md
 
 Source kind: source-synced; source path: graphql/README.md
 
@@ -11,7 +11,7 @@ Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
 A fetcher kit for GraphQL operations on Store 6. A store built with this module is a document
 cache: each execution of one GraphQL operation, identified by operation name plus canonical
 variables, caches one decoded response value. Everything here is `@ExperimentalStoreApi`.
-The seam it consumes is a freeze candidate and is not frozen. See [STABILITY.md](https://store.mobilenativefoundation.org/llms/store6/stability.md).
+The seam it consumes is a freeze candidate and is not frozen. See [STABILITY.md](https://store.mattramotar.dev/llms/store6/stability.md).
 
 The module has no dependency beyond `core` and ships the same Kotlin Multiplatform
 target set as `core`. You bring the transport: a `GraphQlExecutor` that you implement on
@@ -37,7 +37,7 @@ dependencies {
 ```
 
 Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-graphql:6.0.0-alpha03`.
-For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mobilenativefoundation.org/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
+For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mattramotar.dev/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
 
 ## First result
 

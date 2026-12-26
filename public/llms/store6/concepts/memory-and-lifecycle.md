@@ -1,8 +1,8 @@
 # Memory, eviction, and store lifecycle
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/concepts/memory-and-lifecycle
+Canonical page: https\://store.mattramotar.dev/docs/store6/concepts/memory-and-lifecycle
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md
+Markdown: https\://store.mattramotar.dev/llms/store6/concepts/memory-and-lifecycle.md
 
 Source kind: site-authored; source path: content/docs/store6/concepts/memory-and-lifecycle.mdx
 
@@ -19,7 +19,7 @@ is never evicted. Eviction considers only idle engines, which are keys that nobo
 fetching.
 
 This holds when demand moves across many keys. Store never evicts an engine in use, and the number
-of idle engines stays bounded. [Important defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md) lists this and
+of idle engines stays bounded. [Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md) lists this and
 the other memory defaults on this page.
 
 ## Bound idle keys with maxIdleKeys
@@ -72,14 +72,14 @@ implementations when the number of keys can grow without limit.
 
 With zero configuration, durable means outside the engine. That state survives eviction but not
 process death. To keep values and freshness bookkeeping across restarts, install a
-[persistence adapter](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md), such as
-[store6-sqldelight](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md) or [store6-room](https://store.mobilenativefoundation.org/llms/store6/room.md).
+[persistence adapter](https://store.mattramotar.dev/llms/store6/guides/persistence.md), such as
+[store6-sqldelight](https://store.mattramotar.dev/llms/store6/sqldelight.md) or [store6-room](https://store.mattramotar.dev/llms/store6/room.md).
 
 > **Note**
 >
 > `persistence`, `bookkeeper`, `telemetry`, `overlay`, `wallClock`, and `freshnessValidator` install
 > `@ExperimentalStoreApi` seams. A store with a fetcher, `maxIdleKeys`, `dispatcher`, and
-> `parentScope` needs no opt in. [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) explains what the
+> `parentScope` needs no opt in. [API tiers](https://store.mattramotar.dev/llms/store6/concepts/api-tiers.md) explains what the
 > experimental tier promises.
 
 ## Share one fetch for concurrent demand
@@ -99,7 +99,7 @@ reuses the open reader.
 
 The window length is internal and not part of the contract. Don't design or test against a
 specific value. If your UI collects through a lifecycle aware entry point, such as the
-lifecycle gated collection in [store6-compose](https://store.mobilenativefoundation.org/llms/store6/compose.md), this window can cover a
+lifecycle gated collection in [store6-compose](https://store.mattramotar.dev/llms/store6/compose.md), this window can cover a
 brief gap between stop and restart.
 
 ## End the store with close()
@@ -110,7 +110,7 @@ value requests that wait on that work are cancelled. Every later operation fails
 
 Scope a store to a lifecycle you own, such as the application, a user session, or a dependency
 injection scope, and close it when that lifecycle ends. Without a parent scope, nothing else ends
-it. A `stream` flow has no natural end. The [read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md)
+it. A `stream` flow has no natural end. The [read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md)
 lists what ends it, such as cancelling its collector or closing the store. If a store you expect to
 live long throws `IllegalStateException`, something closed it early. If streams outlive the screen
 that started them, something collects outside the lifecycle it belongs to.
@@ -143,9 +143,9 @@ thread of the dispatcher until `get` returns, the call deadlocks when it needs a
 
 ## Next steps
 
-* [Important defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md): every zero configuration default this
+* [Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md): every zero configuration default this
   page describes.
-* [The read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md): what `stream` and `get` promise,
+* [The read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md): what `stream` and `get` promise,
   including how `close()` ends them.
-* [store6-compose](https://store.mobilenativefoundation.org/llms/store6/compose.md): lifecycle gated collection in Compose UIs.
-* [store6-sqldelight](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md): persistence that survives process death.
+* [store6-compose](https://store.mattramotar.dev/llms/store6/compose.md): lifecycle gated collection in Compose UIs.
+* [store6-sqldelight](https://store.mattramotar.dev/llms/store6/sqldelight.md): persistence that survives process death.

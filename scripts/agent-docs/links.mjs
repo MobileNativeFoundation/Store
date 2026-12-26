@@ -1,3 +1,12 @@
+/**
+ * Every address that serves this site, or will. `origin` in config.json selects the one that the
+ * site publishes in its links.
+ */
+export const SITE_ORIGINS = Object.freeze([
+  'https://store.mobilenativefoundation.org',
+  'https://store.mattramotar.dev',
+]);
+
 export function pageIdentity(path, origin) {
   const prefix = 'content/docs/store6/';
   if (!path.startsWith(prefix) || !path.endsWith('.mdx')) {

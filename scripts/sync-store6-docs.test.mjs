@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import agentDocs from "./agent-docs/config.json" with { type: "json" };
+import { SITE_ORIGINS } from "./agent-docs/links.mjs";
 import { applyLockedPublicationTransforms, applyPublishedProseEdits, rewriteAgentIndex, rewriteMarkdownLinks } from "./sync-store6-docs.mjs";
 
 const exactText = (...parts) => parts.join("");
 
 test("agent index maps only known Store6 pages and preserves canonical fragments", () => {
-  const origin = "https://store.mobilenativefoundation.org";
+  const { origin } = agentDocs;
   const input = [
     "[Quickstart](/docs/store6/quickstart)",
     '[Named section](/docs/store6/quickstart#write-path "Section")',
@@ -28,7 +30,7 @@ test("links to either site origin publish the same output as links relative to t
   ].join("\n");
   const rewrite = (source) => rewriteMarkdownLinks(source, "/store/llms.txt", "/store", new Map());
 
-  for (const origin of ["https://store.mobilenativefoundation.org", "https://store.mattramotar.dev"]) {
+  for (const origin of SITE_ORIGINS) {
     const absoluteLinks = relativeLinks.replaceAll("](/", `](${origin}/`);
     assert.equal(rewrite(absoluteLinks), relativeLinks);
     assert.equal(rewriteAgentIndex(rewrite(absoluteLinks)), rewriteAgentIndex(relativeLinks));

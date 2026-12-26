@@ -1,8 +1,8 @@
 # Store documentation site
 
-The `docs` branch holds the source of
-[store.mobilenativefoundation.org](https://store.mobilenativefoundation.org). It covers Store 5
-and Store 6. The site uses the Next.js 16 App Router, headless Fumadocs, and HeroUI v3.
+The `docs` branch holds the source of [store.mattramotar.dev](https://store.mattramotar.dev), which
+will move to `store.mobilenativefoundation.org`. It covers Store 5 and Store 6. The site uses the
+Next.js 16 App Router, headless Fumadocs, and HeroUI v3.
 
 The library source is on other branches of this repository: `main` for Store 5 and `store6` for
 Store 6. This branch holds none of the library source. To change the site, open a pull request
@@ -31,6 +31,23 @@ maintainer selects **Approve workflows to run**.
 `lib/legacy-redirects.mjs` lists the addresses that the previous docs site served and this site
 doesn't. `evidence/live-url-inventory.txt` lists the pages in the previous site's sitemap. Every page
 in that list keeps its address.
+
+## Site address
+
+`origin` in `scripts/agent-docs/config.json` is the address that the site puts in the links it gives
+to agents and search engines: the page menu, the `llms` files, `sitemap.xml`, and `robots.txt`. It
+must be the address that serves this site. To change it:
+
+1. Set `origin` to one of the addresses in `SITE_ORIGINS` in `scripts/agent-docs/links.mjs`.
+2. Change the address in the example prompt in `content/docs/store6/agents/overview.mdx` and at the
+   top of this README.
+3. In `../Store6`, check out the `revision` in `evidence/T4-store6-source-lock.json`. Then run
+   `node scripts/build-agent-docs.mjs` and
+   `node scripts/sync-store6-docs.mjs --source-root ../Store6`.
+4. Run `node scripts/check-claims.mjs --source-root ../Store6 --reconcile-all`, because step 3
+   changes a file whose hash the claims record.
+
+Links from the API reference to this site are relative to the site root, so they don't change.
 
 ## Package mode
 

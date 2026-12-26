@@ -7,8 +7,9 @@ import { parseArgs } from "node:util";
 
 import { load } from "cheerio";
 
+import { SITE_ORIGINS } from "./agent-docs/links.mjs";
+
 const defaultRepoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const canonicalSiteOrigin = "https://store.mobilenativefoundation.org";
 const localReferenceOrigin = "https://reference.invalid";
 const stockKotlinPlaygroundScript =
   "https://unpkg.com/kotlin-playground@1/dist/playground.min.js";
@@ -500,28 +501,11 @@ async function verifyAnchor({
       "https:",
       `unsafe anchor href ${JSON.stringify(href)} in ${label}; external anchors require https:`,
     );
-    if (target.origin === canonicalSiteOrigin) {
-      assert.equal(
-        target.username === "" && target.password === "",
-        true,
-        `unsafe anchor href ${JSON.stringify(href)} in ${label}`,
-      );
-      const pathname = decodedNormalizedPathname(
-        target.pathname,
-        `unsafe anchor href ${JSON.stringify(href)} in ${label}`,
-      );
-      assert.equal(
-        pathname,
-        target.pathname,
-        `unsafe anchor href ${JSON.stringify(href)} in ${label}`,
-      );
-      assert.equal(
-        isAllowedSitePath(pathname),
-        true,
-        `unsafe anchor href ${JSON.stringify(href)} in ${label}`,
-      );
-      return pathname;
-    }
+    assert.equal(
+      SITE_ORIGINS.includes(target.origin),
+      false,
+      `unsafe anchor href ${JSON.stringify(href)} in ${label}; links to this site must be relative to the site root`,
+    );
     return null;
   }
 

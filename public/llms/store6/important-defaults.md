@@ -1,15 +1,15 @@
 # Important defaults
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/important-defaults
+Canonical page: https\://store.mattramotar.dev/docs/store6/important-defaults
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/important-defaults.md
+Markdown: https\://store.mattramotar.dev/llms/store6/important-defaults.md
 
 Source kind: source-synced; source path: docs/store6/important-defaults.md
 
 Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
 
 This page lists how a `store { fetcher { … } }` with no other configuration behaves (see the
-[Quickstart](https://store.mobilenativefoundation.org/llms/store6/quickstart.md)). Where an item names a test in parentheses, that conformance test
+[Quickstart](https://store.mattramotar.dev/llms/store6/quickstart.md)). Where an item names a test in parentheses, that conformance test
 guarantees the behavior.
 
 > **Info**
@@ -22,7 +22,7 @@ guarantees the behavior.
 
 ## Freshness
 
-See [Freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) for the complete policy contract for each call.
+See [Freshness policies](https://store.mattramotar.dev/llms/store6/concepts/freshness.md) for the complete policy contract for each call.
 
 * **The default is `Freshness.CachedOrFetch`.** An absent key fetches. A resident fresh value is
   served without a second fetch (`defaultFreshness_isCachedOrFetch_zeroConfig`).
@@ -62,7 +62,7 @@ See [Freshness policies](https://store.mobilenativefoundation.org/llms/store6/co
   call and `stream` collector that waits for the fetch, even when the caller's coroutine is still
   active. A `withTimeout` timeout in the fetcher has this effect. A `get` that starts after a clear
   and waits for a fetch from before the clear is an exception. See [Time out a
-  fetch](https://store.mobilenativefoundation.org/docs/store6/important-defaults#time-out-a-fetch).
+  fetch](https://store.mattramotar.dev/docs/store6/important-defaults#time-out-a-fetch).
 * **The source of truth reader subscription heals itself.** If the reader pipeline drops, the engine
   subscribes again after a fixed internal delay. You cannot configure the delay, and it is not part
   of the contract.
@@ -113,7 +113,7 @@ In a `fetcherOfResult` fetcher, return `FetcherResult.Error` with the new except
 
 ## Cache and memory
 
-See [Memory and lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md) for guidance on eviction and
+See [Memory and lifecycle](https://store.mattramotar.dev/llms/store6/concepts/memory-and-lifecycle.md) for guidance on eviction and
 the store lifecycle.
 
 * **By default, the source of truth and the bookkeeper are held in memory.** Nothing is written to
@@ -166,7 +166,7 @@ the store lifecycle.
 
 ## Emission
 
-See [the read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) for the complete semantics of result
+See [the read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md) for the complete semantics of result
 kinds and origins.
 
 * **Attribution reports the real origin.** A network commit is `Origin.FETCHER`

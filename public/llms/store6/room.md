@@ -1,8 +1,8 @@
 # Store 6 Room
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/room
+Canonical page: https\://store.mattramotar.dev/docs/store6/room
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/room.md
+Markdown: https\://store.mattramotar.dev/llms/store6/room.md
 
 Source kind: source-synced; source path: room/README.md
 
@@ -12,7 +12,7 @@ Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
 source of truth for application values. The adapter adds two sidecar tables for
 freshness metadata and durable invalidation.
 
-The Store 6 seam is a freeze candidate and is not frozen. See [STABILITY.md](https://store.mobilenativefoundation.org/llms/store6/stability.md).
+The Store 6 seam is a freeze candidate and is not frozen. See [STABILITY.md](https://store.mattramotar.dev/llms/store6/stability.md).
 
 ## Add Store 6 to an existing database
 

@@ -1,8 +1,8 @@
 # Background work
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/mutations/background-work
+Canonical page: https\://store.mattramotar.dev/docs/store6/mutations/background-work
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/mutations/background-work.md
+Markdown: https\://store.mattramotar.dev/llms/store6/mutations/background-work.md
 
 Source kind: site-authored; source path: content/docs/store6/mutations/background-work.mdx
 
@@ -52,11 +52,11 @@ The full path from a local edit to confirmed state is:
    invocation completing successfully does not by itself mean that a mutation was acknowledged or
    that no work remains.
 7. The UI reads confirmed data and durable pending write state. See [Pending write
-   UI](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md) for the distinction between an optimistic projection
+   UI](https://store.mattramotar.dev/llms/store6/mutations/pending-write-ui.md) for the distinction between an optimistic projection
    and confirmed state.
 
-The [journal storage guide](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md) covers the durable storage
-requirement. [Draining, offline, and restart](https://store.mobilenativefoundation.org/llms/store6/mutations/drain-and-restart.md) defines the
+The [journal storage guide](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md) covers the durable storage
+requirement. [Draining, offline, and restart](https://store.mattramotar.dev/llms/store6/mutations/drain-and-restart.md) defines the
 mutation engine's drain and replay behavior.
 
 ## Choose a trigger
@@ -71,14 +71,14 @@ the same registered store, but each has a different source of execution:
 | `InProcessDrainScheduler`                   | Tests and hosts whose delayed activations need only the current process.                       | Timers run in the supplied `CoroutineScope`. Cancellation or process death ends them. The scheduler accepts but does not evaluate `DrainConstraints`.                                                                                                    |
 | Meeseeks activation                         | A supported Android or iOS scheduling grant that can arrive after the original process ends.   | The host initializes the platform scheduler and reconstructs the registered store before work can run. On the JVM, scheduled tasks run only while the process is alive. On JS, nothing runs after the page or process ends. Platform limits still apply. |
 
-Except for the [iOS helpers](https://store.mobilenativefoundation.org/docs/store6/mutations/background-work#use-the-ios-helpers), the host owns the app active and reachability
-signals. Meeseeks is optional. Use the [Meeseeks integration](https://store.mobilenativefoundation.org/llms/store6/meeseeks.md) when the host
+Except for the [iOS helpers](https://store.mattramotar.dev/docs/store6/mutations/background-work#use-the-ios-helpers), the host owns the app active and reachability
+signals. Meeseeks is optional. Use the [Meeseeks integration](https://store.mattramotar.dev/llms/store6/meeseeks.md) when the host
 needs activations from the platform scheduler.
 
 ## Register and run a store
 
-Start with a fully constructed mutation store. The [mutation quickstart](https://store.mobilenativefoundation.org/llms/store6/mutations/quickstart.md)
-builds that store, while [Journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md) shows how to give
+Start with a fully constructed mutation store. The [mutation quickstart](https://store.mattramotar.dev/llms/store6/mutations/quickstart.md)
+builds that store, while [Journal storage](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md) shows how to give
 its pending intents a durable lifetime. In this example, `users` is that `MutationStore` and
 `scope` is the host's app owned `CoroutineScope`. The scope must outlive any screen whose
 departure should not stop the watch or its in process timers.
@@ -145,7 +145,7 @@ handler deadlocks on the coordinator's per store mutex, which is not reentrant.
 iOS doesn't run `BGTaskScheduler` work while the app is in the foreground. `store6-mutations-drain`
 has two optional helpers for iOS source sets. Both use `UIApplication`, so don't use them in an app
 extension. In this example, `drainScheduler` is the scheduler that your app uses, such as the
-[Meeseeks](https://store.mobilenativefoundation.org/llms/store6/meeseeks.md) one.
+[Meeseeks](https://store.mattramotar.dev/llms/store6/meeseeks.md) one.
 
 ```kotlin
 val coordinator =
@@ -189,7 +189,7 @@ Three separate responsibilities determine when pending work runs and whether rep
 Do not use scheduling backoff as a substitute for an idempotent endpoint. If the backend accepts a
 push but the local acknowledgement receipt does not commit, cancellation or process death can
 leave the durable generation `INFLIGHT`. A later drain can replay it. The
-[MutationServer guide](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md) defines this acknowledgement crash window.
+[MutationServer guide](https://store.mattramotar.dev/llms/store6/mutations/server.md) defines this acknowledgement crash window.
 
 Cancellation propagates from a drain pass. When a safety activation was successfully persisted
 before that pass, it remains a hint for later execution. A scheduling request can still fail, and
@@ -201,7 +201,7 @@ Inspect `pendingWrites()` for nonterminal intents and `deadLetters()` for parked
 journal snapshots are the state to use for recovery and UI decisions. Coordinator and mutation
 `events` are advisory feeds within the process. They have no replay and can drop old entries, so
 event delivery doesn't prove acknowledgement, retry, or settlement. See [Inspecting
-mutations](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) for the complete inspection surface.
+mutations](https://store.mattramotar.dev/llms/store6/mutations/inspection.md) for the complete inspection surface.
 
 ## Verify the integration
 
@@ -227,4 +227,4 @@ The restart test closes and reopens a store over the same `InMemoryMutationJourn
 one process, so it doesn't cover disk storage or real process death.
 
 For a platform implementation of these execution opportunities, continue to
-[Meeseeks](https://store.mobilenativefoundation.org/llms/store6/meeseeks.md).
+[Meeseeks](https://store.mattramotar.dev/llms/store6/meeseeks.md).
