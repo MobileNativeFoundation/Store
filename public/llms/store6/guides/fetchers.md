@@ -39,7 +39,8 @@ val users = store<UserKey, User> {
   `CancellationException`. That exception cancels a waiting stream with no `Error`, and a waiting
   `get` throws it instead of `StoreException`. A `withTimeout` timeout is a `CancellationException`.
   To report a timeout as a fetch failure, catch `TimeoutCancellationException` in the fetcher and
-  throw a different exception.
+  throw a different exception. See [Time out a
+  fetch](https://store.mobilenativefoundation.org/docs/store6/important-defaults#time-out-a-fetch).
 * `fetcherOfResult { key -> result }` lets the lambda return any `FetcherResult`, which is an
   experimental type. Its name follows the Store 5 `Fetcher.ofResult` form.
 * `fetcher(fetcher)` installs the `Fetcher<K, V>` seam interface. This overload is experimental,
@@ -83,12 +84,12 @@ resolves to the stable lambda overload, not the experimental seam overload.
 
 `FetcherResult` is a sealed interface with four kinds:
 
-| Result                 | Meaning                                                                                                  |
-| ---------------------- | -------------------------------------------------------------------------------------------------------- |
-| `Success(value, etag)` | A fetched value and an optional ETag. `etag` defaults to `null`.                                         |
-| `NotModified(etag)`    | The resident value is still current. `etag` defaults to `null`, which keeps the previously recorded tag. |
-| `Error(cause)`         | The fetch failed. It is equivalent to throwing `cause` from the fetcher.                                 |
-| `Deleted`              | The server reports that the value no longer exists.                                                      |
+| Result                 | Meaning                                                                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Success(value, etag)` | A fetched value and an optional ETag. `etag` defaults to `null`.                                                                                |
+| `NotModified(etag)`    | The resident value is still current. `etag` defaults to `null`, which keeps the previously recorded tag.                                        |
+| `Error(cause)`         | The fetch failed. It is equivalent to throwing `cause` from the fetcher, so a `CancellationException` as the cause cancels the waiting callers. |
+| `Deleted`              | The server reports that the value no longer exists.                                                                                             |
 
 `FetcherResult` is `@ExperimentalStoreApi`. Code that uses it, including a `fetcherOfResult` lambda,
 needs `@OptIn(ExperimentalStoreApi::class)`.
@@ -134,8 +135,9 @@ waiters. The deletion doesn't schedule a refetch.
 
 ## Put retry policy in the fetcher
 
-The engine doesn't retry or back off. A failed fetcher call schedules no background retry, and a
-later Store call is new demand.
+The engine doesn't retry or back off, except that an open `MaxAge` stream whose value is too old
+tries again after one more bound. Otherwise, a failed fetcher call schedules no background retry,
+and a later Store call is new demand.
 
 Put retries, backoff, circuit breaking, and fallback endpoints inside the fetcher body, as in this
 example. It needs the experimental opt in because it returns `FetcherResult`. `BackendFailure` and

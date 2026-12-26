@@ -1,40 +1,40 @@
 {
   "schemaVersion": 1,
-  "revision": "232eb2c08664f907276442957b58d531ebe25e90",
+  "revision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
   "sources": [
     {
       "path": "docs/store6/quickstart.md",
-      "sha256": "43b035a742be1fe354c791487c67b687bf063ccecfe1aa79e17e7c03357cac9e",
+      "sha256": "2a3677dfdaa7d96ae144acaf1bacdfe23a3795019de603df1da616e69ff2a549",
       "target": "content/docs/store6/quickstart.mdx"
     },
     {
       "path": "docs/store6/important-defaults.md",
-      "sha256": "6c3fee5105418b7476885d8c8a5df30881d0a7ab28957c8a99e852cc7ca252d1",
+      "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
       "target": "content/docs/store6/important-defaults.mdx"
     },
     {
       "path": "docs/store6/invalidate-vs-clear.md",
-      "sha256": "b00d87de0695750953068c209c050ea5f3879b8edfbc2b84c113cc7348f9cf01",
+      "sha256": "921fb6a2f4fe025d3ac348f9d4e0eba6981d53a1b9e69b6de092adcfe203c146",
       "target": "content/docs/store6/invalidate-vs-clear.mdx"
     },
     {
       "path": "docs/store6/key-design.md",
-      "sha256": "3db7633e0ea21621750755c986335dbda3c494bca8c8b8cc167508323203b6bc",
+      "sha256": "d193f68f52022f31eed342764cff451894fe5726fee8f88c87bbebe034e3c00a",
       "target": "content/docs/store6/key-design.mdx"
     },
     {
       "path": "docs/store6/platforms.md",
-      "sha256": "9637d0f72ada7fc8697eb21f710c8a912165603be1dbe05a1b0660e41ae20b29",
+      "sha256": "b20717de98b56778781aa10c51413c71c897c2a2f2ac975b8cea7e4e85b2d28d",
       "target": "content/docs/store6/platforms.mdx"
     },
     {
       "path": "STABILITY.md",
-      "sha256": "f049598715007ddd285a5b89fa988e495fc8ca286618cacb23c7568f785dac7b",
+      "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
       "target": "content/docs/store6/stability.mdx"
     },
     {
       "path": "ROADMAP.md",
-      "sha256": "216405d559b7275f851d716d5a095aa2d827e7fa82d3b251e598a7e154c7c461",
+      "sha256": "2afd6f24da9e721cc25c27c5b8aaf712d420df01eef6dac889ac88a1087cca23",
       "target": "content/docs/store6/roadmap.mdx"
     },
     {
@@ -44,32 +44,32 @@
     },
     {
       "path": "compose/README.md",
-      "sha256": "b57c73fb4c00414aee2f8db3188ff3aad7d95812998d40467c7b5a4fbeb0a7ec",
+      "sha256": "959579d56c8d4fabf31ed3fb96412c073cd471083337d595287dbc0554afa75c",
       "target": "content/docs/store6/compose.mdx"
     },
     {
       "path": "sqldelight/README.md",
-      "sha256": "5b64bb23e073fe41592a48094962664e4fc7ac788abba5b082a4ae82760df726",
+      "sha256": "114605eea09ad69a30608057db506f1ea7fc02b14edcfc822937b4403a57fb59",
       "target": "content/docs/store6/sqldelight.mdx"
     },
     {
       "path": "room/README.md",
-      "sha256": "d3b141018e905a14f2743734ebbdaa1f9e9ddecf090d58ccec0abef9fe3eb378",
+      "sha256": "cb397a07591d173e66cc386fb16099f8f7f7674b843003c0115433daa07f1610",
       "target": "content/docs/store6/room.mdx"
     },
     {
       "path": "realtime/README.md",
-      "sha256": "b8e2f4a058889aaa2a7defad79e17b36d59188d127919ca1ce7315a40eb970ce",
+      "sha256": "eba1265925ea41067895f50506e34169f58db6b301146291e6f6fc5fb5c369b3",
       "target": "content/docs/store6/realtime.mdx"
     },
     {
       "path": "graphql/README.md",
-      "sha256": "02584da8561df5e5d5ce673e3ac4619bd0abeaea01ec78d9c769caadc55e4835",
+      "sha256": "f02edcf1189ea653b7691ecca0b410bf44d850cbd2a23f53c44ee03dc34da199",
       "target": "content/docs/store6/graphql.mdx"
     },
     {
       "path": "llms.txt",
-      "sha256": "ae095105f58bb78162ddefb0a9aec1dbc640f90fd1972152a6f3bd9f03c05ebb",
+      "sha256": "6c14f6fa65d6c31098d357c7e3213fcf6d168ffd8bbebf8adc2cc6689069d81d",
       "markdownLinkCount": 36,
       "target": "public/llms.txt"
     }

@@ -38,7 +38,7 @@ covered below.
 cases:
 
 * Fetching or source of truth access failed.
-* A concurrent `clear` removed the key while its fetch was in flight.
+* A `clear`, `clearNamespace`, or `clearAll` discarded the fetch that the call was waiting for.
 * `Freshness.LocalOnly` found no local value.
 * The server reported a deletion.
 * `FetcherResult.NotModified` or `FetchPlan.Skip` applied with no resident value.
@@ -171,13 +171,17 @@ collection continues.
 
 ## Expect streams to stay open
 
-A stream has no natural end. The flow stays active until its collector is cancelled or the store is
-closed, and it keeps reporting later values:
+A stream has no natural end. The flow stays active until its collector is cancelled, the store is
+closed, or a fetch that it waits for throws a `CancellationException`. It keeps reporting later
+values:
 
 * **Refetches after invalidation.** After `invalidate(key)`, an active stream observes the
   refetched data.
 * **The missing value after a clear.** After `clear(key)`, an active stream observes `Loading`,
   because the value is gone, and then the refetched data.
+* **Refetches of an old value.** With `Freshness.MaxAge`, an active stream fetches again each time
+  its value gets older than the bound. See [Freshness
+  policies](https://store.mobilenativefoundation.org/docs/store6/concepts/freshness#maxagenotolderthan).
 
 See [Invalidate or clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md) for what each maintenance call makes
 streams observe.

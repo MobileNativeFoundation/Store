@@ -46,7 +46,7 @@ way:
 Store 5's `clear(key)` and `clearAll()` become two families of operations, each with key,
 namespace, and global forms. `invalidate*` marks data stale and keeps it. `clear*` removes values
 and their freshness records for each key. Clearing doesn't reset namespace and global watermarks.
-Store 6 also makes the lifecycle explicit through `close()`.
+Store 6 also makes the lifecycle explicit through `close()` and `parentScope(...)`.
 
 The request and response translation tables are in
 [Migrating from Store 5](/docs/store6/migration/from-store5).
@@ -65,8 +65,9 @@ Store 5's `FetcherResult.Data` and three error shapes become Store 6
 `NotModified`, which produces one `StoreResult.Revalidated` frame, and `Deleted`, which clears the
 resident value without an automatic refetch.
 
-The engine has no replacement for a Store 5 fallback fetcher chain. Store 6 doesn't retry or fall
-back. Put retry, backoff, or fallback endpoints inside your fetcher.
+The engine has no replacement for a Store 5 fallback fetcher chain. Store 6 doesn't fall back, and
+it doesn't retry. The exception is an open `MaxAge` stream whose value is too old, which fetches
+again after one more bound. Put retry, backoff, or fallback endpoints inside your fetcher.
 
 ## SourceOfTruth to the persistence seam
 
@@ -164,9 +165,9 @@ local changes and resolve conflicts. There is no direct Store 6 component with t
 
 The mutation journal is the replacement system. It records durable intents, attempt generations,
 acknowledgement progress, normalized failures, and retirement. Inspect it with `pending(key)`,
-`pendingWrites()`, and `deadLetters()`. The default journal is in memory. Use the SQLDelight
-adapter or another conforming durable implementation when queued work must survive a process
-restart.
+`pendingWrites()`, and `deadLetters()`. An app can discard or requeue a dead letter. The default
+journal is in memory. Use the SQLDelight adapter or another conforming durable implementation when
+queued work must survive a process restart.
 
 <Callout type="Note">
 
@@ -184,7 +185,8 @@ Store 5 memory cache configuration doesn't become another component. Store 6 use
 default 128, to bound how many idle per key engines stay resident. Eviction discards derived
 engine state, not durable rows, metadata, stale marks, or watermarks.
 
-Store 5's builder `scope(...)` also has no counterpart. Store 6 stores own their work and release
-it through `close()`.
+Store 5's builder `scope(...)` becomes `parentScope(...)`, which closes the store when the scope is
+cancelled. It doesn't set the dispatcher. `dispatcher(...)` does. Without a parent scope, a store
+runs until you call `close()`.
 
 Read [Memory and lifecycle](/docs/store6/concepts/memory-and-lifecycle) for both boundaries.

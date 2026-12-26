@@ -8,9 +8,9 @@ Source kind: site-authored; source path: content/docs/store6/mutations/pending-w
 
 > **Note**
 >
-> **Experimental tier.** `store6-mutations` is a separate artifact in 6.0.0-alpha01, and
-> every public symbol carries `@ExperimentalStoreApi`. Its shapes can change or be removed in any
-> release. Read the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
+> **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+> policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
 
 ## Distinguish pending writes from freshness
 
@@ -52,6 +52,10 @@ A spinner driven by `isStale` will never appear for a pending optimistic frame. 
 returns a value equal to the committed base, Store preserves the
 committed envelope and its origin instead of labelling it `OVERLAY`. Use durable inspection when
 the UI needs pending counts or phases independent of whether projection changed the visible value.
+
+An open stream with `Freshness.MaxAge` doesn't show optimistic updates of a value while it fetches
+that value again, or after that fetch fails and until one succeeds. The writes stay queued. Use
+durable inspection to keep a pending badge on screen during that time.
 
 ## `get` never sees pending writes
 

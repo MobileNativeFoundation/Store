@@ -6,16 +6,16 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/quickstart.md
 
 Source kind: source-synced; source path: docs/store6/quickstart.md
 
-Source revision: 232eb2c08664f907276442957b58d531ebe25e90
+Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
 
-> Store 6 is in alpha. The latest release is **6.0.0-alpha01**, on Maven Central. APIs can change
+> Store 6 is in alpha. The latest release is **6.0.0-alpha03**, on Maven Central. APIs can change
 > before the beta01 freeze candidate.
 
 Store needs two things from you: a key that identifies what you want, and a fetcher that knows how
-to fetch it. Store shares requests that are in flight, serves resident values, and tracks
-staleness. `maxIdleKeys` bounds idle engine residency. The default source of truth and bookkeeper
-keep their entries in memory, and they retain the entries for distinct keys for the lifetime of the
-Store. Configure persistent implementations when key cardinality can grow without limit.
+to fetch it. Store shares requests that are in flight, serves resident values, and tracks staleness.
+`maxIdleKeys` bounds idle engine residency. The default source of truth and bookkeeper keep their
+entries in memory, and they retain the entries for distinct keys for the lifetime of the Store.
+Configure persistent implementations when the number of distinct keys can grow without limit.
 
 ## Install
 
@@ -28,7 +28,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")
+    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha03")
 }
 ```
 
@@ -38,7 +38,7 @@ In a Kotlin Multiplatform module, declare it in `commonMain`:
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")
+            implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha03")
         }
     }
 }
@@ -51,7 +51,7 @@ BOM pins every Store 6 library of a release to the same version:
 
 ```kotlin
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
     implementation("org.mobilenativefoundation.store:store6-core")
     implementation("org.mobilenativefoundation.store:store6-sqldelight")
     testImplementation("org.mobilenativefoundation.store:store6-testing")
@@ -64,7 +64,7 @@ In a Kotlin Multiplatform module, import the BOM through `project.dependencies.p
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
             implementation("org.mobilenativefoundation.store:store6-core")
         }
         commonTest.dependencies {
@@ -74,26 +74,30 @@ kotlin {
 }
 ```
 
-The 6.0.0-alpha01 BOM covers these 15 libraries. The artifact table in
+The 6.0.0-alpha03 BOM covers these 19 libraries. The artifact table in
 [STABILITY.md](https://store.mobilenativefoundation.org/llms/store6/stability.md) gives the tier of each one.
 
-| Artifact                      | What it is                                                                         |
-| ----------------------------- | ---------------------------------------------------------------------------------- |
-| `store6-core`                 | The read engine: `store { }`, `Store`, `StoreResult`, freshness, and invalidation. |
-| `store6-testing`              | Contract kits and test doubles for your sources of truth and bookkeepers.          |
-| `store6-sqldelight`           | SQLDelight source of truth and bookkeeper.                                         |
-| `store6-room`                 | Room source of truth and bookkeeper.                                               |
-| `store6-compose`              | Compose Multiplatform state holders.                                               |
-| `store6-graphql`              | Fetcher kit for GraphQL operations.                                                |
-| `store6-realtime`             | Bindings from server messages onto stores.                                         |
-| `store6-mutations`            | The write path: journal, optimistic overlays, and push.                            |
-| `store6-mutations-testing`    | Contract kits for journal storage and mutator purity.                              |
-| `store6-mutations-sqldelight` | SQLDelight storage for the durable mutation journal.                               |
-| `store6-mutations-conflicts`  | Canned conflict merge policies.                                                    |
-| `store6-paging-androidx`      | AndroidX Paging 3 interop.                                                         |
-| `store6-opentelemetry`        | OpenTelemetry telemetry sink (JVM and Android).                                    |
-| `store6-ktor`                 | Ktor HTTP fetcher kit.                                                             |
-| `store6-file`                 | Filesystem source of truth and bookkeeper.                                         |
+| Artifact                          | What it is                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| `store6-core`                     | The read engine: `store { }`, `Store`, `StoreResult`, freshness, and invalidation. |
+| `store6-testing`                  | Contract kits and test doubles for your sources of truth and bookkeepers.          |
+| `store6-sqldelight`               | SQLDelight source of truth and bookkeeper.                                         |
+| `store6-room`                     | Room source of truth and bookkeeper.                                               |
+| `store6-compose`                  | Compose Multiplatform state holders.                                               |
+| `store6-graphql`                  | Fetcher kit for GraphQL operations.                                                |
+| `store6-realtime`                 | Bindings from server messages onto stores.                                         |
+| `store6-mutations`                | The write path: journal, optimistic overlays, and push.                            |
+| `store6-mutations-testing`        | Contract kits for journal storage and mutator purity.                              |
+| `store6-mutations-sqldelight`     | SQLDelight storage for the durable mutation journal.                               |
+| `store6-mutations-conflicts`      | Ready made conflict merge policies.                                                |
+| `store6-paging-androidx`          | AndroidX Paging 3 interop.                                                         |
+| `store6-opentelemetry`            | OpenTelemetry telemetry sink (JVM and Android).                                    |
+| `store6-ktor`                     | Ktor HTTP fetcher kit.                                                             |
+| `store6-file`                     | Filesystem source of truth and bookkeeper.                                         |
+| `store6-devtools`                 | Telemetry logger, and a monitor that keeps its state in memory.                    |
+| `store6-devtools-inspector`       | Compose Multiplatform inspector for the monitor.                                   |
+| `store6-mutations-drain`          | Drains queued writes on a new write or a scheduler activation.                     |
+| `store6-mutations-drain-meeseeks` | Schedules drains through Meeseeks (Android, iOS, JVM, and JS).                     |
 
 `store6-core` is on the stable track, and its API is not frozen until the beta01 freeze candidate.
 Every other library is experimental. Opt in to `@ExperimentalStoreApi` where you use one.
@@ -114,7 +118,7 @@ repositories {
 
 ## Create a store in five lines
 
-The following five lines show the whole idea.
+These five lines create a store and read from it.
 
 ```kotlin
 val users = store<UserKey, User> {
@@ -208,13 +212,13 @@ public fun main(): Unit =
 `stream` emits `StoreResult` values, and there are exactly four kinds. When you handle all four,
 you handle every case:
 
-* `Loading`: Store has registered demand, and no value is available yet.
-* `Data`: a value. Its `origin` (`FETCHER`, `SOT`, `MEMORY`, or `OVERLAY`) tells you where the
-  value came from. `Data` also tells you whether the value is stale or refreshing.
+* `Loading`: Store has no value yet that it can serve under the read policy.
+* `Data`: a value. Its `origin` (`FETCHER`, `SOT`, `MEMORY`, or `OVERLAY`) tells you where the value
+  came from. `Data` also tells you whether the value is stale or refreshing.
 * `Revalidated`: the server reported that nothing changed. Store emits this result with the age of
   the resident value instead of a redundant `Data` frame.
-* `Error`: a fetch or persistence operation failed. The read policy and the available freshness
-  evidence determine whether Store serves a resident value before the error.
+* `Error`: Store could not produce or refresh a value, for example because a fetch or a persistence
+  operation failed. `servedStale` tells you whether Store served a stale value before the error.
 
 The `take(2)` call is what ends this program. `stream` is an unbounded flow that stays live for as
 long as you collect it. The example takes the first two frames, `Loading` and then `Data`, and
@@ -254,7 +258,7 @@ val users = mutationStore(
     fetcher { key -> api.load(key) }
 }
 
-users.mutate(key, renameRef, Rename("new name"))   // journalled — the only write path
+users.mutate(key, renameRef, Rename("new name"))   // journaled, the only write path
 users.drain(key)                                   // push pending intents and adopt each ack
 ```
 
@@ -266,27 +270,31 @@ A write moves through four stages:
    acknowledgement. For background draining that the OS schedules, see
    [`mutations-drain`](https://github.com/MobileNativeFoundation/Store/blob/store6/mutations-drain/README.md).
 4. **Confirm.** The server's echo becomes the committed value. An active collector that observes
-   proven source adoption stops applying the acknowledged optimistic head. Later writes that are
-   still queued remain projected over the echo. The journal retains recovery data until
-   retirement. Adoption does not fetch the echo again. Later invalidations, or freshness evidence
-   lost after a restart, an eviction, or a change of canonical key, can still cause the read policy
-   to refresh.
+   proven source adoption stops applying the acknowledged optimistic head. If the app restarts after
+   a durable journal recorded that the echo was saved, `stream` shows the value that a durable
+   source of truth holds. If the app restarts before that, or if the server answered with a
+   different key, `stream` on the original key shows the optimistic value from the durable journal
+   until a drain finishes that write. Later writes that are still queued remain projected over the
+   confirmed value. The journal retains recovery data until retirement. Adoption does not fetch the
+   echo again. Later invalidations, or freshness evidence lost after a restart, an eviction, or a
+   change of canonical key, can still cause the read policy to refresh.
 
 Two properties of a mutation store affect how you use it:
 
 * **`runtime()` returns `null` on a mutation store.** A mutation store withholds the raw write
   handle, so every write goes through the journal.
 * **A pending write has `origin == OVERLAY`, and `isStale` is not set.** Store never sets `isStale`
-  on an overlay frame. Drive a "saving…" indicator from the origin, and watch for the change from
-  `OVERLAY` to `SOT`. See
-  [the stability policy](https://store.mobilenativefoundation.org/docs/store6/stability#9-reading-pending-writes-and-staleness). Also,
-  `get` is unprojected: overlays apply only to `stream`.
+  on an overlay frame. Show a "saving…" indicator while the origin is `OVERLAY`, and hide it on any
+  other origin. A pending delete emits `Loading` instead of `Data`. See [the stability
+  policy](https://store.mobilenativefoundation.org/docs/store6/stability#9-reading-pending-writes-and-staleness). Also, `get` is unprojected:
+  overlays apply only to `stream`.
 
 Store records `ACKED` durably before it adopts the server echo, and then it retires the journal
 row after adoption and effects. Recovery from durable `ACKED` resumes those steps without another
 push. If a crash happens before the acknowledgement receipt is durable, Store can send the same
-idempotency key again. This recovery after process death requires durable journal storage. See
-[the stability policy](https://store.mobilenativefoundation.org/docs/store6/stability#mutations).
+idempotency key again. This recovery after process death requires durable journal storage. To adopt
+the echo and advance the journal in one transaction, see
+[the stability policy](https://store.mobilenativefoundation.org/docs/store6/stability#atomic-acknowledgement).
 
 ***
 

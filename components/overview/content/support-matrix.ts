@@ -54,14 +54,14 @@ export const supportModules = [
   {
     module: "store6-devtools",
     tier: "Experimental",
-    release: "alpha02 (target)",
+    release: "alpha02",
     targets: "Canonical 12",
     detail: undefined,
   },
   {
     module: "store6-devtools-inspector",
     tier: "Experimental",
-    release: "alpha02 (target)",
+    release: "alpha02",
     targets: "Inspector 8",
     detail: undefined,
   },

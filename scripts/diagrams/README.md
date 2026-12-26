@@ -58,7 +58,6 @@ same artifact.
 | `store6/mutations/aliases.mdx` | `alias-activation` / sequence, 960×880 | 4 actors, 8 messages; pending receipt and active retirement remain separate |
 | `store6/mutations/server.mdx` | `server-outcomes`, `server-recovery` / sequence, 960×728 and 960×1040 | All 3 actors, 14 messages, both notes and all guards retained; nested alternatives split at backend acceptance |
 | `store6/guides/persistence.mdx` | `persistence-read-path` / architecture | All 6 nodes and 6 edges retained, including the fetch-policy guard and write notification |
-| `store6/guides/extending.mdx` | `extension-lifecycle`, `extension-lifecycle-rollback` / process | All 8 success steps and 4 rollback steps retained in separate figures |
 | `best-practices/store5/single-or-multiple-stores.mdx` | `single-or-multiple-stores`, `independent-stores` / flowchart, 960×1024 and 960×1312 | All 7 questions, 14 decision edges and both outcomes retained; decorative Start node/edge replaced by the first figure's heading; coupling NO continues in part 2 |
 
 The Store 5 original is the decision SVG linked by the page before this change.

@@ -4,8 +4,8 @@ title: "Mutations quickstart"
 
 <Callout type="Note">
 
-**Experimental tier.** `store6-mutations` is a separate artifact in 6.0.0-alpha01, and every public
-symbol carries `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
+**Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
+`@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
 the [stability policy](/docs/store6/stability) before you adopt it.
 
 </Callout>
@@ -84,9 +84,12 @@ The lambda must install one fetcher with `fetcher { }`, `fetcherOfResult { }`, o
 It can also configure these options:
 
 - Core Store options: `persistence`, `bookkeeper`, `telemetry`, `wallClock`,
-  `freshnessValidator`, and `maxIdleKeys`, whose default is `128`.
-- Mutation options: `conflicts { }`, `journalStorage(...)`, and `clientId(...)`. By default the
-  store adopts the client ID in its journal storage, or generates and persists one. Read
+  `freshnessValidator`, `dispatcher`, `parentScope`, and `maxIdleKeys`, whose default is `128`.
+- Mutation options: `conflicts { }`, `journalStorage(...)`, `requireAtomicAcknowledgement()`, and
+  `clientId(...)`. `requireAtomicAcknowledgement()` makes the factory fail unless Store can save an
+  accepted write [in one
+  transaction](/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction). By
+  default the store adopts the client ID in its journal storage, or generates and persists one. Read
   [installation identity](/docs/store6/stability#e-installation-identity) before you set it.
 
 There is no `overlay` option. The mutation engine installs the store's only projection layer. When

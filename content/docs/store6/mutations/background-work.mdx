@@ -10,9 +10,9 @@ opportunity after the network or application state changes.
 
 <Callout type="Note">
 
-**Experimental integration.** `store6-mutations-drain` is not part of 6.0.0-alpha01. It targets
-alpha02, and every public symbol carries `@ExperimentalStoreApi`. Source:
-[`mutations-drain`](https://github.com/MobileNativeFoundation/Store/tree/v6.0.0-alpha01/mutations-drain).
+**Experimental integration.** `store6-mutations-drain` is on Maven Central starting with
+6.0.0-alpha02. Every public symbol carries `@ExperimentalStoreApi`. Source:
+[`mutations-drain`](https://github.com/MobileNativeFoundation/Store/tree/v6.0.0-alpha03/mutations-drain).
 
 </Callout>
 
@@ -24,10 +24,10 @@ Store has three kinds of work, with different triggers and lifetimes:
 | --- | --- | --- |
 | Cache revalidation | A read or stream creates new demand under its read policy. | Runs in the Store engine's coroutine lifecycle and can continue after a stale read returns. It doesn't install an operating system job or survive the process by itself. |
 | One explicit mutation drain | Application code calls a drain for one key or all durable identities. | A bounded foreground call. It can run in an application scope that outlives screens, or inside a worker. The call doesn't schedule a later wake up by itself. |
-| Scheduled mutation activation | A scheduler later invokes a coordinator pass, which runs a mutation drain for the registered store. | The scheduler supplies the execution opportunity. An in process scheduler ends with its process and scope. A platform scheduler can receive a later operating system grant, subject to that platform's rules. |
+| Scheduled mutation activation | A scheduler later invokes a coordinator pass, which drains the registered store and repeats while queued writes finish. | The scheduler supplies the execution opportunity. An in process scheduler ends with its process and scope. A platform scheduler can receive a later operating system grant, subject to that platform's rules. |
 
 Calling a drain a foreground pass describes the bounded API call, not the visual state of the app.
-A worker can invoke the same pass while the app has no active screen.
+A worker can make the same call while the app has no active screen.
 
 ## Follow an offline edit
 
@@ -43,7 +43,8 @@ The full path from a local edit to confirmed state is:
 4. On reconstruction, the host opens the same durable journal, rebuilds the mutation store, and
    registers the same stable store name. A foreground launch or reconnect hook, or a supported
    background grant, then supplies an execution opportunity.
-5. The coordinator invokes one bounded mutation drain.
+5. The coordinator runs one pass. It drains the store, and drains it again each time a queued write
+   finishes.
 6. The mutation engine records the server acknowledgement in the journal, then adopts it. A worker
    invocation completing successfully does not by itself mean that a mutation was acknowledged or
    that no work remains.
@@ -62,13 +63,14 @@ the same registered store, but each has a different source of execution:
 
 | Trigger | Use it for | Boundary |
 | --- | --- | --- |
-| Explicit foreground or reconnect activation | Application launch, return to the foreground, or a reachability change that the host observes. | The host supplies the signal and calls `runActivation(storeName)`. Connectivity monitoring is outside `mutations-drain`. |
+| Explicit foreground or reconnect activation | Application launch, return to the foreground, or a reachability change that the host observes. | The host supplies the signal and calls `runActivation(storeName)`. On iOS, `watchForegroundReconnects()` can supply it. On other platforms, connectivity monitoring is outside `mutations-drain`. |
 | Launch and enqueue watching | Recovery when a store is registered and immediate handling of later journal enqueues. | Launch `watch(name)` in an app owned scope. It performs an unconditional launch pass, then observes enqueues only while that coroutine and process remain alive. |
 | `InProcessDrainScheduler` | Tests and hosts whose delayed activations need only the current process. | Timers run in the supplied `CoroutineScope`. Cancellation or process death ends them. The scheduler accepts but does not evaluate `DrainConstraints`. |
-| Meeseeks activation | A supported Android or iOS scheduling grant that can arrive after the original process ends. | The host initializes the platform scheduler and reconstructs the registered store before work can run. On the JVM, Meeseeks 1.1.1 doesn't run scheduled tasks. On JS, nothing runs after the page or process ends. Platform limits still apply. |
+| Meeseeks activation | A supported Android or iOS scheduling grant that can arrive after the original process ends. | The host initializes the platform scheduler and reconstructs the registered store before work can run. On the JVM, scheduled tasks run only while the process is alive. On JS, nothing runs after the page or process ends. Platform limits still apply. |
 
-The host owns the app active and reachability signals. Meeseeks is optional. Use the
-[Meeseeks integration](/docs/store6/meeseeks) when the host needs activations from the platform scheduler.
+Except for the [iOS helpers](#use-the-ios-helpers), the host owns the app active and reachability
+signals. Meeseeks is optional. Use the [Meeseeks integration](/docs/store6/meeseeks) when the host
+needs activations from the platform scheduler.
 
 ## Register and run a store
 
@@ -126,11 +128,44 @@ each registered store that is not already in a pass. This includes retirement ch
 `pendingWrites()` doesn't show. A queue that appears empty can therefore still need a
 reconciliation pass.
 
-A reconnect can also happen without a new write. Call `runActivation(storeName)` from the host's
-app active or reachability hook to supply that missing pass. Call it outside the drain
-stack. Invoking it from a `MutationServer`, mutator, conflict policy, `SourceOfTruth`
-implementation, or watch event handler deadlocks on the coordinator's per store mutex, which
-is not reentrant.
+A reconnect can also happen without a new write. Call `runActivation(storeName)` from the host's app
+active or reachability hook to supply that missing pass. That pass skips a write whose retry backoff
+is still open. When you know that the network returned, call `drain(overrideBackoff = true)` on the
+mutation store to attempt those writes too. While a write is failed, one drain sends only that
+write's key in its namespace, so call `runActivation` afterward to send the other keys.
+
+Call `runActivation` outside the drain stack. Invoking it from a `MutationServer`,
+`MutationKeyResolver`, mutator, conflict policy, `SourceOfTruth` implementation, or watch event
+handler deadlocks on the coordinator's per store mutex, which is not reentrant.
+
+## Use the iOS helpers
+
+iOS doesn't run `BGTaskScheduler` work while the app is in the foreground. `store6-mutations-drain`
+has two optional helpers for iOS source sets. Both use `UIApplication`, so don't use them in an app
+extension. In this example, `drainScheduler` is the scheduler that your app uses, such as the
+[Meeseeks](/docs/store6/meeseeks) one.
+
+```kotlin
+val coordinator =
+    mutationDrainCoordinator(
+        scheduler = drainScheduler,
+        passProtection = backgroundTaskPassProtection(),
+    )
+coordinator.register("com.example.users", users)
+scope.launch { coordinator.watch("com.example.users") }
+scope.launch { coordinator.watchForegroundReconnects() }
+```
+
+- `watchForegroundReconnects()` runs one pass for each registered store when the network is usable
+  and the app is in the foreground. The pass also attempts writes whose retry backoff is open. If
+  the pass fails while the network stays available, the helper waits for the next network return or
+  the next time the app enters the foreground. It doesn't evaluate `DrainConstraints`. Keep at most
+  one call active for each coordinator.
+- `backgroundTaskPassProtection()` holds a `UIApplication` background task for each pass that starts
+  in the foreground, so the pass can continue for a limited time after the user leaves the app. iOS
+  doesn't guarantee any amount of time. When the time runs out, the remaining writes stay in the
+  journal for a later pass. Don't block the main thread while you wait for a pass, because the pass
+  then can't start.
 
 ## Retries, cancellation, and progress
 
@@ -160,7 +195,7 @@ an operating system can defer or suppress work. Treat neither scheduling nor wor
 settlement proof. A platform activation can overlap with a host trigger. Keep the mutation endpoint
 idempotent and derive completion from the journal.
 
-Inspect `pendingWrites()` for nonterminal intents and `deadLetters()` for terminal failures. Those
+Inspect `pendingWrites()` for nonterminal intents and `deadLetters()` for parked intents. Those
 journal snapshots are the state to use for recovery and UI decisions. Coordinator and mutation
 `events` are advisory feeds within the process. They have no replay and can drop old entries, so
 event delivery doesn't prove acknowledgement, retry, or settlement. See [Inspecting
@@ -182,11 +217,12 @@ Exercise each trigger and lifetime that the application depends on:
 5. After the backend acknowledgement and local completion, confirm that `pendingWrites()` is empty
    and inspect `deadLetters()` rather than inferring completion from a worker result or event.
 
-For runnable examples, see the
-[quickstart fixture](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha01/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/docs/DrainQuickstartDocsSnippet.kt)
-and the [restart replay test](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha01/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/RestartReplayTest.kt). The restart test closes and reopens a
-store over the same `InMemoryMutationJournalStorage` object in one process, so it doesn't cover
-disk storage or real process death.
+For runnable examples, see the [quickstart
+fixture](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/docs/DrainQuickstartDocsSnippet.kt)
+and the [restart replay
+test](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/RestartReplayTest.kt).
+The restart test closes and reopens a store over the same `InMemoryMutationJournalStorage` object in
+one process, so it doesn't cover disk storage or real process death.
 
 For a platform implementation of these execution opportunities, continue to
 [Meeseeks](/docs/store6/meeseeks).

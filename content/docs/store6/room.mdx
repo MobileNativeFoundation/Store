@@ -1,26 +1,26 @@
 ---
-title: "Store6 Room"
+title: "Store 6 Room"
 ---
 
-`room` connects Store6 to an existing Room database. Your DAO remains the
+`room` connects Store 6 to an existing Room database. Your DAO remains the
 source of truth for application values. The adapter adds two sidecar tables for
 freshness metadata and durable invalidation.
 
-The Store6 seam is a freeze candidate and is not frozen. See [STABILITY.md](/docs/store6/stability).
+The Store 6 seam is a freeze candidate and is not frozen. See [STABILITY.md](/docs/store6/stability).
 
-## Add Store6 to an existing database
+## Add Store 6 to an existing database
 
 The runnable sample starts with a database at version 1 that contains only a
-`users` table. It seeds a row and closes the database before it adds Store6.
+`users` table. It seeds a row and closes the database before it adds Store 6.
 
 ### 1. Add the dependencies
 
-Store6 is on Maven Central. Import the BOM so `core`, `room`, and `testing` stay on one
+Store 6 is on Maven Central. Import the BOM so `core`, `room`, and `testing` stay on one
 version:
 
 ```kotlin
 plugins {
-    kotlin("jvm") version "2.3.20"
+    kotlin("jvm") version "2.3.21"
     id("com.google.devtools.ksp") version "2.3.10"
     id("androidx.room3") version "3.0.0"
 }
@@ -34,7 +34,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
     implementation("org.mobilenativefoundation.store:store6-core")
     implementation("org.mobilenativefoundation.store:store6-room")
     implementation("androidx.room3:room3-runtime:3.0.0")
@@ -74,7 +74,7 @@ abstract class AppDatabase : RoomDatabase() {
 }
 ```
 
-Store6 changes no columns or constraints in your tables. It adds two sidecar
+Store 6 changes no columns or constraints in your tables. It adds two sidecar
 tables, which requires one bump of the database version and one migration.
 
 ### 3. Add the migration
@@ -95,7 +95,7 @@ Room.databaseBuilder<AppDatabase>(name = databasePath)
 `Store6RoomSchema.createTables` creates `store6_bookkeeping` and
 `store6_watermarks`. It does not alter `users`.
 
-### 4. Wire Store6 to your DAO
+### 4. Wire Store 6 to your DAO
 
 ```kotlin
 @file:OptIn(ExperimentalStoreApi::class)
@@ -163,7 +163,7 @@ contracts on every target where you execute them.
 
 ## Compatibility
 
-`room` targets `androidx.room3` 3.0.0 with Kotlin 2.3.20 and `androidx.sqlite` 2.7.0.
+`room` targets `androidx.room3` 3.0.0 with Kotlin 2.3.21 and `androidx.sqlite` 2.7.0.
 
 Supported targets:
 
@@ -195,8 +195,7 @@ exception thrown inside a source mutation rolls back and propagates. See the `Ro
 KDoc for notification and backpressure.
 
 Bookkeeping transactions reject a caller that is already cancelled at entry, and they protect
-connection and transaction settlement after admission. Maintenance failures roll back and
-propagate. The operational calls `recordSuccess`, `recordFailure`, and `forget` retain the
-containment of storage failures that the Bookkeeper contract defines. They can absorb a
-cancellation exception thrown internally while the caller remains active. Status reads are
-fallible and remain cancellable.
+connection and transaction settlement after admission. Maintenance failures roll back and propagate.
+The operational calls `recordSuccess`, `recordFailure`, and `forget` do not throw storage failures.
+They can absorb a cancellation exception thrown internally while the caller remains active. Status
+reads are fallible and remain cancellable.

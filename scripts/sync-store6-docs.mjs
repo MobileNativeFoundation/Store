@@ -42,7 +42,7 @@ const IMPORTANT_DEFAULTS_EQUIVALENCE_QUOTE = [
   "> **Zero configuration and explicit expert configuration are identical in behavior.** Setting",
   "> the defaults by hand changes nothing observable. Both sides produce the same trace and the same",
   "> fetch count (`zeroConfig_and_expertConfig_observeIdenticalDefaults`). The equivalence covers",
-  "> persistence, bookkeeper, freshness validator, and idle cap. It does not cover telemetry or",
+  "> persistence, bookkeeper, freshness validator, idle cap, and dispatcher. It does not cover telemetry or",
   "> overlay, which are unset on both sides.",
 ].join("\n");
 const IMPORTANT_DEFAULTS_EQUIVALENCE_CALLOUT = [
@@ -51,7 +51,7 @@ const IMPORTANT_DEFAULTS_EQUIVALENCE_CALLOUT = [
   "**Zero configuration and explicit expert configuration are identical in behavior.** Setting",
   "the defaults by hand changes nothing observable. Both sides produce the same trace and the same",
   "fetch count (`zeroConfig_and_expertConfig_observeIdenticalDefaults`). The equivalence covers",
-  "persistence, bookkeeper, freshness validator, and idle cap. It does not cover telemetry or",
+  "persistence, bookkeeper, freshness validator, idle cap, and dispatcher. It does not cover telemetry or",
   "overlay, which are unset on both sides.",
   "",
   "</Callout>",

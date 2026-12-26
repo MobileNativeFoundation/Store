@@ -73,10 +73,11 @@ and says whether any parts need a later one. Compare it with the version that yo
 If the versions differ, ask the agent to check each API against the Store 6 source or documentation
 for your version. The skills say where to find the API list for each release.
 
-To install the same skills every time, put a full commit hash in place of `store6` in the address:
+To install the same skills every time, put a full commit hash in place of `store6` in the address.
+This one is the commit of 6.0.0-alpha03:
 
 ```sh
-npx skills add https://github.com/MobileNativeFoundation/Store/tree/6f22e1dd2d528bc46eb4c05b835185d6be4069f9/plugins/store
+npx skills add https://github.com/MobileNativeFoundation/Store/tree/d12bafa9f39d40e4af966a316dc1bd6ca444d4c1/plugins/store
 ```
 
 The CLI records the commit that it installed in `skills-lock.json`.

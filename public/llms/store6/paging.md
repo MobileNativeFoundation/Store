@@ -16,7 +16,7 @@ targets at 3.4.0-rc01.
 
 ## Install
 
-`store6-paging-androidx` ships in 6.0.0-alpha01 and is on Maven Central. Import the BOM to keep it
+`store6-paging-androidx` is on Maven Central. Import the BOM to keep it
 on the same version as `store6-core`:
 
 ```kotlin
@@ -26,7 +26,7 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
     implementation("org.mobilenativefoundation.store:store6-paging-androidx")
 }
 ```
@@ -110,7 +110,8 @@ append of `pageSize`.
 Each load uses the first result from `Store.stream` that isn't `Loading`. After a page is ready,
 that generation keeps the same stream collection active. Any later `Data` frame, including an equal
 or stale rewrite, and any `Loading` for a missing value invalidates the paging source. `Revalidated`
-and `Error` frames don't.
+and `Error` frames don't. Neither does a repeat of the optimistic page that the load returned, which
+the stream emits after an error when the page has no confirmed value.
 
 Calling `invalidate()` on the returned factory invalidates every paging source previously
 created by that factory. When the pager is no longer used, call `invalidate()` on the factory or
@@ -163,6 +164,11 @@ The defaults reflect the two load boundaries:
 Override `freshness { }` on the factory, or `refreshFreshness()` on the mediator, when a screen
 needs a different split. The [freshness contract](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) stays the same.
 These adapters pick a `Freshness` for each load and don't add a paging policy of their own.
+
+With `Freshness.MaxAge` on the factory, a loaded page that gets older than the bound invalidates the
+paging source, and the pager loads again. While you collect the pager, this can happen about once
+per bound for each loaded page, and at most about once per second for each page. If that load fails,
+the pager reports the error and doesn't load again by itself.
 
 ## Run the sample
 

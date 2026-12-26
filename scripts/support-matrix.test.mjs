@@ -9,7 +9,7 @@ const $ = load(renderToStaticMarkup(React.createElement(SupportMatrix)));
 test("responsive module list preserves every module, tier and release", () => {
   const rows = $('ul[aria-label="Modules"] > li');
   assert.deepEqual(rows.map((_,e)=>$(e).attr('id')).get(), ['store6-core','store6-testing','store6-mutations','store6-compose','store6-sqldelight','store6-room','store6-devtools','store6-devtools-inspector']);
-  assert.deepEqual(rows.map((_,e)=>$(e).find('dd').first().text()).get(), ['alpha01','alpha01','alpha01','alpha01','alpha01','alpha01','alpha02 (target)','alpha02 (target)']);
+  assert.deepEqual(rows.map((_,e)=>$(e).find('dd').first().text()).get(), ['alpha01','alpha01','alpha01','alpha01','alpha01','alpha01','alpha02','alpha02']);
   assert.equal(rows.filter((_,e)=>$(e).text().includes('Stable track')).length,1);
   assert.equal(rows.filter((_,e)=>$(e).text().includes('Experimental')).length,7);
   assert.match($('#store6-core').text(), /not frozen until the beta01 freeze candidate/);

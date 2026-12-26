@@ -4,10 +4,9 @@ title: "Testing mutations"
 
 <Callout type="Note">
 
-**Experimental tier.** `store6-mutations-testing` is a separate artifact in 6.0.0-alpha01. Add it
-as a test dependency. Every public declaration carries `@ExperimentalStoreApi` and can change or be
-removed in any release. Read the
-[stability policy](/docs/store6/stability) before you adopt it.
+**Experimental tier.** `store6-mutations-testing` is a separate artifact. Add it as a test
+dependency. Every public declaration carries `@ExperimentalStoreApi` and can change or be removed in
+any release. Read the [stability policy](/docs/store6/stability) before you adopt it.
 
 </Callout>
 
@@ -42,6 +41,7 @@ The kit tests named rule families because the execution phases do not have one t
 | Terminal state | `RETIRED` and `PARKED` cannot advance again. |
 | Acknowledged work | `ACKED` and `EFFECTS_PENDING` cannot return to a phase before acknowledgement. |
 | Transactions | If the transaction callback throws, none of its operations commit. |
+| Removal of parked intents | `removeParkedIntent` deletes only a `PARKED` intent, with all of its rows. Its sequence is never allocated again and counts as retired. |
 | Pruning | Deletion stops at the persisted retirement prefix that the server confirmed. Alias redirects and the active tombstone generation survive ordinary pruning. |
 
 This shape mirrors the SQLDelight adapter's own contract test. `JournalFixture` and

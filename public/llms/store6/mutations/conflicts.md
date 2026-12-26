@@ -8,9 +8,9 @@ Source kind: site-authored; source path: content/docs/store6/mutations/conflicts
 
 > **Note**
 >
-> **Experimental tier.** `store6-mutations` is a separate artifact in 6.0.0-alpha01, and
-> every public symbol carries `@ExperimentalStoreApi`. Its shapes can change or be removed in any
-> release. Read the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
+> **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+> policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
 
 ## Know the default: the server wins
 
@@ -22,6 +22,9 @@ This outcome is always available, and no builder setter can remove it.
 >
 > **A merge policy adds a retry choice. It doesn't remove the server wins outcome.** A merge must return either
 > `MutationConflictResolution.Retry` or `MutationConflictResolution.ServerWins` explicitly.
+
+Without a merge policy, the server wins even when the value codec can't encode the server's value or
+decode the encoded bytes.
 
 When the server wins, Store also settles the intent's invalidation effects. Every durable effect still pending is
 marked `SKIPPED`, not applied, before the intent retires. The conflict does not trigger another
@@ -121,6 +124,16 @@ The merge result chooses the terminal or retry path:
 | `ServerWins`                  | Retire the intent against the recaptured authoritative state.                            | Send no further push and mark every pending invalidation effect `SKIPPED`.              |
 | Throw other than cancellation | Park the intent with a normalized `CONFLICT` failure.                                    | Send no merged generation.                                                              |
 
+The value codec can stop a merge in two ways:
+
+* It can't encode the server's current value or decode the encoded bytes. Store parks the intent
+  with a `CODEC` failure and doesn't call the merge.
+* It can't encode or decode the value in `Retry`. The intent stays in `REFRESHING`, and a later
+  drain runs the merge again.
+
+With or without a merge policy, later writes for the same key also move to `deadLetters()` while the
+codec can't encode and decode the server's current value.
+
 Transport retries within one generation keep that generation's immutable payload, precondition,
 and idempotency key. A merge retry is different: even when it chooses the same presence, it creates
 `g + 1` and a new idempotency key before the first send. A `CancellationException` from the merge is
@@ -135,9 +148,10 @@ the intent with failure kind `CONFLICT` instead of invoking the merge or prepari
 generation. A different metadata receipt resets that trailing run. Changing only the conflict
 message does not.
 
-A parked intent is terminal and never reenters the executable FIFO. Use
-[`deadLetters()` inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) to find the normalized failure and
-the generation at which it parked.
+Store never sends a parked intent again. Use [`deadLetters()`
+inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) to find the normalized failure and the generation at
+which it parked. To send the write again, call `requeueDeadLetter`. To drop it, call
+`discardDeadLetter`.
 
 ## Observe conflicts
 

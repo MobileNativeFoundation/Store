@@ -8,8 +8,6 @@ export const storeDiagramIds = [
   "alias-activation",
   "server-outcomes",
   "server-recovery",
-  "extension-lifecycle",
-  "extension-lifecycle-rollback",
   "persistence-read-path",
   "single-or-multiple-stores",
   "independent-stores",

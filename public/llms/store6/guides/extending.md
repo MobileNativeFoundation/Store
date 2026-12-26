@@ -19,9 +19,9 @@ outside the engine and keeps Store's public contracts.
 
 ## Use the reference module
 
-The patterns below come from `extension-probe`, an unpublished module in the Store repository. It
-shows that the public Store API and the seam package are enough to build these extensions without
-engine access.
+The decorator, metrics, and key event patterns below come from `extension-probe`, an unpublished
+module in the Store repository. It shows that the public Store API and the seam package are enough
+to build these extensions without engine access.
 
 Copy the pattern you need into your own extension, and keep your public surface narrower than the
 engine capabilities it uses.
@@ -135,6 +135,9 @@ durably stale first and then writes the value without recording success. The def
 implementation marks the key stale and calls `apply`, so it never confirms freshness or supplies
 adoption proof. A custom write handle that needs those guarantees must override it.
 
+To save your extension's own rows in the same transaction, use `commitAcknowledgement`. See
+[Commit an acknowledgement with your own rows](https://store.mobilenativefoundation.org/docs/store6/guides/extending#commit-an-acknowledgement-with-your-own-rows).
+
 > **Info**
 >
 > `StoreWriteHandle` is the acknowledgement path for extensions, not a general write API for apps.
@@ -177,7 +180,7 @@ public interface Overlay<K : StoreKey, V : Any> {
 }
 ```
 
-`apply` receives the latest confirmed value, or `null` for confirmed absence. Its return value
+`apply` receives the latest confirmed value, or `null` when there is none. Its return value
 affects the stream like this:
 
 | Confirmed base | `apply` result            | Stream projection                                                                |
@@ -192,21 +195,32 @@ For an overlay value, `refreshing` reflects the live fetch slot. Overlays never 
 `Store.get`. They affect only `stream`.
 
 The three argument overload adds `adoption`, a `SourceAdoption` identity. The engine passes an
-identity only for a source observation proven to include the commit that `applyAcknowledgement`
-made with that identity. Successors that change only metadata keep it. Unrelated writes and
-unproven raw observations pass `null`. An overlay can use the identity to stop projecting the
-acknowledged optimistic prefix. Create a new identity for each acknowledgement generation. The
-identity lives only in memory, so it isn't durable adoption proof after a journal reopens. The
-default implementation ignores `adoption` and calls the two argument overload. Recompile custom
-overlays against this version. The JVM build emits the new overload as an abstract interface
-method with `DefaultImpls`, so an implementation compiled earlier doesn't gain binary
-compatibility from the default.
+identity only for a source observation proven to include the commit that `applyAcknowledgement` or
+`commitAcknowledgement` made with that identity. Successors that change only metadata keep it.
+Unrelated writes and unproven raw observations pass `null`. An overlay can use the identity to stop
+projecting the acknowledged optimistic prefix. Create a new identity for each acknowledgement
+generation. The identity lives only in memory, so it isn't durable adoption proof after a journal
+reopens. The default implementation ignores `adoption` and calls the two argument overload.
+Recompile custom overlays that you compiled against a version without the overload. The JVM build
+emits the new overload as an abstract interface method with `DefaultImpls`, so an implementation
+compiled earlier doesn't gain binary compatibility from the default.
 
-The engine calls `apply` once for each accepted residence revision or matching `changes` emission,
-however many collectors there are. `apply` must be pure, must not block or throw, and must not call
-back into Store. It runs outside Store locks. Emit a key from `changes` after that key's projection
-input changes. The engine filters those signals by canonical key identity. The flow can complete
-normally but must not fail.
+Each key has one projection writer, however many collectors there are. The writer calls `apply` once
+for each trigger that it handles:
+
+* The writer starts. This happens again when a key returns after its idle engine was evicted.
+* The engine accepts a confirmed value, a confirmed absence, or a metadata refresh. An accepted
+  value is a trigger even when it equals the current one.
+* `changes` emits a matching key.
+
+Confirmed changes that arrive close together can share one trigger. Each call receives the confirmed
+value that is current when the writer handles the trigger, so `apply` can receive the same value
+more than once and can miss a value that was replaced. The call at the start can receive `null`
+before Store has read the source of truth, so `null` doesn't always mean confirmed absence.
+
+`apply` must be pure, must not block or throw, and must not call back into Store. It runs outside
+Store locks. Emit a key from `changes` after that key's projection input changes. The engine filters
+those signals by canonical key identity. The flow can complete normally but must not fail.
 
 If `apply` or `changes` breaks these rules, projection ends for that key. Current and future
 projected streams fail with an internal exception that keeps the original cause. The engine never
@@ -236,78 +250,43 @@ platform's wall clock. Install a custom clock only when the Store needs a differ
 age and bounds. In tests, use `TestWallClock` from `store6-testing`. The
 [testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md) covers its controls.
 
-## Study a transactional acknowledgement
+## Commit an acknowledgement with your own rows
 
-`CoordinatedTransactionalSourceOfTruth` is a reference implementation of one hard extension
-boundary. It wraps a `TransactionalSourceOfTruth` and exposes a paired overlay. During
-`acknowledge`, each active reader collection has its own gate and generation for each key.
+`applyAcknowledgement` saves an accepted value and its metadata. If your extension also keeps its
+own record of the request, such as a journal row, a crash between the two writes leaves them out of
+step. `StoreWriteHandle.commitAcknowledgement` saves all three in one transaction of the source of
+truth, in this order: the value, its metadata, and your rows.
 
-The sequence is:
+The call takes the same `key`, `value`, `etag`, `freshnessEvidence`, and `adoption` as
+`applyAcknowledgement`, plus an `AcknowledgementTransaction` that you implement. Implementing it
+needs an opt in to `DelicateStoreApi`. A `null` value is a deletion that the server confirmed, and a
+deletion ignores `freshnessEvidence` and `adoption`. For a value, if the evidence is missing or
+expired, a durable stale mark commits before the transaction, and the transaction records no
+success.
 
-**Transactional acknowledgement: success**
+`AcknowledgementTransaction` has two functions, and neither can suspend:
 
-Open the transaction, coalesce retirement signals, commit, apply and confirmFresh, restart collection, recapture the authoritative first row, deliver it, then release one retirement signal.
+* `write()` runs inside the transaction, after the value and its metadata. Write your rows here. If
+  it throws, the transaction rolls back, and the call throws that failure without a `StoreException`
+  around it.
+* `onCommitted()` runs once after the commit and after Store updates its own state. It must not
+  throw. It doesn't run if the call throws, even when the commit itself succeeded, so don't use it
+  as the only record of the commit.
 
-* SUCCESS / FOLLOW STEPS 01–08
-* 01
-* Transaction
-* open
-* 02
-* Retirement signal
-* coalesced
-* 03
-* Commit
-* 04
-* apply +
-* confirmFresh
-* 05
-* Collection
-* restart
-* 06
-* Authoritative
-* first-row recapture
-* 07
-* Row delivery
-* 08
-* One retirement
-* signal
-* Ordered operation
-* Commit and recapture boundaries
-
-[Open full-size diagram](https://store.mobilenativefoundation.org/diagrams/extension-lifecycle.html)
-
-**Transactional acknowledgement: rollback**
-
-After transaction rollback, restart collection, recapture the authoritative first row, and discard retirement signals; confirmFresh is not an observation step.
-
-* Transaction rollback
-* Collection restart
-* Authoritative
-* first-row recapture
-* Discard retirement signals
-* confirmFresh is not an observation step
-* Ordered operation
-* Authoritative recapture
-
-[Open full-size diagram](https://store.mobilenativefoundation.org/diagrams/extension-lifecycle-rollback.html)
-
-1. Close the key's gate and open the source of truth transaction.
-2. Write the confirmed echo, which is the value that the server returned, and retire the journal
-   entry in that transaction. Retirement signals sent while the gate is closed are combined into one.
-3. After the transaction commits, adopt the echo with `StoreWriteHandle.apply`, then call
-   `confirmFresh` with its ETag.
-4. Restart each active source of truth collection. Its first row, which the contract requires
-   immediately, captures the current committed state, and older generations are ignored.
-5. Deliver those rows before releasing the one combined retirement signal.
-
-The journal storage that the retirement callback uses must join the delegate's transaction. The
-callback type can't enforce this. If the transaction rolls back, the wrapper captures the current
-state the same way, discards the retirement signals, and doesn't use `confirmFresh` to observe
-data.
+If the transaction rolls back, the value, its metadata, and your rows aren't saved. A stale mark
+that committed earlier stays. Other persistence failures throw `StoreException` with
+`StoreError.Persistence`. The call can also throw after the commit, for example because a query
+listener in the app threw.
 
 > **Note**
 >
-> This coordinator is an unpublished reference, not a general journal implementation. Use it to
-> study the ordering boundary, not as a dependency or a ready write system. The
-> [persistence guide](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md) defines the transaction and reader contracts
-> that make step 4 possible.
+> `commitAcknowledgement` needs `SqlDelightSourceOfTruth` and `SqlDelightBookkeeper`, constructed with
+> the same `SqlDriver` object. With any other source of truth or bookkeeper, it throws
+> `IllegalStateException` before it writes. Make `write()` use that driver too, because rows that you
+> write through another connection aren't part of the transaction. The default implementation in the
+> interface throws `UnsupportedOperationException`, so a custom write handle must override it.
+
+`store6-mutations` saves an accepted write this way when its journal is on the same driver. See
+[Save an accepted write in one
+transaction](https://store.mobilenativefoundation.org/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction). The
+[persistence guide](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md) defines the transaction and reader contracts.

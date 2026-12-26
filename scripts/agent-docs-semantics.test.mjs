@@ -84,8 +84,8 @@ const modules = [
   { module: "store6-compose", tier: "Experimental", release: "alpha01", targets: "Canonical 12", detail: undefined },
   { module: "store6-sqldelight", tier: "Experimental", release: "alpha01", targets: "Canonical 12 artifacts. Drivers run on Android, JVM, Apple, Linux, and Windows. On JS and Wasm, the adapter compiles but does not run.", detail: undefined },
   { module: "store6-room", tier: "Experimental", release: "alpha01", targets: "Android, JVM, iosArm64, iosSimulatorArm64, macosArm64, watchosArm64, tvosArm64, and linuxX64.", detail: undefined },
-  { module: "store6-devtools", tier: "Experimental", release: "alpha02 (target)", targets: "Canonical 12", detail: undefined },
-  { module: "store6-devtools-inspector", tier: "Experimental", release: "alpha02 (target)", targets: "Inspector 8", detail: undefined },
+  { module: "store6-devtools", tier: "Experimental", release: "alpha02", targets: "Canonical 12", detail: undefined },
+  { module: "store6-devtools-inspector", tier: "Experimental", release: "alpha02", targets: "Inspector 8", detail: undefined },
 ];
 
 const canonical = "Canonical 12: Android, JVM, iosArm64, iosSimulatorArm64, iosX64, macosArm64, watchosArm64, tvosArm64, JS, WasmJS, linuxX64, and mingwX64.";

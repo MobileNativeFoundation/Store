@@ -106,7 +106,7 @@ test("important-defaults publication transform wraps the zero-config quote as an
     "> **Zero configuration and explicit expert configuration are identical in behavior.** Setting",
     "> the defaults by hand changes nothing observable. Both sides produce the same trace and the same",
     "> fetch count (`zeroConfig_and_expertConfig_observeIdenticalDefaults`). The equivalence covers",
-    "> persistence, bookkeeper, freshness validator, and idle cap. It does not cover telemetry or",
+    "> persistence, bookkeeper, freshness validator, idle cap, and dispatcher. It does not cover telemetry or",
     "> overlay, which are unset on both sides.",
   ].join("\n");
   const callout = [
@@ -115,7 +115,7 @@ test("important-defaults publication transform wraps the zero-config quote as an
     "**Zero configuration and explicit expert configuration are identical in behavior.** Setting",
     "the defaults by hand changes nothing observable. Both sides produce the same trace and the same",
     "fetch count (`zeroConfig_and_expertConfig_observeIdenticalDefaults`). The equivalence covers",
-    "persistence, bookkeeper, freshness validator, and idle cap. It does not cover telemetry or",
+    "persistence, bookkeeper, freshness validator, idle cap, and dispatcher. It does not cover telemetry or",
     "overlay, which are unset on both sides.",
     "",
     "</Callout>",

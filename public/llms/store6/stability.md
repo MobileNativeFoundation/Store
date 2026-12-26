@@ -6,7 +6,7 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/stability.md
 
 Source kind: source-synced; source path: STABILITY.md
 
-Source revision: 232eb2c08664f907276442957b58d531ebe25e90
+Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
 
 ## 1. What this document is
 
@@ -36,12 +36,12 @@ the interface yourself.
 **SemVer is scoped to the stable tier.** A breaking change to an `@ExperimentalStoreApi` surface in
 a minor release is not a SemVer violation.
 
-## 3. Artifacts and tiers, as of 6.0.0-alpha01
+## 3. Artifacts and tiers
 
 The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every artifact ID starts with
 `store6-`. Gradle project paths such as `:core` do not. Packages are `org.mobilenativefoundation.store6.*`.
 
-| Artifact                          | Tier                                                                                                                                                                        | In 6.0.0-alpha01                                      |
+| Artifact                          | Tier                                                                                                                                                                        | First release                                         |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | `store6-core`                     | Stable track. The API is **not frozen** until the beta01 freeze candidate.                                                                                                  | alpha01                                               |
 | `store6-testing`                  | Experimental (`@ExperimentalStoreApi`). Every public declaration in the artifact carries the marker.                                                                        | alpha01                                               |
@@ -57,30 +57,33 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-opentelemetry`            | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only.                                                                    | alpha01                                               |
 | `store6-ktor`                     | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit.                                                                                                                   | alpha01                                               |
 | `store6-file`                     | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper.                                                                                          | alpha01                                               |
-| `store6-mutations-conflicts`      | Experimental (`@ExperimentalStoreApi`). Canned conflict merge policies registered in the `conflicts { }` door of `mutationStore`.                                           | alpha01                                               |
+| `store6-mutations-conflicts`      | Experimental (`@ExperimentalStoreApi`). Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`.                                                | alpha01                                               |
 | `store6-bom`                      | Version alignment only. No API surface of its own.                                                                                                                          | alpha01                                               |
-| `store6-devtools`                 | Experimental (`@ExperimentalStoreApi`).                                                                                                                                     | alpha02 (target)                                      |
-| `store6-devtools-inspector`       | Experimental (`@ExperimentalStoreApi`).                                                                                                                                     | alpha02 (target)                                      |
-| `store6-mutations-drain`          | Experimental (`@ExperimentalStoreApi`).                                                                                                                                     | alpha02 (target)                                      |
-| `store6-mutations-drain-meeseeks` | Experimental (`@ExperimentalStoreApi`).                                                                                                                                     | alpha02 (target)                                      |
-| `store6-swift`                    | Prerelease Swift facade. You build the XCFramework locally.                                                                                                                 | Distribution deferred. Not an alpha01 Maven artifact. |
+| `store6-devtools`                 | Experimental (`@ExperimentalStoreApi`). Telemetry logger, and a monitor that keeps its state in memory.                                                                     | alpha02                                               |
+| `store6-devtools-inspector`       | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor.                                                                                    | alpha02                                               |
+| `store6-mutations-drain`          | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS.  | alpha02                                               |
+| `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only.                                 | alpha02                                               |
+| `store6-swift`                    | Prerelease Swift facade. You build the XCFramework locally.                                                                                                                 | Distribution deferred. Not an alpha03 Maven artifact. |
 
-`store5-interop` targets 6.0.0 and is not in alpha01.
+`store5-interop` targets 6.0.0 and is not in alpha03.
 
-Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points for
-fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
+Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points
+for fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
 These types are `@ExperimentalStoreApi`, so you must opt in explicitly to implement one. The package
-is a **freeze candidate and is not frozen.**
+is a **freeze candidate and is not frozen.** One type in it is different: `TransactionParticipant`
+is `@InternalStoreApi`, and only the adapters that ship with Store may implement it.
 
 The `Overlay` and `StoreWriteHandle` surfaces become frozen only after the atomicity work on the
 acknowledgement path is complete. If that work is not complete at beta01, those two ship
 `@ExperimentalStoreApi` outside the frozen tier and the rest of core freezes.
 
 Recompile custom `StoreWriteHandle` and `Overlay` implementations against this version. The new
-acknowledgement methods and the projection methods that take adoption into account have Kotlin source defaults, but the
-JVM build emits abstract interface methods with `DefaultImpls`. Previously compiled implementations
-do not gain binary compatibility from those defaults. The default acknowledgement implementation
-marks stale and applies without confirming freshness or supplying adoption proof.
+acknowledgement methods and the projection methods that take adoption into account have Kotlin
+source defaults, but the JVM build emits abstract interface methods with `DefaultImpls`. Previously
+compiled implementations do not gain binary compatibility from those defaults. The default
+`StoreWriteHandle.applyAcknowledgement` marks stale and applies without confirming freshness or
+supplying adoption proof. The default `StoreWriteHandle.commitAcknowledgement` throws
+`UnsupportedOperationException`.
 
 For the supported targets, see the [platform matrix](https://store.mobilenativefoundation.org/llms/store6/platforms.md).
 
@@ -101,8 +104,8 @@ A removed capability gets the same cycle and a migration note.
 
 <a id="cadence"></a>
 
-**Alphas ship monthly from 6.0.0-alpha01.** A delay changes a release's contents, never its date. If
-something is not ready, it ships in the next alpha a month later and the release notes say so.
+**Alphas ship at least monthly from 6.0.0-alpha01.** Unfinished work does not postpone a release. It
+ships in a later alpha, and the release notes say so.
 
 Each release's notes state the next alpha's target month. Each alpha closes at least one community
 issue, and its release notes link the conformance test that resolves it.
@@ -115,7 +118,8 @@ Store 5 and Store 6 artifacts live **side by side for the whole 6.x major** in
 `org.mobilenativefoundation.store`. You can depend on both in one build and migrate one screen at a
 time.
 
-`store5-interop` is supported for all of 6.x. The 5→6 and 4→6 migration guides ship with 6.0.0.
+`store5-interop` is supported for all of 6.x. The migration guides from Store 5 and from Store 4
+ship with 6.0.0.
 
 ## 7. How stability is verified
 
@@ -135,11 +139,11 @@ You can check the public API of any release from its tag.
   [`core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/`](https://github.com/MobileNativeFoundation/Store/tree/store6/core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core)
   (`*ConformanceTest.kt`).
 
-## 8. Mutations at 6.0.0-alpha01
+## 8. Mutations at 6.0.0-alpha03
 
 <a id="mutations"></a>
 
-`store6-mutations` ships in 6.0.0-alpha01. The following subsections state what it guarantees.
+The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha03.
 
 ### (a) The tier
 
@@ -157,39 +161,80 @@ If those are not met, the module stays experimental and the review repeats.
 
 ### (b) The durable acknowledgement posture
 
-Every public mutation store has a journal storage. That includes the default, which is held in memory and does not
-survive process restart. After the server returns an acknowledgement, Store records the receipt, any
-pending alias or tombstone, and the `ACKED` execution phase in one journal transaction. Only after
-it commits does Store adopt the result, apply effects, and finalize retirement.
+Every mutation store writes to journal storage. The default journal storage is held in memory and
+does not survive a process restart. After the server returns an acknowledgement, Store records the
+receipt, any pending alias or tombstone, and the `ACKED` execution phase in one journal transaction.
+Only after it commits does Store adopt the result, apply effects, and finalize retirement.
 
 If the server accepts a push before the local acknowledgement commits, the intent remains `INFLIGHT`.
 A later drain can resend the same immutable generation and key. Durable storage preserves that replay.
+The exception is an acknowledged value that the value codec can't encode. Store parks that intent.
 
 Once `ACKED` is committed, recovery resumes adoption, effects, and retirement without calling
-`MutationServer.push` again for that generation. The steps after the acknowledgement can repeat
-conservatively after a failure, but the accepted write is not sent twice from that durable phase.
+`MutationServer.push` again for that generation. After a failure, adoption, effects, and retirement
+can repeat, except for [adoption in one transaction](https://store.mobilenativefoundation.org/docs/store6/stability#atomic-acknowledgement).
 
-As a result, design mutation endpoints to treat a repeated idempotency key as the same request.
-This covers the window after the remote accepts the write and before the local acknowledgement transaction commits.
+As a result, design mutation endpoints to treat a repeated idempotency key as the same request. A
+repeat can arrive when the server accepted the write but the local acknowledgement transaction did
+not commit.
+
+<a id="atomic-acknowledgement"></a>
+
+From 6.0.0-alpha03, adoption is one transaction when `SqlDelightSourceOfTruth`,
+`SqlDelightBookkeeper`, and `SqlDelightMutationJournalStorage` are constructed with the same
+`SqlDriver` object. The transaction saves the accepted value, its metadata, and the journal's record
+that adoption is done. After a crash, either all three are saved or none of them is, and adoption
+does not repeat after its commit. Effects and retirement run after that commit and can still repeat.
+Every other configuration saves the three in separate steps. A crash between those steps makes the
+next drain save the accepted value again, which can replace a value that was fetched in the
+meantime. `requireAtomicAcknowledgement()` on the builder makes `mutationStore` throw
+`IllegalArgumentException` if the configuration needs separate steps. If you move to a shared
+driver, the contents of the existing journal stay in the old database. Before you move, send its
+pending writes and handle its dead letters.
+
+The transaction does not cover the time between the receipt and adoption. If a crash or a failure
+ends adoption before its commit, the next drain saves the accepted value, and that can also replace
+a value that was fetched in the meantime.
+
+Store saves a durable stale mark before the transaction when it can't prove that the accepted value
+is still current. Examples are an answer with a different canonical key, an invalidation after the
+push, a restart between the receipt and adoption, and a key that Store evicted from memory. The
+value then stays marked stale until a later fetch or revalidation succeeds.
 
 ### (c) The API surface
 
-The entry point is the `mutationStore` factory, which takes required inputs and has a builder
-without an overlay. Key recovery that is safe across restarts is a resolver required at compile
-time.
+The entry point is the `mutationStore` factory. It requires a `MutationKeyResolver`, so that a store
+can rebuild its keys from the journal after a restart. Its builder has no overlay option, because
+the mutation engine installs the only overlay.
 
 ### (d) Parked work and retained history
 
-A `PARKED` intent remains durable and appears in `MutationStore.deadLetters()`. It is not
-automatically retried. Its client sequence can pin the retirement high water mark, so later
-completed work does not make all older history eligible for confirmed pruning. Storage can
+A `PARKED` intent remains durable and appears in `MutationStore.deadLetters()`. The store never
+sends it again. Until you remove it, its client sequence can pin the retirement high water mark, so
+later completed work does not make all older history eligible for confirmed pruning. Storage can
 continue growing behind that gap.
 
-Inspect the dead letter and retain the codec versions needed to read existing history before
-changing the application. Correcting future writes does not retire an already parked intent.
-The alpha exposes no discard or requeue API for parked work. Recovery that requires changing
-that intent needs a journal migration specific to the application. Normal drain retries do not
-provide it. An `ACKED` adoption failure is a different state: recovery resumes its stored
+You can remove a parked intent in two ways:
+
+* `discardDeadLetter(mutationId)` deletes it from the journal.
+* `requeueDeadLetter(mutationId)` replaces it with a new intent that has the same mutator, stored
+  arguments, and key, in one journal transaction. The new intent goes to the end of the queue with a
+  new mutation ID and a new idempotency key, so the server can't recognize it as a repeat.
+
+`DeadLetter.acceptance` says whether the server accepted the parked intent:
+
+* `NOT_ACCEPTED`: the intent was never sent, or the server answered its last generation with a
+  conflict. You can requeue it.
+* `UNKNOWN`: the store prepared the intent's last generation for sending, and the journal has
+  neither an acknowledgement nor a conflict for it. The server can have accepted it.
+  `requeueDeadLetter` throws unless you pass `allowDuplicate = true`, and the server can then apply
+  the write twice.
+* `ACCEPTED`: the server acknowledged the intent, and the store could not use the acknowledgement. An
+  example is a failure whose detail is `ack-value-encode`. `requeueDeadLetter` always throws.
+
+Requeuing needs the intent's mutator and a codec that can decode its stored arguments, so retain the
+mutators and codec versions that existing history uses. Correcting future writes does not change an
+already parked intent. An `ACKED` adoption failure is a different state: recovery resumes its stored
 acknowledgement without pushing that generation again.
 
 ### (e) Installation identity
@@ -201,6 +246,29 @@ scope deduplication and retirement watermarks to that ID.
 The journal owns the ID. On first use, a store adopts the single client row already in its journal
 storage. When the storage holds no client row, the store generates a random UUID and writes its
 client row in the same transaction, so every later store opened over that storage adopts it.
+
+Only one open store in a process can use a journal under a given client ID. A second store fails
+with `IllegalStateException` on its first read or write until the first store closes. Give each
+store its own journal. To replace a store, close it and open the new one on its journal, with the
+same mutators and an equivalent key resolver. `drain()` moves a write to dead letters when the store
+can't resolve its key or doesn't have its mutator.
+
+Stores with different `MutationStoreBuilder.clientId` values can share a journal only if they never
+use the same key, even after one of them closes. Two keys are the same when they have the same
+namespace and canonical ID. This includes the keys that the server redirects writes to. The journal
+keeps one record of deleted and redirected keys for all of its stores. If the server redirects a key
+that two stores use, the second store can send its write to the first store's target key, or stop
+sending every write in that namespace.
+
+Store does not detect a second process. It also does not detect two storage objects over one
+database when both stores set the same `clientId`, or when the journal has the ID `client-0`. Pass
+the same storage object to both stores to detect those two cases.
+
+`close()` also ends the store's access to the journal. A journal transaction that is already in
+progress can still commit, and the store rejects every later one. If the server accepts a write
+after the store closes, the store does not record the acknowledgement. The next store on that
+journal sends the write again with the same idempotency key. If you reopen the database with a new
+driver, first wait for the `mutate` and `drain` calls on the old store to finish.
 
 A journal created by an earlier snapshot holds a row for the fixed ID `client-0` and keeps using
 it, so its queued work drains under the ID it was written with. Nothing removes a client row, so
@@ -226,17 +294,20 @@ Two affordances look similar but are different.
 * **A "stale cache" affordance keys on `isStale`.**
 
 `isStale` is **never set on an `OVERLAY` frame.** Overlay frames are stamped `age = Duration.ZERO`
-and `isStale = false` unconditionally. On an overlay frame, only `refreshing` is live. A
-spinner driven by `isStale` never fires for a pending write. Drive the
-indicator for a pending write off the origin and narrate the `OVERLAY` → `SOT` flip.
+and `isStale = false` unconditionally. On an overlay frame, only `refreshing` is live. A spinner
+driven by `isStale` never fires for a pending write. Show the indicator for a pending write while
+the origin is `OVERLAY`, and hide it on any other origin. When the last pending write for a key
+ends, the origin of the next `Data` depends on how it ended. After an adopted acknowledgement, it is
+`SOT`. After a conflict that the server wins or a parked intent, it is the origin of the value that
+remains, such as `FETCHER` or `SOT`.
 
 **`Store.get` is unprojected.** Overlays apply only to `stream`, so an optimistic mutation is
-invisible to `get`. `get` is a point read of committed truth. To observe your own optimistic write,
-observe `stream`.
+invisible to `get`. `get` reads the committed value. To observe your own optimistic write, observe
+`stream`.
 
 ## 10. Kotlin floor
 
 The `store6` line requires **Kotlin 2.3**. The floor is raised only in minor releases and with notice.
 
 Every published `core` variant (JVM, Android, JS, wasmJs, and each native target) declares
-`org.jetbrains.kotlin:kotlin-stdlib:2.3.20`.
+`org.jetbrains.kotlin:kotlin-stdlib:2.3.21`.

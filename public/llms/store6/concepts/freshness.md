@@ -37,14 +37,30 @@ is no older than `notOlderThan`. Otherwise, withhold it and fetch a fresh value.
 `MaxAge` **withholds** a row that an external writer wrote without freshness metadata, and the read
 fetches. To serve such a row while it refreshes, use `CachedOrFetch`.
 
+An open `MaxAge` stream fetches again each time its value gets older than the bound:
+
+1. The stream emits `Loading`, which carries no value, and fetches.
+2. It emits the new value. If the server answers that the value is not modified, it emits
+   `Revalidated`, which doesn't carry the value either. Keep the last `Data` that you received so
+   that you can show its value again.
+3. If the fetch fails, the stream emits the error, withholds the old value, and tries again after
+   one more bound.
+
+The stream fetches about once per bound while you collect it, and at most about once per second.
+Stop collecting when the user can't see the data. A stream can emit a value that is over the bound,
+with `isStale` set, for example when saving the fetched value takes longer than the bound. The wait
+doesn't count time while the device sleeps, so after a sleep the old value can stay visible until
+the rest of the wait passes.
+
 ### `MustBeFresh`
 
 Never serve a cached value. Wait until a fresh fetch succeeds, and fail when it doesn't. A source
 of truth row without freshness metadata is also withheld.
 
-`MustBeFresh` is the only policy where a failure ends a stream. A fetch or revalidation failure in
-the initial cycle emits one error and completes the flow. Every other failure leaves the flow live.
-See the [read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) for the full rules.
+`MustBeFresh` is the only policy where an `Error` ends a stream. A fetch or revalidation failure in
+the initial cycle emits one error and completes the flow. After every other `Error`, the flow stays
+live. A clear that discards the first fetch isn't a failure. The stream fetches again and stays
+open. See the [read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) for the full rules.
 
 ### `StaleIfError`
 
@@ -85,6 +101,7 @@ users.stream(UserKey("1"), Freshness.LocalOnly).collect { result ->
 | Absent key, under any policy except `LocalOnly`                                   | Yes                                                     |
 | `MustBeFresh`, even against a fresh resident value                                | Always                                                  |
 | `MaxAge` with the resident value over its bound, invalidated, or without metadata | Yes                                                     |
+| An open `MaxAge` stream whose value gets older than its bound                     | Yes, about once per bound                               |
 | `StaleIfError` after invalidation, or with a local value without metadata         | Yes. The stale value is served only if the fetch fails. |
 | Stale resident value under `CachedOrFetch`                                        | Yes, in the background, after serving the stale value   |
 | Fresh resident value under `CachedOrFetch`                                        | No                                                      |
@@ -106,7 +123,8 @@ why `invalidate` is the safe call for pull to refresh. The resident value keeps 
 refetch runs. See [Invalidate or clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md) for the comparison.
 
 The refresh doesn't retry. A failed fetcher call schedules nothing in the background, and a later
-call is new demand. Put retries in your fetcher, where you control the policy. See
+call is new demand. An open `MaxAge` stream is the exception, as described in
+[MaxAge](https://store.mobilenativefoundation.org/docs/store6/concepts/freshness#maxagenotolderthan). Put retries in your fetcher, where you control the policy. See
 [Errors](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md) for how failures surface and
 [Fetchers](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md) for writing fetchers.
 
@@ -152,8 +170,8 @@ versions. Use this seam only for a read planning decision that the policies can'
 
 A `FreshnessValidator` picks a fetch plan as a pure function of one consistent `FreshnessContext`.
 The context holds resident availability, the resident value's recorded `StoreMeta` or null, epoch
-staleness, the read's `Freshness` policy, the wall clock reading for the plan, and the durable
-bookkeeping state:
+staleness, the read's `Freshness` policy, the time at which to judge the value's age, and the
+durable bookkeeping state:
 
 ```kotlin
 @ExperimentalStoreApi
@@ -176,8 +194,7 @@ public interface FreshnessValidator {
 A `Conditional` plan is how ETags reach a seam fetcher. The fetcher receives the ETag that the plan
 selected. A `FetcherResult.NotModified` response reaches collectors as one `Revalidated` frame
 with the resident value's age, not a redundant `Data` frame, and it clears staleness. The
-[fetchers guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md) and the
-[extending guide](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md) cover conditional fetching and custom validators.
+[fetchers guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md) covers conditional fetching.
 
 ## Move from Store 5
 

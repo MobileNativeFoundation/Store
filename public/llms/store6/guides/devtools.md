@@ -13,10 +13,25 @@ app process.
 
 > **Note**
 >
-> `store6-devtools` and `store6-devtools-inspector` are not in 6.0.0-alpha01 and are not on Maven
-> Central. Their target release is alpha02. Both are experimental, so their public declarations can
+> `store6-devtools` and `store6-devtools-inspector` are experimental, so their public declarations can
 > change or be removed in any release. See [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) for the opt in
 > contract.
+
+## Add the artifacts
+
+Both artifacts are on Maven Central. The first release that has them is 6.0.0-alpha02. Import the
+BOM to keep them on the same version as `store6-core`:
+
+```kotlin
+dependencies {
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation("org.mobilenativefoundation.store:store6-devtools")
+    implementation("org.mobilenativefoundation.store:store6-devtools-inspector")
+}
+```
+
+The logger and the monitor need only `store6-devtools`. Add `store6-devtools-inspector` for the
+Compose UI.
 
 ## Install the logger
 
@@ -114,7 +129,8 @@ The monitor derives key state only from the events it observed:
 >
 > `FRESH` doesn't mean the value is fresh by Store's rules. It means only that the monitor hasn't
 > observed an invalidation, clear, or failure since the latest success. Staleness from a policy and
-> `MaxAge` expiry emit no event, so they can't change this state. Age stays unknown until the monitor
+> `MaxAge` expiry emit no event, so they can't change this state. When an open `MaxAge` stream fetches
+> again, the monitor sees that fetch. Age stays unknown until the monitor
 > observes a successful fetch.
 
 The monitor keeps 500 events by default. When the log is full, it drops the oldest event and
@@ -191,8 +207,8 @@ Connect an emulator or device, then build, install, and launch on that device's 
 
 ```shell
 adb devices
-./gradlew :devtools-demo:assembleDebug
-ANDROID_SERIAL=<serial> ./gradlew :devtools-demo:installDebug
+./gradlew :devtools-demo-android:assembleDebug
+ANDROID_SERIAL=<serial> ./gradlew :devtools-demo-android:installDebug
 adb -s <serial> shell am start -n org.mobilenativefoundation.store6.devtoolsdemo/.MainActivity
 ```
 
@@ -239,8 +255,7 @@ work, and the engine allocates no fetch duration mark. See the
 
 ## Next steps
 
-* [Freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) explains why policy staleness doesn't
-  appear in the monitor state.
+* [Freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) explains when a value counts as stale.
 * [Extending Store through the seam](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md) covers custom telemetry sinks.
 * [Mutation inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) covers journal inspection and mutation
   events.

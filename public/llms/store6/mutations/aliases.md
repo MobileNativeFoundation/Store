@@ -12,9 +12,9 @@ store routes operations on the provisional key to that canonical target.
 
 > **Note**
 >
-> **Experimental tier.** `store6-mutations` is a separate artifact in 6.0.0-alpha01, and
-> every public symbol carries `@ExperimentalStoreApi`. Its shapes can change or be removed in any
-> release. Read the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
+> **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+> policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
 
 ## Why an identity changes
 
@@ -194,15 +194,24 @@ exactly one `StoreResult.Error` with the conversion error and `servedStale = fal
 back to the provisional delegate and does not complete. Instead, it waits for a strictly newer
 resolution signal for that identity and then retries.
 
-A later alias activation or an explicit resolution attempt by a facade operation other than `stream` advances that signal.
-The stream's own failed attempt does not. Starting a new collection makes an immediate attempt.
-Calling `close()` wakes a waiting collector promptly and releases the retry subscription.
+A later alias activation or an explicit resolution attempt by a facade operation other than `stream`
+advances that signal. The stream's own failed attempt does not. Starting a new collection makes an
+immediate attempt. Calling `close()` ends the collection with a `CancellationException` and releases
+the retry subscription.
 
 > **Info**
 >
 > **Alias resolution keeps Store's single failure channel rule.** A stream reports the conversion error
 > as a `StoreResult.Error` value. A suspending operation throws a `StoreException` that carries it.
 > Neither failure crosses into the other channel.
+
+### A redirect can stop sending in its namespace
+
+If the server redirects a write while an earlier write in the same namespace is still queued or is
+in `deadLetters()`, the store can get stuck and send no more writes in that namespace. If the
+earlier write is in `deadLetters()`, [requeue or discard
+it](https://store.mobilenativefoundation.org/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter). This is a known limitation,
+tracked in [issue 848](https://github.com/MobileNativeFoundation/Store/issues/848).
 
 ### Keep one collection across the rekey
 

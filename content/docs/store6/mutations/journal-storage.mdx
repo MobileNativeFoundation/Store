@@ -5,10 +5,10 @@ title: "Journal storage"
 <Callout type="Note">
 
 **Experimental tier.** `store6-mutations` and `store6-mutations-sqldelight` are separate
-experimental artifacts in 6.0.0-alpha01. Their public declarations carry
-`@ExperimentalStoreApi` and can change or be removed in any release. The SQLDelight artifact has
-one public type: `SqlDelightMutationJournalStorage`. Read the
-[stability policy](/docs/store6/stability) before adopting either artifact.
+experimental artifacts. Their public declarations carry `@ExperimentalStoreApi` and can change or be
+removed in any release. The SQLDelight artifact has one public type:
+`SqlDelightMutationJournalStorage`. Read the [stability policy](/docs/store6/stability) before
+adopting either artifact.
 
 </Callout>
 
@@ -42,22 +42,29 @@ contract.
 
 `SqlDelightMutationJournalStorage(driver, transacter)` persists the journal in SQLite. The
 `SqlDriver` and `Transacter` must address the same connection and database authority. Store cannot
-verify that pairing.
+verify that pairing. The constructor creates or validates the journal tables on the calling thread,
+so construct the adapter on a thread that can do disk I/O.
 
 <Callout type="Note">
 
 **Treat the driver and transacter as one authority.** A mismatched pair breaks transaction and
 local ID guarantees. Construct the adapter before exposing the driver to concurrent work.
-After construction, either dedicate that driver to mutation journal adapters or externally
-serialize every other use of it. The adapter cannot coordinate arbitrary SQL or other adapter
-families.
+Store's SQLDelight adapters take turns on a driver that they share. They can't coordinate with SQL
+that your app runs on that driver. To make your SQL take its turn, run it inside
+`SqlDelightSourceOfTruth.withTransaction`.
 
 </Callout>
 
 The adapter supports synchronous drivers whose raw operations return `QueryResult.Value`. Async web
-drivers are not supported. Each adapter selects one of 64 striped mutexes from the driver's
-hash, and every transaction uses that gate. Transactions for the same driver therefore run one at a time.
-Unrelated drivers can share a stripe.
+drivers are not supported. All of Store's SQLDelight adapters on one driver use the same lock, so
+their transactions run one at a time. The lock is one of 64 that Store picks by the driver's hash,
+so unrelated drivers can share one.
+
+Each journal transaction runs on the third constructor parameter, `transactionDispatcher`. The one
+exception is the [shared transaction](#save-an-accepted-write-in-one-transaction). The default
+dispatcher is `Dispatchers.IO` on JVM, Android, and native targets. If you pass a dispatcher with a
+single thread, don't block that thread while you wait for the store, because the journal then waits
+for it. Keep the dispatcher open while the storage is in use.
 
 Construction installs a separate schema that the adapter owns. Its `store6_mutation_*`,
 `store6_key_alias`, and `store6_key_tombstone` tables are separate from your generated schema, and
@@ -95,9 +102,47 @@ val store =
     }
 ```
 
-The [Store SQLDelight adapter](/docs/store6/sqldelight) is a separate artifact for read values
-and freshness metadata. Both adapters can use one database when every driver, transacter, and query
-belongs to that same database authority.
+## Save an accepted write in one transaction
+
+After the server accepts a write, Store saves the accepted value, its freshness metadata, and the
+journal's progress. By default these are separate steps. If the app stops between them, the next
+drain saves the accepted value again, which can replace a newer value that was fetched in between.
+
+Store saves all three in one transaction when `persistence`, `bookkeeper`, and `journalStorage` are
+the SQLDelight adapters and all three were constructed with the same `SqlDriver` object. The
+[Store SQLDelight adapter](/docs/store6/sqldelight) is a separate artifact that has the first two.
+Two drivers over the same database file don't count as the same object.
+
+With any other configuration, Store uses separate steps and doesn't report it. Call
+`requireAtomicAcknowledgement()` in the builder to make `mutationStore` throw
+`IllegalArgumentException` instead.
+
+One transaction doesn't remove every repeat. If the app stops, the drain is cancelled, or the
+transaction fails before the commit, the next drain still saves the accepted value again.
+
+The transaction runs in the coroutine context that called `drain`, not on `transactionDispatcher`.
+Don't call `drain` on a thread that must not do disk I/O.
+
+To move an existing journal to the shared driver, first send its pending writes and handle its
+dead letters. Store doesn't copy the old journal, so anything left in it stays in the old database.
+
+## Open one store for each journal
+
+A journal serves one open store for each client ID, which identifies the installation to the server.
+By default the store generates the ID and the journal keeps it. The `clientId(...)` builder option
+sets it. While a store is open, a second store in the process that uses the same journal and client
+ID fails with `IllegalStateException` on its first read or write. Two stores that both leave
+`clientId` unset count as the same client. Give each store its own journal, and close a store before
+you use its replacement.
+
+Store doesn't detect this mistake when each store has its own storage object over one database, and
+either both stores set the same `clientId` or the journal has the ID `client-0` from an early
+snapshot. If both stores receive the same storage object, Store detects it. Don't open one journal
+from more than one process.
+
+Stores with different client IDs can share a journal only if they never use the same key, even after
+one of them closes. This includes the keys that the server redirects writes to. Otherwise a write to
+the shared key can go to the other store's target key, or block every later write in its namespace.
 
 ## Implementing custom storage
 
@@ -140,6 +185,11 @@ Storage implementations must also preserve these representation rules:
   - Failures: local failure ID.
   - Effects: client sequence, then effect index.
   - Aliases and tombstones: deterministic source or generation identity.
+
+`MutationJournalTransaction.removeParkedIntent` deletes a parked intent with its execution,
+attempts, acknowledgements, failures, and effects. The client's sequences don't change. The deleted
+sequence is never allocated again, and it counts as retired. A storage implementation written for
+6.0.0-alpha02 or earlier must add this function.
 
 ### The nine journal records
 

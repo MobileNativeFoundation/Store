@@ -8,10 +8,9 @@ Source kind: site-authored; source path: content/docs/store6/mutations/testing.m
 
 > **Note**
 >
-> **Experimental tier.** `store6-mutations-testing` is a separate artifact in 6.0.0-alpha01. Add it
-> as a test dependency. Every public declaration carries `@ExperimentalStoreApi` and can change or be
-> removed in any release. Read the
-> [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
+> **Experimental tier.** `store6-mutations-testing` is a separate artifact. Add it as a test
+> dependency. Every public declaration carries `@ExperimentalStoreApi` and can change or be removed in
+> any release. Read the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
 
 ## What this module is for
 
@@ -37,14 +36,15 @@ Extend `MutationJournalStorageContractKit` in the consumer test source set and i
 
 The kit tests named rule families because the execution phases do not have one total ordering:
 
-| Rule family       | Contract exercised                                                                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Retry             | `INFLIGHT` can return to `READY` after a transport failure.                                                                                                |
-| Conflict refresh  | `REFRESH_REQUIRED` can advance to a new immutable generation before returning to `READY`.                                                                  |
-| Terminal state    | `RETIRED` and `PARKED` cannot advance again.                                                                                                               |
-| Acknowledged work | `ACKED` and `EFFECTS_PENDING` cannot return to a phase before acknowledgement.                                                                             |
-| Transactions      | If the transaction callback throws, none of its operations commit.                                                                                         |
-| Pruning           | Deletion stops at the persisted retirement prefix that the server confirmed. Alias redirects and the active tombstone generation survive ordinary pruning. |
+| Rule family               | Contract exercised                                                                                                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Retry                     | `INFLIGHT` can return to `READY` after a transport failure.                                                                                                |
+| Conflict refresh          | `REFRESH_REQUIRED` can advance to a new immutable generation before returning to `READY`.                                                                  |
+| Terminal state            | `RETIRED` and `PARKED` cannot advance again.                                                                                                               |
+| Acknowledged work         | `ACKED` and `EFFECTS_PENDING` cannot return to a phase before acknowledgement.                                                                             |
+| Transactions              | If the transaction callback throws, none of its operations commit.                                                                                         |
+| Removal of parked intents | `removeParkedIntent` deletes only a `PARKED` intent, with all of its rows. Its sequence is never allocated again and counts as retired.                    |
+| Pruning                   | Deletion stops at the persisted retirement prefix that the server confirmed. Alias redirects and the active tombstone generation survive ordinary pruning. |
 
 This shape mirrors the SQLDelight adapter's own contract test. `JournalFixture` and
 `freshJournalFixture()` are helpers that the test owns. Each fresh fixture creates a new durable database,
