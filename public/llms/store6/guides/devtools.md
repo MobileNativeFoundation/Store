@@ -1,8 +1,8 @@
 # Devtools and the inspector
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/guides/devtools
+Canonical page: https\://store.mattramotar.dev/docs/store6/guides/devtools
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/guides/devtools.md
+Markdown: https\://store.mattramotar.dev/llms/store6/guides/devtools.md
 
 Source kind: site-authored; source path: content/docs/store6/guides/devtools.mdx
 
@@ -14,7 +14,7 @@ app process.
 > **Note**
 >
 > `store6-devtools` and `store6-devtools-inspector` are experimental, so their public declarations can
-> change or be removed in any release. See [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) for the opt in
+> change or be removed in any release. See [API tiers](https://store.mattramotar.dev/llms/store6/concepts/api-tiers.md) for the opt in
 > contract.
 
 ## Add the artifacts
@@ -251,11 +251,11 @@ synchronously, so the emitter's work adds to the cost.
 
 With telemetry unset, the engine keeps its null path. Each call site checks for null and skips the
 work, and the engine allocates no fetch duration mark. See the
-[performance guide](https://store.mobilenativefoundation.org/llms/store6/guides/performance.md) to measure the overhead.
+[performance guide](https://store.mattramotar.dev/llms/store6/guides/performance.md) to measure the overhead.
 
 ## Next steps
 
-* [Freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) explains when a value counts as stale.
-* [Extending Store through the seam](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md) covers custom telemetry sinks.
-* [Mutation inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) covers journal inspection and mutation
+* [Freshness policies](https://store.mattramotar.dev/llms/store6/concepts/freshness.md) explains when a value counts as stale.
+* [Extending Store through the seam](https://store.mattramotar.dev/llms/store6/guides/extending.md) covers custom telemetry sinks.
+* [Mutation inspection](https://store.mattramotar.dev/llms/store6/mutations/inspection.md) covers journal inspection and mutation
   events.

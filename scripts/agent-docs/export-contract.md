@@ -1,7 +1,7 @@
 # Store6 Markdown export contract
 
-Contract version: `store6-agent-docs-v1`. The public origin is
-`https://store.mobilenativefoundation.org`. `config.json` lists the initial 40
+Contract version: `store6-agent-docs-v1`. `origin` in `config.json` is the
+public origin of every exported link. `config.json` also lists the initial 40
 public Store6 MDX sources explicitly and in sorted order. Store5 pages, generated
 Dokka HTML, and private repository files are outside this corpus.
 

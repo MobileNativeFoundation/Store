@@ -1,8 +1,8 @@
 # Mutations: the journaled write path
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/mutations
+Canonical page: https\://store.mattramotar.dev/docs/store6/mutations
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/mutations.md
+Markdown: https\://store.mattramotar.dev/llms/store6/mutations.md
 
 Source kind: site-authored; source path: content/docs/store6/mutations/index.mdx
 
@@ -17,7 +17,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/index.mdx
 > The first graduation review is at 6.1, and the target for graduation is roughly 6.3. Graduation
 > requires an unchanged API across two consecutive minors, passing crash matrix and soak tests in apps
 > that represent production use, and reports from at least three external production adopters. See
-> [Stability](https://store.mobilenativefoundation.org/llms/store6/stability.md) and the [roadmap](https://store.mobilenativefoundation.org/llms/store6/roadmap.md).
+> [Stability](https://store.mattramotar.dev/llms/store6/stability.md) and the [roadmap](https://store.mattramotar.dev/llms/store6/roadmap.md).
 
 ## Learn the terms
 
@@ -42,7 +42,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/index.mdx
 
 `mutationStore(...)` returns a `MutationStore<K, V>`, which implements `Store<K, V>` by delegation.
 Its `stream`, `get`, invalidation, clearing, and `close` behavior follows the core
-[read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md).
+[read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md).
 
 The mutation facade adds:
 
@@ -85,25 +85,25 @@ independent of any scheduler. It pushes the pending FIFO prefix once and doesn't
 
 1. **Register typed intents.** Build a `MutatorRegistry` once. Every durable operation has a name,
    an argument codec, a projection, and an invalidation set. A closure at the call site never
-   becomes a durable intent. See [Authoring mutators](https://store.mobilenativefoundation.org/llms/store6/mutations/mutators.md).
+   becomes a durable intent. See [Authoring mutators](https://store.mattramotar.dev/llms/store6/mutations/mutators.md).
 2. **Append to the journal.** `mutate` records the intent and returns its opaque id. The default
    `InMemoryMutationJournalStorage` doesn't survive a restart. Install the SQLDelight storage, or
    another conforming durable implementation, when queued writes must survive process death. See
-   [Journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md).
+   [Journal storage](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md).
 3. **Observe the optimistic value.** `stream` applies pending intents through the Store's only
    overlay. When the projection changes the value, the frame has `origin == Origin.OVERLAY`,
    `age = Duration.ZERO`, and `isStale = false`. `get` isn't projected, so collect `stream` when the
-   UI must see its own write. See [Pending write UI](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md).
+   UI must see its own write. See [Pending write UI](https://store.mattramotar.dev/llms/store6/mutations/pending-write-ui.md).
 4. **Push one foreground pass.** `drain(key)` sends pending work to the `MutationServer` that your
    app implements. Each attempt generation carries an idempotency key that stays the same across
-   transport retries. See [Implementing a MutationServer](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md) and
-   [Draining, offline, and restart](https://store.mobilenativefoundation.org/llms/store6/mutations/drain-and-restart.md).
+   transport retries. See [Implementing a MutationServer](https://store.mattramotar.dev/llms/store6/mutations/server.md) and
+   [Draining, offline, and restart](https://store.mattramotar.dev/llms/store6/mutations/drain-and-restart.md).
 5. **Record, adopt, apply effects, then retire.** Store records the complete acknowledgement receipt
    and the `ACKED` phase atomically, before local adoption. It then adopts the server's presence,
    completes the intent's invalidation effects, and retires the journal row. Recovery from `ACKED`
    or a later phase can repeat those local steps, but never the push. If the SQLDelight adapters
    share one driver, adoption [commits in one
-   transaction](https://store.mobilenativefoundation.org/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction)
+   transaction](https://store.mattramotar.dev/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction)
    and isn't repeated after that. A later retirement checkpoint lets the server confirm how much
    history the journal can prune. After adoption, the server echo becomes the committed value. An
    active collector that observes the proven source adoption stops applying the acknowledged
@@ -111,31 +111,31 @@ independent of any scheduler. It pushes the pending FIFO prefix once and doesn't
 
 Conflict handling is optional. Without a registered merge, the server value wins, and you can't
 remove that final step. With a merge, the policy can retry a new generation or accept the server
-value. See [Conflict resolution](https://store.mobilenativefoundation.org/llms/store6/mutations/conflicts.md).
+value. See [Conflict resolution](https://store.mattramotar.dev/llms/store6/mutations/conflicts.md).
 
 ## Find each topic
 
 The mutations section has eleven pages, in the order you adopt them:
 
-| Page                                                                                                                  | Scope                                                                                                                                       |
-| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Mutations quickstart](https://store.mobilenativefoundation.org/llms/store6/mutations/quickstart.md)                  | Configure the five required factory inputs, enqueue the first intent, and drain it.                                                         |
-| [Authoring mutators](https://store.mobilenativefoundation.org/llms/store6/mutations/mutators.md)                      | Register the generic mutator and the typed update, create, delete, and upsert operations. Define presence, purity, and codec version rules. |
-| [Pending write UI](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md)                | Render `Origin.OVERLAY` state, and know the difference between `stream` and `get`.                                                          |
-| [Implementing a MutationServer](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md)             | Implement push and retirement transport, idempotency, conflicts, and acknowledgements of presence or absence.                               |
-| [Conflict resolution](https://store.mobilenativefoundation.org/llms/store6/mutations/conflicts.md)                    | Select preconditions, retry merged generations, and understand the final server value step.                                                 |
-| [Aliases and canonical rekeying](https://store.mobilenativefoundation.org/llms/store6/mutations/aliases.md)           | Follow a provisional identity through its durable alias edge to the server's canonical identity.                                            |
-| [Draining, offline, and restart](https://store.mobilenativefoundation.org/llms/store6/mutations/drain-and-restart.md) | Choose keyed or global drains, and rebuild durable identities after a restart.                                                              |
-| [Background work](https://store.mobilenativefoundation.org/llms/store6/mutations/background-work.md)                  | Schedule pending mutation work across connectivity changes and app lifetimes.                                                               |
-| [Journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md)                  | Choose the default in memory storage, install SQLDelight storage, or implement the storage seam.                                            |
-| [Inspection and observability](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md)          | Read pending work, discard or requeue dead letters, and separate durable state from advisory flows.                                         |
-| [Testing mutations](https://store.mobilenativefoundation.org/llms/store6/mutations/testing.md)                        | Certify storage behavior, and exercise projector purity and crash boundaries.                                                               |
+| Page                                                                                                       | Scope                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Mutations quickstart](https://store.mattramotar.dev/llms/store6/mutations/quickstart.md)                  | Configure the five required factory inputs, enqueue the first intent, and drain it.                                                         |
+| [Authoring mutators](https://store.mattramotar.dev/llms/store6/mutations/mutators.md)                      | Register the generic mutator and the typed update, create, delete, and upsert operations. Define presence, purity, and codec version rules. |
+| [Pending write UI](https://store.mattramotar.dev/llms/store6/mutations/pending-write-ui.md)                | Render `Origin.OVERLAY` state, and know the difference between `stream` and `get`.                                                          |
+| [Implementing a MutationServer](https://store.mattramotar.dev/llms/store6/mutations/server.md)             | Implement push and retirement transport, idempotency, conflicts, and acknowledgements of presence or absence.                               |
+| [Conflict resolution](https://store.mattramotar.dev/llms/store6/mutations/conflicts.md)                    | Select preconditions, retry merged generations, and understand the final server value step.                                                 |
+| [Aliases and canonical rekeying](https://store.mattramotar.dev/llms/store6/mutations/aliases.md)           | Follow a provisional identity through its durable alias edge to the server's canonical identity.                                            |
+| [Draining, offline, and restart](https://store.mattramotar.dev/llms/store6/mutations/drain-and-restart.md) | Choose keyed or global drains, and rebuild durable identities after a restart.                                                              |
+| [Background work](https://store.mattramotar.dev/llms/store6/mutations/background-work.md)                  | Schedule pending mutation work across connectivity changes and app lifetimes.                                                               |
+| [Journal storage](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md)                  | Choose the default in memory storage, install SQLDelight storage, or implement the storage seam.                                            |
+| [Inspection and observability](https://store.mattramotar.dev/llms/store6/mutations/inspection.md)          | Read pending work, discard or requeue dead letters, and separate durable state from advisory flows.                                         |
+| [Testing mutations](https://store.mattramotar.dev/llms/store6/mutations/testing.md)                        | Certify storage behavior, and exercise projector purity and crash boundaries.                                                               |
 
 > **Note**
 >
 > Base settlement logic on durable inspection, not telemetry. Read `pending`, `pendingWrites`, and
 > `deadLetters` for the durable state. `events` is best effort, has no replay, and can drop older
-> entries under pressure. The [inspection page](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) defines the
+> entries under pressure. The [inspection page](https://store.mattramotar.dev/llms/store6/mutations/inspection.md) defines the
 > inspection functions and the event flows.
 
 ## Move from Store 5 MutableStore
@@ -148,11 +148,11 @@ Store 6 replaces the Store 5 write setup with one factory and one journaled path
 | Transport through `Updater.post`                                  | A `MutationServer` that your app implements, called by `drain`              |
 | Bookkeeping or an outbox for failed syncs that you built yourself | The mutation journal, with `pendingWrites()` and `deadLetters()` inspection |
 
-See [Migrating from Store 5](https://store.mobilenativefoundation.org/llms/store6/migration/from-store5.md) and the
-[Store 5 component map](https://store.mobilenativefoundation.org/llms/store6/migration/component-map.md) for the steps. The mutation path is
+See [Migrating from Store 5](https://store.mattramotar.dev/llms/store6/migration/from-store5.md) and the
+[Store 5 component map](https://store.mattramotar.dev/llms/store6/migration/component-map.md) for the steps. The mutation path is
 experimental, even though it replaces a stable Store 5 write setup.
 
 > **Tip**
 >
-> **Next:** the [Mutations quickstart](https://store.mobilenativefoundation.org/llms/store6/mutations/quickstart.md) builds a complete write path
+> **Next:** the [Mutations quickstart](https://store.mattramotar.dev/llms/store6/mutations/quickstart.md) builds a complete write path
 > from intent registration through acknowledgement.

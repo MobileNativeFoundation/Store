@@ -1,8 +1,8 @@
 # realtime
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/realtime
+Canonical page: https\://store.mattramotar.dev/docs/store6/realtime
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/realtime.md
+Markdown: https\://store.mattramotar.dev/llms/store6/realtime.md
 
 Source kind: source-synced; source path: realtime/README.md
 
@@ -14,7 +14,7 @@ does not open a WebSocket or SSE connection and does not choose a wire format.
 
 Every public entry point is `@ExperimentalStoreApi`. The Store seams it consumes
 (`StoreWriteHandle`, `Store.runtime()`, `Store.invalidate*`, `Store.clear`) are freeze
-candidates and are not frozen. See [STABILITY.md](https://store.mobilenativefoundation.org/llms/store6/stability.md).
+candidates and are not frozen. See [STABILITY.md](https://store.mattramotar.dev/llms/store6/stability.md).
 
 ## Install
 
@@ -42,7 +42,7 @@ kotlin {
 ```
 
 Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-realtime:6.0.0-alpha03`.
-For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mobilenativefoundation.org/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
+For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mattramotar.dev/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
 
 The module supports the same 12 targets as `core`: Android, JVM, `iosArm64`, `iosSimulatorArm64`,
 `iosX64`, `macosArm64`, `watchosArm64`, `tvosArm64`, JS, WasmJS, `linuxX64`, and `mingwX64`.

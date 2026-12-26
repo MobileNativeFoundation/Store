@@ -1,8 +1,8 @@
 # Extending Store through the seam
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/guides/extending
+Canonical page: https\://store.mattramotar.dev/docs/store6/guides/extending
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/guides/extending.md
+Markdown: https\://store.mattramotar.dev/llms/store6/guides/extending.md
 
 Source kind: site-authored; source path: content/docs/store6/guides/extending.mdx
 
@@ -14,8 +14,8 @@ outside the engine and keeps Store's public contracts.
 >
 > Every seam type on this page is `@ExperimentalStoreApi`. Implementing `Store` or a seam interface
 > also requires the `DelicateStoreApi` subclass opt in. The seam package is a freeze candidate and
-> is not frozen. Read [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) and the
-> [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you publish an extension against it.
+> is not frozen. Read [API tiers](https://store.mattramotar.dev/llms/store6/concepts/api-tiers.md) and the
+> [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before you publish an extension against it.
 
 ## Use the reference module
 
@@ -60,7 +60,7 @@ Calling `runtime()` on this decorator returns `null`. The runtime extension reco
 backed by the engine, not a wrapper that delegates to one. So a decorator exposes only its own
 capabilities and doesn't leak its delegate's raw ones.
 
-The [mutation facade](https://store.mobilenativefoundation.org/llms/store6/mutations.md) follows the same narrowing pattern. It delegates Store
+The [mutation facade](https://store.mattramotar.dev/llms/store6/mutations.md) follows the same narrowing pattern. It delegates Store
 reads and maintenance but leaves `runtime()` null so its raw write handle stays hidden.
 
 ## Collect metrics with telemetry
@@ -74,7 +74,7 @@ not throw. The engine doesn't call a telemetry handler while it holds its state 
 Install one sink with `telemetry(sink)`. When telemetry is unset, the sink is null and the engine
 skips telemetry work.
 
-See [Devtools and the inspector](https://store.mobilenativefoundation.org/llms/store6/guides/devtools.md) for the provided telemetry sinks and
+See [Devtools and the inspector](https://store.mattramotar.dev/llms/store6/guides/devtools.md) for the provided telemetry sinks and
 `storeTelemetryOf(...)`, which combines several sinks into the one telemetry slot.
 
 ## Consume KeyEvents
@@ -136,12 +136,12 @@ implementation marks the key stale and calls `apply`, so it never confirms fresh
 adoption proof. A custom write handle that needs those guarantees must override it.
 
 To save your extension's own rows in the same transaction, use `commitAcknowledgement`. See
-[Commit an acknowledgement with your own rows](https://store.mobilenativefoundation.org/docs/store6/guides/extending#commit-an-acknowledgement-with-your-own-rows).
+[Commit an acknowledgement with your own rows](https://store.mattramotar.dev/docs/store6/guides/extending#commit-an-acknowledgement-with-your-own-rows).
 
 > **Info**
 >
 > `StoreWriteHandle` is the acknowledgement path for extensions, not a general write API for apps.
-> App writes go through the [journaled mutation path](https://store.mobilenativefoundation.org/llms/store6/mutations.md).
+> App writes go through the [journaled mutation path](https://store.mattramotar.dev/llms/store6/mutations.md).
 
 ## Project streams with an overlay
 
@@ -225,7 +225,7 @@ those signals by canonical key identity. The flow can complete normally but must
 If `apply` or `changes` breaks these rules, projection ends for that key. Current and future
 projected streams fail with an internal exception that keeps the original cause. The engine never
 falls back to unprojected data. The mutation extension emits projection change signals after
-confirmed commit and retirement. The [mutations overview](https://store.mobilenativefoundation.org/llms/store6/mutations.md) explains that lifecycle.
+confirmed commit and retirement. The [mutations overview](https://store.mattramotar.dev/llms/store6/mutations.md) explains that lifecycle.
 
 ## Supply time with WallClock
 
@@ -248,7 +248,7 @@ watermarks with its own increasing sequence, not wall time.
 If you don't call `wallClock(...)`, `StoreBuilder` uses an internal system clock backed by each
 platform's wall clock. Install a custom clock only when the Store needs a different time source for
 age and bounds. In tests, use `TestWallClock` from `store6-testing`. The
-[testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md) covers its controls.
+[testing guide](https://store.mattramotar.dev/llms/store6/guides/testing.md) covers its controls.
 
 ## Commit an acknowledgement with your own rows
 
@@ -288,5 +288,5 @@ listener in the app threw.
 
 `store6-mutations` saves an accepted write this way when its journal is on the same driver. See
 [Save an accepted write in one
-transaction](https://store.mobilenativefoundation.org/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction). The
-[persistence guide](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md) defines the transaction and reader contracts.
+transaction](https://store.mattramotar.dev/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction). The
+[persistence guide](https://store.mattramotar.dev/llms/store6/guides/persistence.md) defines the transaction and reader contracts.

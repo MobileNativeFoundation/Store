@@ -1,15 +1,15 @@
 # Meeseeks
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/meeseeks
+Canonical page: https\://store.mattramotar.dev/docs/store6/meeseeks
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/meeseeks.md
+Markdown: https\://store.mattramotar.dev/llms/store6/meeseeks.md
 
 Source kind: site-authored; source path: content/docs/store6/meeseeks.mdx
 
 Connect Store 6 mutation drains to Meeseeks scheduling.
 
 A mutation drain needs chances to run after the call that recorded the mutation, for example after
-the user leaves the app. The [background work guide](https://store.mobilenativefoundation.org/llms/store6/mutations/background-work.md)
+the user leaves the app. The [background work guide](https://store.mattramotar.dev/llms/store6/mutations/background-work.md)
 explains why. `mutations-drain-meeseeks` connects those chances to Meeseeks. The Store 6 mutation
 journal stays the record of what must be pushed and what has been acknowledged.
 
@@ -29,8 +29,8 @@ alone doesn't prove that the mutation was acknowledged.
 
 Prepare these pieces before you add the adapter:
 
-* A `MutationStore` built as in the [mutations quickstart](https://store.mobilenativefoundation.org/llms/store6/mutations/quickstart.md), with
-  [journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md) that survives process death. The
+* A `MutationStore` built as in the [mutations quickstart](https://store.mattramotar.dev/llms/store6/mutations/quickstart.md), with
+  [journal storage](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md) that survives process death. The
   default journal is in memory and loses pending intent when the process ends.
 * One stable coordinator registration name, such as `com.example.users`. Meeseeks persists that
   name in `StoreDrainPayload`, so the host must register the rebuilt store under the same name on a
@@ -168,7 +168,7 @@ app again. Background activations also don't run while the app is in the foregro
 `coordinator.watchForegroundReconnects()`, so a reconnect without a new edit can make progress. To
 let a pass continue for a limited time after the user leaves the app, pass `passProtection =
 backgroundTaskPassProtection()` to `mutationDrainCoordinator`. For the limits of both, see [Use the
-iOS helpers](https://store.mobilenativefoundation.org/docs/store6/mutations/background-work#use-the-ios-helpers). On the next app open,
+iOS helpers](https://store.mattramotar.dev/docs/store6/mutations/background-work#use-the-ios-helpers). On the next app open,
 rebuild the durable store, register the same name, and then start the watch or run reconciliation.
 
 ## Compare platform behavior
@@ -183,7 +183,7 @@ rebuild the durable store, register the same name, and then start the watch or r
 The adapter forwards the two properties of `DrainConstraints`. It doesn't expose every Meeseeks
 precondition or scheduling option. The same activation can be delivered more than once. Passes are
 idempotent, so replays and overlapping activations are safe. Your mutation endpoint must still be
-idempotent. The [server guide](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md) defines that contract.
+idempotent. The [server guide](https://store.mattramotar.dev/llms/store6/mutations/server.md) defines that contract.
 
 ## Troubleshoot
 
@@ -262,4 +262,4 @@ Run the full user journey in the app that owns the manager and the mutation stor
 6. After every activation, inspect `pendingWrites()` and `deadLetters()`. Backend receipts and the
    confirmed UI value should match the journal.
 
-Use [Inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) to check the journal state last.
+Use [Inspection](https://store.mattramotar.dev/llms/store6/mutations/inspection.md) to check the journal state last.

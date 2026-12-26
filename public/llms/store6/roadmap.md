@@ -1,8 +1,8 @@
 # Store 6 roadmap
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/roadmap
+Canonical page: https\://store.mattramotar.dev/docs/store6/roadmap
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/roadmap.md
+Markdown: https\://store.mattramotar.dev/llms/store6/roadmap.md
 
 Source kind: source-synced; source path: ROADMAP.md
 
@@ -10,7 +10,7 @@ Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
 
 This page lists what each Store 6 release contains and when it is planned. Dates are targets, except
 for a release marked as released. For API tiers, the deprecation cycle, and the release cadence, see
-[STABILITY.md](https://store.mobilenativefoundation.org/llms/store6/stability.md).
+[STABILITY.md](https://store.mattramotar.dev/llms/store6/stability.md).
 
 ## Release train
 
@@ -41,7 +41,7 @@ for a release marked as released. For API tiers, the deprecation cycle, and the 
 | `store6-bom`                                              | Version alignment for the fifteen libraries.                                     |
 
 Every artifact except `store6-core` and `store6-bom` is experimental. The
-[stability table](https://store.mobilenativefoundation.org/llms/store6/stability.md) lists the tier of each artifact.
+[stability table](https://store.mattramotar.dev/llms/store6/stability.md) lists the tier of each artifact.
 
 Not in alpha01: the devtools artifacts (`store6-devtools`, `store6-devtools-inspector`), the drain
 scheduler (`store6-mutations-drain`, `store6-mutations-drain-meeseeks`), and the Swift facade.
@@ -95,12 +95,12 @@ Not in alpha03: the Swift facade and Store 5 interop.
 
 Mutations stay experimental past 6.0.0. The first graduation review is at 6.1, and the target for
 graduation to stable is roughly 6.3. No date triggers graduation. For the criteria, see
-[STABILITY.md](https://store.mobilenativefoundation.org/docs/store6/stability#mutations).
+[STABILITY.md](https://store.mattramotar.dev/docs/store6/stability#mutations).
 
 ## Cadence
 
 Alphas ship at least monthly from 6.0.0-alpha01. Each release's notes name the next release's target
-month. For the full policy, see [STABILITY.md](https://store.mobilenativefoundation.org/docs/store6/stability#cadence).
+month. For the full policy, see [STABILITY.md](https://store.mattramotar.dev/docs/store6/stability#cadence).
 
 ## Contributing
 

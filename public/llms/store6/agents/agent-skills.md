@@ -1,8 +1,8 @@
 # Agent skills
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/agents/agent-skills
+Canonical page: https\://store.mattramotar.dev/docs/store6/agents/agent-skills
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/agents/agent-skills.md
+Markdown: https\://store.mattramotar.dev/llms/store6/agents/agent-skills.md
 
 Source kind: site-authored; source path: content/docs/store6/agents/agent-skills.mdx
 

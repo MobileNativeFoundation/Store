@@ -1,8 +1,8 @@
 # Testing mutations
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/mutations/testing
+Canonical page: https\://store.mattramotar.dev/docs/store6/mutations/testing
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/mutations/testing.md
+Markdown: https\://store.mattramotar.dev/llms/store6/mutations/testing.md
 
 Source kind: site-authored; source path: content/docs/store6/mutations/testing.mdx
 
@@ -10,7 +10,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/testing.m
 >
 > **Experimental tier.** `store6-mutations-testing` is a separate artifact. Add it as a test
 > dependency. Every public declaration carries `@ExperimentalStoreApi` and can change or be removed in
-> any release. Read the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
+> any release. Read the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 ## What this module is for
 
@@ -23,7 +23,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/testing.m
 
 These suites are for storage implementers and mutator authors. For application fakes and
 contract kits for the read side, use the separate
-[general testing artifact](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md).
+[general testing artifact](https://store.mattramotar.dev/llms/store6/guides/testing.md).
 
 ## Certifying journal storage
 
@@ -107,7 +107,7 @@ class SqlDelightJournalContractTest : MutationJournalStorageContractKit() {
 The `@AfterTest` teardown closes every driver even when an earlier close fails. Run the inherited
 suite on every target your storage implementation supports. Passing it on one platform does not
 certify another driver's transaction or persistence behavior. The
-[journal storage guide](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md) defines the full record and
+[journal storage guide](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md) defines the full record and
 transaction contract behind these tests.
 
 ## Deterministic crash scenarios
@@ -139,7 +139,7 @@ The five boundaries are:
 > acknowledgement receipt transaction commits. Once `ACKED` is durable, recovery can repeat adoption,
 > effects, or retirement, but it does not call `MutationServer.push` again. The endpoint must still
 > handle a repeated generation key idempotently because transport retries and failures before that
-> receipt commit can resend it. The [server guide](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md) defines that
+> receipt commit can resend it. The [server guide](https://store.mattramotar.dev/llms/store6/mutations/server.md) defines that
 > obligation.
 
 ## Proving projector purity
@@ -162,7 +162,7 @@ The inherited tests cover repeat determinism, two independent replay traces that
 independence from invocation count, and independence from every supplied ambient probe. They also
 detect a projector that mutates its base or arguments.
 
-This example expresses the [quickstart's rename behavior](https://store.mobilenativefoundation.org/llms/store6/mutations/quickstart.md) in the
+This example expresses the [quickstart's rename behavior](https://store.mattramotar.dev/llms/store6/mutations/quickstart.md) in the
 generic projector shape that handles presence. `User`, `UserKey`, `Rename`, and `RenameCodec` are the same
 application types used there. The snapshot is a detached structural value. The projector doesn't read the
 ambient locale.
@@ -235,4 +235,4 @@ Store's own suites exercise the full engine protocol. In application tests, put 
 deterministic server fake behind the public `MutationServer` interface and cover the backend
 outcomes your app handles, including repeated idempotency keys, conflicts, canonical rekeys,
 deletions, retirement checkpoints, and transport failures. Keep read policy tests in the
-[general testing artifact](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md).
+[general testing artifact](https://store.mattramotar.dev/llms/store6/guides/testing.md).

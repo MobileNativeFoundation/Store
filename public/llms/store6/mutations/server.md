@@ -1,8 +1,8 @@
 # Implementing a MutationServer
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/mutations/server
+Canonical page: https\://store.mattramotar.dev/docs/store6/mutations/server
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/mutations/server.md
+Markdown: https\://store.mattramotar.dev/llms/store6/mutations/server.md
 
 Source kind: site-authored; source path: content/docs/store6/mutations/server.mdx
 
@@ -10,7 +10,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/server.md
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
 > `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
-> the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it. The transport contract is part
+> the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it. The transport contract is part
 > of that experimental surface, so expect backend integrations to need changes.
 
 > **Note**
@@ -184,7 +184,7 @@ persists generation `g + 1` and its new idempotency key before sending it.
 
 An app can also requeue a write that the store gave up on. The new intent has a new idempotency key,
 so your backend can't recognize it as a repeat. See [Discard or requeue a dead
-letter](https://store.mobilenativefoundation.org/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter).
+letter](https://store.mattramotar.dev/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter).
 
 **Backend acceptance or precondition conflict**
 
@@ -210,7 +210,7 @@ MutationServer sends a deterministic request for generation g and idempotency ke
 * Acknowledgement / return
 * Sanctioned throw
 
-[Open full-size diagram](https://store.mobilenativefoundation.org/diagrams/server-outcomes.html)
+[Open full-size diagram](https://store.mattramotar.dev/diagrams/server-outcomes.html)
 
 **Recovery after backend acceptance**
 
@@ -242,7 +242,7 @@ A committed receipt and ACKED phase prevent another push of generation g; failur
 * Call / local work
 * Acknowledgement / return
 
-[Open full-size diagram](https://store.mobilenativefoundation.org/diagrams/server-recovery.html)
+[Open full-size diagram](https://store.mattramotar.dev/diagrams/server-recovery.html)
 
 A cancelled transport isn't a failed generation. Once `push` is `INFLIGHT`, Store rethrows
 `CancellationException` and keeps the generation, because Store can't know whether the server
@@ -267,7 +267,7 @@ from starting transport. Keys in other namespaces can still push.
 
 For an HTTP integration, translate only the backend response that means “the frozen precondition
 didn't hold” into that exception. Any other throw from `push`, except cancellation, is a
-`TRANSPORT` failure, not a conflict. See [Conflict resolution](https://store.mobilenativefoundation.org/llms/store6/mutations/conflicts.md) for
+`TRANSPORT` failure, not a conflict. See [Conflict resolution](https://store.mattramotar.dev/llms/store6/mutations/conflicts.md) for
 conflict policy, merged generations, and the final server value step.
 
 ## Acknowledge Present or Absent
@@ -287,7 +287,7 @@ push.
 
 The canonical target is part of the idempotent result. Replaying one generation's key must return
 the same target, or Store parks the intent as a protocol violation. See
-[Aliases and canonical rekeying](https://store.mobilenativefoundation.org/llms/store6/mutations/aliases.md) for the redirect lifecycle.
+[Aliases and canonical rekeying](https://store.mattramotar.dev/llms/store6/mutations/aliases.md) for the redirect lifecycle.
 
 ### Absent acknowledgements
 
@@ -297,7 +297,7 @@ Return `MutationAbsentAck(etag)` when the entity was deleted. Store adopts that 
 An Absent acknowledgement commits your backend to one rule: every fetch that starts after the
 acknowledgement returns `FetcherResult.Deleted`. Store's tombstones stop journal replay, but
 they do not hide a backend that later serves the deleted entity. The
-[fetcher guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md) defines `FetcherResult.Deleted` on the read path.
+[fetcher guide](https://store.mattramotar.dev/llms/store6/guides/fetchers.md) defines `FetcherResult.Deleted` on the read path.
 
 ## Confirm retirement checkpoints
 

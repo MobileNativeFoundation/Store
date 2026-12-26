@@ -1,8 +1,8 @@
 # Freshness policies
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/concepts/freshness
+Canonical page: https\://store.mattramotar.dev/docs/store6/concepts/freshness
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md
+Markdown: https\://store.mattramotar.dev/llms/store6/concepts/freshness.md
 
 Source kind: site-authored; source path: content/docs/store6/concepts/freshness.mdx
 
@@ -27,7 +27,7 @@ fetch. Concurrent requests for one key still share one fetch, even when their po
 Serve a locally available value immediately. Store serves invalidated values, and source of truth
 rows without freshness metadata, as stale while one background revalidation runs. It fetches when
 no local value exists. Every read behaves this way by default. See
-[Serve stale values while revalidating](https://store.mobilenativefoundation.org/docs/store6/concepts/freshness#serve-stale-values-while-revalidating).
+[Serve stale values while revalidating](https://store.mattramotar.dev/docs/store6/concepts/freshness#serve-stale-values-while-revalidating).
 
 ### `MaxAge(notOlderThan)`
 
@@ -60,7 +60,7 @@ of truth row without freshness metadata is also withheld.
 `MustBeFresh` is the only policy where an `Error` ends a stream. A fetch or revalidation failure in
 the initial cycle emits one error and completes the flow. After every other `Error`, the flow stays
 live. A clear that discards the first fetch isn't a failure. The stream fetches again and stays
-open. See the [read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) for the full rules.
+open. See the [read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md) for the full rules.
 
 ### `StaleIfError`
 
@@ -109,7 +109,7 @@ users.stream(UserKey("1"), Freshness.LocalOnly).collect { result ->
 | `StaleIfError` with a local value whose metadata is current                       | No                                                      |
 | `LocalOnly`                                                                       | Never                                                   |
 
-[Important defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md) specifies the default behaviors in this
+[Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md) specifies the default behaviors in this
 table. The other rows restate the documented `Freshness` contract.
 
 ## Serve stale values while revalidating
@@ -120,13 +120,13 @@ refresh produces **one** final outcome: a fresh `Data`, an `Error` with `servedS
 
 Offline, a user with a stale cache sees data and then one error frame, not a spinner. This is also
 why `invalidate` is the safe call for pull to refresh. The resident value keeps rendering while the
-refetch runs. See [Invalidate or clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md) for the comparison.
+refetch runs. See [Invalidate or clear](https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md) for the comparison.
 
 The refresh doesn't retry. A failed fetcher call schedules nothing in the background, and a later
 call is new demand. An open `MaxAge` stream is the exception, as described in
-[MaxAge](https://store.mobilenativefoundation.org/docs/store6/concepts/freshness#maxagenotolderthan). Put retries in your fetcher, where you control the policy. See
-[Errors](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md) for how failures surface and
-[Fetchers](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md) for writing fetchers.
+[MaxAge](https://store.mattramotar.dev/docs/store6/concepts/freshness#maxagenotolderthan). Put retries in your fetcher, where you control the policy. See
+[Errors](https://store.mattramotar.dev/llms/store6/concepts/errors.md) for how failures surface and
+[Fetchers](https://store.mattramotar.dev/llms/store6/guides/fetchers.md) for writing fetchers.
 
 ## Share one fetch across policies
 
@@ -163,7 +163,7 @@ serves a row without metadata and revalidates it in the background, while `MaxAg
 > **Experimental.** Everything in this section is `@ExperimentalStoreApi` and lives in the
 > `seam` package, which is a freeze candidate and is not frozen. You opt in explicitly to implement
 > a seam interface, and shapes can change in any release. See
-> [the stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md).
+> [the stability policy](https://store.mattramotar.dev/llms/store6/stability.md).
 
 Start with the five policies. They cover the cases that needed custom validation in earlier Store
 versions. Use this seam only for a read planning decision that the policies can't express.
@@ -194,11 +194,11 @@ public interface FreshnessValidator {
 A `Conditional` plan is how ETags reach a seam fetcher. The fetcher receives the ETag that the plan
 selected. A `FetcherResult.NotModified` response reaches collectors as one `Revalidated` frame
 with the resident value's age, not a redundant `Data` frame, and it clears staleness. The
-[fetchers guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md) covers conditional fetching.
+[fetchers guide](https://store.mattramotar.dev/llms/store6/guides/fetchers.md) covers conditional fetching.
 
 ## Move from Store 5
 
-Store 5 asked you to supply a [Validator](https://store.mobilenativefoundation.org/docs/concepts/store5/validator), a hook that decided
+Store 5 asked you to supply a [Validator](https://store.mattramotar.dev/docs/concepts/store5/validator), a hook that decided
 whether cached data was still good. Without one, all data was valid. Store 6 handles that job
 itself. A policy on each call says how fresh the read must be, durable invalidation marks data
 stale from the write side, and the `FreshnessValidator` seam covers custom cases.
@@ -207,5 +207,5 @@ stale from the write side, and the `FreshnessValidator` seam covers custom cases
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `Validator<Output>` supplied at build time, one answer per store | A `Freshness` policy on each call and durable `invalidate`, with the experimental `FreshnessValidator` seam for custom read planning |
 
-Use [Migrating from Store 5](https://store.mobilenativefoundation.org/llms/store6/migration/from-store5.md) for the full path and the
-[component map](https://store.mobilenativefoundation.org/llms/store6/migration/component-map.md) to translate each component.
+Use [Migrating from Store 5](https://store.mattramotar.dev/llms/store6/migration/from-store5.md) for the full path and the
+[component map](https://store.mattramotar.dev/llms/store6/migration/component-map.md) to translate each component.

@@ -1,8 +1,8 @@
 # Migrating from Store 5
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/migration/from-store5
+Canonical page: https\://store.mattramotar.dev/docs/store6/migration/from-store5
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/migration/from-store5.md
+Markdown: https\://store.mattramotar.dev/llms/store6/migration/from-store5.md
 
 Source kind: site-authored; source path: content/docs/store6/migration/from-store5.mdx
 
@@ -81,7 +81,7 @@ These Store 5 builder settings work differently or have no direct replacement:
 
 Keys change shape too. Store 5 accepts any non null key. A Store 6 key implements `StoreKey` and
 supplies a `namespace` and `canonicalId()`. Together they form the durable identity. Read
-[Keys and namespaces](https://store.mobilenativefoundation.org/llms/store6/key-design.md) before you move persisted data or invalidation
+[Keys and namespaces](https://store.mattramotar.dev/llms/store6/key-design.md) before you move persisted data or invalidation
 rules.
 
 ## Translate StoreReadRequest to Freshness
@@ -100,8 +100,8 @@ The sealed policy has five variants: `CachedOrFetch`, `MaxAge`, `MustBeFresh`, `
 | `StoreReadRequest.cached(key, refresh = true)`                | No single policy. For pull to refresh, call `invalidate(key)` and keep collecting the default stream, which serves the stale value while it revalidates.                                                                                                                                                                                             |
 | `StoreReadRequest.skipMemory(key, refresh)`                   | No equivalent. Store 6 doesn't let a call skip individual storage layers.                                                                                                                                                                                                                                                                            |
 
-The [freshness guide](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) defines all five policies and when each one
-fetches. [Invalidate or clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md) covers refreshes that the caller
+The [freshness guide](https://store.mattramotar.dev/llms/store6/concepts/freshness.md) defines all five policies and when each one
+fetches. [Invalidate or clear](https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md) covers refreshes that the caller
 starts.
 
 ## Translate StoreReadResponse to StoreResult
@@ -146,8 +146,8 @@ when (result) {
 }
 ```
 
-See the [read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) and
-[error handling](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md) for completion and failure behavior.
+See the [read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md) and
+[error handling](https://store.mattramotar.dev/llms/store6/concepts/errors.md) for completion and failure behavior.
 
 ## Rely on the new defaults
 
@@ -167,8 +167,8 @@ The default Store 6 engine behaves as follows:
 * Durable invalidation tracks stale marks for each key plus namespace and global watermarks. This
   includes keys that a new Store instance hasn't read yet.
 
-Read [Important defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md) for the full list and
-[Memory and lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md) for eviction.
+Read [Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md) for the full list and
+[Memory and lifecycle](https://store.mattramotar.dev/llms/store6/concepts/memory-and-lifecycle.md) for eviction.
 
 ## Replace clear calls
 
@@ -189,7 +189,7 @@ If the value is wrong to show, clear it. If it is only old, invalidate it.
 >
 > `store6-mutations` is a separate experimental artifact. Every public symbol is
 > `@ExperimentalStoreApi`, so its shapes can change in any release. The first graduation review is at
-> 6.1, and the target for graduation is roughly 6.3. See [Stability](https://store.mobilenativefoundation.org/llms/store6/stability.md) for the
+> 6.1, and the target for graduation is roughly 6.3. See [Stability](https://store.mattramotar.dev/llms/store6/stability.md) for the
 > criteria before you adopt it.
 
 `mutationStore(...)` returns a `MutationStore`, which implements `Store`. Its read, freshness,
@@ -234,22 +234,22 @@ same generation and idempotency key again. Once `ACKED` is durable, recovery can
 adoption, effects, and retirement, but it never calls `MutationServer.push` again for that
 generation.
 
-Start with [Mutations](https://store.mobilenativefoundation.org/llms/store6/mutations.md), the
-[mutations quickstart](https://store.mobilenativefoundation.org/llms/store6/mutations/quickstart.md), and the
-[pending write UI guide](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md). The
-[component map](https://store.mobilenativefoundation.org/llms/store6/migration/component-map.md) maps the Store 5 write setup row by row.
+Start with [Mutations](https://store.mattramotar.dev/llms/store6/mutations.md), the
+[mutations quickstart](https://store.mattramotar.dev/llms/store6/mutations/quickstart.md), and the
+[pending write UI guide](https://store.mattramotar.dev/llms/store6/mutations/pending-write-ui.md). The
+[component map](https://store.mattramotar.dev/llms/store6/migration/component-map.md) maps the Store 5 write setup row by row.
 
 ## Migrate one screen
 
 1. Keep the Store 5 dependency and the working screen in place.
 2. Add the Store 6 dependencies that one screen needs.
 3. Design its `StoreKey`. The namespace is what you invalidate together. `canonicalId()` includes
-   everything that can change the returned data. See [Keys and namespaces](https://store.mobilenativefoundation.org/llms/store6/key-design.md).
+   everything that can change the returned data. See [Keys and namespaces](https://store.mattramotar.dev/llms/store6/key-design.md).
 4. Port the fetcher. Put retries and fallback policy inside it. See
-   [Fetchers](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md).
+   [Fetchers](https://store.mattramotar.dev/llms/store6/guides/fetchers.md).
 5. Wire persistence through the seam or an adapter. See
-   [Persistence](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md), [Room](https://store.mobilenativefoundation.org/llms/store6/room.md), and
-   [SQLDelight](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md).
+   [Persistence](https://store.mattramotar.dev/llms/store6/guides/persistence.md), [Room](https://store.mattramotar.dev/llms/store6/room.md), and
+   [SQLDelight](https://store.mattramotar.dev/llms/store6/sqldelight.md).
 6. Translate collection and point read sites with the request and result tables above.
 7. Delete that screen's Store 5 store, and repeat for the next screen.
 
@@ -270,12 +270,12 @@ Store 5 screens and one migrated Store 6 screen live in one app, with independen
 * Migrated screen
 * Shared backend
 
-[Open full-size diagram](https://store.mobilenativefoundation.org/diagrams/store5-migration.html)
+[Open full-size diagram](https://store.mattramotar.dev/diagrams/store5-migration.html)
 
 ## Next steps
 
-* [Store 5 component to Store 6 map](https://store.mobilenativefoundation.org/llms/store6/migration/component-map.md)
-* [Migrating from Store 4](https://store.mobilenativefoundation.org/llms/store6/migration/from-store4.md)
-* [Read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md)
-* [Freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md)
-* [Testing Store](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md)
+* [Store 5 component to Store 6 map](https://store.mattramotar.dev/llms/store6/migration/component-map.md)
+* [Migrating from Store 4](https://store.mattramotar.dev/llms/store6/migration/from-store4.md)
+* [Read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md)
+* [Freshness policies](https://store.mattramotar.dev/llms/store6/concepts/freshness.md)
+* [Testing Store](https://store.mattramotar.dev/llms/store6/guides/testing.md)

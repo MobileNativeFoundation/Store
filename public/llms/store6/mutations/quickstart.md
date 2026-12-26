@@ -1,8 +1,8 @@
 # Mutations quickstart
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/mutations/quickstart
+Canonical page: https\://store.mattramotar.dev/docs/store6/mutations/quickstart
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/mutations/quickstart.md
+Markdown: https\://store.mattramotar.dev/llms/store6/mutations/quickstart.md
 
 Source kind: site-authored; source path: content/docs/store6/mutations/quickstart.mdx
 
@@ -10,7 +10,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/quickstar
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
 > `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
-> the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
+> the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 > **Note**
 >
@@ -20,8 +20,8 @@ Source kind: site-authored; source path: content/docs/store6/mutations/quickstar
 > process death, the journal storage must survive a restart, and the default in memory journal on this
 > page doesn't. Once `ACKED` is durable, recovery can repeat adoption, invalidation effects, and
 > retirement, but never the push. Keep the endpoint idempotent. See [the
-> terms](https://store.mobilenativefoundation.org/docs/store6/mutations#learn-the-terms) and the acknowledgement contract in the [server
-> guide](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md).
+> terms](https://store.mattramotar.dev/docs/store6/mutations#learn-the-terms) and the acknowledgement contract in the [server
+> guide](https://store.mattramotar.dev/llms/store6/mutations/server.md).
 
 ## Know what you build
 
@@ -32,7 +32,7 @@ value on `stream`, and push pending work explicitly with `drain`.
 This walkthrough uses the default in memory journal. It queues work while the process is alive, but
 it doesn't survive a restart. Install durable journal storage before you rely on replay after
 process death. If the read path is new to you, start with the
-[Store 6 quickstart](https://store.mobilenativefoundation.org/llms/store6/quickstart.md).
+[Store 6 quickstart](https://store.mattramotar.dev/llms/store6/quickstart.md).
 
 ## Provide the five required inputs
 
@@ -53,7 +53,7 @@ five values are factory parameters, not builder options.
 `mutatorRegistry` returns a registry, and each registration returns its typed `MutatorRef`. The
 example uses `update(id, version, codec, stales, project)`. `project` receives an existing value and
 the typed arguments, and `stales` declares the keys or namespaces to invalidate after adoption. The
-[mutators guide](https://store.mobilenativefoundation.org/llms/store6/mutations/mutators.md) covers the other registration shapes, presence
+[mutators guide](https://store.mattramotar.dev/llms/store6/mutations/mutators.md) covers the other registration shapes, presence
 rules, and codec evolution.
 
 ### Build a minimal server
@@ -88,15 +88,15 @@ It can also configure these options:
 * Mutation options: `conflicts { }`, `journalStorage(...)`, `requireAtomicAcknowledgement()`, and
   `clientId(...)`. `requireAtomicAcknowledgement()` makes the factory fail unless Store can save an
   accepted write [in one
-  transaction](https://store.mobilenativefoundation.org/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction). By
+  transaction](https://store.mattramotar.dev/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction). By
   default the store adopts the client ID in its journal storage, or generates and persists one. Read
-  [installation identity](https://store.mobilenativefoundation.org/docs/store6/stability#e-installation-identity) before you set it.
+  [installation identity](https://store.mattramotar.dev/docs/store6/stability#e-installation-identity) before you set it.
 
 There is no `overlay` option. The mutation engine installs the store's only projection layer. When
 `persistence` or `bookkeeper` is unset, the builder creates an in memory default and passes that
 same instance to both the delegated Store and the mutation engine. When `journalStorage` is unset,
 the builder creates an in memory journal that doesn't survive a process restart. See
-[Journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md) before taking this path offline.
+[Journal storage](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md) before taking this path offline.
 
 ## Mutate and drain
 
@@ -255,19 +255,19 @@ read right after it still returns `Ada`, because `get` isn't projected.
 After `drain(key)` adopts the acknowledgement, the example opens another stream. That collection
 sees the server echo with `Origin.SOT` or `Origin.MEMORY`. A collector that is already active stops
 applying the acknowledged optimistic value once it observes the proven source adoption. The
-[pending write UI guide](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md) covers rendering.
+[pending write UI guide](https://store.mattramotar.dev/llms/store6/mutations/pending-write-ui.md) covers rendering.
 
 ## Next steps
 
-* [Authoring mutators](https://store.mobilenativefoundation.org/llms/store6/mutations/mutators.md) for registration shapes, projection rules,
+* [Authoring mutators](https://store.mattramotar.dev/llms/store6/mutations/mutators.md) for registration shapes, projection rules,
   and codec evolution.
-* [Implementing a MutationServer](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md) for idempotency, acknowledgements,
+* [Implementing a MutationServer](https://store.mattramotar.dev/llms/store6/mutations/server.md) for idempotency, acknowledgements,
   and retirement checkpoints.
-* [Draining, offline, and restart](https://store.mobilenativefoundation.org/llms/store6/mutations/drain-and-restart.md) for keyed and global
+* [Draining, offline, and restart](https://store.mattramotar.dev/llms/store6/mutations/drain-and-restart.md) for keyed and global
   passes and rebuilding after a restart.
-* [Journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md) for durable queues across process death.
+* [Journal storage](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md) for durable queues across process death.
 
 For Store 6, this page replaces the Store 5
-[setup walkthrough](https://store.mobilenativefoundation.org/docs/use-cases/store5/setting-up-store-for-crud-operations) and
-[implementation walkthrough](https://store.mobilenativefoundation.org/docs/use-cases/store5/implementing-crud-operations-in-store). Those
+[setup walkthrough](https://store.mattramotar.dev/docs/use-cases/store5/setting-up-store-for-crud-operations) and
+[implementation walkthrough](https://store.mattramotar.dev/docs/use-cases/store5/implementing-crud-operations-in-store). Those
 pages still cover Store 5.

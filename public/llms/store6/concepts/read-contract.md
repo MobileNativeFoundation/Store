@@ -1,8 +1,8 @@
 # The read contract: stream, get, and origins
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/concepts/read-contract
+Canonical page: https\://store.mattramotar.dev/docs/store6/concepts/read-contract
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md
+Markdown: https\://store.mattramotar.dev/llms/store6/concepts/read-contract.md
 
 Source kind: site-authored; source path: content/docs/store6/concepts/read-contract.mdx
 
@@ -45,7 +45,7 @@ cases:
 
 Both operations throw `IllegalStateException` with the message `Store is closed.` when the store is
 closed. That is a bug in the caller, which kept a reference after `close()`, not a retrieval
-failure. See [Errors and failure handling](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md) for the structured error
+failure. See [Errors and failure handling](https://store.mattramotar.dev/llms/store6/concepts/errors.md) for the structured error
 vocabulary behind `StoreResult.Error` and `StoreException`.
 
 ## Handle the four result kinds
@@ -93,7 +93,7 @@ Every `Data` frame names its source. `Origin` is an enum with four values:
 | `OVERLAY` | The value reflects an overlay applied above stored data.    |
 
 The origin is part of the contract. A network commit is `FETCHER`, an external durable change is
-`SOT`, and an optimistic write is `OVERLAY`. [Important defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md)
+`SOT`, and an optimistic write is `OVERLAY`. [Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md)
 lists these guarantees.
 
 Two rules apply to `OVERLAY` frames:
@@ -102,8 +102,8 @@ Two rules apply to `OVERLAY` frames:
   every overlay frame, because the user just wrote the value. Only `refreshing` changes on an
   overlay frame. Drive a pending write indicator from `origin == Origin.OVERLAY`, not from
   `isStale`. An indicator driven by `isStale` never shows for a pending write. See
-  [the stability policy](https://store.mobilenativefoundation.org/docs/store6/stability#9-reading-pending-writes-and-staleness) and the
-  [pending write UI guide](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md).
+  [the stability policy](https://store.mattramotar.dev/docs/store6/stability#9-reading-pending-writes-and-staleness) and the
+  [pending write UI guide](https://store.mattramotar.dev/llms/store6/mutations/pending-write-ui.md).
 * **A configured overlay never projects `get`.** Overlays apply only to `stream`, so `get` doesn't
   see an optimistic write. It reads committed data. To observe your own optimistic write, collect
   `stream`.
@@ -120,7 +120,7 @@ conflates results **by kind**:
 
 In UI code, you might not see every intermediate value. You always see that a load started, a
 fetch failed, or the server confirmed freshness, and every collector eventually observes the
-latest row. [Important defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md) lists these guarantees.
+latest row. [Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md) lists these guarantees.
 
 ## Render servedStale errors
 
@@ -132,7 +132,7 @@ When `servedStale` is `true`, the user still sees usable content, because the st
 emitted before the failure. Show the error over that content, and don't blank the screen. When
 `servedStale` is `false`, a value can still be on screen, such as an optimistic value or the last
 value before a source of truth read failed. Show a full error state only when no value is on screen.
-See [Errors and failure handling](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md) for the `StoreError` vocabulary that
+See [Errors and failure handling](https://store.mattramotar.dev/llms/store6/concepts/errors.md) for the `StoreError` vocabulary that
 says *what* failed.
 
 ## Failure trace: invalidated persisted data
@@ -181,13 +181,13 @@ values:
   because the value is gone, and then the refetched data.
 * **Refetches of an old value.** With `Freshness.MaxAge`, an active stream fetches again each time
   its value gets older than the bound. See [Freshness
-  policies](https://store.mobilenativefoundation.org/docs/store6/concepts/freshness#maxagenotolderthan).
+  policies](https://store.mattramotar.dev/docs/store6/concepts/freshness#maxagenotolderthan).
 
-See [Invalidate or clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md) for what each maintenance call makes
+See [Invalidate or clear](https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md) for what each maintenance call makes
 streams observe.
 
 Concurrent collectors and callers for one key share one fetch, and all of them observe its
-outcome. See [Memory, eviction, and store lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md)
+outcome. See [Memory, eviction, and store lifecycle](https://store.mattramotar.dev/llms/store6/concepts/memory-and-lifecycle.md)
 for how sharing, eviction, and collector lifecycle interact.
 
 ## Close the store
@@ -216,15 +216,15 @@ With Store 6's default freshness validator and` Freshness.CachedOrFetch`, the fi
 
 `Bookkeeper.recordFailure` completes before that fetch error is emitted. Hydrated resident metadata does not reuse the persisted ETag, so a fetch planned from that state sees `etag=null`. After the first hydrated emission, a later resident emission may use `Origin.MEMORY`.
 
-Read the [read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) for the complete stream and point read semantics. Use the [freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) to choose when a fetch participates.
+Read the [read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md) for the complete stream and point read semantics. Use the [freshness policies](https://store.mattramotar.dev/llms/store6/concepts/freshness.md) to choose when a fetch participates.
 
 ## Next steps
 
-* [Freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md): how Store plans each read and what
+* [Freshness policies](https://store.mattramotar.dev/llms/store6/concepts/freshness.md): how Store plans each read and what
   triggers a fetch.
-* [Errors and failure handling](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md): the structured `StoreError`
+* [Errors and failure handling](https://store.mattramotar.dev/llms/store6/concepts/errors.md): the structured `StoreError`
   vocabulary behind `Error` and `StoreException`.
-* [Invalidate or clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md): what streams observe after each
+* [Invalidate or clear](https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md): what streams observe after each
   maintenance call.
-* [Compose integration](https://store.mobilenativefoundation.org/llms/store6/compose.md): collecting this contract in UI.
-* [Quickstart](https://store.mobilenativefoundation.org/llms/store6/quickstart.md): the full program that this page's snippet comes from.
+* [Compose integration](https://store.mattramotar.dev/llms/store6/compose.md): collecting this contract in UI.
+* [Quickstart](https://store.mattramotar.dev/llms/store6/quickstart.md): the full program that this page's snippet comes from.

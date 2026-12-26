@@ -1,8 +1,8 @@
 # Performance and overhead
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/guides/performance
+Canonical page: https\://store.mattramotar.dev/docs/store6/guides/performance
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/guides/performance.md
+Markdown: https\://store.mattramotar.dev/llms/store6/guides/performance.md
 
 Source kind: site-authored; source path: content/docs/store6/guides/performance.mdx
 
@@ -67,13 +67,13 @@ the fetch duration mark, and the virtual calls into the empty handlers.
 This comparison estimates the added cost of a configured sink with empty handlers. It doesn't prove zero cost,
 and it doesn't compare against an engine built without telemetry.
 
-The [devtools guide](https://store.mobilenativefoundation.org/llms/store6/guides/devtools.md) explains the cost of an installed logger or
+The [devtools guide](https://store.mattramotar.dev/llms/store6/guides/devtools.md) explains the cost of an installed logger or
 monitor.
 
 ## Where next
 
-* [Important defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md) lists the zero configuration behavior that
+* [Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md) lists the zero configuration behavior that
   the benchmark setup depends on.
-* [Memory, eviction, and store lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md) explains the
+* [Memory, eviction, and store lifecycle](https://store.mattramotar.dev/llms/store6/concepts/memory-and-lifecycle.md) explains the
   per key engines and shared reader pipeline that the measurements cover.
-* [Devtools and the inspector](https://store.mobilenativefoundation.org/llms/store6/guides/devtools.md) covers the installed telemetry path.
+* [Devtools and the inspector](https://store.mattramotar.dev/llms/store6/guides/devtools.md) covers the installed telemetry path.

@@ -1,8 +1,8 @@
 # Inspection and observability
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/mutations/inspection
+Canonical page: https\://store.mattramotar.dev/docs/store6/mutations/inspection
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md
+Markdown: https\://store.mattramotar.dev/llms/store6/mutations/inspection.md
 
 Source kind: site-authored; source path: content/docs/store6/mutations/inspection.mdx
 
@@ -10,7 +10,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/inspectio
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
 > `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
-> policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
+> policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 > **Note**
 >
@@ -19,7 +19,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/inspectio
 > immutable generation with the same idempotency key. Once the receipt is durable and
 > `MutationAcknowledged` can be emitted, restart can repeat adoption, effect application, or
 > retirement finalization, but it doesn't push that generation again. The endpoint must treat a
-> repeated `idempotencyKey` as the same request. The [server guide](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md)
+> repeated `idempotencyKey` as the same request. The [server guide](https://store.mattramotar.dev/llms/store6/mutations/server.md)
 > defines this contract.
 
 ## Two kinds of observability
@@ -34,7 +34,7 @@ Mutation inspection separates facts read from the journal from best effort signa
 | `keyEvents`                                        | Core writer notifications within the process, with no replay and a bounded buffer.                             | Observe delegated Store writes, invalidations, and deletions.         |
 
 The default in memory journal does not survive process death. Install durable storage before
-depending on inspection after restart. See [Journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md).
+depending on inspection after restart. See [Journal storage](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md).
 
 > **Note**
 >
@@ -194,7 +194,7 @@ normalized `PROJECTION` failure. The exact throwable is never persisted and does
 
 The flow replays up to 16 reports within the process and drops the oldest under pressure. Fix the
 function rather than treating the report as retry policy. See
-[Authoring mutators](https://store.mobilenativefoundation.org/llms/store6/mutations/mutators.md).
+[Authoring mutators](https://store.mattramotar.dev/llms/store6/mutations/mutators.md).
 
 ## KeyEvents
 
@@ -207,12 +207,12 @@ public member.
 version doesn't break the consumer. `Written` covers fetch commits and write handle adoption,
 `Invalidated` covers successful stale marks, and `Deleted` covers successful destructive removals.
 There is no `Rekeyed` variant. Canonical key changes are observed through the stream swap and
-inspection described in [Aliases and canonical rekeying](https://store.mobilenativefoundation.org/llms/store6/mutations/aliases.md).
+inspection described in [Aliases and canonical rekeying](https://store.mattramotar.dev/llms/store6/mutations/aliases.md).
 
 Delivery is a best effort hot flow with replay `0` and a buffer of `64` that drops the oldest
 event. It never completes, including after `Store.close`, so scope collection to an application
 lifecycle. Purge sweeps, nonresident watermark coverage, external source of truth changes, and
-superseded fetches emit no key event. The [extension guide](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md) covers
+superseded fetches emit no key event. The [extension guide](https://store.mattramotar.dev/llms/store6/guides/extending.md) covers
 the open hierarchy in more detail.
 
 ## Relationship to Store telemetry
@@ -222,5 +222,5 @@ core Store. Its callbacks observe fetches, public serves, invalidations, and cle
 behavior doesn't depend on them. The mutation store's `events` flow is a separate vocabulary for the
 journaled write lifecycle, while `keyEvents` remains the core writer event stream.
 
-Use [Devtools and the inspector](https://store.mobilenativefoundation.org/llms/store6/guides/devtools.md) for telemetry sinks and
+Use [Devtools and the inspector](https://store.mattramotar.dev/llms/store6/guides/devtools.md) for telemetry sinks and
 live inspection. None of these advisory surfaces replaces mutation inspection.

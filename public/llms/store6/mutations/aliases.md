@@ -1,8 +1,8 @@
 # Aliases and canonical rekeying
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/mutations/aliases
+Canonical page: https\://store.mattramotar.dev/docs/store6/mutations/aliases
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/mutations/aliases.md
+Markdown: https\://store.mattramotar.dev/llms/store6/mutations/aliases.md
 
 Source kind: site-authored; source path: content/docs/store6/mutations/aliases.mdx
 
@@ -14,7 +14,7 @@ store routes operations on the provisional key to that canonical target.
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
 > `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
-> policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
+> policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 ## Why an identity changes
 
@@ -68,8 +68,8 @@ override suspend fun push(
 The string returned by `createProvisionalUser` is an opaque mutation correlation value, not the
 entity identity. A retry of one generation's idempotency key must return the same canonical target.
 A different target is a protocol violation and parks the intent. The
-[server contract](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md) owns the full acknowledgement and idempotency
-rules. Start with the [mutation quickstart](https://store.mobilenativefoundation.org/llms/store6/mutations/quickstart.md) if this is your first
+[server contract](https://store.mattramotar.dev/llms/store6/mutations/server.md) owns the full acknowledgement and idempotency
+rules. Start with the [mutation quickstart](https://store.mattramotar.dev/llms/store6/mutations/quickstart.md) if this is your first
 enqueue.
 
 ## The durable alias edge
@@ -114,7 +114,7 @@ MutationStore persists an ACKED receipt and PENDING alias before adopting the ec
 * Call / local work
 * Acknowledgement / return
 
-[Open full-size diagram](https://store.mobilenativefoundation.org/diagrams/alias-activation.html)
+[Open full-size diagram](https://store.mattramotar.dev/diagrams/alias-activation.html)
 
 > **Note**
 >
@@ -129,7 +129,7 @@ MutationStore persists an ACKED receipt and PENDING alias before adopting the ec
 Durable identity is exactly the string pair `(namespace.value, canonicalId())`. It is never object
 identity, a hash, or the key's class. Ordinary journal pruning does not remove pending or active
 alias edges, so a redirect survives restart for as long as its journal database does. The
-[journal storage contract](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md) describes those records and
+[journal storage contract](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md) describes those records and
 prune bounds.
 
 ## Operations resolve the terminal identity first
@@ -173,8 +173,8 @@ pass, ownership moves to the canonical identity before adoption continues.
 
 `pending(key)` follows the durable alias pairs directly. It does not reconstruct a `K`, does not
 consult `MutationKeyResolver`, and therefore cannot fail because a canonical key is
-unreconstructible. See [inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) for the returned phases and
-[drain and restart](https://store.mobilenativefoundation.org/llms/store6/mutations/drain-and-restart.md) for pass ownership.
+unreconstructible. See [inspection](https://store.mattramotar.dev/llms/store6/mutations/inspection.md) for the returned phases and
+[drain and restart](https://store.mattramotar.dev/llms/store6/mutations/drain-and-restart.md) for pass ownership.
 
 Only the `MutationStore` facade provides this alias guarantee. A raw `Store` reference or another
 object graph that happens to hold the provisional key does not follow the mutation alias table.
@@ -210,7 +210,7 @@ the retry subscription.
 If the server redirects a write while an earlier write in the same namespace is still queued or is
 in `deadLetters()`, the store can get stuck and send no more writes in that namespace. If the
 earlier write is in `deadLetters()`, [requeue or discard
-it](https://store.mobilenativefoundation.org/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter). This is a known limitation,
+it](https://store.mattramotar.dev/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter). This is a known limitation,
 tracked in [issue 848](https://github.com/MobileNativeFoundation/Store/issues/848).
 
 ### Keep one collection across the rekey
@@ -251,8 +251,8 @@ identity. Treat the durable identity pair as authority.
 
 There is no dedicated rekey event to observe. `keyEvents` has no `Rekeyed` variant, and the
 advisory `MutationEvent` hierarchy has no alias variant. Observe the stream swap and durable
-inspection instead. The [pending write UI guide](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md) covers
-overlay affordances, while the [read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) explains why
+inspection instead. The [pending write UI guide](https://store.mattramotar.dev/llms/store6/mutations/pending-write-ui.md) covers
+overlay affordances, while the [read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md) explains why
 streams report errors as values.
 
 ## Tombstones: where journal replay stops
@@ -271,16 +271,16 @@ replay. Ordinary pruning does not remove pending or active tombstone generations
 
 A tombstone stops journal replay only. It cannot hide a backend that violates deletion coherence:
 every fetch begun after an Absent acknowledgement must return `FetcherResult.Deleted`. The
-[server contract](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md) owns that backend obligation. See
-[invalidate versus clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md) for the clear semantics used to adopt
+[server contract](https://store.mattramotar.dev/llms/store6/mutations/server.md) owns that backend obligation. See
+[invalidate versus clear](https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md) for the clear semantics used to adopt
 confirmed absence.
 
 ## Related pages
 
 * Canonical key stability, idempotency, conflict signaling, and deletion coherence belong to the
-  [server contract](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md).
+  [server contract](https://store.mattramotar.dev/llms/store6/mutations/server.md).
 * Durable phases and dead letters belong to
-  [inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md).
+  [inspection](https://store.mattramotar.dev/llms/store6/mutations/inspection.md).
 * Alias and tombstone storage conformance belongs to
-  [journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md) and
-  [mutation testing](https://store.mobilenativefoundation.org/llms/store6/mutations/testing.md).
+  [journal storage](https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md) and
+  [mutation testing](https://store.mattramotar.dev/llms/store6/mutations/testing.md).

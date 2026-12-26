@@ -1,8 +1,8 @@
 # Fetchers: results, errors, and conditional fetch
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/guides/fetchers
+Canonical page: https\://store.mattramotar.dev/docs/store6/guides/fetchers
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md
+Markdown: https\://store.mattramotar.dev/llms/store6/guides/fetchers.md
 
 Source kind: site-authored; source path: content/docs/store6/guides/fetchers.mdx
 
@@ -18,11 +18,11 @@ throws `IllegalArgumentException` with this message:
 `store<K, V> { } requires a fetcher { }, fetcherOfResult { }, or fetcher(Fetcher) block.`
 
 Installing persistence doesn't replace the fetcher. A store needs one at build time even if it
-reads only with [`Freshness.LocalOnly`](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md), which never calls the
+reads only with [`Freshness.LocalOnly`](https://store.mattramotar.dev/llms/store6/concepts/freshness.md), which never calls the
 fetcher. `LocalOnly` can read a resident value or the configured source of truth once. When no
 local value exists, it reports `StoreError.Missing` without a fetch.
 
-The [quickstart](https://store.mobilenativefoundation.org/llms/store6/quickstart.md) uses the smallest form:
+The [quickstart](https://store.mattramotar.dev/llms/store6/quickstart.md) uses the smallest form:
 
 ```kotlin
 val users = store<UserKey, User> {
@@ -40,7 +40,7 @@ val users = store<UserKey, User> {
   `get` throws it instead of `StoreException`. A `withTimeout` timeout is a `CancellationException`.
   To report a timeout as a fetch failure, catch `TimeoutCancellationException` in the fetcher and
   throw a different exception. See [Time out a
-  fetch](https://store.mobilenativefoundation.org/docs/store6/important-defaults#time-out-a-fetch).
+  fetch](https://store.mattramotar.dev/docs/store6/important-defaults#time-out-a-fetch).
 * `fetcherOfResult { key -> result }` lets the lambda return any `FetcherResult`, which is an
   experimental type. Its name follows the Store 5 `Fetcher.ofResult` form.
 * `fetcher(fetcher)` installs the `Fetcher<K, V>` seam interface. This overload is experimental,
@@ -74,7 +74,7 @@ one is installed. Registrations don't form a fallback chain.
 > Only the lambda `fetcher` works without an opt in. `FetcherResult`, the interface overload, and
 > `Fetcher` itself are `@ExperimentalStoreApi`, so the other two forms require the experimental opt in.
 > Implementing `Fetcher` also requires the `DelicateStoreApi` subclass opt in. Read
-> [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) and the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md)
+> [API tiers](https://store.mattramotar.dev/llms/store6/concepts/api-tiers.md) and the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md)
 > before you adopt the seam.
 
 `Fetcher` is a regular interface, not a `fun interface`. So a lambda passed to `fetcher(...)`
@@ -95,7 +95,7 @@ resolves to the stable lambda overload, not the experimental seam overload.
 needs `@OptIn(ExperimentalStoreApi::class)`.
 
 Fetch failures become `StoreError.Fetch` on the read paths. See
-[Errors and failure handling](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md) for how `stream` and `get` deliver that
+[Errors and failure handling](https://store.mattramotar.dev/llms/store6/concepts/errors.md) for how `stream` and `get` deliver that
 error differently.
 
 ## Fetch conditionally with ETags
@@ -117,7 +117,7 @@ the recorded tag when `NotModified.etag` is `null`.
 A not modified response emits one `StoreResult.Revalidated(age)` frame and clears durable
 staleness. It doesn't emit a redundant `Data` frame, because no new value was fetched. If there is
 no resident value to revalidate, `NotModified` produces `StoreError.Missing`. The
-[read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) explains why you handle `Revalidated` with
+[read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md) explains why you handle `Revalidated` with
 `Loading`, `Data`, and `Error`.
 
 The two builder lambdas take only a key. Neither `fetcher { }` nor `fetcherOfResult { }` receives
@@ -131,7 +131,7 @@ resident value, forgets its freshness metadata, and reports `StoreError.Missing`
 waiters. The deletion doesn't schedule a refetch.
 
 `Deleted` reports what the backend says. To remove a value from the caller, use `clear`. See
-[Invalidate or clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md) for its behavior.
+[Invalidate or clear](https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md) for its behavior.
 
 ## Put retry policy in the fetcher
 
@@ -174,14 +174,14 @@ engine apply it.
 A fetcher returns one result. If a push or streaming source produces later values, write them
 through the configured source of truth instance. Its active readers observe changes made through
 that instance, and the resulting `Data` has `Origin.SOT`. The
-[persistence guide](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md) covers the source of truth contract. Whether
+[persistence guide](https://store.mattramotar.dev/llms/store6/guides/persistence.md) covers the source of truth contract. Whether
 readers see changes made through another source of truth instance depends on the implementation.
 
 In tests, `FakeFetcher` records every call, including the nullable `etag` that the engine passed,
 so you can assert on unconditional and conditional plans. The
-[testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md) covers its scripted results and call records.
+[testing guide](https://store.mattramotar.dev/llms/store6/guides/testing.md) covers its scripted results and call records.
 
 > **Tip**
 >
-> **Next:** [Mutations](https://store.mobilenativefoundation.org/llms/store6/mutations.md) adds optimistic, durable writes on top of this fetch
+> **Next:** [Mutations](https://store.mattramotar.dev/llms/store6/mutations.md) adds optimistic, durable writes on top of this fetch
 > contract.

@@ -6,7 +6,7 @@ import { gfmToMarkdown } from 'mdast-util-gfm';
 
 import { storeDiagramIds } from '../../lib/store-diagrams.ts';
 import { parseRecordedSource } from '../../lib/source-recorded.ts';
-import { rewriteTreeLinks, pageIdentity } from './links.mjs';
+import { rewriteTreeLinks, pageIdentity, SITE_ORIGINS } from './links.mjs';
 import { literalAttributes } from './literals.mjs';
 import { lowerMdx } from './lower-mdx.mjs';
 import { parsePage } from './parse.mjs';
@@ -229,7 +229,7 @@ function validateConfiguration(config, lock) {
   if (
     config?.schemaVersion !== 1 ||
     config.contractVersion !== 'store6-agent-docs-v1' ||
-    config.origin !== 'https://store.mobilenativefoundation.org' ||
+    !SITE_ORIGINS.includes(config.origin) ||
     !Array.isArray(config.pages) ||
     !config.pages.every(path => typeof path === 'string') ||
     new Set(config.pages).size !== config.pages.length ||

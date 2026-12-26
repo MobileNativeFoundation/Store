@@ -1,8 +1,8 @@
 # Conflict resolution
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/mutations/conflicts
+Canonical page: https\://store.mattramotar.dev/docs/store6/mutations/conflicts
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/mutations/conflicts.md
+Markdown: https\://store.mattramotar.dev/llms/store6/mutations/conflicts.md
 
 Source kind: site-authored; source path: content/docs/store6/mutations/conflicts.mdx
 
@@ -10,7 +10,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/conflicts
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
 > `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
-> policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
+> policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 ## Know the default: the server wins
 
@@ -33,7 +33,7 @@ invalidation through those effects.
 > **Note**
 >
 > **The server signals a conflict in one way only.** The
-> [server guide](https://store.mobilenativefoundation.org/llms/store6/mutations/server.md) shows the required `StoreResults.conflict` exception
+> [server guide](https://store.mattramotar.dev/llms/store6/mutations/server.md) shows the required `StoreResults.conflict` exception
 > shape. Other transport failures are not conflict signals.
 
 ## Register a conflicts block
@@ -149,7 +149,7 @@ generation. A different metadata receipt resets that trailing run. Changing only
 message does not.
 
 Store never sends a parked intent again. Use [`deadLetters()`
-inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) to find the normalized failure and the generation at
+inspection](https://store.mattramotar.dev/llms/store6/mutations/inspection.md) to find the normalized failure and the generation at
 which it parked. To send the write again, call `requeueDeadLetter`. To drop it, call
 `discardDeadLetter`.
 
@@ -167,4 +167,4 @@ Durable inspection and advisory events answer different questions:
 
 The event stream is advisory and lossy: replay `0`, extra buffer capacity `64`, and oldest dropped
 on overflow. It doesn't prove settlement and cannot replace inspection. See [Inspection and
-observability](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) for the complete boundary.
+observability](https://store.mattramotar.dev/llms/store6/mutations/inspection.md) for the complete boundary.

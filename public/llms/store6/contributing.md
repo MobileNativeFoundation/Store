@@ -1,8 +1,8 @@
 # Contributing to Store
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/contributing
+Canonical page: https\://store.mattramotar.dev/docs/store6/contributing
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/contributing.md
+Markdown: https\://store.mattramotar.dev/llms/store6/contributing.md
 
 Source kind: source-synced; source path: CONTRIBUTING.md
 

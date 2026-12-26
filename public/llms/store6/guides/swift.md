@@ -1,8 +1,8 @@
 # Store 6 from Swift
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/guides/swift
+Canonical page: https\://store.mattramotar.dev/docs/store6/guides/swift
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/guides/swift.md
+Markdown: https\://store.mattramotar.dev/llms/store6/guides/swift.md
 
 Source kind: site-authored; source path: content/docs/store6/guides/swift.mdx
 
@@ -16,7 +16,7 @@ dumps of both bridges.
 > The seam package is a freeze candidate and is not frozen. Every public `store6-mutations` symbol is
 > `@ExperimentalStoreApi`, including symbols visible through generated Swift. `store6-swift`, a
 > separate Swift package that wraps the core, is not in 6.0.0-alpha03. See [Stability and
-> compatibility](https://store.mobilenativefoundation.org/llms/store6/stability.md) for the tiers.
+> compatibility](https://store.mattramotar.dev/llms/store6/stability.md) for the tiers.
 
 ## Switch on sealed hierarchies
 
@@ -47,8 +47,8 @@ case .revalidated:
 ```
 
 The six `StoreError` variants are frozen for the 6.x major. New failure kinds must fit an existing
-category through structured detail payloads. The [error contract](https://store.mobilenativefoundation.org/llms/store6/concepts/errors.md)
-explains those categories, and the [read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md) explains
+category through structured detail payloads. The [error contract](https://store.mattramotar.dev/llms/store6/concepts/errors.md)
+explains those categories, and the [read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md) explains
 the four result states.
 
 The generated `@frozen` marker makes these switches exhaustive for the generated framework. It
@@ -104,7 +104,7 @@ different, because its Kotlin API defines it as Unix epoch milliseconds.
 > Kotlin that takes and returns a value with a clear unit, such as `maxAgeMillis` or `ageMillis`, and
 > converts to `Duration` on the Kotlin side.
 
-The [freshness guide](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) explains what the age bound means.
+The [freshness guide](https://store.mattramotar.dev/llms/store6/concepts/freshness.md) explains what the age bound means.
 
 ## Check targets for each module
 
@@ -121,7 +121,7 @@ doesn't mean every adapter or tool publishes that target.
 
 Check each module before you add it to a shared source set. An x64 iOS simulator can't resolve
 `store6-room`. Use another simulator target, or another persistence implementation for that build.
-See [Platform targets](https://store.mobilenativefoundation.org/llms/store6/platforms.md) for every library.
+See [Platform targets](https://store.mattramotar.dev/llms/store6/platforms.md) for every library.
 
 ## Compare the generated Swift surface
 
@@ -134,4 +134,4 @@ The repository commits generated Objective-C and SKIE dumps under `core/api/swif
 
 The dumps show surface changes. They don't test runtime behavior, and they don't change stability
 tiers. The mutations dump shows the experimental surface for review but doesn't freeze it. For
-mutation guidance, start with the [mutations overview](https://store.mobilenativefoundation.org/llms/store6/mutations.md).
+mutation guidance, start with the [mutations overview](https://store.mattramotar.dev/llms/store6/mutations.md).

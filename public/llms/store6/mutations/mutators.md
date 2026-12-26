@@ -1,8 +1,8 @@
 # Authoring mutators
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/mutations/mutators
+Canonical page: https\://store.mattramotar.dev/docs/store6/mutations/mutators
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/mutations/mutators.md
+Markdown: https\://store.mattramotar.dev/llms/store6/mutations/mutators.md
 
 Source kind: site-authored; source path: content/docs/store6/mutations/mutators.mdx
 
@@ -10,7 +10,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/mutators.
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
 > `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
-> the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
+> the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 ## Register named operations
 
@@ -198,7 +198,7 @@ don't perform I/O, and don't call back into Store.
 > **A projector or `stales` function that throws parks the intent.** Store reports the exact throwable
 > through `MutationStore.poisoned`, records a normalized durable `PROJECTION` failure, and never sends
 > that intent again. The throwable itself doesn't survive a restart. Read the durable dead letter, and
-> [discard or requeue it](https://store.mobilenativefoundation.org/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter) after
+> [discard or requeue it](https://store.mattramotar.dev/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter) after
 > you fix the function.
 
 The core `Overlay` contract has its own safeguard. If its `apply` or `changes` contract is broken,
@@ -241,7 +241,7 @@ doesn't send it.
 
 ## Prove purity
 
-The [`MutatorPurityContractKit`](https://store.mobilenativefoundation.org/llms/store6/mutations/testing.md) registers the exact projector under
+The [`MutatorPurityContractKit`](https://store.mattramotar.dev/llms/store6/mutations/testing.md) registers the exact projector under
 test and runs it against fresh representative samples. Its inherited checks cover repeated
 determinism, matching independent replays of two steps, independence from call count, changes to
 named shared state, and input mutation. The two step check doesn't require idempotence. Append and

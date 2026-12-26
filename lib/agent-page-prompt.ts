@@ -10,6 +10,7 @@ export function createAgentChatUrl(client: "chatgpt" | "claude", markdownUrl: st
 }
 
 export function createAgentSetupPrompt(page: AgentPage) {
+  const { origin } = new URL(page.canonicalUrl);
   return `# Set up Store 6 agent skills
 
 Install the Store 6 skills in this project for the agent that you run as. Follow the project's instructions, run the commands yourself when you can, and report only results that you observed.
@@ -49,9 +50,9 @@ Report the installed paths, the commit in skills-lock.json, and any remaining st
 
 ## Resources
 
-- Agent skills: https://store.mobilenativefoundation.org/docs/store6/agents/agent-skills
-- Markdown index: https://store.mobilenativefoundation.org/llms.txt
-- Documentation manifest: https://store.mobilenativefoundation.org/llms/store6-manifest.json
+- Agent skills: ${origin}/docs/store6/agents/agent-skills
+- Markdown index: ${origin}/llms.txt
+- Documentation manifest: ${origin}/llms/store6-manifest.json
 - Current page: ${page.title}, ${page.canonicalUrl}
 `;
 }

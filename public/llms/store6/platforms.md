@@ -1,16 +1,16 @@
 # Platform targets
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/platforms
+Canonical page: https\://store.mattramotar.dev/docs/store6/platforms
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/platforms.md
+Markdown: https\://store.mattramotar.dev/llms/store6/platforms.md
 
 Source kind: source-synced; source path: docs/store6/platforms.md
 
 Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
 
 This page lists the Kotlin targets of each Store 6 library and the platform limitations that affect
-how you use them. For the 6.0.0-alpha03 coordinates, see the [quickstart](https://store.mobilenativefoundation.org/docs/store6/quickstart#install).
-For API tiers, see the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md).
+how you use them. For the 6.0.0-alpha03 coordinates, see the [quickstart](https://store.mattramotar.dev/docs/store6/quickstart#install).
+For API tiers, see the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md).
 
 ## Library targets
 
@@ -49,7 +49,7 @@ this table. The BOM has no target of its own.
   declared.
 * `room` has no `iosX64`, `mingwX64`, `js`, or `wasmJs` target.
 * `sqldelight` and `mutations-sqldelight` require a synchronous SQLDelight driver. On `js` and
-  `wasmJs`, they compile but do not run. See the [SQLDelight adapter](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md).
+  `wasmJs`, they compile but do not run. See the [SQLDelight adapter](https://store.mattramotar.dev/llms/store6/sqldelight.md).
 * On `wasmJs`, `devtools-inspector` supports only the browser.
 
 ## Toolchain

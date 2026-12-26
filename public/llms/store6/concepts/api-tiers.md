@@ -1,8 +1,8 @@
 # API tiers and opt in annotations
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/concepts/api-tiers
+Canonical page: https\://store.mattramotar.dev/docs/store6/concepts/api-tiers
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md
+Markdown: https\://store.mattramotar.dev/llms/store6/concepts/api-tiers.md
 
 Source kind: site-authored; source path: content/docs/store6/concepts/api-tiers.mdx
 
@@ -15,7 +15,7 @@ compile error, not a warning.
 
 The markers are annotations in `store6-core`, in the `org.mobilenativefoundation.store6.core`
 package. Each one's KDoc defines its meaning. The sections below restate them and show where you
-meet each one. See the [store6-core API reference](https://store.mobilenativefoundation.org/reference/store6-core/index.html) for the full
+meet each one. See the [store6-core API reference](https://store.mattramotar.dev/reference/store6-core/index.html) for the full
 surface.
 
 ## `@ExperimentalStoreApi`: can change in any release
@@ -76,7 +76,7 @@ public interface Store<K : StoreKey, out V : Any>
 `@SubclassOptInRequired` gates implementation only, not use. Calling `stream` or `get` on a store
 that you built with the DSL needs no opt in. Writing `class MyStore : Store<K, V>` does. Your
 implementation must honor every rule in the interface's KDoc, including the failure reporting rule
-in [the read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md).
+in [the read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md).
 
 The seam interfaces carry the same subclass gate. For example, `FreshnessValidator` is
 `@ExperimentalStoreApi` on the type and `@SubclassOptInRequired(DelicateStoreApi::class)` on
@@ -93,7 +93,7 @@ artifacts. The compiler says:
 
 Don't opt in to this marker. If you want an internal type to change how fetching, persistence,
 freshness, or observation works, use the seam instead. The
-[extending guide](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md) covers it.
+[extending guide](https://store.mattramotar.dev/llms/store6/guides/extending.md) covers it.
 
 ## Find the tier on the artifact
 
@@ -113,10 +113,10 @@ In 6.0.0-alpha03, the split is:
   includes `store6-testing`, the `store6-sqldelight`, `store6-room`, and `store6-compose` adapters,
   `store6-mutations`, and the devtools and drain artifacts. Every public symbol in
   `store6-mutations` carries the marker. See the [graduation criteria in the stability
-  policy](https://store.mobilenativefoundation.org/docs/store6/stability#mutations), and the [mutations overview](https://store.mobilenativefoundation.org/llms/store6/mutations.md)
+  policy](https://store.mattramotar.dev/docs/store6/stability#mutations), and the [mutations overview](https://store.mattramotar.dev/llms/store6/mutations.md)
   for its journaled write model.
 
-The [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) has the full artifact table, release targets, and
+The [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) has the full artifact table, release targets, and
 the deprecation cycle.
 
 ## Know the seam status
@@ -131,7 +131,7 @@ artifacts rule above, which is why it sits inside an artifact on the stable trac
 The `Overlay` and `StoreWriteHandle` surfaces freeze only after the atomicity work on the
 acknowledgement path is complete. If that work isn't complete at beta01, those two ship as
 `@ExperimentalStoreApi` outside the frozen tier, and the rest of core freezes. See the
-[roadmap](https://store.mobilenativefoundation.org/llms/store6/roadmap.md) for the freeze timeline.
+[roadmap](https://store.mattramotar.dev/llms/store6/roadmap.md) for the freeze timeline.
 
 `FetcherResult` is also in the seam package and carries the same marker. Any code that names it needs
 the opt in, including a `fetcherOfResult` lambda.
@@ -144,5 +144,5 @@ your versions.
 **`@DelicateStoreApi`**: read the contract KDoc of the declaration, and uphold every documented
 rule. The KDoc on these declarations is the contract. Run the contract kits in `store6-testing`
 (`SourceOfTruthContractKit`, `BookkeeperContractKit`) against custom source of truth and bookkeeper
-implementations. The [testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md) and
-[extending guide](https://store.mobilenativefoundation.org/llms/store6/guides/extending.md) cover that workflow.
+implementations. The [testing guide](https://store.mattramotar.dev/llms/store6/guides/testing.md) and
+[extending guide](https://store.mattramotar.dev/llms/store6/guides/extending.md) cover that workflow.

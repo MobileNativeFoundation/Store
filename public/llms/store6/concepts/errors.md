@@ -1,8 +1,8 @@
 # Errors and failure handling
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/concepts/errors
+Canonical page: https\://store.mattramotar.dev/docs/store6/concepts/errors
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/concepts/errors.md
+Markdown: https\://store.mattramotar.dev/llms/store6/concepts/errors.md
 
 Source kind: site-authored; source path: content/docs/store6/concepts/errors.mdx
 
@@ -11,7 +11,7 @@ The six StoreError variants, the StoreException get path, rendering failures ove
 Store has one failure vocabulary and two ways to deliver it. `stream` never throws retrieval
 failures. They arrive in the flow as `StoreResult.Error` values that carry a structured
 `StoreError`. `get` throws a `StoreException` that wraps the same `StoreError`. This is the failure
-rule of [the read contract](https://store.mobilenativefoundation.org/llms/store6/concepts/read-contract.md): `stream` emits retrieval failures,
+rule of [the read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md): `stream` emits retrieval failures,
 and `get` throws them. The maintenance operations (`invalidate`, `clear`, and their namespace and
 global forms) throw the same exception for their own persistence failures.
 
@@ -31,7 +31,7 @@ global forms) throw the same exception for their own persistence failures.
 The variant set is frozen for the 6.x major. New failure kinds map into these categories through
 their structured detail payloads, not new subclasses, so the hierarchy can bridge to an exhaustive
 Swift enum. You can write an exhaustive `when` over `StoreError` with no `else` branch, in Kotlin
-and in Swift. The [Swift bridge guide](https://store.mobilenativefoundation.org/llms/store6/guides/swift.md) covers the Swift side.
+and in Swift. The [Swift bridge guide](https://store.mattramotar.dev/llms/store6/guides/swift.md) covers the Swift side.
 
 ```kotlin
 users.stream(UserKey("42")).collect { result ->
@@ -56,7 +56,7 @@ upgrade doesn't break them.
 
 An `Error` frame ends the observed flow only in the initial cycle of `Freshness.MustBeFresh`. After
 every other `Error`, the flow stays live, and later results, including a successful refetch after
-invalidation, keep arriving. See [Freshness policies](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md).
+invalidation, keep arriving. See [Freshness policies](https://store.mattramotar.dev/llms/store6/concepts/freshness.md).
 
 ## Read the message
 
@@ -101,7 +101,7 @@ try {
 
 Calling any operation on a closed store fails with `IllegalStateException` and the message
 `Store is closed.`, not a `StoreError`. A closed store is a lifecycle bug in the caller, not a data
-failure. See [Memory, eviction, and store lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md).
+failure. See [Memory, eviction, and store lifecycle](https://store.mattramotar.dev/llms/store6/concepts/memory-and-lifecycle.md).
 
 ## Know where Missing comes from
 
@@ -150,18 +150,18 @@ is StoreResult.Error -> {
 
 After `invalidate`, a failed refresh under the default policy leaves the old content and an error.
 After `clear`, it leaves an empty screen and an error, because you marked the old value as unsafe to
-show. See [Invalidate or clear](https://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md) to choose between them.
+show. See [Invalidate or clear](https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md) to choose between them.
 
 ## Put retries in your fetcher
 
 The engine doesn't retry your fetcher or back off. A failed fetcher call schedules no background
 retry. A later call is new demand. The exception is an open `MaxAge` stream whose value is too old.
-It tries again after one more bound. See [Important defaults](https://store.mobilenativefoundation.org/llms/store6/important-defaults.md).
+It tries again after one more bound. See [Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md).
 
 To retry with backoff, jitter, or a circuit breaker, build it inside your fetcher. There you control
 the policy and can see the transport failure, which Store doesn't interpret. To the engine, a
 fetcher that retries is still one fetch, so shared fetches work the same way. The [fetchers
-guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md) collects retry patterns.
+guide](https://store.mattramotar.dev/llms/store6/guides/fetchers.md) collects retry patterns.
 
 ## Construct errors in tests and extensions
 
@@ -169,7 +169,7 @@ guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md) 
 >
 > The constructors of `StoreError`, `StoreResult`, and `StoreException` are `internal`. Construct
 > them through the seam's `StoreResults` object, which is `@ExperimentalStoreApi`. For tests,
-> `store6-testing` wraps it in `TestStoreResults` with defaults suited to tests. See [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) for what the experimental marker
+> `store6-testing` wraps it in `TestStoreResults` with defaults suited to tests. See [API tiers](https://store.mattramotar.dev/llms/store6/concepts/api-tiers.md) for what the experimental marker
 > commits to.
 
 ```kotlin
@@ -183,5 +183,5 @@ val result = TestStoreResults.error(error, servedStale = false)
 Both objects cover every `StoreResult` state and every `StoreError` variant: `loading()`,
 `data(...)`, `revalidated(...)`, `error(...)`, and `exception(...)`, plus one factory per error
 variant (`fetchError`, `persistenceError`, `conversionError`, `freshnessUnsatisfiable`,
-`conflict`, and `missing`). The [testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md) shows them with the
+`conflict`, and `missing`). The [testing guide](https://store.mattramotar.dev/llms/store6/guides/testing.md) shows them with the
 fakes and contract kits.

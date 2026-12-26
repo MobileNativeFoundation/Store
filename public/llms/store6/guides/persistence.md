@@ -1,8 +1,8 @@
 # Persistence: the SourceOfTruth contract
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/guides/persistence
+Canonical page: https\://store.mattramotar.dev/docs/store6/guides/persistence
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/guides/persistence.md
+Markdown: https\://store.mattramotar.dev/llms/store6/guides/persistence.md
 
 Source kind: site-authored; source path: content/docs/store6/guides/persistence.mdx
 
@@ -52,7 +52,7 @@ Memory can satisfy a read; otherwise SourceOfTruth.reader feeds stream emissions
 * Stored value
 * Notification can emit
 
-[Open full-size diagram](https://store.mobilenativefoundation.org/diagrams/persistence-read-path.html)
+[Open full-size diagram](https://store.mattramotar.dev/diagrams/persistence-read-path.html)
 
 Memory can satisfy a read before Store reads persistence. When Store collects the source of
 truth, that reader flow feeds later stream emissions. A successful fetch is written through the
@@ -118,14 +118,14 @@ operations share a database.
 Both adapters implement the source of truth contract. Their durable atomicity, reader signaling,
 and target coverage differ:
 
-| Boundary        | Room                                                                                                                                                                                                                                                                                                                                              | SQLDelight                                                                                                                                                                                                                                                                                                                                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Atomicity       | `RoomSourceOfTruth` writes rows in a transaction. Store's value write and the separate `RoomBookkeeper` metadata write are two durable steps that are not atomic together. A crash, or a metadata write failure that the bookkeeper absorbs, can leave a value without freshness metadata. Store then treats the value as stale with unknown age. | Each row write and its matching metadata write commit in one `Transacter` transaction. The callbacks, transacter, bookkeeper, and adapter must share the same `SqlDriver`. A mutation journal on that driver can join the transaction. See [one transaction for an accepted write](https://store.mobilenativefoundation.org/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction). |
-| Reader behavior | The adapter tracks a generation for each write on top of Room's table level invalidation. For structural value types, a rewrite of an equal value through the instance emits once. A write to another row in the same table doesn't emit an unchanged value again.                                                                                | Signals belong to the instance. Writes through the instance notify matching active readers, including rewrites of an equal value. Direct SQL and commits through another instance don't wake an existing reader. A new collection reads those changes in its first emission.                                                                                                                                  |
-| Targets         | Eight of core's twelve targets: Android, JVM, iosArm64, iosSimulatorArm64, macosArm64, watchosArm64, tvosArm64, and linuxX64. It has no js, wasmJs, mingwX64, or iosX64 target.                                                                                                                                                                   | All twelve core targets. On JS and Wasm it compiles but doesn't run, because it requires a synchronous driver.                                                                                                                                                                                                                                                                                                |
+| Boundary        | Room                                                                                                                                                                                                                                                                                                                                              | SQLDelight                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Atomicity       | `RoomSourceOfTruth` writes rows in a transaction. Store's value write and the separate `RoomBookkeeper` metadata write are two durable steps that are not atomic together. A crash, or a metadata write failure that the bookkeeper absorbs, can leave a value without freshness metadata. Store then treats the value as stale with unknown age. | Each row write and its matching metadata write commit in one `Transacter` transaction. The callbacks, transacter, bookkeeper, and adapter must share the same `SqlDriver`. A mutation journal on that driver can join the transaction. See [one transaction for an accepted write](https://store.mattramotar.dev/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction). |
+| Reader behavior | The adapter tracks a generation for each write on top of Room's table level invalidation. For structural value types, a rewrite of an equal value through the instance emits once. A write to another row in the same table doesn't emit an unchanged value again.                                                                                | Signals belong to the instance. Writes through the instance notify matching active readers, including rewrites of an equal value. Direct SQL and commits through another instance don't wake an existing reader. A new collection reads those changes in its first emission.                                                                                                                       |
+| Targets         | Eight of core's twelve targets: Android, JVM, iosArm64, iosSimulatorArm64, macosArm64, watchosArm64, tvosArm64, and linuxX64. It has no js, wasmJs, mingwX64, or iosX64 target.                                                                                                                                                                   | All twelve core targets. On JS and Wasm it compiles but doesn't run, because it requires a synchronous driver.                                                                                                                                                                                                                                                                                     |
 
-Use the [Room adapter](https://store.mobilenativefoundation.org/llms/store6/room.md) or
-[SQLDelight adapter](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md) walkthrough for concrete schema and wiring steps.
+Use the [Room adapter](https://store.mattramotar.dev/llms/store6/room.md) or
+[SQLDelight adapter](https://store.mattramotar.dev/llms/store6/sqldelight.md) walkthrough for concrete schema and wiring steps.
 
 ## Record freshness with the Bookkeeper seam
 
@@ -173,7 +173,7 @@ Routine updates and maintenance handle storage failures differently:
 The default bookkeeper keeps these records only while its instance exists. A new instance starts
 with no records or watermarks. A persistent bookkeeper must durably retain the
 same information. See
-[Memory, eviction, and store lifecycle](https://store.mobilenativefoundation.org/llms/store6/concepts/memory-and-lifecycle.md) for the boundary
+[Memory, eviction, and store lifecycle](https://store.mattramotar.dev/llms/store6/concepts/memory-and-lifecycle.md) for the boundary
 between engine residence and durable state.
 
 ## Certify a custom implementation
@@ -198,7 +198,7 @@ and watermark staleness.
 
 Both kits also have public checks without `@Test`, which run only when you call them from your own
 tests. In the source of truth kit, they cover cancellation and rollback. The
-[testing guide](https://store.mobilenativefoundation.org/docs/store6/guides/testing#certify-custom-seams-with-contract-kits) shows how to
+[testing guide](https://store.mattramotar.dev/docs/store6/guides/testing#certify-custom-seams-with-contract-kits) shows how to
 add them.
 
 > **Note**
@@ -206,12 +206,12 @@ add them.
 > `SourceOfTruth`, `TransactionalSourceOfTruth`, and `Bookkeeper` are `@ExperimentalStoreApi`.
 > Implementing these seam interfaces requires the subclass opt in, and their shapes can change in
 > any release. The seam package is a **freeze candidate and is not frozen**. See
-> [API tiers](https://store.mobilenativefoundation.org/llms/store6/concepts/api-tiers.md) and the
-> [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before publishing an implementation.
+> [API tiers](https://store.mattramotar.dev/llms/store6/concepts/api-tiers.md) and the
+> [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before publishing an implementation.
 
 ## Next steps
 
-* [Fetcher guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md): define the network side of read resolution.
-* [Room adapter](https://store.mobilenativefoundation.org/llms/store6/room.md): wire an existing Room database.
-* [SQLDelight adapter](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md): wire generated queries and one synchronous driver.
-* [Testing guide](https://store.mobilenativefoundation.org/llms/store6/guides/testing.md): test stores, seams, and custom implementations.
+* [Fetcher guide](https://store.mattramotar.dev/llms/store6/guides/fetchers.md): define the network side of read resolution.
+* [Room adapter](https://store.mattramotar.dev/llms/store6/room.md): wire an existing Room database.
+* [SQLDelight adapter](https://store.mattramotar.dev/llms/store6/sqldelight.md): wire generated queries and one synchronous driver.
+* [Testing guide](https://store.mattramotar.dev/llms/store6/guides/testing.md): test stores, seams, and custom implementations.

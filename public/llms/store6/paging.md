@@ -1,15 +1,15 @@
 # Paging: androidx PagingSource and RemoteMediator
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/paging
+Canonical page: https\://store.mattramotar.dev/docs/store6/paging
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/paging.md
+Markdown: https\://store.mattramotar.dev/llms/store6/paging.md
 
 Source kind: site-authored; source path: content/docs/store6/paging.mdx
 
 `store6-paging-androidx` is the androidx paging adapter for Store 6. It maps one Store key per
 page onto `PagingSource` or `RemoteMediator` loads. Everything here is `@ExperimentalStoreApi`.
 The Store seams it uses are freeze candidates and are not frozen. See
-[STABILITY.md](https://store.mobilenativefoundation.org/llms/store6/stability.md).
+[STABILITY.md](https://store.mattramotar.dev/llms/store6/stability.md).
 
 The artifact ships every Store 6 target except `iosX64`, because androidx paging dropped Intel
 targets at 3.4.0-rc01.
@@ -162,7 +162,7 @@ The defaults reflect the two load boundaries:
   onto a page that was already fetched doesn't.
 
 Override `freshness { }` on the factory, or `refreshFreshness()` on the mediator, when a screen
-needs a different split. The [freshness contract](https://store.mobilenativefoundation.org/llms/store6/concepts/freshness.md) stays the same.
+needs a different split. The [freshness contract](https://store.mattramotar.dev/llms/store6/concepts/freshness.md) stays the same.
 These adapters pick a `Freshness` for each load and don't add a paging policy of their own.
 
 With `Freshness.MaxAge` on the factory, a loaded page that gets older than the bound invalidates the
@@ -184,9 +184,9 @@ process. It checks four scenes:
 
 ## Next steps
 
-* [Fetcher guide](https://store.mobilenativefoundation.org/llms/store6/guides/fetchers.md): the network side of each page load.
-* [Persistence guide](https://store.mobilenativefoundation.org/llms/store6/guides/persistence.md): the source of truth contract that page
+* [Fetcher guide](https://store.mattramotar.dev/llms/store6/guides/fetchers.md): the network side of each page load.
+* [Persistence guide](https://store.mattramotar.dev/llms/store6/guides/persistence.md): the source of truth contract that page
   values pass through.
-* [Room adapter](https://store.mobilenativefoundation.org/llms/store6/room.md): persist pages in an existing Room database.
-* [SQLDelight adapter](https://store.mobilenativefoundation.org/llms/store6/sqldelight.md): persist pages with generated queries and one
+* [Room adapter](https://store.mattramotar.dev/llms/store6/room.md): persist pages in an existing Room database.
+* [SQLDelight adapter](https://store.mattramotar.dev/llms/store6/sqldelight.md): persist pages with generated queries and one
   synchronous driver.

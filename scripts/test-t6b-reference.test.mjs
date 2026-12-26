@@ -14,9 +14,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 
+const { SITE_ORIGINS } = await import("./agent-docs/links.mjs");
 const guard = await import("./test-t6b-reference.mjs");
 const { verifyReferenceTree } = guard;
-const canonicalSiteOrigin = "https://store.mobilenativefoundation.org";
 const fixtureSourceRoot = resolve(import.meta.dirname, "..");
 
 const approvedScriptPaths = [
@@ -471,34 +471,27 @@ test("requires sibling, docs, and Store6 overview links on each entrypoint", asy
   }
 });
 
-test("accepts required entrypoint links on the canonical Store documentation origin", async () => {
-  await withFixture(async (root) => {
-    writeValidFixture(root, { linkOrigin: canonicalSiteOrigin });
+test("rejects entrypoint links that name a site address", async () => {
+  for (const linkOrigin of SITE_ORIGINS) {
+    await withFixture(async (root) => {
+      writeValidFixture(root, { linkOrigin });
 
-    assert.deepEqual(await verifyReferenceTree({ root }), {
-      verificationMode: "legacy-integrity",
-      customThemePagesChecked: 0,
-      htmlFilesChecked: 2,
-      moduleRootsChecked: 2,
-      referenceFiles: 2,
-      scriptsChecked: 0,
+      await assert.rejects(verifyReferenceTree({ root }), /must be relative to the site root/);
     });
-  });
+  }
 });
 
 test("rejects required-link aliases with duplicate or encoded separators", async () => {
-  for (const linkOrigin of ["", canonicalSiteOrigin]) {
-    for (const coreSiblingHref of [
-      "//reference/store6-mutations/index.html",
-      "/%2Freference/store6-mutations/index.html",
-      "/reference/store6-core/%2E%2E%2Fstore6-mutations/index.html",
-    ]) {
-      await withFixture(async (root) => {
-        writeValidFixture(root, { coreSiblingHref, linkOrigin });
+  for (const coreSiblingHref of [
+    "//reference/store6-mutations/index.html",
+    "/%2Freference/store6-mutations/index.html",
+    "/reference/store6-core/%2E%2E%2Fstore6-mutations/index.html",
+  ]) {
+    await withFixture(async (root) => {
+      writeValidFixture(root, { coreSiblingHref });
 
-        await assert.rejects(verifyReferenceTree({ root }), /unsafe anchor href/i);
-      });
-    }
+      await assert.rejects(verifyReferenceTree({ root }), /unsafe anchor href/i);
+    });
   }
 });
 
@@ -661,7 +654,6 @@ test("Tidal verification explicitly distinguishes candidate structure from legac
 test("Tidal checks the exact guide control on deep pages, not a body link", async () => {
   const mutations = [
     $ => $("#homepage-link").remove(),
-    $ => $("#homepage-link").attr("href", "https://store.mobilenativefoundation.org/docs/store6/overview"),
     $ => $("#homepage-link").attr("href", "/docs/store6/overview?from=reference"),
     $ => $("#homepage-link").attr("href", "/docs/store6/overview#start-here"),
     $ => $("#homepage-link").attr("aria-label", "Home"),
@@ -673,6 +665,11 @@ test("Tidal checks the exact guide control on deep pages, not a body link", asyn
     writeTidalFixture(root);
     mutateTidalPage(root, mutate);
     await assert.rejects(verifyReferenceTree({ root, theme: "tidal" }), /Tidal/);
+  });
+  for (const origin of SITE_ORIGINS) await withFixture(async root => {
+    writeTidalFixture(root);
+    mutateTidalPage(root, $ => $("#homepage-link").attr("href", `${origin}/docs/store6/overview`));
+    await assert.rejects(verifyReferenceTree({ root, theme: "tidal" }), /must be relative to the site root/);
   });
 });
 

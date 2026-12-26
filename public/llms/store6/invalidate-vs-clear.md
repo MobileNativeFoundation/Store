@@ -1,8 +1,8 @@
 # Invalidate or clear
 
-Canonical page: https\://store.mobilenativefoundation.org/docs/store6/invalidate-vs-clear
+Canonical page: https\://store.mattramotar.dev/docs/store6/invalidate-vs-clear
 
-Markdown: https\://store.mobilenativefoundation.org/llms/store6/invalidate-vs-clear.md
+Markdown: https\://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md
 
 Source kind: source-synced; source path: docs/store6/invalidate-vs-clear.md
 

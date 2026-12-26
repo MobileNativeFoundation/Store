@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { load } from "cheerio";
 
 import { legacyRedirects } from "../lib/legacy-redirects.mjs";
+import agentDocs from "./agent-docs/config.json" with { type: "json" };
 
 const root = resolve(import.meta.dirname, "..");
 const origin = process.argv[2] ?? "http://127.0.0.1:3222";
@@ -78,9 +79,9 @@ await batch(routes.publicFiles, async (path) => {
     assert.match(response.headers.get("content-type"), /xml/);
     const $ = load(body, { xml: true });
     assert.equal($("urlset").attr("xmlns"), "http://www.sitemaps.org/schemas/sitemap/0.9");
-    assert.deepEqual($("loc").toArray().map((node) => $(node).text()), routes.markdown.map((page) => `https://store.mobilenativefoundation.org${page}`));
+    assert.deepEqual($("loc").toArray().map((node) => $(node).text()), routes.markdown.map((page) => `${agentDocs.origin}${page}`));
   }
-  if (path === "/robots.txt") assert.match(body, /Sitemap: https:\/\/store\.mobilenativefoundation\.org\/sitemap\.xml/);
+  if (path === "/robots.txt") assert.ok(body.includes(`Sitemap: ${agentDocs.origin}/sitemap.xml`));
   if (path === "/openapi.json") {
     assert.match(response.headers.get("content-type"), /application\/json/);
     assert.equal(JSON.parse(body).openapi, "3.1.1");
