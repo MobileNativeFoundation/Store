@@ -1031,6 +1031,7 @@ public enum MutationFailureKind : Swift.Hashable, Swift.CaseIterable, Swift._Obj
     case adoption
     case effect
     case persistence
+    case rejected
 
     public var name: Swift.String {
         return (self as _ObjectiveCType).name
@@ -1064,6 +1065,7 @@ public enum MutationFailureKind : Swift.Hashable, Swift.CaseIterable, Swift._Obj
         case .adoption: return Store6MutationsSkie.__MutationFailureKind.adoption as Store6MutationsSkie.__MutationFailureKind
         case .effect: return Store6MutationsSkie.__MutationFailureKind.effect as Store6MutationsSkie.__MutationFailureKind
         case .persistence: return Store6MutationsSkie.__MutationFailureKind.persistence as Store6MutationsSkie.__MutationFailureKind
+        case .rejected: return Store6MutationsSkie.__MutationFailureKind.rejected as Store6MutationsSkie.__MutationFailureKind
         }
     }
 
@@ -1089,6 +1091,8 @@ public enum MutationFailureKind : Swift.Hashable, Swift.CaseIterable, Swift._Obj
             return .effect
         } else if source == Store6MutationsSkie.__MutationFailureKind.persistence as Store6MutationsSkie.__MutationFailureKind {
             return .persistence
+        } else if source == Store6MutationsSkie.__MutationFailureKind.rejected as Store6MutationsSkie.__MutationFailureKind {
+            return .rejected
         } else {
             fatalError("Couldn't map value of \(Swift.String(describing: source)) to Store6MutationsSkie.__MutationFailureKind")
         }

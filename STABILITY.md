@@ -206,6 +206,11 @@ sends it again. Until you remove it, its client sequence can pin the retirement 
 later completed work does not make all older history eligible for confirmed pruning. Storage can
 continue growing behind that gap.
 
+From 6.0.0-alpha04, `MutationServer.push` can throw `MutationRejectedException` for a write that the
+server would refuse again. The intent is then `PARKED` with a `REJECTED` failure, and it no longer
+blocks the later intents in its namespace. After any other exception that is not a conflict, the
+intent stays queued and a later drain pushes it again.
+
 You can remove a parked intent in two ways:
 
 * `discardDeadLetter(mutationId)` deletes it from the journal.
@@ -216,9 +221,9 @@ You can remove a parked intent in two ways:
 `DeadLetter.acceptance` says whether the server accepted the parked intent:
 
 * `NOT_ACCEPTED`: the intent was never sent, or the server answered its last generation with a
-  conflict. You can requeue it.
-* `UNKNOWN`: the store prepared the intent's last generation for sending, and the journal has
-  neither an acknowledgement nor a conflict for it. The server can have accepted it.
+  conflict or refused it. You can requeue it.
+* `UNKNOWN`: the store prepared the intent's last generation for sending, and the journal has no
+  acknowledgement, conflict, or refusal for it. The server can have accepted it.
   `requeueDeadLetter` throws unless you pass `allowDuplicate = true`, and the server can then apply
   the write twice.
 * `ACCEPTED`: the server acknowledged the intent, and the store could not use the acknowledgement. An

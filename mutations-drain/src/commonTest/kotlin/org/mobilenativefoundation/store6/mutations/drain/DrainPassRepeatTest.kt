@@ -20,7 +20,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest as coroutineRunTest
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.StoreResults
+import org.mobilenativefoundation.store6.mutations.MutationFailureKind
 import org.mobilenativefoundation.store6.mutations.MutationPendingState
+import org.mobilenativefoundation.store6.mutations.MutationRejectedException
 
 /**
  * After a failed or conflicted write, one [org.mobilenativefoundation.store6.mutations.MutationStore.drain]
@@ -39,6 +41,32 @@ class DrainPassRepeatTest {
 
             assertIs<DrainPassOutcome.Cleared>(outcome)
             assertEquals(listOf("+first", "+second", "+third"), harness.fixture.backend.receivedPushes)
+            assertEquals(1, harness.passes())
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test
+    fun activationWhenTheServerRefusesTheFailedWrite_sendsTheOtherKeysInOnePass() = runTest {
+        val harness = RepeatHarness(this)
+        try {
+            harness.queueOffline("first", "second", "third")
+            harness.fixture.backend.offline = false
+            harness.fixture.backend.beforePush = { request ->
+                if (request.identity.canonicalId == "first") {
+                    throw MutationRejectedException("Not allowed")
+                }
+            }
+            harness.fixture.nowMillis = PAST_EVERY_BACKOFF
+
+            harness.coordinator.runActivation(NAME)
+
+            assertEquals(listOf("+second", "+third"), harness.fixture.backend.receivedPushes)
+            assertEquals(emptyList(), harness.store.pendingWrites())
+            val letter = harness.store.deadLetters().single()
+            assertEquals("first", letter.canonicalId)
+            assertEquals(MutationFailureKind.REJECTED, letter.failure.kind)
             assertEquals(1, harness.passes())
         } finally {
             harness.close()

@@ -531,7 +531,7 @@ class MutationProtocolTest {
         assertEquals(
             listOf(
                 "IDENTITY", "CODEC", "PROJECTION", "PROTOCOL", "CONFLICT",
-                "TRANSPORT", "ADOPTION", "EFFECT", "PERSISTENCE",
+                "TRANSPORT", "ADOPTION", "EFFECT", "PERSISTENCE", "REJECTED",
             ),
             MutationFailureKind.entries.map(MutationFailureKind::name),
         )

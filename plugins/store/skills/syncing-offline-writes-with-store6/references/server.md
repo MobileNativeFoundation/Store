@@ -53,7 +53,7 @@ class UserServer(private val api: UserApi) : MutationServer<UserKey, User> {
 
 ## What the endpoint must do
 
-- **Treat a repeated `idempotencyKey` as the same request.** Look the key up before you check the precondition, because the first request already changed the record. If the server accepts a write and the app dies before it saves the acknowledgement, a later drain sends the same write with the same key. Store the result for each key, and return the same value, etag, and canonical key each time.
+- **Treat a repeated `idempotencyKey` as the same request.** Look the key up before you validate the request or check the precondition, because the first request already changed the record. If the server accepts a write and the app dies before it saves the acknowledgement, a later drain sends the same write with the same key. Store the result for each key, and return the same value, etag, and canonical key each time.
 - **Select the record by `request.identity`.** `request.key` is rebuilt after a restart, and only its identity is guaranteed.
 - **Check the precondition.** `request.base` is the confirmed value that the store had when it prepared this version of the write, and `request.baseMeta` is its metadata, when the store has it. A null `baseMeta` does not mean an unconditional write. The precondition is then `base` itself: the record still has that value, or still does not exist. So send both. Over HTTP, use `If-Match` when there is an etag, and `If-None-Match: *` when `base` is `Absent`. When `base` is `Present` without an etag, send the base value, or its version field, in the body for the server to compare.
 - **Return the value that the server saved.** The store writes `authoritative` to the source of truth.
@@ -67,10 +67,15 @@ If the backend cannot do the first item, a retry can apply a write twice. Say so
 | Saved | Return `MutationPresentAck` | The value is confirmed and the write leaves the queue. |
 | Deleted | Return `MutationAbsentAck` | The value is cleared. |
 | Precondition failed, for example HTTP 409 or 412 | Throw `StoreResults.exception(StoreResults.conflict(serverMeta, message))` | A later drain resolves the conflict. |
-| Offline, timed out, or HTTP 5xx | Let the exception through | The write stays queued, and a later drain sends it again with the same key. |
-| Rejected for good, for example HTTP 422 | Same as above | **The store retries without a limit, and the write blocks every later write in its namespace.** `push` has no permanent failure result. |
+| Temporary failure, for example offline, timed out, or HTTP 401, 408, 429, or 5xx | Let the exception through | The write stays queued, and a later drain sends it again with the same key. |
+| Rejected for good, for example HTTP 422 | From `6.0.0-alpha04`, throw `MutationRejectedException(message)` | The write moves to `deadLetters()` and no longer blocks the later writes in its namespace. |
 
-Never let a permanent rejection through as an ordinary exception. Prevent the write before `mutate` when you can, and throw a conflict for any that the server still rejects. With no merge policy, a later drain then drops the write and keeps the server's value. With a merge that returns `Retry`, the write moves to `deadLetters()` after three identical conflicts, and the store does not send it again. In both cases, tell the user that the edit was not saved. From `6.0.0-alpha03`, you can [discard](journal.md#dead-letters) the dead letter, or requeue it if the reason for the rejection is gone.
+If you let a permanent rejection through as an ordinary exception, the store sends the write again without a limit, and the write blocks every later write in its namespace. Prevent the write before `mutate` when you can. If the server still rejects one:
+
+- From `6.0.0-alpha04`, throw `MutationRejectedException`. Don't throw it for a temporary failure, because the store does not send the write again. Don't throw it if the server applied this request or an earlier one with the same `idempotencyKey`, because an app that requeues the write could then apply it twice. Return the stored result instead.
+- Before `6.0.0-alpha04`, throw a conflict. With no merge policy, or a merge that returns `ServerWins`, a later drain then drops the write and keeps the server's value. With a merge that returns `Retry`, the write moves to `deadLetters()` after three identical conflicts, and the store does not send it again.
+
+After the write is dropped or in `deadLetters()`, the store no longer shows the pending value, so tell the user that the edit was not saved. If the write is in `deadLetters()`, you can [discard](journal.md#dead-letters) it from `6.0.0-alpha03`, or requeue it if the reason for the rejection is gone.
 
 Never catch `CancellationException` and turn it into a result.
 
