@@ -120,6 +120,21 @@ public interface MutationJournalTransaction {
      */
     public fun advanceExecution(record: MutationExecutionRecord)
 
+    /**
+     * Deletes a `PARKED` intent with its execution, attempts, acknowledgements, failures, and
+     * effects.
+     *
+     * The client's allocated and retired sequences do not change. The deleted sequence is never
+     * allocated again, and it counts as retired: an allocated sequence above the local retirement
+     * prefix that has no intent row does not hold that prefix back.
+     *
+     * @throws IllegalArgumentException if the execution does not exist or is not `PARKED`
+     */
+    public fun removeParkedIntent(
+        clientId: String,
+        clientSequence: Long,
+    )
+
     /** Inserts one immutable semantic attempt generation. */
     public fun insertAttempt(record: MutationAttemptRecord)
 

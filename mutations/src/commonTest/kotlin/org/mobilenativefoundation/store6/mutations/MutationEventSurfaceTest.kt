@@ -116,17 +116,25 @@ class MutationEventSurfaceTest {
                 generation = 1,
                 retiredThroughSequence = 9L,
             )
+        val discarded =
+            MutationDiscarded(
+                mutationId = "mutation-1",
+                identity = identity,
+                occurredAtEpochMillis = 11L,
+                generation = 1,
+                requeuedAs = "mutation-2",
+            )
 
         val intentEvents: List<MutationIntentEvent> =
             listOf(
                 enqueued, attempted, conflictObserved, acknowledged, adopted,
-                effectApplied, effectSkipped, failed, parked, retired,
+                effectApplied, effectSkipped, failed, parked, retired, discarded,
             )
         intentEvents.forEach { event ->
             assertEquals("mutation-1", event.mutationId)
             assertSame(identity, event.identity)
         }
-        assertEquals((1L..10L).toList(), intentEvents.map(MutationIntentEvent::occurredAtEpochMillis))
+        assertEquals((1L..11L).toList(), intentEvents.map(MutationIntentEvent::occurredAtEpochMillis))
 
         assertEquals(9L, enqueued.clientSequence)
         assertEquals("append", enqueued.mutatorId)
@@ -141,6 +149,7 @@ class MutationEventSurfaceTest {
         assertSame(failure, failed.failure)
         assertSame(failure, parked.failure)
         assertEquals(9L, retired.retiredThroughSequence)
+        assertEquals("mutation-2", discarded.requeuedAs)
 
         val checkpointConfirmed =
             MutationCheckpointConfirmed(
@@ -173,7 +182,7 @@ class MutationEventSurfaceTest {
                     is MutationCheckpointFailed -> "checkpoint-failed"
                 }
             }
-        assertEquals(List(10) { "intent" } + "checkpoint-confirmed" + "checkpoint-failed", described)
+        assertEquals(List(11) { "intent" } + "checkpoint-confirmed" + "checkpoint-failed", described)
     }
 
     // Checkpoint events are client-scoped and never fabricate a mutation identity.

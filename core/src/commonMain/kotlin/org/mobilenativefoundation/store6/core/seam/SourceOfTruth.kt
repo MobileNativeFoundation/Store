@@ -28,7 +28,9 @@ import org.mobilenativefoundation.store6.core.StoreNamespace
  *   the return boundary.
  * - Mutation completion is exception-atomic for every [Throwable], including
  *   `CancellationException`: normal return means the mutation was applied, while throwing means
- *   it was not applied.
+ *   it was not applied. The one exception is a failure in code that the app runs after the commit,
+ *   such as a query listener. The mutation is then applied, and matching active collections must
+ *   still receive its row or absence.
  *
  * Reactivity to changes made through another source-of-truth instance is implementation-specific.
  * External changes made while no [reader] is collected must appear in the next collection's first

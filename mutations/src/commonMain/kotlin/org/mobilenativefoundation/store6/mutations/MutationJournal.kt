@@ -381,6 +381,21 @@ internal open class StorageBackedMutationJournal<V : Any>(
             storedEntry.mutationId
         }
 
+    /** Publishes an entry whose intent and execution rows the caller has already committed. */
+    internal suspend fun publishCommitted(
+        key: KeyIdentity,
+        entry: JournalEntry<V>,
+    ) {
+        runtimeState.mutex.withLock {
+            runtimeState.snapshots.update { current ->
+                current.copy(
+                    entries =
+                        current.entries + (key to current.entries[key].orEmpty() + entry),
+                )
+            }
+        }
+    }
+
     override suspend fun retire(
         key: KeyIdentity,
         mutationId: String,

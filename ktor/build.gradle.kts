@@ -3,6 +3,10 @@ plugins {
 }
 
 kotlin {
+    android {
+        namespace = "org.mobilenativefoundation.store6.ktor"
+    }
+
     sourceSets {
         val commonMain by getting {
             dependencies {
@@ -32,8 +36,4 @@ kotlin {
             }
         }
     }
-}
-
-android {
-    namespace = "org.mobilenativefoundation.store6.ktor"
 }

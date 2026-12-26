@@ -5,6 +5,10 @@ plugins {
 }
 
 kotlin {
+    android {
+        namespace = "org.mobilenativefoundation.store6.mutations"
+    }
+
     sourceSets {
         val commonMain by getting {
             dependencies {
@@ -26,10 +30,6 @@ kotlin {
             }
         }
     }
-}
-
-android {
-    namespace = "org.mobilenativefoundation.store6.mutations"
 }
 
 // R1-13's JVM-only API-surface audit reads the committed BCV KLib dump. The lookup is explicit,

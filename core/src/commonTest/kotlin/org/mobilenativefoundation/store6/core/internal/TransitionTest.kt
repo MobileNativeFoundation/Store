@@ -242,6 +242,50 @@ class TransitionTest {
     }
 
     @Test
+    fun supersedeFetch_advancesOnlyClearEpoch_soTheCommitIsRejected() {
+        val current = ticket()
+        val state = KeyState.Initial.copy(
+            fetch = FetchSlot.InFlight(current, clearEpochAtLaunch = 3L),
+            staleEpoch = 2L,
+            clearEpoch = 3L,
+            readerGen = 4L,
+            attribution = attribution(),
+        )
+
+        val result = transition(state, KeyEvent.SupersedeFetch(current))
+
+        assertIs<KeyEffect.Superseded>(result.effect)
+        assertEquals(state.copy(clearEpoch = 4L), result.state)
+        assertIs<KeyEffect.Superseded>(transition(result.state, commitFetch(current)).effect)
+    }
+
+    @Test
+    fun supersedeFetch_alreadySuperseded_leavesStateUnchanged() {
+        val current = ticket()
+        val state = KeyState.Initial.copy(
+            fetch = FetchSlot.InFlight(current, clearEpochAtLaunch = 0L),
+            clearEpoch = 1L,
+        )
+
+        val result = transition(state, KeyEvent.SupersedeFetch(current))
+
+        assertIs<KeyEffect.Superseded>(result.effect)
+        assertSame(state, result.state)
+    }
+
+    @Test
+    fun supersedeFetch_staleTicketOrIdle_isIgnored() {
+        val inFlight = KeyState.Initial.copy(fetch = FetchSlot.InFlight(ticket(), 0L))
+
+        for (state in listOf(inFlight, KeyState.Initial)) {
+            val result = transition(state, KeyEvent.SupersedeFetch(ticket()))
+
+            assertIs<KeyEffect.Ignored>(result.effect)
+            assertSame(state, result.state)
+        }
+    }
+
+    @Test
     fun settleFetch_preservesEpochs() {
         val current = ticket()
         val state = KeyState.Initial.copy(

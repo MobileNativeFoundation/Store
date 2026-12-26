@@ -1,15 +1,28 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
-    id("com.android.application")
+    id("com.android.kotlin.multiplatform.library")
+    id("com.android.lint")
     alias(libs.plugins.kotlin.compose.compiler)
     alias(libs.plugins.jetbrains.compose)
 }
 
 kotlin {
     jvmToolchain(11)
-    androidTarget()
+    android {
+        // The :devtools-demo-android application owns the unsuffixed namespace.
+        namespace = "org.mobilenativefoundation.store6.devtoolsdemo.shared"
+        compileSdk = 36
+        minSdk = 24
+
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
+        }
+
+        withHostTest {}
+    }
     jvm("desktop")
     listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { target: KotlinNativeTarget ->
         target.binaries.framework {
@@ -26,19 +39,17 @@ kotlin {
                 implementation(projects.compose)
                 implementation(projects.devtools)
                 implementation(projects.devtoolsInspector)
-                implementation(compose.runtime)
-                implementation(compose.foundation)
-                implementation(compose.material3)
-            }
-        }
-        val androidMain by getting {
-            dependencies {
-                // Direct coordinate by design: unpublished demo, catalog untouched.
-                implementation("androidx.activity:activity-compose:1.10.1")
+                implementation(libs.jetbrains.compose.runtime)
+                implementation(libs.jetbrains.compose.foundation)
+                implementation(libs.jetbrains.compose.material3)
             }
         }
         val desktopMain by getting {
-            dependencies { implementation(compose.desktop.currentOs) }
+            dependencies {
+                implementation(compose.desktop.currentOs) {
+                    version { strictly(libs.versions.jetbrainsCompose.get()) }
+                }
+            }
         }
         val commonTest by getting {
             dependencies {
@@ -52,21 +63,5 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "org.mobilenativefoundation.store6.devtoolsdemo.MainKt"
-    }
-}
-
-android {
-    namespace = "org.mobilenativefoundation.store6.devtoolsdemo"
-    compileSdk = 36
-    defaultConfig {
-        applicationId = "org.mobilenativefoundation.store6.devtoolsdemo"
-        minSdk = 24
-        targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
     }
 }

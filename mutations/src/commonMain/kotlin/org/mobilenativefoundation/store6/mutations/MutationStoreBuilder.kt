@@ -1,9 +1,13 @@
 @file:OptIn(
     org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
+    org.mobilenativefoundation.store6.core.InternalStoreApi::class,
 )
 
 package org.mobilenativefoundation.store6.mutations
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreBuilder
 import org.mobilenativefoundation.store6.core.StoreKey
@@ -14,9 +18,12 @@ import org.mobilenativefoundation.store6.core.seam.FetcherResult
 import org.mobilenativefoundation.store6.core.seam.FreshnessValidator
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.StoreTelemetry
+import org.mobilenativefoundation.store6.core.seam.TransactionParticipant
+import org.mobilenativefoundation.store6.core.seam.TransactionalSourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.WallClock
 import org.mobilenativefoundation.store6.mutations.storage.InMemoryMutationJournalStorage
 import org.mobilenativefoundation.store6.mutations.storage.MutationJournalStorage
+import org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction
 
 /**
  * Configuration receiver for the [mutationStore] creation DSL.
@@ -45,6 +52,9 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
     private var conflicts: MutationConflictRegistration<K, V>? = null
     private var journalStorage: MutationJournalStorage? = null
     private var clientId: String? = null
+    private var requiresAtomicAcknowledgement = false
+    private var dispatcher: CoroutineDispatcher? = null
+    private var parentScope: CoroutineScope? = null
     private var snapshot: MutationStoreConfiguration<K, V>? = null
 
     /**
@@ -144,6 +154,61 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
     }
 
     /**
+     * Sets the dispatcher that runs this store's fetches and other background work.
+     *
+     * The dispatcher also runs the shared source of truth reader and the projection of pending
+     * writes onto [MutationStore.stream]. Work that a call does itself stays in the caller's
+     * coroutine context. That includes the [MutationServer], [MutationKeyResolver], and
+     * [MutationJournalStorage] calls that `mutate` and `drain` make. The last call wins.
+     *
+     * Don't block a thread that [dispatcher] needs while waiting for the store. For example, if you
+     * block the only thread of [dispatcher] until `store.mutate(...)` or `store.drain()` returns, the
+     * call can deadlock. Each can wait for a projection that runs on [dispatcher], and `drain` can
+     * also wait for a fetch.
+     *
+     * In a test, pass a dispatcher that shares the test's scheduler to run fetches in virtual time.
+     * Value ages and retry backoff still come from the wall clock. To control them, call [wallClock].
+     *
+     * @param dispatcher the dispatcher for background work. Default [Dispatchers.Default].
+     */
+    @ExperimentalStoreApi
+    public fun dispatcher(dispatcher: CoroutineDispatcher) {
+        this.dispatcher = dispatcher
+    }
+
+    /**
+     * Ties this store's lifetime to [scope].
+     *
+     * Cancelling [scope] closes the store, with the same effect as [MutationStore.close]. The store
+     * also releases its [journalStorage], so another store can use that journal. Queued writes stay
+     * in the journal. Closing the store, or a failure inside it, does not cancel [scope]. A store
+     * built with a cancelled scope is already closed.
+     *
+     * A `drain` call runs in its caller's coroutine, so cancelling [scope] does not cancel a
+     * [MutationServer.push] that is in flight. To cancel the push too, cancel that coroutine.
+     *
+     * The store adds children to the scope's [kotlinx.coroutines.Job], so that job does not complete
+     * until the store closes. Don't pass the receiver of a `coroutineScope` or `runTest` block unless
+     * you close the store inside the block.
+     *
+     * Background work inherits the scope's coroutine context except its dispatcher, so a scope that
+     * runs on the main thread does not move fetches there. Call [dispatcher] to change the
+     * dispatcher. The last call wins. Without this call, the store has no parent and stays open until
+     * [MutationStore.close].
+     *
+     * In a test, pass `backgroundScope`, which `runTest` cancels when the test ends. For virtual time,
+     * also call [dispatcher] with a dispatcher that shares the test's scheduler. Fetches then count as
+     * background work, so `advanceUntilIdle` does not wait for them. Await the result or call
+     * `advanceTimeBy` instead.
+     *
+     * @param scope the scope whose cancellation closes the store
+     */
+    @ExperimentalStoreApi
+    public fun parentScope(scope: CoroutineScope) {
+        this.parentScope = scope
+    }
+
+    /**
      * Registers the conflict policy for this mutation store.
      *
      * Without a registered merge, server-wins is the non-removable terminal. The last
@@ -216,6 +281,24 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
     }
 
     /**
+     * Makes [mutationStore] fail unless acknowledgements can use one transaction.
+     *
+     * After the server accepts a write, the store saves the accepted value, its metadata, and the
+     * journal's progress. In one transaction, a crash saves all three or none of them. In separate
+     * steps, a crash between them makes the next drain save the accepted value again, which can
+     * replace a newer value.
+     *
+     * The store uses one transaction when [persistence], [bookkeeper], and [journalStorage] are the
+     * SQLDelight adapters and all three were constructed with the same `SqlDriver` object. With any
+     * other configuration, it uses separate steps and doesn't report it. Call this function to get
+     * an [IllegalArgumentException] from [mutationStore] instead.
+     */
+    @ExperimentalStoreApi
+    public fun requireAtomicAcknowledgement() {
+        requiresAtomicAcknowledgement = true
+    }
+
+    /**
      * Materializes the retained configuration exactly once.
      *
      * The first call creates the mutations-owned defaults for any unset seam; every later call
@@ -243,7 +326,17 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
                     MutationJournalLease(delegate = selected, adoptsClientId = clientId == null)
                 },
             clientId = clientId,
-        ).also { snapshot = it }
+            dispatcher = dispatcher,
+            parentScope = parentScope,
+        ).also { configuration ->
+            require(!requiresAtomicAcknowledgement || configuration.acknowledgementJournal != null) {
+                "requireAtomicAcknowledgement() needs persistence, bookkeeper, and journalStorage " +
+                    "adapters that share one transaction. Pass SqlDelightSourceOfTruth, " +
+                    "SqlDelightBookkeeper, and SqlDelightMutationJournalStorage, and construct all " +
+                    "three with the same SqlDriver object."
+            }
+            snapshot = configuration
+        }
     }
 }
 
@@ -293,7 +386,9 @@ public class MutationConflictBuilder<K : StoreKey, V : Any> internal constructor
      * Retrying is bounded: on the third consecutive conflict receipt carrying identical server
      * metadata, the intent parks with a normalized `CONFLICT` failure instead of preparing
      * another generation. A merge that throws parks the intent as well. If the value codec can't
-     * encode and decode the value of a [MutationConflictResolution.Retry], the intent stays in
+     * encode the recaptured authoritative value and decode the result, the intent parks with a
+     * `CODEC` failure, and the merge isn't called. If the value codec can't encode and decode the
+     * value of a [MutationConflictResolution.Retry], the intent stays in
      * [MutationPendingState.REFRESHING], and a later pass runs the merge again.
      *
      * @param merge the pure policy applied to the captured base, this client's value, and the
@@ -318,6 +413,11 @@ public class MutationConflictBuilder<K : StoreKey, V : Any> internal constructor
             precondition = precondition,
             merge = merge,
         )
+}
+
+/** Writes to the journal inside the transaction that saves an acknowledged value. */
+internal fun interface AcknowledgementJournal {
+    fun join(write: (MutationJournalTransaction) -> Unit)
 }
 
 /** The validated conflict policy retained for the engine's conflict pipeline. */
@@ -356,7 +456,22 @@ internal class MutationStoreConfiguration<K : StoreKey, V : Any>(
     /** Null when the builder created [journalStorage], which no other store can reach. */
     internal val journalLease: MutationJournalLease?,
     internal val clientId: String?,
+    private val dispatcher: CoroutineDispatcher?,
+    internal val parentScope: CoroutineScope?,
 ) {
+    /**
+     * The journal, when an acknowledged value, its metadata, and the journal's progress can commit
+     * in one transaction. Null when the three adapters don't share one.
+     */
+    internal val acknowledgementJournal: AcknowledgementJournal? =
+        journalLease?.transactional?.takeIf { journal ->
+            sourceOfTruth is TransactionalSourceOfTruth<*, *> &&
+                sourceOfTruth is TransactionParticipant &&
+                bookkeeper is TransactionParticipant &&
+                sourceOfTruth.transactionOwner === journal.transactionOwner &&
+                bookkeeper.transactionOwner === journal.transactionOwner
+        }?.let { journal -> AcknowledgementJournal { write -> journal.joinTransaction(write) } }
+
     internal fun applyCoreConfiguration(builder: StoreBuilder<K, V>) {
         builder.installFetcher()
         builder.persistence(sourceOfTruth)
@@ -365,5 +480,7 @@ internal class MutationStoreConfiguration<K : StoreKey, V : Any>(
         wallClock?.let(builder::wallClock)
         freshnessValidator?.let(builder::freshnessValidator)
         maxIdleKeys?.let(builder::maxIdleKeys)
+        dispatcher?.let(builder::dispatcher)
+        parentScope?.let(builder::parentScope)
     }
 }

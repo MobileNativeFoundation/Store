@@ -1,3 +1,5 @@
+import com.android.build.api.dsl.KotlinMultiplatformAndroidHostTestCompilation
+
 plugins {
     id("org.mobilenativefoundation.store.store6.multiplatform")
     alias(libs.plugins.kotlin.compose.compiler)
@@ -18,6 +20,19 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().con
 }
 
 kotlin {
+    android {
+        namespace = "org.mobilenativefoundation.store6.compose"
+
+        // The shared commonTest suites drive a real Composition on every target, and the Compose
+        // runtime traces composition disposal through android.os.Trace. Under Android local unit
+        // tests that class is an unimplemented android.jar stub, so it throws instead of no-opping.
+        // Returning stub defaults keeps the Android variant running the same suites as every other
+        // target; no assertion in this module depends on an android.jar return value.
+        compilations.withType<KotlinMultiplatformAndroidHostTestCompilation>().configureEach {
+            isReturnDefaultValues = true
+        }
+    }
+
     sourceSets {
         val commonMain by getting {
             dependencies {
@@ -37,18 +52,5 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.test)
             }
         }
-    }
-}
-
-android {
-    namespace = "org.mobilenativefoundation.store6.compose"
-
-    // The shared commonTest suites drive a real Composition on every target, and the Compose
-    // runtime traces composition disposal through android.os.Trace. Under Android local unit
-    // tests that class is an unimplemented android.jar stub, so it throws instead of no-opping.
-    // Returning stub defaults keeps the Android variant running the same suites as every other
-    // target; no assertion in this module depends on an android.jar return value.
-    testOptions {
-        unitTests.isReturnDefaultValues = true
     }
 }

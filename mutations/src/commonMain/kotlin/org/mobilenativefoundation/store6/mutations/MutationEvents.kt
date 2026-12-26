@@ -222,6 +222,25 @@ public class MutationParked internal constructor(
     public val failure: MutationFailure,
 ) : MutationIntentEvent
 
+/** One dead letter was durably removed, either discarded or replaced by a new intent. */
+@ExperimentalStoreApi
+public class MutationDiscarded internal constructor(
+    @ExperimentalStoreApi
+    public override val mutationId: String,
+    @ExperimentalStoreApi
+    public override val identity: MutationKeyIdentity,
+    @ExperimentalStoreApi
+    public override val occurredAtEpochMillis: Long,
+
+    /** The generation current when the intent parked, or 0 before first preparation. */
+    @ExperimentalStoreApi
+    public val generation: Int,
+
+    /** The public id of the intent that replaced this one, or null if it was discarded. */
+    @ExperimentalStoreApi
+    public val requeuedAs: String?,
+) : MutationIntentEvent
+
 /** One intent durably retired and the contiguous local high-water advanced. */
 @ExperimentalStoreApi
 public class MutationRetired internal constructor(

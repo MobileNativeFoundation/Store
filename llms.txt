@@ -8,7 +8,7 @@
 > The coordinates for `store6-core`, `store6-testing`, `store6-mutations`,
 > and the other Store 6 artifacts use the group `org.mobilenativefoundation.store`, side by side with
 > Store 5 for the whole 6.x major.
-> Status: 6.0.0-alpha02 is on Maven Central. Install with `implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha02")`, or import `platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02")` and omit the versions of the other Store 6 artifacts.
+> Status: 6.0.0-alpha03 is on Maven Central. Install with `implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha03")`, or import `platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03")` and omit the versions of the other Store 6 artifacts.
 
 ## Start
 

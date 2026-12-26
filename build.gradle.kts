@@ -47,6 +47,19 @@ subprojects {
         compilerOptions.jvmDefault.set(org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.DISABLE)
     }
 
+    // Every module stages into one local repository, so a release can upload all of them as one
+    // Maven Central deployment. Nothing in Gradle uploads this repository.
+    pluginManager.withPlugin("maven-publish") {
+        extensions.configure<PublishingExtension> {
+            repositories {
+                maven {
+                    name = "centralStaging"
+                    url = uri(rootProject.layout.buildDirectory.dir("central-staging"))
+                }
+            }
+        }
+    }
+
     pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
         extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension> {
             targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {

@@ -6,13 +6,17 @@
 package org.mobilenativefoundation.store6.mutations
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
@@ -20,7 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
@@ -64,8 +67,15 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
     /** The exact advisory event flow captured from the delegate runtime during construction. */
     @ExperimentalStoreApi
     public val keyEvents: Flow<KeyEvents>,
+
+    /** Completes when the store closes. If it has a parent, cancelling the parent closes the store. */
+    private val lifetime: CompletableJob = Job(),
 ) : Store<K, V> by delegate {
     private val closed = MutableStateFlow(false)
+
+    init {
+        lifetime.invokeOnCompletion { closeEverything() }
+    }
 
     /**
      * Observes retrieval state and values for the terminal canonical identity of [key].
@@ -78,8 +88,10 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * non-stream facade resolution attempt — then retries; its own attempt never advances the
      * revision, and a new collection attempts resolution immediately. On success it collects the
      * terminal delegate stream and, after a later activation redirects the identity, re-resolves
-     * and swaps to the new canonical delegate stream. [close] cancels a waiting collector
-     * promptly and releases its retry subscription.
+     * and swaps to the new canonical delegate stream. If the delegate stream ends with an
+     * exception, such as the cancellation of its fetch, the collector ends with it too, unless an
+     * activation has redirected the identity. [close] ends every active collector with a
+     * [CancellationException].
      */
     override fun stream(
         key: K,
@@ -87,14 +99,9 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
     ): Flow<StoreResult<V>> =
         flow {
             if (closed.value) throw IllegalStateException("Store is closed.")
-            engine.ensureHydrated()
-            var firstAttempt = true
+            cancelOnClose { engine.ensureHydrated() }
             while (true) {
-                if (closed.value) {
-                    if (firstAttempt) throw IllegalStateException("Store is closed.")
-                    throw CancellationException("Store is closed.")
-                }
-                firstAttempt = false
+                if (closed.value) throw CancellationException("Store is closed.")
                 // Snapshot the mutation-owned stateful signals BEFORE resolving so an
                 // activation or facade attempt landing mid-resolution can never be lost.
                 val signalSnapshot = facadeSignalSnapshot(key.identity())
@@ -103,7 +110,7 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
                 val resolutionPulses = signalSnapshot.resolutionPulses
                 val aliasSnapshot = signalSnapshot.aliasRevisionBaseline
                 val pulseSnapshot = signalSnapshot.resolutionPulseBaseline
-                val resolution = engine.resolveTerminalKey(key)
+                val resolution = cancelOnClose { engine.resolveTerminalKey(key) }
                 if (resolution.identity != terminal) {
                     // An activation moved the terminal between the snapshot and the attempt;
                     // the snapshots guard the wrong identity, so re-attempt immediately.
@@ -150,16 +157,15 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
                         var rerouted = false
                         val guarded =
                             merge(
-                                delegate
-                                    .stream(resolution.key, freshness)
-                                    .map<StoreResult<V>, FacadeStreamElement<V>> { result ->
-                                        FacadeStreamElement.Emission(result)
+                                // merge ignores a flow that ends with a cancellation, so the
+                                // failure travels as an element. Closing the store or cancelling
+                                // a fetch ends the delegate stream that way.
+                                flow<FacadeStreamElement<V>> {
+                                    delegate.stream(resolution.key, freshness).collect { result ->
+                                        emit(FacadeStreamElement.Emission(result))
                                     }
-                                    .onCompletion { failure ->
-                                        if (failure == null) {
-                                            emit(FacadeStreamElement.Completed)
-                                        }
-                                    },
+                                    emit(FacadeStreamElement.Completed)
+                                }.catch { failure -> emit(FacadeStreamElement.Failed(failure)) },
                                 aliasRevisions
                                     .filter { revision -> revision > aliasSnapshot }
                                     .map<Long, FacadeStreamElement<V>> {
@@ -188,6 +194,13 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
                                         rerouted = true
                                         false
                                     }
+                                    is FacadeStreamElement.Failed ->
+                                        if (engine.terminalIdentityOf(terminal) != terminal) {
+                                            rerouted = true
+                                            false
+                                        } else {
+                                            throw closeAsCancellation(element.failure)
+                                        }
                                 }
                             },
                         )
@@ -266,11 +279,14 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * retry or backoff. This pass fetches only to resume an intent in conflict, through a
      * `MustBeFresh` read of its key. A terminal pre-transport identity, codec, or
      * projection failure durably parks and removes the affected head. An acknowledged value that
-     * the codec can't encode also parks the intent, with a `CODEC` failure. A push failure remains
+     * the codec can't encode also parks the intent, with a `CODEC` failure. After a conflict, so
+     * does a server value that the codec can't encode and decode, if a merge is registered. A push
+     * failure remains
      * retryable and stops normally; adoption failure propagates, as does a failed read of the
      * confirmed base or a failed `MustBeFresh` read of an intent in conflict, and both leave the
-     * intent retryable; an alias-protocol violation
-     * parks the intent with a `PROTOCOL` failure. Terminal resolution makes one attempt and returns
+     * intent retryable. With a merge policy, that `MustBeFresh` read runs again when it finds no
+     * value while a clear of the key overlaps it, and fails after three such reads. An
+     * alias-protocol violation parks the intent with a `PROTOCOL` failure. Terminal resolution makes one attempt and returns
      * normally after parking an affected pre-ack head. Once transport becomes possible or
      * uncertain, that durable execution owns its client namespace until it parks or retires: a
      * keyed drain for another key in that namespace returns without transport. Different
@@ -291,7 +307,8 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * value cannot be read stays pending, emits [MutationFailed], and blocks only its own key. An
      * intent in conflict stays retryable, emits [MutationFailed], and does not block other
      * namespaces when its refresh fails or when the codec can't encode and decode the value that
-     * its merge returns. A cancellation, including a `withTimeout` that expires inside a read
+     * its merge returns. It parks when a merge is registered and the codec can't encode and decode
+     * the server's current value. A cancellation, including a `withTimeout` that expires inside a read
      * or a push, ends the pass.
      * Global processing is
      * deterministic by durable client sequence within an effective identity and does not promise
@@ -350,13 +367,66 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
     /**
      * Returns the durably parked intents. Dead letters contain only `PARKED` entries, and retired
      * history never appears. An intent never parks after its acknowledgement is durably recorded.
-     * The server can still have accepted a parked intent. It accepted every intent whose
-     * [MutationFailure.detail] is `ack-value-encode`.
+     * The server can still have accepted a parked intent. [DeadLetter.acceptance] shows what the
+     * journal knows.
      */
     @ExperimentalStoreApi
     public suspend fun deadLetters(): List<DeadLetter> {
         checkOpen()
         return engine.deadLetters()
+    }
+
+    /**
+     * Permanently removes the dead letter [mutationId] and its journal rows.
+     *
+     * The removed intent no longer holds back the retirement prefix, so a later drain can report a
+     * greater prefix to [MutationServer.retire] and prune completed history. This function calls
+     * neither the server nor the key resolver, and it does not change the value in the store. If
+     * [DeadLetter.acceptance] is not [MutationAcceptance.NOT_ACCEPTED], read the key with
+     * [Freshness.MustBeFresh] to get the server's value.
+     *
+     * @return false if [deadLetters] has no entry for [mutationId]
+     */
+    @ExperimentalStoreApi
+    public suspend fun discardDeadLetter(mutationId: String): Boolean {
+        checkOpen()
+        return engine.discardDeadLetter(mutationId)
+    }
+
+    /**
+     * Requeues a dead letter that the server did not accept. Equivalent to
+     * [requeueDeadLetter] with `allowDuplicate = false`.
+     */
+    @ExperimentalStoreApi
+    public suspend fun requeueDeadLetter(mutationId: String): String? =
+        requeueDeadLetter(mutationId, allowDuplicate = false)
+
+    /**
+     * Replaces the dead letter [mutationId] with a new intent that has the same mutator, stored
+     * arguments, and key, in one journal transaction.
+     *
+     * The new intent goes to the end of the queue, after every intent already queued for the key,
+     * with a new mutation ID and a new idempotency key. If the server redirected the key since the
+     * original [mutate] call, the new intent uses the redirected key. A later drain runs the
+     * mutator on the confirmed value at that time, so the stored values of the dead letter are not
+     * used. This function calls neither the server nor the key resolver.
+     *
+     * Because the idempotency key is new, the server can't recognize the intent as a repeat. A dead
+     * letter whose [DeadLetter.acceptance] is [MutationAcceptance.UNKNOWN] is requeued only if
+     * [allowDuplicate] is true, and the server can then apply the write twice. A dead letter whose
+     * acceptance is [MutationAcceptance.ACCEPTED] is never requeued.
+     *
+     * @return the new mutation ID, or null if [deadLetters] has no entry for [mutationId]
+     * @throws IllegalStateException if the acceptance does not permit the requeue, if the mutator is
+     * not registered, or if its codec can't decode the stored arguments. The dead letter stays.
+     */
+    @ExperimentalStoreApi
+    public suspend fun requeueDeadLetter(
+        mutationId: String,
+        allowDuplicate: Boolean,
+    ): String? {
+        checkOpen()
+        return engine.requeueDeadLetter(mutationId, allowDuplicate)
     }
 
     /** The replay-buffered projection-failure containment stream owned by the mutation engine. */
@@ -397,9 +467,18 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
         engine.tombstoneSnapshot(KeyIdentity(namespace, canonicalId))
 
     override fun close() {
-        // The stateful transition wakes any stream suspended on a resolver-retry subscription:
-        // the waiter observes the closed signal, cancels promptly, and its `first` releases the
-        // retry subscription.
+        // Closing here, and not only from the completion handler, keeps close() from returning while
+        // a concurrent parent cancellation is still running that handler.
+        closeEverything()
+        lifetime.complete()
+    }
+
+    /** Every step is idempotent, so [close] and the end of [lifetime] can both run this. */
+    private fun closeEverything() {
+        // The stateful transition wakes any stream suspended on hydration, key resolution, the
+        // projection fence, or a resolver-retry subscription: the waiter observes the closed
+        // signal, cancels promptly, and its `first` releases the retry subscription. Closing the
+        // delegate ends the other streams.
         closed.value = true
         delegate.close()
         engine.releaseJournal()
@@ -410,6 +489,39 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
             throw IllegalStateException("Store is closed.")
         }
     }
+
+    /**
+     * Runs [block], or cancels it when the store closes so that a stream doesn't wait for it. Its
+     * failure goes through [closeAsCancellation].
+     */
+    private suspend fun <T> cancelOnClose(block: suspend () -> T): T =
+        try {
+            coroutineScope {
+                val work = this
+                val watcher =
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        closed.first { it }
+                        work.cancel(CancellationException("Store is closed."))
+                    }
+                block().also { watcher.cancel() }
+            }
+        } catch (failure: IllegalStateException) {
+            throw closeAsCancellation(failure)
+        }
+
+    /**
+     * Returns the failure that an active collector receives for [failure]. An operation that starts
+     * after [close] fails with [IllegalStateException], but a collector that started earlier ends
+     * with a cancellation.
+     */
+    private fun closeAsCancellation(failure: Throwable): Throwable =
+        if (
+            closed.value && failure is IllegalStateException && failure !is CancellationException
+        ) {
+            CancellationException("Store is closed.", failure)
+        } else {
+            failure
+        }
 
     private suspend fun facadeSignalSnapshot(identity: KeyIdentity): FacadeSignalSnapshot {
         val snapshot =
@@ -496,7 +608,7 @@ private enum class ProjectionFenceOutcome {
     Closed,
 }
 
-/** One element of the alias-guarded facade stream: an emission, completion, or reroute marker. */
+/** One element of the alias-guarded facade stream: an emission, or a marker that ends the flow. */
 private sealed interface FacadeStreamElement<out V> {
     class Emission<V>(
         val result: StoreResult<V>,
@@ -505,6 +617,10 @@ private sealed interface FacadeStreamElement<out V> {
     object Completed : FacadeStreamElement<Nothing>
 
     object Rerouted : FacadeStreamElement<Nothing>
+
+    class Failed(
+        val failure: Throwable,
+    ) : FacadeStreamElement<Nothing>
 }
 
 /**
@@ -522,7 +638,9 @@ private sealed interface FacadeStreamElement<out V> {
  * before the delegate exists and first run only after it does.
  *
  * @throws IllegalArgumentException if [valueCodecVersion] is not positive, or if [configure]
- * installs no `fetcher { }`, `fetcherOfResult { }`, or `fetcher(Fetcher)` door
+ * installs no `fetcher { }`, `fetcherOfResult { }`, or `fetcher(Fetcher)` door, or if [configure]
+ * calls [MutationStoreBuilder.requireAtomicAcknowledgement] with adapters that don't share one
+ * transaction
  */
 @ExperimentalStoreApi
 public fun <K : StoreKey, V : Any> mutationStore(
@@ -538,6 +656,7 @@ public fun <K : StoreKey, V : Any> mutationStore(
     }
     val configuration = MutationStoreBuilder<K, V>().apply(configure).snapshot()
     var boundDelegate: Store<K, V>? = null
+    val clearTracker = MutationClearTracker()
     val engine =
         MutationEngine(
             registry = registry,
@@ -557,13 +676,18 @@ public fun <K : StoreKey, V : Any> mutationStore(
             bookkeeper = configuration.bookkeeper,
             sourceOfTruth = configuration.sourceOfTruth,
             baseReader = { key -> checkNotNull(boundDelegate).confirmedBaseOrNull(key) },
-            freshnessBarrier = { key -> checkNotNull(boundDelegate).completeFreshnessBarrier(key) },
+            freshnessBarrier = { key -> checkNotNull(boundDelegate).get(key, Freshness.MustBeFresh) },
             absentAdoption = { key -> checkNotNull(boundDelegate).clear(key) },
             namespaceInvalidation = { namespace ->
                 checkNotNull(boundDelegate).invalidateNamespace(namespace)
             },
             wallClock = configuration.wallClock ?: MutationsSystemWallClock,
+            acknowledgementJournal = configuration.acknowledgementJournal,
+            clearTracker = clearTracker,
         )
+    // A parent cancels its children in the order they were added, so this job comes before the
+    // delegate's. The facade is then closed before the delegate cancels its work, as in close().
+    val lifetime = Job(configuration.parentScope?.coroutineContext?.get(Job))
     val delegate =
         store<K, V> {
             configuration.applyCoreConfiguration(this)
@@ -573,23 +697,11 @@ public fun <K : StoreKey, V : Any> mutationStore(
     val runtime = checkNotNull(delegate.runtime())
     engine.bind(runtime.writeHandle)
     return MutationStore(
-        delegate = delegate,
+        delegate = ClearTrackingStore(delegate, clearTracker),
         engine = engine,
         keyEvents = runtime.keyEvents,
+        lifetime = lifetime,
     )
-}
-
-/**
- * Completes the conflict freshness barrier without using its returned value as authoritative
- * `theirs`. A server-confirmed deletion satisfies the barrier; every other failure propagates.
- */
-private suspend fun <K : StoreKey, V : Any> Store<K, V>.completeFreshnessBarrier(key: K) {
-    try {
-        get(key, Freshness.MustBeFresh)
-        Unit
-    } catch (failure: StoreException) {
-        if (failure.error !is StoreError.Missing) throw failure
-    }
 }
 
 /**

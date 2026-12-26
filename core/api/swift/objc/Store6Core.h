@@ -8,7 +8,7 @@
 
 @class Store6CoreFetchPlanSkip, Store6CoreFetcherResultDeleted, Store6CoreFreshnessCachedOrFetch, Store6CoreFreshnessContext, Store6CoreFreshnessEvidence, Store6CoreFreshnessLocalOnly, Store6CoreFreshnessMustBeFresh, Store6CoreFreshnessStaleIfError, Store6CoreKeyEvents, Store6CoreKeyStatus, Store6CoreKotlinAbstractCoroutineContextElement, Store6CoreKotlinAbstractCoroutineContextKey<B, E>, Store6CoreKotlinArray<T>, Store6CoreKotlinEnum<E>, Store6CoreKotlinEnumCompanion, Store6CoreKotlinException, Store6CoreKotlinIllegalStateException, Store6CoreKotlinRuntimeException, Store6CoreKotlinThrowable, Store6CoreKotlinx_coroutines_coreCoroutineDispatcher, Store6CoreKotlinx_coroutines_coreCoroutineDispatcherKey, Store6CoreOrigin, Store6CoreSourceAdoption, Store6CoreStoreBuilder<K, V>, Store6CoreStoreError, Store6CoreStoreErrorConflict, Store6CoreStoreErrorConversion, Store6CoreStoreErrorFetch, Store6CoreStoreErrorFreshnessUnsatisfiable, Store6CoreStoreErrorMissing, Store6CoreStoreErrorPersistence, Store6CoreStoreException, Store6CoreStoreNamespace, Store6CoreStoreResultData<V>, Store6CoreStoreResultError, Store6CoreStoreResultLoading, Store6CoreStoreResultRevalidated, Store6CoreStoreResults;
 
-@protocol Store6CoreBookkeeper, Store6CoreFetchPlan, Store6CoreFetcher, Store6CoreFetcherResult, Store6CoreFreshness, Store6CoreFreshnessValidator, Store6CoreKotlinComparable, Store6CoreKotlinContinuation, Store6CoreKotlinContinuationInterceptor, Store6CoreKotlinCoroutineContext, Store6CoreKotlinCoroutineContextElement, Store6CoreKotlinCoroutineContextKey, Store6CoreKotlinFunction, Store6CoreKotlinIterator, Store6CoreKotlinSuspendFunction0, Store6CoreKotlinSuspendFunction1, Store6CoreKotlinx_coroutines_coreCoroutineScope, Store6CoreKotlinx_coroutines_coreFlow, Store6CoreKotlinx_coroutines_coreFlowCollector, Store6CoreKotlinx_coroutines_coreRunnable, Store6CoreOverlay, Store6CoreSourceOfTruth, Store6CoreStore, Store6CoreStoreKey, Store6CoreStoreMeta, Store6CoreStoreResult, Store6CoreStoreRuntime, Store6CoreStoreTelemetry, Store6CoreStoreWriteHandle, Store6CoreWallClock;
+@protocol Store6CoreAcknowledgementTransaction, Store6CoreBookkeeper, Store6CoreFetchPlan, Store6CoreFetcher, Store6CoreFetcherResult, Store6CoreFreshness, Store6CoreFreshnessValidator, Store6CoreKotlinComparable, Store6CoreKotlinContinuation, Store6CoreKotlinContinuationInterceptor, Store6CoreKotlinCoroutineContext, Store6CoreKotlinCoroutineContextElement, Store6CoreKotlinCoroutineContextKey, Store6CoreKotlinFunction, Store6CoreKotlinIterator, Store6CoreKotlinSuspendFunction0, Store6CoreKotlinSuspendFunction1, Store6CoreKotlinx_coroutines_coreCoroutineScope, Store6CoreKotlinx_coroutines_coreFlow, Store6CoreKotlinx_coroutines_coreFlowCollector, Store6CoreKotlinx_coroutines_coreRunnable, Store6CoreOverlay, Store6CoreSourceOfTruth, Store6CoreStore, Store6CoreStoreKey, Store6CoreStoreMeta, Store6CoreStoreResult, Store6CoreStoreRuntime, Store6CoreStoreTelemetry, Store6CoreStoreWriteHandle, Store6CoreWallClock;
 
 NS_ASSUME_NONNULL_BEGIN
 #pragma clang diagnostic push
@@ -496,6 +496,19 @@ __attribute__((swift_name("StoreResultRevalidated")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
+__attribute__((swift_name("AcknowledgementTransaction")))
+@protocol Store6CoreAcknowledgementTransaction
+@required
+- (void)onCommitted __attribute__((swift_name("onCommitted()")));
+- (void)write __attribute__((swift_name("write()")));
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+ *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
+*/
 __attribute__((swift_name("Bookkeeper")))
 @protocol Store6CoreBookkeeper
 @required
@@ -887,6 +900,12 @@ __attribute__((swift_name("StoreWriteHandle")))
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
+- (void)commitAcknowledgementKey:(id<Store6CoreStoreKey>)key value:(id _Nullable)value etag:(NSString * _Nullable)etag freshnessEvidence:(Store6CoreFreshnessEvidence * _Nullable)freshnessEvidence adoption:(Store6CoreSourceAdoption * _Nullable)adoption transaction:(id<Store6CoreAcknowledgementTransaction>)transaction completionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("commitAcknowledgement(key:value:etag:freshnessEvidence:adoption:transaction:completionHandler:)")));
+
+/**
+ * @note This method converts instances of CancellationException to errors.
+ * Other uncaught Kotlin exceptions are fatal.
+*/
 - (void)confirmFreshKey:(id<Store6CoreStoreKey>)key etag:(NSString * _Nullable)etag completionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("confirmFresh(key:etag:completionHandler:)")));
 
 /**
@@ -894,6 +913,17 @@ __attribute__((swift_name("StoreWriteHandle")))
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)markStaleKey:(id<Store6CoreStoreKey>)key completionHandler_:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("markStale(key:completionHandler_:)")));
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.InternalStoreApi
+*/
+__attribute__((swift_name("TransactionParticipant")))
+@protocol Store6CoreTransactionParticipant
+@required
+@property (readonly) id transactionOwner __attribute__((swift_name("transactionOwner")));
 @end
 
 

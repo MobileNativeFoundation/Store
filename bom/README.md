@@ -5,7 +5,7 @@ as a platform dependency, it pins every Store 6 artifact of the same release to 
 align the modules you use without stating each version:
 
 ```kotlin
-implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
+implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
 implementation("org.mobilenativefoundation.store:store6-core")
 ```
 

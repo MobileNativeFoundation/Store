@@ -18,7 +18,7 @@ version:
 
 ```kotlin
 plugins {
-    kotlin("jvm") version "2.3.20"
+    kotlin("jvm") version "2.3.21"
     id("com.google.devtools.ksp") version "2.3.10"
     id("androidx.room3") version "3.0.0"
 }
@@ -32,7 +32,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
     implementation("org.mobilenativefoundation.store:store6-core")
     implementation("org.mobilenativefoundation.store:store6-room")
     implementation("androidx.room3:room3-runtime:3.0.0")
@@ -161,7 +161,7 @@ contracts on every target where you execute them.
 
 ## Compatibility
 
-`room` targets `androidx.room3` 3.0.0 with Kotlin 2.3.20 and `androidx.sqlite` 2.7.0.
+`room` targets `androidx.room3` 3.0.0 with Kotlin 2.3.21 and `androidx.sqlite` 2.7.0.
 
 Supported targets:
 

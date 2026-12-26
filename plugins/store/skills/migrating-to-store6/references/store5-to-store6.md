@@ -1,6 +1,6 @@
 # Store 5 to Store 6 translation tables
 
-Every spelling below is verified against the `v6.0.0-alpha01` tag, except those marked `6.0.0-alpha02`. Rows marked "nearest translation" are intent translations, not behavioral equivalents. The differences are stated in the row.
+Every spelling below is verified against the `v6.0.0-alpha01` tag, except those marked `6.0.0-alpha02` or `6.0.0-alpha03`. Rows marked "nearest translation" are intent translations, not behavioral equivalents. The differences are stated in the row.
 
 ## Imports
 
@@ -31,7 +31,7 @@ val store = store<UserKey, User> {
 | --- | --- |
 | `Fetcher.of { }` | `fetcher { key -> value }` (sugar that returns the value or throws) |
 | `Fetcher.ofResult { }` | `fetcherOfResult { key -> FetcherResult }` with the full result vocabulary: `Success(value, etag)`, `Error(cause)`, `NotModified(etag)` (emits `Revalidated`, or `StoreError.Missing` when there is no local value), `Deleted` (clears without refetch). Needs `@OptIn(ExperimentalStoreApi::class)`, because `FetcherResult` is experimental. |
-| Fallback fetcher chains | No engine support. Store performs zero retries and no fallback chain. Compose them inside your fetcher. |
+| Fallback fetcher chains | No engine support. Store performs zero retries and no fallback chain. Compose them inside your fetcher. From `6.0.0-alpha03`, an open `MaxAge` stream tries again one bound after a failed refetch. |
 | `sourceOfTruth = SourceOfTruth.of(reader, writer, delete, deleteAll)` | `persistence(sot)` where `sot` implements the seam interface `SourceOfTruth<K, V>` (`reader(key): Flow<V?>`, `write(key, value)`, `delete(key)`, `deleteNamespace(namespace)`, `deleteAll()`). `persistence` and the interface are `@ExperimentalStoreApi`, and implementing the interface additionally requires that you opt in to `DelicateStoreApi`. Prefer the `store6-room` or `store6-sqldelight` adapter. |
 | `validator(Validator.by { ... })` | No validity hook for each item. Use `Freshness` on each call (usually `MaxAge`) plus `invalidate*`. The experimental `FreshnessValidator` seam is a read planner, not a validity check. |
 | `scope(...)` | From `6.0.0-alpha02`, `parentScope(scope)` closes the store when `scope` is cancelled. Unlike Store 5, the store does not use the scope's dispatcher. Set `dispatcher(...)`, which defaults to `Dispatchers.Default`. In `6.0.0-alpha01` there is no counterpart. In both, `close()` releases the store. After close, operations fail with `IllegalStateException("Store is closed.")`. |

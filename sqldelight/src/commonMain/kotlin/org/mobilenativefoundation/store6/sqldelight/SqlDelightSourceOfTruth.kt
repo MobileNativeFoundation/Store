@@ -2,7 +2,6 @@ package org.mobilenativefoundation.store6.sqldelight
 
 import app.cash.sqldelight.Query
 import app.cash.sqldelight.Transacter
-import app.cash.sqldelight.TransactionCallbacks
 import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -12,11 +11,12 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+import org.mobilenativefoundation.store6.core.InternalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
+import org.mobilenativefoundation.store6.core.seam.TransactionParticipant
 import org.mobilenativefoundation.store6.core.seam.TransactionalSourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.WallClock
 import org.mobilenativefoundation.store6.sqldelight.internal.DriverAccess
@@ -29,8 +29,9 @@ import kotlin.coroutines.CoroutineContext
  * SQLDelight-backed source of truth that upholds the Store reader and mutation contract. Every
  * [reader] first emits the current row or `null`, remains live without completing normally, and
  * observes matching writes (including equal-value rewrites) and deletes. A normally returning
- * mutation has applied its final row or absence and published the matching notification; a
- * mutation that throws has not been applied.
+ * mutation has applied its final row or absence and published the matching notification. A
+ * mutation that throws has not been applied, unless a SQLDelight query listener threw. SQLDelight
+ * runs listeners after the commit, so the mutation is then applied and readers are notified.
  *
  * Every user-row mutation and its matching metadata mutation execute in one [Transacter]
  * transaction, closing the durable user-row/sidecar atomicity boundary. The supplied query and
@@ -60,13 +61,20 @@ import kotlin.coroutines.CoroutineContext
  * reporting that failure, preventing cooperatively cancellable work from resuming after rollback.
  * Non-cooperative suspension is unsupported.
  *
+ * Let a failure inside a [withTransaction] block or a mutation callback propagate. If the code
+ * catches the failure of a nested transaction and SQLDelight then rolls everything back, the
+ * enclosing call throws [IllegalStateException]. If another nested transaction succeeds after the
+ * caught failure, SQLDelight commits, and keeps the statements that ran before the failure. In a
+ * transaction that the app opened with SQLDelight, this adapter cannot detect the rollback, and the
+ * app's transaction can return normally.
+ *
  * @param K the key type used to locate a row
  * @param V the non-null row type
  */
 @ExperimentalStoreApi
-@OptIn(DelicateStoreApi::class)
+@OptIn(DelicateStoreApi::class, InternalStoreApi::class)
 public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
-    driver: SqlDriver,
+    private val driver: SqlDriver,
     private val transacter: Transacter,
     private val readQuery: (K) -> Query<V>,
     private val writeRow: (K, V) -> Unit,
@@ -75,11 +83,18 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
     private val deleteAllRows: () -> Unit,
     wallClock: WallClock? = null,
     private val readContext: CoroutineContext = Dispatchers.Default,
-) : TransactionalSourceOfTruth<K, V> {
+) : TransactionalSourceOfTruth<K, V>, TransactionParticipant {
     private val sidecar = MetaSidecar(driver, transacter)
     private val driverAccess = DriverAccess.forDriver(driver)
     private val clock = wallClock ?: SqlDelightSystemWallClock
     private val activeReaders = MutableStateFlow<Map<KeyIdentity, ReaderEntry>>(emptyMap())
+
+    /** What the outermost call of this adapter changed so far. Guarded by [driverAccess]. */
+    private var openScopes: MutableList<MutationScope>? = null
+
+    @InternalStoreApi
+    override val transactionOwner: Any
+        get() = driver
 
     override fun reader(key: K): Flow<V?> = flow {
         val identity = KeyIdentity(key)
@@ -88,9 +103,7 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
             val query = readQuery(key)
             emitAll(
                 signal.map {
-                    driverAccess.withAccess {
-                        withContext(readContext) { query.executeAsOneOrNull() }
-                    }
+                    driverAccess.withQueryAccess(readContext) { query.executeAsOneOrNull() }
                 },
             )
         } finally {
@@ -103,8 +116,7 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
         value: V,
     ) {
         driverAccess.withMutationAccess {
-            transacter.transaction {
-                publishAfterCommit(MutationScope.Key(KeyIdentity(key)))
+            transact(MutationScope.Key(KeyIdentity(key))) {
                 writeRow(key, value)
                 sidecar.stampWrite(key.namespace.value, key.canonicalId(), clock.nowEpochMillis())
             }
@@ -113,8 +125,7 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
 
     override suspend fun delete(key: K) {
         driverAccess.withMutationAccess {
-            transacter.transaction {
-                publishAfterCommit(MutationScope.Key(KeyIdentity(key)))
+            transact(MutationScope.Key(KeyIdentity(key))) {
                 deleteRow(key)
                 sidecar.deleteRow(key.namespace.value, key.canonicalId())
             }
@@ -123,8 +134,7 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
 
     override suspend fun deleteNamespace(namespace: StoreNamespace) {
         driverAccess.withMutationAccess {
-            transacter.transaction {
-                publishAfterCommit(MutationScope.Namespace(namespace.value))
+            transact(MutationScope.Namespace(namespace.value)) {
                 deleteNamespaceRows(namespace)
                 sidecar.deleteNamespaceRows(namespace.value)
             }
@@ -133,8 +143,7 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
 
     override suspend fun deleteAll() {
         driverAccess.withMutationAccess {
-            transacter.transaction {
-                publishAfterCommit(MutationScope.All)
+            transact(MutationScope.All) {
                 deleteAllRows()
                 sidecar.deleteAllRows()
             }
@@ -144,8 +153,54 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
     override suspend fun <R> withTransaction(block: suspend () -> R): R =
         driverAccess.withMutationAccess {
             val context = currentCoroutineContext()
-            transacter.transactionWithResult { runNonSuspending(context, block) }
+            transact(scope = null) { runNonSuspending(context, block) }
         }
+
+    /**
+     * Runs [body] in one transaction, and signals the readers of [scope] once it has committed.
+     *
+     * SQLDelight rolls the outermost transaction back when its last nested transaction failed, even
+     * if the body caught that failure and returned. It then returns the body's result as if it had
+     * committed. The outermost call turns that result into a failure.
+     *
+     * SQLDelight runs the app's query listeners before commit hooks, so a listener that throws
+     * skips the hook that signals readers. The outermost call then signals them itself. A signal
+     * without a commit is safe, because it only makes readers query the same row again.
+     */
+    private fun <R> transact(
+        scope: MutationScope?,
+        body: () -> R,
+    ): R {
+        openScopes?.let { scopes ->
+            scope?.let(scopes::add)
+            return transacter.transactionWithResult { body() }
+        }
+
+        val scopes = mutableListOf<MutationScope>()
+        scope?.let(scopes::add)
+        openScopes = scopes
+        var bodyReturned = false
+        var rolledBack = false
+        var signaled = false
+        try {
+            val result =
+                transacter.transactionWithResult {
+                    afterRollback { rolledBack = true }
+                    afterCommit {
+                        signaled = true
+                        signalReaders(scopes)
+                    }
+                    body().also { bodyReturned = true }
+                }
+            check(!rolledBack) { ROLLED_BACK_MESSAGE }
+            return result
+        } catch (failure: Throwable) {
+            if (bodyReturned && !rolledBack && !signaled) signalReaders(scopes)
+            throw failure
+        } finally {
+            openScopes = null
+        }
+    }
 
     private fun acquireReader(key: KeyIdentity): MutableStateFlow<Long> {
         while (true) {
@@ -180,12 +235,10 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
         }
     }
 
-    private fun TransactionCallbacks.publishAfterCommit(scope: MutationScope) {
-        afterCommit {
-            val readers = activeReaders.value
-            readers.forEach { (key, entry) ->
-                if (scope.affects(key)) entry.signal.update { it + 1L }
-            }
+    private fun signalReaders(scopes: List<MutationScope>) {
+        if (scopes.isEmpty()) return
+        activeReaders.value.forEach { (key, entry) ->
+            if (scopes.any { it.affects(key) }) entry.signal.update { it + 1L }
         }
     }
 
@@ -221,3 +274,8 @@ public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
         }
     }
 }
+
+private const val ROLLED_BACK_MESSAGE =
+    "The SQLDelight transaction for this store rolled back, so nothing was saved. Either " +
+        "a nested transaction called rollback(), or one failed and the code around it caught the " +
+        "failure. Let failures propagate out of the transaction."

@@ -1,12 +1,21 @@
 import argparse
+import base64
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
 import xml.etree.ElementTree as ET
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -29,6 +38,20 @@ SCENARIO_MARKER_FORM = re.compile(
 # Lincheck's own Reporter.logIteration prints this once per scenario at LoggingLevel.INFO. The
 # marker states the plan; these lines are what the model checker actually ran.
 ITERATION_FORM = re.compile(r'[ \t]*= Iteration (\d+) / (\d+) =')
+
+CENTRAL_PORTAL_URL = 'https://central.sonatype.com'
+CENTRAL_CREDENTIALS = ['ORG_GRADLE_PROJECT_mavenCentralUsername', 'ORG_GRADLE_PROJECT_mavenCentralPassword']
+
+
+# Gradle also writes these. Central doesn't require them, and it limits how many files a publisher
+# can release in a month.
+REDUNDANT_CHECKSUMS = ('.asc.md5', '.asc.sha1', '.sha256', '.sha512')
+
+
+class CentralHttpError(ValueError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
 
 
 def write_json(path, value):
@@ -136,7 +159,10 @@ def gradle_project(artifact, prefix):
     return ':' + artifact[len(prefix):]
 
 
-def publish_modules(record, path, publish, prefix):
+def publish_snapshots(record, path, publish, prefix):
+    """Publish each module to the snapshot repository, which has no deployments and accepts replacements."""
+    if not record['version'].endswith('-SNAPSHOT'):
+        raise ValueError('only snapshots publish module by module; a release is one Central deployment')
     if Path(path).exists():
         raise ValueError('publication receipt already exists; inspect and repair instead of republishing')
     projects = {module: gradle_project(module, prefix) for module in record['artifacts']}
@@ -145,9 +171,8 @@ def publish_modules(record, path, publish, prefix):
     for module in record['artifacts']:
         receipt['attempting_module'] = module
         write_json(path, receipt)
-        task = 'publishToMavenCentral' if record['version'].endswith('-SNAPSHOT') else 'publishAndReleaseToMavenCentral'
         try:
-            publish(f'{projects[module]}:{task}')
+            publish([f'{projects[module]}:publishToMavenCentral'])
         except BaseException:
             receipt['publication_status'] = 'partial'
             write_json(path, receipt)
@@ -157,6 +182,234 @@ def publish_modules(record, path, publish, prefix):
         write_json(path, receipt)
     receipt['publication_status'] = 'complete'
     write_json(path, receipt)
+    return receipt
+
+
+class CentralPortal:
+    """The Central Portal Publisher API: https://central.sonatype.org/publish/publish-portal-api/"""
+
+    def __init__(self, username, password, base_url=CENTRAL_PORTAL_URL, poll_seconds=30):
+        self.token = base64.b64encode(f'{username}:{password}'.encode()).decode()
+        self.base_url = base_url
+        self.poll_seconds = poll_seconds
+
+    def request(self, method, path, query=None, body=None, headers=None, timeout=60):
+        url = f'{self.base_url}/api/v1/publisher/{path}'
+        if query:
+            url += '?' + urllib.parse.urlencode(query)
+        request = urllib.request.Request(url, data=body, method=method, headers={
+            'Authorization': f'Bearer {self.token}', 'Accept': 'application/json',
+            'User-Agent': 'store6-release-control', **(headers or {})})
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read().decode()
+        except urllib.error.HTTPError as error:
+            try:
+                detail = error.read().decode(errors='replace').strip()
+            except (OSError, http.client.HTTPException):
+                detail = 'the answer was cut off'
+            raise CentralHttpError(error.code, f'Central answered {error.code} to {method} {path}: {detail}') from error
+        except http.client.HTTPException as error:
+            raise OSError(f'incomplete answer to {method} {path}: {error!r}') from error
+
+    def upload(self, bundle, name):
+        """Upload a bundle that Central validates and then holds. Only publish() can release it."""
+        boundary = uuid.uuid4().hex
+        body = bundle.with_suffix('.multipart')
+        with body.open('wb') as target, bundle.open('rb') as source:
+            target.write((f'--{boundary}\r\nContent-Disposition: form-data; name="bundle"; filename="{bundle.name}"\r\n'
+                          'Content-Type: application/octet-stream\r\n\r\n').encode())
+            shutil.copyfileobj(source, target)
+            target.write(f'\r\n--{boundary}--\r\n'.encode())
+        with body.open('rb') as source:
+            deployment = self.request('POST', 'upload', dict(name=name, publishingType='USER_MANAGED'), source, {
+                'Content-Type': f'multipart/form-data; boundary={boundary}',
+                'Content-Length': str(body.stat().st_size)}, timeout=1800).strip()
+        body.unlink()
+        if not re.fullmatch(r'[0-9A-Za-z-]+', deployment):
+            raise ValueError(f'Central returned no deployment id: {deployment!r}')
+        return deployment
+
+    def status(self, deployment):
+        return json.loads(self.request('POST', 'status', dict(id=deployment)))
+
+    def publish(self, deployment):
+        """Ask once. When the answer is lost, only the deployment's state tells whether Central accepted."""
+        try:
+            self.request('POST', f'deployment/{deployment}', timeout=300)
+        except CentralHttpError as error:
+            if error.code < 500:
+                raise
+            print(error, file=sys.stderr)
+        except OSError as error:
+            print(f'No answer to the publish request: {error}', file=sys.stderr)
+
+    def drop(self, deployment, minutes=30):
+        """Ask until Central confirms, or no longer knows the deployment."""
+        deadline = time.monotonic() + minutes * 60
+        while True:
+            try:
+                self.request('DELETE', f'deployment/{deployment}', timeout=300)
+                return
+            except CentralHttpError as error:
+                if error.code == 404:
+                    return
+                if (error.code < 500 and error.code != 429) or time.monotonic() >= deadline:
+                    raise
+                print(error, file=sys.stderr)
+            except OSError as error:
+                if time.monotonic() >= deadline:
+                    raise
+                print(f'No answer to the drop request: {error}', file=sys.stderr)
+            time.sleep(self.poll_seconds)
+
+    def wait(self, deployment, target, pending, minutes):
+        """Poll until the deployment reaches the target state. A lost or 5xx answer is asked again."""
+        deadline = time.monotonic() + minutes * 60
+        while True:
+            state = None
+            try:
+                status = self.status(deployment)
+                state = status.get('deploymentState')
+            except CentralHttpError as error:
+                if error.code < 500 and error.code != 429:
+                    raise
+                print(error, file=sys.stderr)
+            except OSError as error:
+                print(f'No answer from Central: {error}', file=sys.stderr)
+            if state == target:
+                return status
+            if state == 'FAILED':
+                raise ValueError(f'Central rejected deployment {deployment}: ' + json.dumps(status.get('errors')))
+            if state is not None and state not in pending:
+                raise ValueError(f'deployment {deployment} is {state}; expected {target}')
+            if time.monotonic() >= deadline:
+                raise ValueError(f'deployment {deployment} was not {target} after {minutes} minutes; '
+                                 f'last state: {state or "unknown"}')
+            time.sleep(self.poll_seconds)
+
+
+def bundle_publications(repository, bundle, version, group, artifacts, bom):
+    """Check a staged Maven repository and zip it. Return the publications that it holds."""
+    root = repository / group.replace('.', '/')
+    publications = sorted(path.name for path in root.iterdir()) if root.is_dir() else []
+    publication_versions(root, version, group, artifacts, artifacts, publications, bom=bom)
+    # Central generates maven-metadata itself.
+    files = sorted(path for path in repository.rglob('*')
+                   if path.is_file() and not path.name.startswith('maven-metadata')
+                   and not path.name.endswith(REDUNDANT_CHECKSUMS))
+    for path in files:
+        if path.parent.name != version or path.parent.parent.parent != root:
+            raise ValueError(f'staged file outside version {version} of {group}: {path.relative_to(repository)}')
+        if path.suffix in ['.asc', '.md5', '.sha1']:
+            continue
+        for suffix in ['.asc', '.md5', '.sha1']:
+            if not path.with_name(path.name + suffix).is_file():
+                raise ValueError(f'staged file has no {suffix}: {path.relative_to(repository)}')
+    bundle.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(bundle, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for path in files:
+            archive.write(path, path.relative_to(repository).as_posix())
+    return publications
+
+
+def check_deployment(receipt, status):
+    group_path = f"pkg:maven/{receipt['group']}/"
+    expected = {f"{group_path}{publication}@{receipt['version']}" for publication in receipt['publications']}
+    reported = {urllib.parse.unquote(purl.split('?')[0]) for purl in status.get('purls') or []}
+    if reported != expected:
+        raise ValueError(f"deployment {receipt['deployment_id']} does not match the bundle: " +
+                         ', '.join(sorted(reported ^ expected)))
+
+
+def deploy(receipt, save, stage, portal, *, group, prefix, build):
+    """Upload every module as one deployment and wait until Central validates it. Release nothing."""
+    version = receipt['version']
+    tasks = [gradle_project(module, prefix) + ':publishAllPublicationsToCentralStagingRepository'
+             for module in receipt['artifacts']]
+
+    def advance(status, **fields):
+        receipt.update(fields, publication_status=status)
+        save(receipt)
+
+    advance('staging')
+    repository = build / 'central-staging'
+    if repository.exists():
+        shutil.rmtree(repository)
+    stage(tasks)
+    bundle = build / 'central-bundle.zip'
+    publications = bundle_publications(repository, bundle, version, group, receipt['artifacts'], prefix + 'bom')
+    with bundle.open('rb') as source:
+        digest = hashlib.file_digest(source, 'sha256').hexdigest()
+    advance('uploading', group=group, publications=publications, bundle_sha256=digest, bundle_bytes=bundle.stat().st_size)
+    deployment = portal.upload(bundle, f'{group}-{version}')
+    print(f'Central deployment {deployment}: {len(publications)} publications, {bundle.stat().st_size} bytes', flush=True)
+    advance('validating', deployment_id=deployment)
+    status = portal.wait(deployment, 'VALIDATED', ['PENDING', 'VALIDATING'], minutes=60)
+    advance('validated')
+    check_deployment(receipt, status)
+    print(f'Central validated deployment {deployment} and lists the same publications', flush=True)
+    return deployment
+
+
+def complete_release(receipt):
+    receipt.update(publication_status='complete', published_modules=receipt['artifacts'])
+
+
+def publish_release(record, path, stage, portal, **options):
+    """Release every module at once: the publish request is the only step that cannot be undone."""
+    if record['version'].endswith('-SNAPSHOT'):
+        raise ValueError('a snapshot is not a Central deployment')
+    if Path(path).exists():
+        raise ValueError('publication receipt already exists; inspect and repair instead of republishing')
+    receipt = dict(record, published_modules=[])
+    deployment = deploy(receipt, lambda value: write_json(path, value), stage, portal, **options)
+    receipt['publication_status'] = 'releasing'
+    write_json(path, receipt)
+    portal.publish(deployment)
+    portal.wait(deployment, 'PUBLISHED', ['VALIDATED', 'PUBLISHING'], minutes=120)
+    complete_release(receipt)
+    write_json(path, receipt)
+    return receipt
+
+
+def trial_deployment(context, version, manifest, path, stage, portal, **options):
+    """Upload and validate a version that no release uses, then drop it. Never request publication."""
+    if context['repository'] != manifest['repository']:
+        raise ValueError('publication repository is forbidden')
+    if context['event'] != 'workflow_dispatch' or context['sha'] != context['checked_out_sha']:
+        raise ValueError('a trial runs only by manual dispatch at the checked-out SHA')
+    trial = f"{version.removesuffix('-SNAPSHOT')}-trial{context['run_id']}.{context['run_attempt']}"
+    receipt = dict(context, version=trial, artifacts=manifest['artifacts'], classification='trial')
+    try:
+        deploy(receipt, lambda value: write_json(path, value),
+               lambda tasks: stage([*tasks, f'-PVERSION_NAME={trial}']), portal, **options)
+    except ValueError as error:
+        # Print it now, because a drop that fails too would hide it.
+        print(f'The trial failed: {error}', file=sys.stderr, flush=True)
+        raise
+    finally:
+        # Central refuses to drop a deployment that it is still validating, and a rejected one can't be released.
+        if receipt.get('publication_status') == 'validated':
+            portal.drop(receipt['deployment_id'])
+            receipt['publication_status'] = 'dropped'
+            write_json(path, receipt)
+            print(f"Dropped deployment {receipt['deployment_id']}", flush=True)
+    return receipt
+
+
+def reconcile_receipt(receipt, portal):
+    """Complete the receipt of a release that Central finished after its run stopped. Change nothing on Central."""
+    if receipt.get('publication_status') == 'complete':
+        return receipt
+    deployment = receipt.get('deployment_id')
+    if not deployment:
+        raise ValueError('the receipt has no deployment id, so this run did not release anything')
+    status = portal.status(deployment)
+    if status.get('deploymentState') != 'PUBLISHED':
+        raise ValueError(f"deployment {deployment} is {status.get('deploymentState')}, not PUBLISHED")
+    check_deployment(receipt, status)
+    complete_release(receipt)
     return receipt
 
 
@@ -546,6 +799,24 @@ def full_suite_validation(context, version, manifest, needs, executions, shards)
                             for record in sorted(records, key=lambda item: (item['task'], item.get('shard') or ''))])
 
 
+def validate_receipt(receipt, context, version, manifest):
+    if context['repository'] != manifest['repository'] or receipt['repository'] != context['repository']:
+        raise ValueError('record repair repository differs')
+    if receipt['source_sha'] != context['checked_out_sha'] or receipt['version'] != version:
+        raise ValueError('record repair source SHA or version differs')
+    if receipt['artifacts'] != manifest['artifacts'] or receipt['classification'] != 'validated':
+        raise ValueError('record repair inventory or validation differs')
+
+
+def gradle(arguments, environment=None):
+    subprocess.run(['./gradlew', *arguments, '--stacktrace'], check=True, env=environment)
+
+
+def stage_with_gradle(arguments):
+    # Staging writes local files. Without the credentials, no Gradle task can upload them.
+    gradle(arguments, {key: value for key, value in os.environ.items() if key not in CENTRAL_CREDENTIALS})
+
+
 def gh(*args, **kwargs):
     return subprocess.run(['gh', *args], check=True, text=True, **kwargs)
 
@@ -553,10 +824,13 @@ def gh(*args, **kwargs):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('command', choices=['version', 'provenance', 'matrix', 'full-suite', 'gate', 'reserve',
-                                           'publish', 'record', 'full-suite-execution', 'publication-versions'])
+                                           'publish', 'central-trial', 'reconcile', 'record', 'full-suite-execution',
+                                           'publication-versions'])
     parser.add_argument('--output', default='release-evidence.json')
     parser.add_argument('--receipt', default='publication-receipt.json')
     parser.add_argument('--repository')
+    parser.add_argument('--portal-url', default=CENTRAL_PORTAL_URL)
+    parser.add_argument('--poll-seconds', type=float, default=30)
     parser.add_argument('--modules', nargs='+')
     parser.add_argument('--publications', nargs='+')
     parser.add_argument('--log')
@@ -581,6 +855,12 @@ def main():
         print(f'Validated {count} publication POMs and Gradle metadata files at version {version}')
         return
     context = context_from_env()
+
+    def portal():
+        return CentralPortal(*(os.environ[key] for key in CENTRAL_CREDENTIALS), args.portal_url, args.poll_seconds)
+
+    options = dict(group=properties(ROOT / 'gradle.properties')['GROUP'], prefix=manifest['artifact_prefix'],
+                   build=ROOT / 'build')
     if args.command == 'provenance':
         append_outputs(context, version)
         write_json(args.output, dict(context, version=version, classification='validated'))
@@ -617,16 +897,19 @@ def main():
         validate_context(context, version, manifest)
         if record['source_sha'] != context['sha'] or record['version'] != version:
             raise ValueError('release evidence version or SHA differs')
-        publish_modules(record, args.receipt, lambda task: subprocess.run(['./gradlew', task, '--stacktrace'], check=True),
-                        manifest['artifact_prefix'])
+        if version.endswith('-SNAPSHOT'):
+            publish_snapshots(record, args.receipt, gradle, manifest['artifact_prefix'])
+        else:
+            publish_release(record, args.receipt, stage_with_gradle, portal(), **options)
+    elif args.command == 'central-trial':
+        trial_deployment(context, version, manifest, args.receipt, stage_with_gradle, portal(), **options)
+    elif args.command == 'reconcile':
+        receipt = json.loads(Path(args.receipt).read_text())
+        validate_receipt(receipt, context, version, manifest)
+        write_json(args.receipt, reconcile_receipt(receipt, portal()))
     elif args.command == 'record':
         receipt = json.loads(Path(args.receipt).read_text())
-        if context['repository'] != manifest['repository'] or receipt['repository'] != context['repository']:
-            raise ValueError('record repair repository differs')
-        if receipt['source_sha'] != context['checked_out_sha'] or receipt['version'] != version:
-            raise ValueError('record repair source SHA or version differs')
-        if receipt['artifacts'] != manifest['artifacts'] or receipt['classification'] != 'validated':
-            raise ValueError('record repair inventory or validation differs')
+        validate_receipt(receipt, context, version, manifest)
         if version.endswith('-SNAPSHOT'):
             repair_record(receipt, lambda _: None)
             return

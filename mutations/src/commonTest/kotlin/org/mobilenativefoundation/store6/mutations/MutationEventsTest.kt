@@ -652,6 +652,7 @@ private fun MutationEvent.eventName(): String =
         is MutationEffectSkipped -> "effect-skipped"
         is MutationFailed -> "failed"
         is MutationParked -> "parked"
+        is MutationDiscarded -> "discarded"
         is MutationRetired -> "retired"
         is MutationCheckpointConfirmed -> "checkpoint-confirmed"
         is MutationCheckpointFailed -> "checkpoint-failed"

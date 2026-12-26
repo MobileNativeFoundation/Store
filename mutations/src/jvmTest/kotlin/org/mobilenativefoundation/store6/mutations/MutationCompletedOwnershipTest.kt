@@ -131,6 +131,60 @@ class MutationCompletedOwnershipTest {
     }
 
     @Test
+    fun discardedAndRequeuedDeadLetters_releaseCompletedOwnership() = runTest {
+        val storage = InMemoryMutationJournalStorage()
+        val fixture = OwnershipFixture()
+        val backend = FakeBackend()
+        val engine = fixture.openWithFailingMerge(storage, backend)
+        val key = MutationsTestKey("dead-letter-history")
+        val value = "mine:" + "m".repeat(64 * 1024)
+        val discarded = engine.mutate(key, fixture.set, value)
+        repeat(2) { engine.drain(key) }
+        val requeued = engine.mutate(key, fixture.set, value)
+        repeat(2) { engine.drain(key) }
+        assertEquals(listOf(discarded, requeued), engine.deadLetters().map { it.mutationId })
+
+        assertTrue(engine.discardDeadLetter(discarded))
+        val replacement = assertNotNull(engine.requeueDeadLetter(requeued, allowDuplicate = false))
+
+        engine.completedOwnershipSnapshot().assertReleased(setOf(discarded, requeued))
+        assertEquals(0L, engine.completedOwnershipSnapshot().retainedBlobBytes)
+        backend.pushBehavior = { _, mine -> MutationPresentAck(mine, null, null) }
+        engine.drain(key)
+        storage.assertPrunedThrough(3L)
+        engine.completedOwnershipSnapshot().assertReleased(setOf(discarded, requeued, replacement))
+    }
+
+    @Test
+    fun deadLetterRemovedWhileItsParkIsPublished_isReportedAfterThePark() = runTest {
+        val fixture = OwnershipFixture()
+        val engine = fixture.openWithFailingMerge(InMemoryMutationJournalStorage(), FakeBackend())
+        val key = MutationsTestKey("removed-at-once")
+        val id = engine.mutate(key, fixture.set, "mine")
+        engine.drain(key)
+        val events = mutableListOf<MutationEvent>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            engine.eventBus.events.collect { events += it }
+        }
+        // A stuck collector and one buffered signal hold back the drain that parks the write.
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            engine.changes.collect { CompletableDeferred<Unit>().await() }
+        }
+        engine.mutate(MutationsTestKey("fills-the-buffer"), fixture.set, "other")
+        val drain = backgroundScope.launch { engine.drain(key) }
+        testScheduler.runCurrent()
+        assertTrue(drain.isActive)
+
+        assertTrue(engine.discardDeadLetter(id))
+        testScheduler.runCurrent()
+
+        assertEquals(
+            listOf(MutationParked::class, MutationDiscarded::class),
+            events.filter { it is MutationParked || it is MutationDiscarded }.map { it::class },
+        )
+    }
+
+    @Test
     fun serverWinsReleasesAttemptAndEffects_afterSkippedAndRetiredEvents() = runTest {
         val storage = InMemoryMutationJournalStorage()
         val fixture = OwnershipFixture()
@@ -326,6 +380,24 @@ class MutationCompletedOwnershipTest {
 }
 
 private const val OWNERSHIP_CLIENT_ID = "ownership-client"
+
+/** Every write to this engine conflicts once and then parks, because its merge throws. */
+private fun OwnershipFixture.openWithFailingMerge(
+    storage: MutationJournalStorage,
+    backend: FakeBackend,
+): MutationEngine<MutationsTestKey, String> {
+    backend.pushBehavior = { _, _ ->
+        throw StoreResults.exception(StoreResults.conflict(null, "conflict"), null)
+    }
+    return open(
+        storage,
+        backend,
+        conflicts = MutationConflictRegistration(
+            precondition = null,
+            merge = { _, _, _ -> error("merge failed") },
+        ),
+    )
+}
 
 private class OwnershipFixture {
     lateinit var set: MutatorRef<MutationsTestKey, String, String>

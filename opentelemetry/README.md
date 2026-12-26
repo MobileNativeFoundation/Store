@@ -17,14 +17,14 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha02"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
     implementation("org.mobilenativefoundation.store:store6-opentelemetry")
 }
 ```
 
 This module targets JVM and Android only.
 
-Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-opentelemetry:6.0.0-alpha02`.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-opentelemetry:6.0.0-alpha03`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
 Opt in to `ExperimentalStoreApi`, construct the sink from the app's `OpenTelemetry`, and add
@@ -49,7 +49,7 @@ records nothing. There is no global lookup, and nothing detects a missing SDK at
 
 ## Targets
 
-The targets are `androidTarget` (minSdk 24, the Store6 convention) and `jvm` only, because the
+The targets are `android` (minSdk 24, the Store6 convention) and `jvm` only, because the
 sink builds on `opentelemetry-java`, which publishes JVM bytecode. The other Store6 targets keep
 the telemetry seam and the devtools sinks.
 

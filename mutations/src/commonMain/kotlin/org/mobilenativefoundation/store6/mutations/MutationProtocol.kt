@@ -99,6 +99,10 @@ public interface MutationCodec<T : Any> {
      * The store also passes the value in each [MutationPresentAck] to the value codec. If that call
      * throws, the store moves the write to [MutationStore.deadLetters] with
      * [MutationFailureKind.CODEC], although the server accepted the write.
+     *
+     * After a conflict, the store encodes the server's current value and decodes the result to make
+     * the copy that a merge receives. If either call throws, the store moves the write to
+     * [MutationStore.deadLetters] with [MutationFailureKind.CODEC].
      */
     @ExperimentalStoreApi
     public fun encode(value: T): ByteArray
@@ -350,7 +354,8 @@ public class MutationAbsentAck<K : StoreKey, V : Any> public constructor(
  * The library-built retirement checkpoint request.
  *
  * A checkpoint confirms only the current contiguous retired prefix; it never advances across
- * parked or active work.
+ * parked or active work. The prefix can include sequences that the server never received, because
+ * an app can discard or requeue an intent that was never sent.
  */
 @ExperimentalStoreApi
 public class MutationRetirement internal constructor(

@@ -6,8 +6,12 @@
 // - Show declarations: true
 
 // Library unique name: <Store6:mutations-sqldelight>
-final class org.mobilenativefoundation.store6.mutations.sqldelight/SqlDelightMutationJournalStorage : org.mobilenativefoundation.store6.mutations.storage/MutationJournalStorage { // org.mobilenativefoundation.store6.mutations.sqldelight/SqlDelightMutationJournalStorage|null[0]
+final class org.mobilenativefoundation.store6.mutations.sqldelight/SqlDelightMutationJournalStorage : org.mobilenativefoundation.store6.mutations.storage/TransactionalMutationJournalStorage { // org.mobilenativefoundation.store6.mutations.sqldelight/SqlDelightMutationJournalStorage|null[0]
     constructor <init>(app.cash.sqldelight.db/SqlDriver, app.cash.sqldelight/Transacter, kotlinx.coroutines/CoroutineDispatcher = ...) // org.mobilenativefoundation.store6.mutations.sqldelight/SqlDelightMutationJournalStorage.<init>|<init>(app.cash.sqldelight.db.SqlDriver;app.cash.sqldelight.Transacter;kotlinx.coroutines.CoroutineDispatcher){}[0]
 
+    final val transactionOwner // org.mobilenativefoundation.store6.mutations.sqldelight/SqlDelightMutationJournalStorage.transactionOwner|{}transactionOwner[0]
+        final fun <get-transactionOwner>(): kotlin/Any // org.mobilenativefoundation.store6.mutations.sqldelight/SqlDelightMutationJournalStorage.transactionOwner.<get-transactionOwner>|<get-transactionOwner>(){}[0]
+
+    final fun <#A1: kotlin/Any?> joinTransaction(kotlin/Function1<org.mobilenativefoundation.store6.mutations.storage/MutationJournalTransaction, #A1>): #A1 // org.mobilenativefoundation.store6.mutations.sqldelight/SqlDelightMutationJournalStorage.joinTransaction|joinTransaction(kotlin.Function1<org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction,0:0>){0§<kotlin.Any?>}[0]
     final suspend fun <#A1: kotlin/Any?> transaction(kotlin/Function1<org.mobilenativefoundation.store6.mutations.storage/MutationJournalTransaction, #A1>): #A1 // org.mobilenativefoundation.store6.mutations.sqldelight/SqlDelightMutationJournalStorage.transaction|transaction(kotlin.Function1<org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransaction,0:0>){0§<kotlin.Any?>}[0]
 }

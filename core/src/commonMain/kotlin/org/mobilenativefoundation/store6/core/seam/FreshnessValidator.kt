@@ -26,7 +26,13 @@ public class FreshnessContext(
     /** The freshness policy of the read being planned. */
     public val freshness: Freshness,
 
-    /** The wall-clock reading captured for this plan, in Unix epoch milliseconds. */
+    /**
+     * The time at which to judge the value's age, in Unix epoch milliseconds. This is the wall-clock
+     * reading captured for this plan, with one exception. When a [Freshness.MaxAge] stream still
+     * accepts a value that is over its bound, this can be the time at which the value reached the
+     * bound.
+     * `Store.stream` describes when a stream accepts such a value.
+     */
     public val nowEpochMillis: Long,
 
     /** The durable bookkeeping posture captured before the corresponding engine-state snapshot. */

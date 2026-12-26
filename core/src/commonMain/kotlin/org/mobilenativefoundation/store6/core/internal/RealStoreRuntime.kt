@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
+import org.mobilenativefoundation.store6.core.seam.AcknowledgementTransaction
 import org.mobilenativefoundation.store6.core.seam.FreshnessEvidence
 import org.mobilenativefoundation.store6.core.seam.KeyEvents
 import org.mobilenativefoundation.store6.core.seam.SourceAdoption
@@ -41,6 +42,17 @@ internal class RealStoreRuntime<K : StoreKey, V : Any>(
         adoption: SourceAdoption?,
     ) = store.withEngine(key) { engine ->
         engine.applyAcknowledgement(value, etag, freshnessEvidence, adoption)
+    }
+
+    override suspend fun commitAcknowledgement(
+        key: K,
+        value: V?,
+        etag: String?,
+        freshnessEvidence: FreshnessEvidence?,
+        adoption: SourceAdoption?,
+        transaction: AcknowledgementTransaction,
+    ) = store.withEngine(key) { engine ->
+        engine.commitAcknowledgement(value, etag, freshnessEvidence, adoption, transaction)
     }
 
     /** Routes through KeyEngine.invalidate, producing Invalidated events and telemetry. */

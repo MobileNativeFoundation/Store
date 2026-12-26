@@ -67,6 +67,43 @@ public interface StoreWriteHandle<K : StoreKey, V : Any> {
     }
 
     /**
+     * Commits an acknowledged [value], its metadata, and [transaction] in one transaction of the
+     * source of truth, in that order. A null [value] is a deletion that the server confirmed.
+     *
+     * The source of truth and the bookkeeper must report the same transaction owner. Otherwise this
+     * throws [IllegalStateException] before it writes. Among the implementations that ship with
+     * Store, only the SQLDelight adapters report one, and only two adapters on the same driver
+     * report the same one.
+     *
+     * [freshnessEvidence] and [adoption] have the meaning that [applyAcknowledgement] gives them. If
+     * the evidence is missing or expired, the durable stale mark commits before this transaction,
+     * and the transaction records no success. A deletion ignores both.
+     *
+     * If the transaction rolls back, no value, metadata, or [transaction] write is saved. A failure
+     * from [AcknowledgementTransaction.write] propagates as that function describes. Other ordinary
+     * persistence failures throw [StoreException] with [StoreError.Persistence]. Cancellation
+     * remains transparent. If the caller is cancelled during the transaction, the transaction still
+     * saves everything or nothing.
+     *
+     * This can also throw after the commit, for example because a query listener of the app threw.
+     * No [KeyEvents] report the change then. Open streams, and reads while a stream is open, show the
+     * saved value once the source's reader delivers it. Other reads load it from the source.
+     *
+     * The default implementation throws [UnsupportedOperationException].
+     */
+    public suspend fun commitAcknowledgement(
+        key: K,
+        value: V?,
+        etag: String?,
+        freshnessEvidence: FreshnessEvidence?,
+        adoption: SourceAdoption?,
+        transaction: AcknowledgementTransaction,
+    ): Unit =
+        throw UnsupportedOperationException(
+            "This StoreWriteHandle does not implement commitAcknowledgement.",
+        )
+
+    /**
      * Marks [key] durably stale with semantics identical to `Store.invalidate(key)`.
      *
      * Active streams are signaled to refetch, and the engine produces both

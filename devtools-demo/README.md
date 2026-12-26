@@ -16,8 +16,8 @@ Connect an emulator or device, choose its serial explicitly, then build, install
 
 ```shell
 adb devices
-./gradlew :devtools-demo:assembleDebug
-ANDROID_SERIAL=<serial> ./gradlew :devtools-demo:installDebug
+./gradlew :devtools-demo-android:assembleDebug
+ANDROID_SERIAL=<serial> ./gradlew :devtools-demo-android:installDebug
 adb -s <serial> shell am start -n org.mobilenativefoundation.store6.devtoolsdemo/.MainActivity
 ```
 

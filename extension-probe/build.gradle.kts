@@ -1,15 +1,27 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
-    id("com.android.library")
+    id("com.android.kotlin.multiplatform.library")
+    id("com.android.lint")
 }
 
 kotlin {
     explicitApi()
     applyDefaultHierarchyTemplate()
 
-    androidTarget()
+    android {
+        namespace = "org.mobilenativefoundation.store6.extensionprobe"
+        compileSdk = 34
+        minSdk = 24
+
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
+        }
+
+        withHostTest {}
+    }
     jvm()
 
     iosX64()
@@ -54,21 +66,5 @@ kotlin {
                 api(kotlin("test-junit"))
             }
         }
-    }
-}
-
-android {
-    namespace = "org.mobilenativefoundation.store6.extensionprobe"
-    compileSdk = 34
-
-    defaultConfig {
-        minSdk = 24
-    }
-
-    sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
     }
 }

@@ -19,6 +19,11 @@ import org.mobilenativefoundation.store6.core.seam.KeyStatus
 internal class EngineStoreMeta(
     override val writtenAtEpochMillis: Long,
     override val etag: String?,
+    /**
+     * The save that committed or confirmed the value, or `null` for metadata read from the
+     * bookkeeper.
+     */
+    val save: ValueSave? = null,
 ) : StoreMeta
 
 /**

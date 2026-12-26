@@ -48,6 +48,9 @@ internal class FetchTicket(
 
     /** Durable bookkeeping posture used to plan this ticket's pre-fetch baseline. */
     val statusAtLaunch: KeyStatus? = null,
+
+    /** Bulk clear versions current at launch; null for a synthetic ticket that never fetches. */
+    val clearVersionsAtLaunch: Pair<Any?, Any>? = null,
 ) {
     /**
      * KMP-safe early classification published with slot settlement, before ordered outcome tails.
@@ -87,6 +90,13 @@ internal sealed interface FetchDisposition {
     data object Failed : FetchDisposition
 
     data object Cancelled : FetchDisposition
+
+    /**
+     * A write inside a joint transaction threw. A reader row that matches the write can be the
+     * current row, because this write or an earlier attempt committed and threw afterwards. It can
+     * also be older than a newer commit. The engine drops the row and queries the source again.
+     */
+    data object JointWriteFailed : FetchDisposition
 
     data object ObsoleteRevalidation : FetchDisposition
 

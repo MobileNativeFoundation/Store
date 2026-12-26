@@ -163,6 +163,11 @@ public final class org/mobilenativefoundation/store6/core/StoreResult$Revalidate
 	public final fun getAge-UwyO8pc ()J
 }
 
+public abstract interface class org/mobilenativefoundation/store6/core/seam/AcknowledgementTransaction {
+	public abstract fun onCommitted ()V
+	public abstract fun write ()V
+}
+
 public abstract interface class org/mobilenativefoundation/store6/core/seam/Bookkeeper {
 	public abstract fun advanceGlobalStaleWatermark (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun advanceStaleWatermark (Lorg/mobilenativefoundation/store6/core/StoreNamespace;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -346,6 +351,7 @@ public abstract interface class org/mobilenativefoundation/store6/core/seam/Stor
 	public abstract fun apply (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun applyAcknowledgement (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Ljava/lang/String;Lorg/mobilenativefoundation/store6/core/seam/FreshnessEvidence;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun captureFreshness (Lorg/mobilenativefoundation/store6/core/StoreKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun commitAcknowledgement (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Ljava/lang/String;Lorg/mobilenativefoundation/store6/core/seam/FreshnessEvidence;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;Lorg/mobilenativefoundation/store6/core/seam/AcknowledgementTransaction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun confirmFresh (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun markStale (Lorg/mobilenativefoundation/store6/core/StoreKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -354,6 +360,11 @@ public final class org/mobilenativefoundation/store6/core/seam/StoreWriteHandle$
 	public static fun applyAcknowledgement (Lorg/mobilenativefoundation/store6/core/seam/StoreWriteHandle;Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Ljava/lang/String;Lorg/mobilenativefoundation/store6/core/seam/FreshnessEvidence;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun applyAcknowledgement$default (Lorg/mobilenativefoundation/store6/core/seam/StoreWriteHandle;Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Ljava/lang/String;Lorg/mobilenativefoundation/store6/core/seam/FreshnessEvidence;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun captureFreshness (Lorg/mobilenativefoundation/store6/core/seam/StoreWriteHandle;Lorg/mobilenativefoundation/store6/core/StoreKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun commitAcknowledgement (Lorg/mobilenativefoundation/store6/core/seam/StoreWriteHandle;Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Ljava/lang/String;Lorg/mobilenativefoundation/store6/core/seam/FreshnessEvidence;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;Lorg/mobilenativefoundation/store6/core/seam/AcknowledgementTransaction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class org/mobilenativefoundation/store6/core/seam/TransactionParticipant {
+	public abstract fun getTransactionOwner ()Ljava/lang/Object;
 }
 
 public abstract interface class org/mobilenativefoundation/store6/core/seam/TransactionalSourceOfTruth : org/mobilenativefoundation/store6/core/seam/SourceOfTruth {

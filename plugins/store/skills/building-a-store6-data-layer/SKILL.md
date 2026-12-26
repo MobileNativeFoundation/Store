@@ -21,12 +21,12 @@ Route: if legacy Store 4 or Store 5 code is present, use `migrating-to-store6`. 
 - **Results:** `StoreResult` has exactly four kinds: `Loading`, `Data(value, origin, age, isStale, refreshing)`, `Revalidated(age)`, `Error(error: StoreError, servedStale)`. `StoreError` is six frozen kinds (`Fetch`, `Persistence`, `Conversion`, `FreshnessUnsatisfiable`, `Conflict`, `Missing`). `stream` emits errors and never throws retrieval failures. `get` returns a value or throws `StoreException`.
 - **Persistence:** seam `SourceOfTruth<K, V>` through `persistence(...)`. Both are `@ExperimentalStoreApi`. Implementing the interface also needs `DelicateStoreApi`. Prefer the `store6-room` or `store6-sqldelight` adapters. Validate custom seams with `store6-testing`.
 - **Maintenance:** `invalidate*` marks stale and keeps. `clear*` destroys. Decision test: clear when the value is wrong to show, invalidate when it is merely old. Maintenance operations suspend and can throw `StoreException`. `close()` is a plain function.
-- **Engine behavior you do not build:** single flight deduplication per key, stale while revalidate, invalidation (stale marks survive a restart only with a durable bookkeeper), `maxIdleKeys` default 128 (a bound on idle engines, not a cap on data lifetime or row count). The engine retries the fetcher zero times and has no TTL or cache policy knob. Retry, backoff, and fallback belong inside the fetcher.
+- **Engine behavior you do not build:** single flight deduplication per key, stale while revalidate, invalidation (stale marks survive a restart only with a durable bookkeeper), `maxIdleKeys` default 128 (a bound on idle engines, not a cap on data lifetime or row count). The engine retries the fetcher zero times and has no TTL or cache policy knob. The one exception, from `6.0.0-alpha03`, is an open `MaxAge` stream: after a failed refetch, it tries again after one more bound. Retry, backoff, and fallback belong inside the fetcher.
 
 ## Workflow: design decisions in order
 
 1. **Model keys.** One namespace per record type. `canonicalId()` contains everything that changes the returned bytes.
-2. **Write the fetcher.** Put retry, backoff, and fallback policy inside it. The engine will not retry. A `withTimeout` timeout is a `CancellationException`. It cancels the read and produces no `StoreResult.Error`. Use `withTimeoutOrNull` instead, and throw a different exception when it returns null.
+2. **Write the fetcher.** Put retry, backoff, and fallback policy inside it. The engine will not retry for you. A `withTimeout` timeout is a `CancellationException`. It cancels the read and produces no `StoreResult.Error`. Use `withTimeoutOrNull` instead, and throw a different exception when it returns null.
 3. **Choose persistence.** The default is in memory. The alternatives are `store6-room`, `store6-sqldelight`, or a custom seam validated with the `store6-testing` contract kit. With any of these alternatives, also install a durable `bookkeeper(...)`, such as `RoomBookkeeper` or `SqlDelightBookkeeper`. Without one, a persisted row has no recorded age after a restart, so `MaxAge` withholds it even when it is recent, and a `MaxAge` read fails offline. Check the target too. `store6-room` has no iosX64, js, wasmJs, or mingwX64 artifact, and `store6-sqldelight` compiles on JS and Wasm but does not run there.
 4. **Choose `Freshness` for each read at its call site.** Offline first → default `CachedOrFetch`. Bounded trust → `MaxAge`. Refresh forced by the user → `MustBeFresh`. Tolerance of a flaky network → `StaleIfError`. Never fetch → `LocalOnly`.
 5. **Place the code.** Keys, models, and the `store { }` definition live in the shared module's `commonMain`. Inject the inputs that the platform constructs (Room database instance, SQLDelight driver) from platform source sets. Android and iOS share one store instance. Room 3 KMP: common `@Database` + `@ConstructedBy` + platform `Room.databaseBuilder` actuals.
@@ -39,7 +39,7 @@ Route: if legacy Store 4 or Store 5 code is present, use `migrating-to-store6`. 
 | Mistake | Reality |
 | --- | --- |
 | `Store.Builder` / `StoreBuilder.from` / `Fetcher.of` / builder `.freshness` / `Validator` / `.cachePolicy` | `store { fetcher { } }` (the DSL receiver is `StoreBuilder`, not a Store 5 factory). TTL is `MaxAge` on each read plus `invalidate*`. |
-| `RetryPolicy` / retry wrapper around the store | Retries live in the fetcher body. The engine retries zero times. |
+| `RetryPolicy` / retry wrapper around the store | Retries live in the fetcher body. The engine retries zero times, except on an open `MaxAge` stream from `6.0.0-alpha03`. |
 | `MemoryPolicy(maxSize = 50)` or any cap on row count | No knob that caps data exists. `maxIdleKeys` (default 128) bounds idle engines, not rows. Say so honestly. |
 | Bare `String` / data class key without `StoreKey` | Implement `StoreKey` (`namespace` + `canonicalId()`). Distinct record types get distinct namespaces. |
 | Sign out through `invalidateAll` / `Store.clear()` | `clearAll()`. Staleness driven by push is `invalidate(key)`, not an `isStale` column on a user table. |
@@ -61,4 +61,4 @@ About to type `StoreBuilder.from`, `Store.Builder`, `Fetcher.of`, `SourceOfTruth
 
 ---
 
-Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`), except `parentScope`, which `6.0.0-alpha02` adds. Verify spellings again if you target another release.
+Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`), except `parentScope`, which `6.0.0-alpha02` adds, and the retry of an open `MaxAge` stream, which was verified against commit `7ae0d20d` before `6.0.0-alpha03` was released. Verify spellings again if you target another release.
