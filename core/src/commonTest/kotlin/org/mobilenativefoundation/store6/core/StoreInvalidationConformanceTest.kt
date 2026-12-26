@@ -168,8 +168,11 @@ open class StoreInvalidationConformanceTest : SourceOfTruthSubstitutionTest() {
         var calls = 0
         val revalidationStarted = CompletableDeferred<Unit>()
         val revalidationGate = CompletableDeferred<Unit>()
+        val followUpStarted = CompletableDeferred<Unit>()
+        val followUpGate = CompletableDeferred<Unit>()
         val key = TestKey("1")
-        val store = testStore<TestKey, String> {
+        val bookkeeper = InMemoryBookkeeper()
+        val store = testStoreWith<TestKey, String>(bookkeeper = bookkeeper) {
             fetcherOfResult {
                 when (++calls) {
                     1 -> FetcherResult.Success("v1", etag = "e1")
@@ -178,7 +181,11 @@ open class StoreInvalidationConformanceTest : SourceOfTruthSubstitutionTest() {
                         revalidationGate.await()
                         FetcherResult.NotModified("e1")
                     }
-                    3 -> FetcherResult.Success("v2", etag = "e2")
+                    3 -> {
+                        followUpStarted.complete(Unit)
+                        followUpGate.await()
+                        FetcherResult.Success("v2", etag = "e2")
+                    }
                     else -> error("unexpected fetch call $calls")
                 }
             }
@@ -194,6 +201,10 @@ open class StoreInvalidationConformanceTest : SourceOfTruthSubstitutionTest() {
                 store.invalidate(key)
                 revalidationGate.complete(Unit)
 
+                followUpStarted.awaitFromDefault()
+                assertEquals(true, bookkeeper.status(key)?.durablyStale)
+                followUpGate.complete(Unit)
+
                 var item = awaitItem()
                 while (item !is StoreResult.Data<String> || item.value != "v2") {
                     item = awaitItem()
@@ -202,12 +213,14 @@ open class StoreInvalidationConformanceTest : SourceOfTruthSubstitutionTest() {
                 assertEquals("v2", fresh.value)
                 assertFalse(fresh.isStale)
                 assertFalse(fresh.refreshing)
+                assertEquals(false, bookkeeper.status(key)?.durablyStale)
                 assertEquals(3, calls)
                 expectNoEvents()
                 cancelAndIgnoreRemainingEvents()
             }
         } finally {
             revalidationGate.complete(Unit)
+            followUpGate.complete(Unit)
             store.closeAndSettleForTest()
         }
     }
