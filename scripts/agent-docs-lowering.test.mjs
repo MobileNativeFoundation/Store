@@ -45,8 +45,8 @@ const expectedModules = [
   ['store6-compose', 'Experimental', 'alpha01', 'Canonical 12', ''],
   ['store6-sqldelight', 'Experimental', 'alpha01', 'Canonical 12 artifacts. Drivers run on Android, JVM, Apple, Linux, and Windows. On JS and Wasm, the adapter compiles but does not run.', ''],
   ['store6-room', 'Experimental', 'alpha01', 'Android, JVM, iosArm64, iosSimulatorArm64, macosArm64, watchosArm64, tvosArm64, and linuxX64.', ''],
-  ['store6-devtools', 'Experimental', 'alpha02 (target)', 'Canonical 12', ''],
-  ['store6-devtools-inspector', 'Experimental', 'alpha02 (target)', 'Inspector 8', ''],
+  ['store6-devtools', 'Experimental', 'alpha02', 'Canonical 12', ''],
+  ['store6-devtools-inspector', 'Experimental', 'alpha02', 'Inspector 8', ''],
 ];
 
 const expectedStartEntries = [

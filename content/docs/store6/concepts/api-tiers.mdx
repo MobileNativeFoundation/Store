@@ -23,15 +23,17 @@ experimental member must live next to stable API. The compiler says:
 
 Inside `store6-core`, you meet it in two places:
 
-- **Every type in the seam package.** These are the interfaces you implement to plug in your own
-  infrastructure, and the types they exchange, such as `FetcherResult`.
+- **Every type in the seam package except one.** These are the interfaces you implement to plug in
+  your own infrastructure, and the types they exchange, such as `FetcherResult`. The exception is
+  `TransactionParticipant`, which is internal.
 - **Every advanced builder option.** These are the interface overload `fetcher(Fetcher)`,
   `persistence`, `telemetry`, `overlay`, `bookkeeper`, `wallClock`, and `freshnessValidator`.
 
-The zero configuration path needs no opt in. `store { }`, the lambda `fetcher { }`, and
-`maxIdleKeys` are on the stable track. You can build and run a complete store without an
-annotation. `fetcherOfResult` has no annotation of its own, but its lambda returns the experimental
-`FetcherResult` type, so you opt in to call it. The opt in appears when you go past the defaults:
+The zero configuration path needs no opt in. `store { }`, the lambda `fetcher { }`, `maxIdleKeys`,
+`dispatcher`, and `parentScope` are on the stable track. You can build and run a complete store
+without an annotation. `fetcherOfResult` has no annotation of its own, but its lambda returns the
+experimental `FetcherResult` type, so you opt in to call it. The opt in appears when you go past the
+defaults:
 
 ```kotlin
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
@@ -98,27 +100,28 @@ The artifact sets the scope of the compatibility promise. **SemVer applies to th
 breaking change to an `@ExperimentalStoreApi` surface in a minor release doesn't violate SemVer,
 because that surface never had the guarantee.
 
-In 6.0.0-alpha01, the split is:
+In 6.0.0-alpha03, the split is:
 
 - **`store6-core`** is on the stable track. The API is **not frozen** until the beta01 freeze
   candidate.
 - **Every other artifact with an API surface** is experimental (`@ExperimentalStoreApi`). This
   includes `store6-testing`, the `store6-sqldelight`, `store6-room`, and `store6-compose` adapters,
-  and `store6-mutations`. The devtools artifacts are also experimental, but they are not in
-  6.0.0-alpha01. Every public symbol in `store6-mutations` carries the marker. See the [graduation
-  criteria in the stability policy](/docs/store6/stability#mutations), and the [mutations
-  overview](/docs/store6/mutations) for its journaled write model.
+  `store6-mutations`, and the devtools and drain artifacts. Every public symbol in
+  `store6-mutations` carries the marker. See the [graduation criteria in the stability
+  policy](/docs/store6/stability#mutations), and the [mutations overview](/docs/store6/mutations)
+  for its journaled write model.
 
 The [stability policy](/docs/store6/stability) has the full artifact table, release targets, and
 the deprecation cycle.
 
 ## Know the seam status
 
-Inside `store6-core`, the `org.mobilenativefoundation.store6.core.seam` package holds the
-extension points for fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and
-acknowledgement evidence. It is a **freeze candidate and is not frozen**. Its types are
-`@ExperimentalStoreApi`, so you opt in explicitly to implement one. The seam is the exception to
-the separate artifacts rule above, which is why it sits inside an artifact on the stable track.
+Inside `store6-core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension
+points for fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement
+evidence. It is a **freeze candidate and is not frozen**. Its types are `@ExperimentalStoreApi`, so
+you opt in explicitly to implement one. `TransactionParticipant` is `@InternalStoreApi`, and only
+the adapters that ship with Store may implement it. The seam is the exception to the separate
+artifacts rule above, which is why it sits inside an artifact on the stable track.
 
 The `Overlay` and `StoreWriteHandle` surfaces freeze only after the atomicity work on the
 acknowledgement path is complete. If that work isn't complete at beta01, those two ship as

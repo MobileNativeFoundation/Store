@@ -4,9 +4,9 @@ title: "Inspection and observability"
 
 <Callout type="Note">
 
-**Experimental tier.** `store6-mutations` is a separate artifact in 6.0.0-alpha01, and
-every public symbol carries `@ExperimentalStoreApi`. Its shapes can change or be removed in any
-release. Read the [stability policy](/docs/store6/stability) before you adopt it.
+**Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
+`@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+policy](/docs/store6/stability) before you adopt it.
 
 </Callout>
 
@@ -64,13 +64,38 @@ client sequence order. It is a snapshot, not a subscription. Retired history nev
 acknowledgement is durably recorded. Once parked, that client sequence never reenters the
 executable FIFO. Retired history and work after acknowledgement don't appear here.
 
-<Callout type="Note">
+`DeadLetter.acceptance` shows what the journal knows about the server's answer:
 
-**Dead letters are terminal.** Store does not resume a parked row. Inspect its normalized failure
-and make the recovery decision in application code, such as correcting the underlying data and
-submitting a new intent.
+| Acceptance | Meaning |
+|---|---|
+| `NOT_ACCEPTED` | The intent was never sent, or the server answered its last generation with a conflict. |
+| `UNKNOWN` | The last generation was prepared for sending, and the journal has no answer for it. The server can have accepted it. |
+| `ACCEPTED` | The server acknowledged the intent, but Store could not use the acknowledgement and did not record it as successful. |
 
-</Callout>
+### Discard or requeue a dead letter
+
+Store never resumes a dead letter. Read its `failure`, fix the cause, and then choose one of these
+calls. Neither calls the server or the key resolver.
+
+- `discardDeadLetter(mutationId)` permanently removes the dead letter and its journal rows. It
+  doesn't change the value in the store. If the acceptance isn't `NOT_ACCEPTED`, read the key with
+  `Freshness.MustBeFresh` to get the server's value. The call returns `false` if there is no such
+  dead letter.
+- `requeueDeadLetter(mutationId)` replaces the dead letter with a new intent that has the same key,
+  mutator, and arguments, at the end of the queue. If the server redirected the key, the new intent
+  uses the redirected key. The call returns the new mutation ID, or `null` if
+  there is no such dead letter. A later drain runs the mutator on the confirmed value at that time.
+
+The new intent has a new idempotency key, so the server can't recognize it as a repeat. Requeueing
+therefore depends on the acceptance:
+
+- `NOT_ACCEPTED` can be requeued.
+- `UNKNOWN` needs `requeueDeadLetter(mutationId, allowDuplicate = true)`. The server can then apply
+  the write twice.
+- `ACCEPTED` can't be requeued.
+
+If the acceptance doesn't permit the requeue, the mutator isn't registered, or its codec can't
+decode the stored arguments, the call throws `IllegalStateException` and the dead letter stays.
 
 ### The five public pending states
 
@@ -106,14 +131,14 @@ pending inspection nor dead letters.
 | Kind | Meaning |
 |---|---|
 | `IDENTITY` | The key resolver returned `null`, threw, or returned a mismatched identity pair. |
-| `CODEC` | Stored argument or value bytes could not be decoded, or the stored mutator is not registered. |
+| `CODEC` | The codec could not encode a value or decode stored bytes, or the stored mutator is not registered. If `detail` is `ack-value-encode`, the server accepted the write and the codec could not encode the value that it returned. |
 | `PROJECTION` | A registered projector or `stales` function threw before transport. |
 | `PROTOCOL` | The backend violated the acknowledgement, alias, or retirement checkpoint protocol. |
 | `CONFLICT` | A precondition conflict ended the intent because policy threw or the repeat bound was reached. |
-| `TRANSPORT` | `MutationServer.push` or `MutationServer.retire` threw a non cancellation failure. |
+| `TRANSPORT` | `MutationServer.push` or `MutationServer.retire` threw a non cancellation failure, or the refresh that a conflicted intent needs failed. |
 | `ADOPTION` | Writing a durable acknowledgement into Store failed. |
 | `EFFECT` | Applying a durable invalidation effect to its target failed. |
-| `PERSISTENCE` | A journal storage operation failed. |
+| `PERSISTENCE` | A journal storage operation failed, or Store could not read the confirmed value before the first push of an intent. |
 
 `MutationFailure` is normalized and restart safe. A raw `StoreError` or `Throwable` is never
 persisted or carried by it. Store removes stack trace lines and remaining ISO control characters,
@@ -139,7 +164,10 @@ Events scoped to an intent carry a `mutationId` and durable identity pair:
 | `MutationEffectSkipped` | Conflict server wins moved an invalidation effect to `SKIPPED`. |
 | `MutationFailed` | A retryable failure retained an active intent instead of parking it. |
 | `MutationParked` | The intent durably parked and left the executable FIFO. |
+| `MutationDiscarded` | A dead letter was discarded or requeued. `requeuedAs` holds the new mutation ID, or `null` after a discard. |
 | `MutationRetired` | The intent retired and advanced the contiguous local high water. |
+
+A later release can add events, so keep an `else` branch in a `when` over `MutationEvent`.
 
 Checkpoint events are scoped to a client and don't include a mutation identity or generation:
 

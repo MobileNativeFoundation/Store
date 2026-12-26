@@ -49,6 +49,7 @@ The mutation facade adds:
 - `mutate(key, ref, args)`, which appends a typed intent and returns its opaque mutation id.
 - `drain(key)` and `drain()`, which run foreground passes over pending work.
 - `pending(key)`, `pendingWrites()`, and `deadLetters()` for durable inspection.
+- `discardDeadLetter(id)` and `requeueDeadLetter(id)` for writes that the store no longer sends.
 - `poisoned`, `events`, and `keyEvents`, three advisory flows. In that order, they report
   projector and `stales` failures, mutation lifecycle events, and core Store writes, invalidations,
   and deletions.
@@ -74,7 +75,7 @@ val users = mutationStore(
     fetcher { key -> api.load(key) }
 }
 
-users.mutate(key, renameRef, Rename("new name"))   // journalled — the only write path
+users.mutate(key, renameRef, Rename("new name"))   // journaled, the only write path
 users.drain(key)                                   // push pending intents and adopt each ack
 ```
 
@@ -101,11 +102,13 @@ independent of any scheduler. It pushes the pending FIFO prefix once and doesn't
 5. **Record, adopt, apply effects, then retire.** Store records the complete acknowledgement receipt
    and the `ACKED` phase atomically, before local adoption. It then adopts the server's presence,
    completes the intent's invalidation effects, and retires the journal row. Recovery from `ACKED`
-   or a later phase can repeat those local steps, but never the push. A later retirement checkpoint
-   lets the server confirm how much history the journal can prune. After adoption, the server echo
-   becomes the committed value. An active collector that observes the proven source adoption stops
-   applying the acknowledged optimistic value, and later queued writes stay projected over the
-   echo.
+   or a later phase can repeat those local steps, but never the push. If the SQLDelight adapters
+   share one driver, adoption [commits in one
+   transaction](/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction)
+   and isn't repeated after that. A later retirement checkpoint lets the server confirm how much
+   history the journal can prune. After adoption, the server echo becomes the committed value. An
+   active collector that observes the proven source adoption stops applying the acknowledged
+   optimistic value, and later queued writes stay projected over the echo.
 
 Conflict handling is optional. Without a registered merge, the server value wins, and you can't
 remove that final step. With a merge, the policy can retry a new generation or accept the server
@@ -126,7 +129,7 @@ The mutations section has eleven pages, in the order you adopt them:
 | [Draining, offline, and restart](/docs/store6/mutations/drain-and-restart) | Choose keyed or global drains, and rebuild durable identities after a restart. |
 | [Background work](/docs/store6/mutations/background-work) | Schedule pending mutation work across connectivity changes and app lifetimes. |
 | [Journal storage](/docs/store6/mutations/journal-storage) | Choose the default in memory storage, install SQLDelight storage, or implement the storage seam. |
-| [Inspection and observability](/docs/store6/mutations/inspection) | Read pending work and dead letters, and separate durable state from advisory flows. |
+| [Inspection and observability](/docs/store6/mutations/inspection) | Read pending work, discard or requeue dead letters, and separate durable state from advisory flows. |
 | [Testing mutations](/docs/store6/mutations/testing) | Certify storage behavior, and exercise projector purity and crash boundaries. |
 
 <Callout type="Note">

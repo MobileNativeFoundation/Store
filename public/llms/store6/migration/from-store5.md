@@ -18,7 +18,7 @@ in one build and migrate one screen at a time.
 Store 5 stays available throughout 6.x. At 6.0.0, Store 5 moves to maintenance that ships only
 fixes, and its end of life date is published then.
 
-`store5-interop` is supported for all of 6.x. It targets 6.0.0 and is not in alpha01. Until it
+`store5-interop` is supported for all of 6.x. It targets 6.0.0 and is not in alpha03. Until it
 ships, treat the two stores as separate caches of the same backend data. Move a complete screen
 instead of splitting one screen's fetch, persistence, and read sites across the two versions.
 
@@ -67,17 +67,17 @@ A fetcher is the only required Store 6 builder input. Building without `fetcher 
 `fetcherOfResult { }`, or `fetcher(Fetcher)` throws `IllegalArgumentException`. A source of truth
 doesn't replace the fetcher.
 
-The other builder options are `maxIdleKeys`, which is stable, and six seams that are
-`@ExperimentalStoreApi`: persistence, durable freshness bookkeeping, telemetry, overlay projection,
-a wall clock, and a custom freshness validator.
+The other builder options are `maxIdleKeys`, `dispatcher`, and `parentScope`, which need no opt in,
+and six seams that are `@ExperimentalStoreApi`: persistence, durable freshness bookkeeping,
+telemetry, overlay projection, a wall clock, and a custom freshness validator.
 
-These Store 5 builder settings have no direct replacement:
+These Store 5 builder settings work differently or have no direct replacement:
 
-| Store 5                                | Store 6                                                                                                                                                                                                                       |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scope(...)`                           | No equivalent. A Store 6 store owns its lifecycle. Release it with `close()`. After close, operations fail with `IllegalStateException("Store is closed.")`.                                                                  |
-| `cachePolicy(...)` or `disableCache()` | No TTL cache policy. `maxIdleKeys` bounds how many idle per key engines stay resident. The default is 128, and `0` destroys each engine when it goes idle. Durable rows, stale marks, and watermarks survive engine eviction. |
-| `validator(...)`                       | Use a `Freshness` policy on each call plus durable invalidation. The experimental `FreshnessValidator` seam plans reads. It doesn't check each item.                                                                          |
+| Store 5                                | Store 6                                                                                                                                                                                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scope(...)`                           | `parentScope(...)` closes the store when the scope is cancelled. It doesn't set the dispatcher. Call `dispatcher(...)` for that. Without a parent scope, release the store with `close()`. After close, operations fail with `IllegalStateException("Store is closed.")`. |
+| `cachePolicy(...)` or `disableCache()` | No TTL cache policy. `maxIdleKeys` bounds how many idle per key engines stay resident. The default is 128, and `0` destroys each engine when it goes idle. Durable rows, stale marks, and watermarks survive engine eviction.                                             |
+| `validator(...)`                       | Use a `Freshness` policy on each call plus durable invalidation. The experimental `FreshnessValidator` seam plans reads. It doesn't check each item.                                                                                                                      |
 
 Keys change shape too. Store 5 accepts any non null key. A Store 6 key implements `StoreKey` and
 supplies a `namespace` and `canonicalId()`. Together they form the durable identity. Read
@@ -154,13 +154,14 @@ See the [read contract](https://store.mobilenativefoundation.org/llms/store6/con
 The default Store 6 engine behaves as follows:
 
 * Setting the defaults by hand behaves the same as leaving them unset. This covers persistence, the
-  bookkeeper, the freshness validator, and the idle cap. Telemetry and the overlay are unset in both
-  cases.
+  bookkeeper, the freshness validator, the idle cap, and the dispatcher. Telemetry and the overlay
+  are unset in both cases.
 * Native freshness planning covers validity checks based on age or invalidation, so you don't need a
   custom `Validator` for them. Under the default policy, an invalidated value stays visible while
   one background revalidation runs.
-* Store doesn't retry, back off, or fall back after a failed fetcher call. Put those policies inside
-  your fetcher.
+* Store doesn't retry, back off, or fall back after a failed fetcher call. The exception is an open
+  `MaxAge` stream whose value is too old, which fetches again after one more bound. Put those
+  policies inside your fetcher.
 * Store keeps at most 128 idle engines by default. It never evicts active collectors or work in
   flight.
 * Durable invalidation tracks stale marks for each key plus namespace and global watermarks. This
@@ -201,6 +202,8 @@ The write vocabulary is different:
   push.
 * Push pending intents in the foreground with `drain(key)` or `drain()`.
 * Inspect durable state with `pending(key)`, `pendingWrites()`, and `deadLetters()`.
+* Handle a write that the store no longer sends with `discardDeadLetter(id)` or
+  `requeueDeadLetter(id)`.
 
 ```kotlin
 @OptIn(ExperimentalStoreApi::class)   // required: the whole module is experimental
@@ -216,7 +219,7 @@ val users = mutationStore(
     fetcher { key -> api.load(key) }
 }
 
-users.mutate(key, renameRef, Rename("new name"))   // journalled — the only write path
+users.mutate(key, renameRef, Rename("new name"))   // journaled, the only write path
 users.drain(key)                                   // push pending intents and adopt each ack
 ```
 

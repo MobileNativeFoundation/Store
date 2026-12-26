@@ -157,7 +157,6 @@
     {
       "name": "mutations-quickstart",
       "path": "mutations-quickstart/src/main/kotlin/Main.kt",
-      "revision": "29a71f31e64b839ab3cb005c66eb21c0b0a8897a",
       "pages": ["/docs/store6/mutations/quickstart"]
     },
     {

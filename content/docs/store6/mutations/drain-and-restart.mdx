@@ -4,9 +4,9 @@ title: "Draining, offline, and restart"
 
 <Callout type="Note">
 
-**Experimental tier.** `store6-mutations` is a separate artifact in 6.0.0-alpha01, and
-every public symbol carries `@ExperimentalStoreApi`. Its shapes can change or be removed in any
-release. Read the [stability policy](/docs/store6/stability) before you adopt it.
+**Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
+`@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+policy](/docs/store6/stability) before you adopt it.
 
 </Callout>
 
@@ -32,15 +32,18 @@ resume an intent that is in conflict. See [Conflict resolution](/docs/store6/mut
 reconstructs each key through the resolver, and validates the returned namespace and canonical id.
 If an identity cannot be resolved, Store records an `IDENTITY` failure. If the first pending intent
 for that identity isn't acknowledged yet, Store durably parks it and continues with other
-identities. Within an effective identity, processing is deterministic by durable client sequence.
-There is no promised order across keys.
+identities. If the confirmed value of a key can't be read, or the refresh of a write in conflict
+fails, that write stays queued, `events` reports `MutationFailed`, and the pass continues with other
+work. `drain(key)` throws the exception instead. Within an effective identity, processing is
+deterministic by durable client sequence. There is no promised order across keys.
 
 <Callout type="Note">
 
-The mutation engine does not schedule background work by itself. Call `drain(key)` or `drain()`
-from an app owned trigger, or connect the optional drain coordinator to a scheduler.
-Each drain is a bounded pass. See [Background work](/docs/store6/mutations/background-work)
-for lifecycle and scheduling setup.
+The mutation engine does not schedule background work by itself. Call `drain(key)` or `drain()` from
+an app owned trigger, or connect the optional drain coordinator to a scheduler. Each drain is a
+bounded pass. Don't call `mutate` or a drain inside `runBlocking` on a thread that the store or its
+journal needs, because the call can deadlock. See [Background
+work](/docs/store6/mutations/background-work) for lifecycle and scheduling setup.
 
 </Callout>
 
@@ -102,8 +105,21 @@ On first use, the replacement store reads one coherent durable snapshot and rebu
 caches. Decode work happens after the storage transaction returns, and hydration itself emits no
 overlay or alias revision. Pending work then remains available to an explicit drain.
 
+Only one open store in a process can use a journal under a given client ID. A second store normally
+fails with `IllegalStateException` on its first read or write. [Open one store for each
+journal](/docs/store6/mutations/journal-storage#open-one-store-for-each-journal) names the cases
+that Store doesn't detect. To replace a store, close it first, and give the new one the same
+mutators and an equivalent key resolver. A drain moves a write to dead letters when the store can't
+resolve its key or doesn't have its mutator.
+
 After a restart, a drain replays an `INFLIGHT` generation and resumes the local steps of an `ACKED`
 one, as the note at the top of this page describes.
+
+If the app stops after the server accepts a write and before Store finishes adopting it, the next
+drain adopts the accepted value again. That can replace a newer value that was fetched in between.
+Read the key with `Freshness.MustBeFresh` after that drain to get the server's value. [One shared
+SQLDelight driver](/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction)
+makes this window smaller.
 
 ## Backoff is internal
 
@@ -115,10 +131,15 @@ prefix gets at most one transport attempt. The global `drain()` sweep respects t
 eligibility window and continues across other eligible identities. Neither form loops until a
 failed push succeeds.
 
+When you know that the cause of the failures is gone, for example because the network returned, call
+`drain(overrideBackoff = true)`. It is the global sweep, but it also attempts writes whose backoff
+is still open. While a write is failed, one drain sends only that write's key in its namespace, so
+other keys wait for the next drain. Don't call it in a loop during an outage.
+
 This differs from the core read engine, which gives a fetcher zero automatic retries and zero
-backoff. A failed read is retried only by new demand or by policy inside your fetcher. A mutation
-push is retried only when your code triggers another drain. Internal pacing can delay its
-eligibility in a global sweep.
+backoff. A failed read is retried only by new demand, by policy inside your fetcher, or by an open
+`MaxAge` stream. A mutation push is retried only when your code or a scheduler triggers another
+drain. Internal pacing can delay its eligibility in a global sweep.
 
 ## Observing progress
 

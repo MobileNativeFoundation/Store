@@ -56,7 +56,9 @@ newer row.
   absence. The change has also been published to every matching active collection, although
   downstream operators can still have it queued.
 - **Throwing means not applied.** Completion is atomic for every `Throwable`, including
-  `CancellationException`.
+  `CancellationException`. The one exception is a failure in code that the app runs after the
+  commit, such as a query listener. The change is then applied, and matching active collections must
+  still receive its row or absence.
 
 A write can publish intermediate rows, including `null`. Its notification of the final row or
 absence must be the last one for that row before the write returns. So any later notification that
@@ -74,10 +76,10 @@ and remain live for later writes.
 public suspend fun <R> withTransaction(block: suspend () -> R): R
 ```
 
-The block is atomic with respect to writes made through that source. The capability is optional,
-and Store detects it by checking `sot is TransactionalSourceOfTruth`. Store never assumes that a
-plain `SourceOfTruth` is transactional, and the interface has no silent fallback that drops
-atomicity.
+The block is atomic with respect to writes made through that source. Normal return means that every
+write in the block committed. The capability is optional, and Store detects it by checking `sot is
+TransactionalSourceOfTruth`. Store never assumes that a plain `SourceOfTruth` is transactional, and
+the interface has no silent fallback that drops atomicity.
 
 The capability alone doesn't promise that a separately installed `Bookkeeper` joins the same
 transaction. That boundary depends on the adapter and how its row and metadata
@@ -90,7 +92,7 @@ and target coverage differ:
 
 | Boundary | Room | SQLDelight |
 | --- | --- | --- |
-| Atomicity | `RoomSourceOfTruth` writes rows in a transaction. Store's value write and the separate `RoomBookkeeper` metadata write are two durable steps that are not atomic together. A crash, or a metadata write failure that the bookkeeper absorbs, can leave a value without freshness metadata. Store then treats the value as stale with unknown age. | Each row write and its matching metadata write commit in one `Transacter` transaction. The callbacks, transacter, bookkeeper, and adapter must share the same `SqlDriver`. |
+| Atomicity | `RoomSourceOfTruth` writes rows in a transaction. Store's value write and the separate `RoomBookkeeper` metadata write are two durable steps that are not atomic together. A crash, or a metadata write failure that the bookkeeper absorbs, can leave a value without freshness metadata. Store then treats the value as stale with unknown age. | Each row write and its matching metadata write commit in one `Transacter` transaction. The callbacks, transacter, bookkeeper, and adapter must share the same `SqlDriver`. A mutation journal on that driver can join the transaction. See [one transaction for an accepted write](/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction). |
 | Reader behavior | The adapter tracks a generation for each write on top of Room's table level invalidation. For structural value types, a rewrite of an equal value through the instance emits once. A write to another row in the same table doesn't emit an unchanged value again. | Signals belong to the instance. Writes through the instance notify matching active readers, including rewrites of an equal value. Direct SQL and commits through another instance don't wake an existing reader. A new collection reads those changes in its first emission. |
 | Targets | Eight of core's twelve targets: Android, JVM, iosArm64, iosSimulatorArm64, macosArm64, watchosArm64, tvosArm64, and linuxX64. It has no js, wasmJs, mingwX64, or iosX64 target. | All twelve core targets. On JS and Wasm it compiles but doesn't run, because it requires a synchronous driver. |
 
@@ -131,8 +133,10 @@ neither a record nor a covering watermark, `status` returns `null`.
 Routine updates and maintenance handle storage failures differently:
 
 - `recordSuccess`, `recordFailure`, and `forget` for one key don't throw storage failures.
-  Implementations absorb or report those failures themselves. Cancellation can still propagate.
-  `recordSuccess` also clears the failure timestamp and count.
+  Implementations absorb or report those failures themselves. Cancellation can still propagate. An
+  implementation can also throw when the caller runs the operation inside `withTransaction` on the
+  same database, as `SqlDelightBookkeeper` does. `recordSuccess` also clears the failure timestamp
+  and count.
 - `markStale`, `advanceStaleWatermark`, `advanceGlobalStaleWatermark`, `forgetNamespace`, and
   `forgetAll` can throw storage failures. Each is atomic for every `Throwable`, including
   cancellation. Normal return means the whole operation applied, and throwing means it had no

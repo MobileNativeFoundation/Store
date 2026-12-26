@@ -8,7 +8,7 @@
 > The coordinates for `store6-core`, `store6-testing`, `store6-mutations`,
 > and the other Store 6 artifacts use the group `org.mobilenativefoundation.store`, side by side with
 > Store 5 for the whole 6.x major.
-> Status: 6.0.0-alpha01, the first alpha, is on Maven Central. Install with `implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha01")`, or import `platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01")` and omit the versions of the other Store 6 artifacts.
+> Status: 6.0.0-alpha03 is on Maven Central. Install with `implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha03")`, or import `platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03")` and omit the versions of the other Store 6 artifacts.
 
 ## Start
 
@@ -43,7 +43,7 @@
 
 ## Mutations
 
-- [Mutations overview](https://store.mobilenativefoundation.org/llms/store6/mutations.md): the journalled write path, its experimental status, and the adoption sequence.
+- [Mutations overview](https://store.mobilenativefoundation.org/llms/store6/mutations.md): the journaled write path, its experimental status, and the adoption sequence.
 - [Mutations quickstart](https://store.mobilenativefoundation.org/llms/store6/mutations/quickstart.md): register a typed intent, project it optimistically, push it, and observe the acknowledgement.
 - [Authoring mutators](https://store.mobilenativefoundation.org/llms/store6/mutations/mutators.md): the five registration shapes, codecs, purity, and invalidation effects.
 - [Pending write UI](https://store.mobilenativefoundation.org/llms/store6/mutations/pending-write-ui.md): render optimistic overlay state without confusing it with staleness.
@@ -52,7 +52,7 @@
 - [Aliases and canonical rekeying](https://store.mobilenativefoundation.org/llms/store6/mutations/aliases.md): move a provisional identity to the canonical key that the server assigns.
 - [Draining and restart](https://store.mobilenativefoundation.org/llms/store6/mutations/drain-and-restart.md): keyed and global drain behavior, backoff, hydration, and replay.
 - [Journal storage](https://store.mobilenativefoundation.org/llms/store6/mutations/journal-storage.md): choose the default storage in memory, SQLDelight, or a custom storage seam.
-- [Inspection and observability](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md): durable truth about pending and dead letter mutations versus advisory event flows.
+- [Inspection and observability](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md): read pending and dead letter mutations from the journal, and use event flows only as advisory signals.
 - [Testing mutations](https://store.mobilenativefoundation.org/llms/store6/mutations/testing.md): certify journal storage, crash boundaries, and projector purity.
 
 ## Migration

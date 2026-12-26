@@ -139,7 +139,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mutations/commonMain"><div class="symbol monospace"><div class="block"><a href="-c-o-d-e-c/index.html">CODEC</a></div></div><div class="brief "><p class="paragraph">Stored argument or value bytes could not be decoded, or their mutator is not registered.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mutations/commonMain"><div class="symbol monospace"><div class="block"><a href="-c-o-d-e-c/index.html">CODEC</a></div></div><div class="brief "><p class="paragraph">The codec could not encode a value or decode encoded bytes, or the mutator is not registered. If <a href="../-mutation-failure/detail.html">MutationFailure.detail</a> is <code class="lang-kotlin">ack-value-encode</code>, the server accepted the write and the codec could not encode the value that the server returned.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -199,7 +199,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mutations/commonMain"><div class="symbol monospace"><div class="block"><a href="-t-r-a-n-s-p-o-r-t/index.html">TRANSPORT</a></div></div><div class="brief "><p class="paragraph"><a href="../-mutation-server/push.html">MutationServer.push</a> or <a href="../-mutation-server/retire.html">MutationServer.retire</a> threw a non-cancellation failure.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mutations/commonMain"><div class="symbol monospace"><div class="block"><a href="-t-r-a-n-s-p-o-r-t/index.html">TRANSPORT</a></div></div><div class="brief "><p class="paragraph"><a href="../-mutation-server/push.html">MutationServer.push</a> or <a href="../-mutation-server/retire.html">MutationServer.retire</a> threw a non-cancellation failure, or the refresh that a conflicted intent needs before it can resume failed. A failed refresh leaves the intent in <a href="../-mutation-pending-state/-r-e-f-r-e-s-h-i-n-g/index.html">MutationPendingState.REFRESHING</a> for a later pass.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -244,7 +244,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mutations/commonMain"><div class="symbol monospace"><div class="block"><a href="-p-e-r-s-i-s-t-e-n-c-e/index.html">PERSISTENCE</a></div></div><div class="brief "><p class="paragraph">A journal-storage operation failed.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":mutations/commonMain"><div class="symbol monospace"><div class="block"><a href="-p-e-r-s-i-s-t-e-n-c-e/index.html">PERSISTENCE</a></div></div><div class="brief "><p class="paragraph">A journal-storage operation failed, or the read of the confirmed value that an intent needs before its first push failed. A failed read leaves the intent in <a href="../-mutation-pending-state/-p-e-n-d-i-n-g/index.html">MutationPendingState.PENDING</a> for a later pass.</p></div></div></div>
                 </div>
               </div>
             </div>

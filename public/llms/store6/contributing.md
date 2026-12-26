@@ -6,7 +6,7 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/contributing.md
 
 Source kind: source-synced; source path: CONTRIBUTING.md
 
-Source revision: 232eb2c08664f907276442957b58d531ebe25e90
+Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
 
 This document explains how to contribute to Store.
 

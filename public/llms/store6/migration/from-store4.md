@@ -73,7 +73,7 @@ when (result) {
 ## Add Store 6 next to Store 4
 
 Store 6 artifacts use the group `org.mobilenativefoundation.store` and packages under
-`org.mobilenativefoundation.store6.*`. 6.0.0-alpha01 is on Maven Central. See
+`org.mobilenativefoundation.store6.*`. 6.0.0-alpha03 is on Maven Central. See
 [Install](https://store.mobilenativefoundation.org/docs/store6/quickstart#install) in the quickstart.
 
 Store 6 makes no coexistence promise for Store 4. If your Store 4 dependency still resolves, keep
@@ -81,7 +81,7 @@ it while you add the `store6-*` artifacts, and move one complete screen at a tim
 
 The coexistence promise starts with Store 5. Store 5 and Store 6 artifacts can sit side by side
 for the whole 6.x major. The only interop artifact is `store5-interop`, which targets 6.0.0 and is
-not in alpha01. There is no Store 4 interop artifact.
+not in alpha03. There is no Store 4 interop artifact.
 
 ## Next steps
 

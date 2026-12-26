@@ -32,8 +32,9 @@ val users = store<UserKey, User> {
 }
 ```
 
-`maxIdleKeys` is the only stable builder option besides the fetcher. It needs no experimental opt
-in. Every other builder option installs an `@ExperimentalStoreApi` seam. See the note below.
+`maxIdleKeys`, `dispatcher`, and `parentScope` are the stable builder options besides the fetcher.
+They need no experimental opt in. Every other builder option installs an `@ExperimentalStoreApi`
+seam. See the note below.
 
 ## Rely on eviction to keep reads the same
 
@@ -71,10 +72,10 @@ process death. To keep values and freshness bookkeeping across restarts, install
 
 <Callout type="Note">
 
-`persistence`, `bookkeeper`, `telemetry`, `overlay`, `wallClock`, and `freshnessValidator`
-install `@ExperimentalStoreApi` seams. The zero configuration path, a fetcher plus `maxIdleKeys`,
-needs no opt in. [API tiers](/docs/store6/concepts/api-tiers) explains what the experimental tier
-promises.
+`persistence`, `bookkeeper`, `telemetry`, `overlay`, `wallClock`, and `freshnessValidator` install
+`@ExperimentalStoreApi` seams. A store with a fetcher, `maxIdleKeys`, `dispatcher`, and
+`parentScope` needs no opt in. [API tiers](/docs/store6/concepts/api-tiers) explains what the
+experimental tier promises.
 
 </Callout>
 
@@ -89,15 +90,14 @@ the work resolves, so eviction never strands a fetch that callers wait on.
 
 ## Keep the pipeline through brief gaps
 
-When the last collector for a key leaves, the pipeline doesn't stop right away. If a collector
-subscribes again within a short window, it resumes the existing pipeline instead of starting over
-with a new `Loading` frame. A recomposition or a quick navigation round trip doesn't flash a
-loading state over a value the store already has.
+When the last collector for a key leaves, Store keeps the source of truth reader open for a short
+time. A collector that arrives within that time, for example after a quick navigation round trip,
+reuses the open reader.
 
 The window length is internal and not part of the contract. Don't design or test against a
 specific value. If your UI collects through a lifecycle aware entry point, such as the
-lifecycle gated collection in [store6-compose](/docs/store6/compose), this window covers the gap
-between stop and restart.
+lifecycle gated collection in [store6-compose](/docs/store6/compose), this window can cover a
+brief gap between stop and restart.
 
 ## End the store with close()
 
@@ -106,11 +106,37 @@ value requests that wait on that work are cancelled. Every later operation fails
 `IllegalStateException` and the message `Store is closed.` Calling `close()` again has no effect.
 
 Scope a store to a lifecycle you own, such as the application, a user session, or a dependency
-injection scope, and close it when that lifecycle ends. Nothing else ends it. A `stream` flow
-stays active until its collector is cancelled or the store is closed, as the
-[read contract](/docs/store6/concepts/read-contract) describes. If a store you expect to live long
-throws `IllegalStateException`, something closed it early. If streams outlive the screen that
-started them, something collects outside the lifecycle it belongs to.
+injection scope, and close it when that lifecycle ends. Without a parent scope, nothing else ends
+it. A `stream` flow has no natural end. The [read contract](/docs/store6/concepts/read-contract)
+lists what ends it, such as cancelling its collector or closing the store. If a store you expect to
+live long throws `IllegalStateException`, something closed it early. If streams outlive the screen
+that started them, something collects outside the lifecycle it belongs to.
+
+### Close the store with a scope
+
+To close the store when a coroutine scope is cancelled, pass that scope to `parentScope`:
+
+```kotlin
+val users = store<UserKey, User> {
+    fetcher { key -> api.getUser(key.id) }
+    parentScope(sessionScope)
+}
+```
+
+Cancelling the scope has the same effect as `close()`. Closing the store, or a failure inside it,
+doesn't cancel the scope. The store becomes a child of the scope's job, so that job doesn't complete
+until the store closes. Don't pass the receiver of a `coroutineScope` or `runTest` block unless you
+close the store inside the block.
+
+## Choose the dispatcher for background work
+
+Fetches and other background work run on `Dispatchers.Default`. To change that, call `dispatcher` on
+the builder. A store never takes its dispatcher from the parent scope, so a scope on the main thread
+doesn't move fetches there. Work that a call does itself, such as loading a stored value that isn't
+in memory, stays in the caller's coroutine context.
+
+Don't block a thread that the dispatcher needs while you wait for the store. If you block the only
+thread of the dispatcher until `get` returns, the call deadlocks when it needs a fetch.
 
 ## Next steps
 

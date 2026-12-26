@@ -2,16 +2,16 @@
 title: "Important defaults"
 ---
 
-A `store { fetcher { … } }` with no other configuration (see the [Quickstart](/docs/store6/quickstart)) already makes many
-decisions for you. This page names each of them. Each item ends with the conformance test that
-guarantees it.
+This page lists how a `store { fetcher { … } }` with no other configuration behaves (see the
+[Quickstart](/docs/store6/quickstart)). Where an item names a test in parentheses, that conformance test
+guarantees the behavior.
 
 <Callout type="Info">
 
 **Zero configuration and explicit expert configuration are identical in behavior.** Setting
 the defaults by hand changes nothing observable. Both sides produce the same trace and the same
 fetch count (`zeroConfig_and_expertConfig_observeIdenticalDefaults`). The equivalence covers
-persistence, bookkeeper, freshness validator, and idle cap. It does not cover telemetry or
+persistence, bookkeeper, freshness validator, idle cap, and dispatcher. It does not cover telemetry or
 overlay, which are unset on both sides.
 
 </Callout>
@@ -24,52 +24,130 @@ See [Freshness policies](/docs/store6/concepts/freshness) for the complete polic
   served without a second fetch (`defaultFreshness_isCachedOrFetch_zeroConfig`).
 - **`MaxAge` within its bound serves the resident value without a second fetch**
   (`maxAgeWithinBoundServesResidentWithoutSecondFetch`).
+- **An open `MaxAge` stream fetches again when its value passes the bound.** The stream emits
+  `Loading`, fetches, and emits the new value (`valuePassesTheBound_streamFetchesAgain`). If the
+  server answers that the value is not modified, the stream emits `Revalidated`, which does not
+  carry the value (`serverConfirmsTheValue_boundCountsFromTheConfirmation`). If your UI hides the
+  value on `Loading`, keep the last `Data` so that you can show its value again. If that fetch
+  fails, the stream emits the error, withholds the old value, and tries again after one more bound
+  (`refetchFails_streamShowsTheErrorAndTriesAgainAfterOneMoreBound`). The stream fetches about once
+  per bound for as long as you collect it. For a bound shorter than one second, it fetches about
+  once per second (`boundShorterThanOneSecond_fetchesOncePerSecond`). Stop collecting when the user
+  can't see the data.
 - **`MustBeFresh` always fetches**, even against a fresh resident value
   (`mustBeFreshRefetchesFreshResident`).
-- **`LocalOnly` never fetches.** It serves what is resident
-  (`localOnlyResidentIgnoresInvalidationForGetAndStream`), and when nothing is resident it fails
-  `Missing` without a `Loading` frame and without calling the fetcher
-  (`localOnlyWithoutResidentReportsMissingWithoutLoadingOrFetcherCall`).
-- **Every refresh has the stale while revalidate shape.** A stale value is served immediately and
-  the refresh produces **exactly one** terminal outcome: one fresh `Data`, or one `Error` with the
-  stale value already served, or one `Revalidated`. It never produces two
-  (`ac1a_staleWhileRevalidate_successEmitsStaleThenExactlyOneFreshData`, and its `ac1b`/`ac1c`/`ac1d`
-  siblings). A `get` on a stale resident value serves the stale value and refetches in the
-  background (`getOnStaleResident_servesStaleThenRefetchesInBackground`).
+- **`LocalOnly` never fetches.** It serves the resident value
+  (`localOnlyResidentIgnoresInvalidationForGetAndStream`), or the source of truth row when no value
+  is resident. When neither exists, it fails with `Missing`, without a `Loading` frame and without
+  calling the fetcher (`localOnlyWithoutResidentReportsMissingWithoutLoadingOrFetcherCall`).
+- **`CachedOrFetch` serves a stale value while it revalidates.** Store serves the stale value
+  immediately, and the refresh produces **exactly one** terminal outcome: one fresh `Data`, or one
+  `Error` with the stale value already served, or one `Revalidated`. It never produces two
+  (`ac1a_staleWhileRevalidate_successEmitsStaleThenExactlyOneFreshData`, and its
+  `ac1b`/`ac1c`/`ac1d` siblings). A `get` on a stale resident value serves the stale value and
+  refetches in the background (`getOnStaleResident_servesStaleThenRefetchesInBackground`).
 
 ## Retry
 
-- **The engine does not retry your fetcher. With zero configuration, there are zero retries and zero backoff.** One
-  demand cycle invokes the fetcher exactly once, and a failure schedules no background retry. That holds on
-  the terminalizing `get` path and on a live `stream` collector that survives the failure. A later
-  call is new demand and does not continue the failed one
-  (`fetcherFailure_isNotRetried_zeroConfig`, which pins all three). If you want retries, put them
-  in your fetcher, where you control the policy.
+- **The engine does not retry your fetcher or back off.** A failed fetch schedules no background
+  retry, whether the caller is a `get` or a live `stream` collector that survives the failure. A
+  later call is new demand (`fetcherFailure_isNotRetried_zeroConfig`). A `MaxAge` stream whose value
+  is too old is an exception: it tries again after one more bound, as described above. If you want
+  retries, put them in your fetcher, where you control the policy.
+- **A `CancellationException` from your fetcher is not a fetch failure.** It cancels every `get`
+  call and `stream` collector that waits for the fetch, even when the caller's coroutine is still
+  active. A `withTimeout` timeout in the fetcher has this effect. A `get` that starts after a clear
+  and waits for a fetch from before the clear is an exception. See [Time out a
+  fetch](#time-out-a-fetch).
 - **The source of truth reader subscription heals itself.** If the reader pipeline drops, the engine
-  subscribes again after a fixed internal delay. You cannot configure this behavior. The delay is internal and not part
+  subscribes again after a fixed internal delay. You cannot configure the delay, and it is not part
   of the contract.
+
+### Time out a fetch
+
+`withTimeout` throws `TimeoutCancellationException`, which is a `CancellationException`. If your
+fetcher lets it through, every `get` and `collect` that waits for the fetch throws it, and the stream
+ends without a `StoreResult.Error` (`fetcherTimeout_cancelsEveryWaiterWithoutErrorResult`).
+
+- A stream that has already served a value also ends when its refresh times out
+  (`fetcherTimeoutDuringRefresh_cancelsStreamThatServedValue`).
+- A `get` that starts after a clear returned can wait for a fetch from before the clear. If that
+  fetch times out, the `get` does not throw the exception. It fetches again
+  (`olderFetchIsCancelledByItsFetcher_readFetchesAgain`).
+- A `get` with `Freshness.StaleIfError` that waits for the fetch throws the exception. It does not
+  fall back to the stale value.
+- A `get` with `Freshness.CachedOrFetch` that finds a stale value still returns it, because it does
+  not wait for the refresh.
+
+To report the timeout as a fetch failure, catch `TimeoutCancellationException` in the fetcher and
+throw an exception that is not a `CancellationException`:
+
+```kotlin
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.seconds
+
+val users = store<UserKey, User> {
+    fetcher { key ->
+        try {
+            withTimeout(10.seconds) { api.getUser(key.id) }
+        } catch (timeout: TimeoutCancellationException) {
+            throw IllegalStateException("The user request timed out", timeout)
+        }
+    }
+}
+```
+
+Store then handles the timeout like any other fetch failure. `stream` emits `StoreResult.Error`, and
+`get` throws `StoreException` unless its freshness policy lets it return a stale value
+(`fetcherTimeout_wrappedInOtherException_reportsFetchFailure`,
+`staleIfErrorAfterInvalidationWaitsForFailureThenReturnsResident`).
+
+In a `fetcherOfResult` fetcher, return `FetcherResult.Error` with the new exception. If you pass the
+`TimeoutCancellationException` itself to `FetcherResult.Error`, Store cancels the waiting callers
+(`fetcherResultError_cancellationIsEquivalentToThrowingCancellation`).
 
 ## Cache and memory
 
 See [Memory and lifecycle](/docs/store6/concepts/memory-and-lifecycle) for guidance on eviction and
 the store lifecycle.
 
-- **By default, the source of truth and the bookkeeper are held in memory.** Nothing is written to disk
-  until you install persistence.
-- **Idle residency is capped at 128 keys.** Quiescent engines park in an idle set bounded by that
-  cap, and the cap with zero configuration is the same as an explicit `maxIdleKeys(128)`
+- **By default, the source of truth and the bookkeeper are held in memory.** Nothing is written to
+  disk until you install persistence.
+- **Idle residency is capped at 128 keys.** An engine is quiescent when no collector, call, or fetch
+  uses its key. Quiescent engines park in an idle set bounded by that cap, and the cap with zero
+  configuration is the same as an explicit `maxIdleKeys(128)`
   (`defaultMaxIdleKeys_matchesExplicit128Cap`, `quiescentKeys_parkInIdle_boundedByMaxIdleKeys`).
 - **Eviction touches only quiescent engines.** A key with an active collector or a fetch in flight
-  is never evicted, and residency stays bounded under churn
+  is never evicted, and the number of idle engines stays within the cap
   (`churn10kKeyCycles_neverEvictsHeldEngines_andResidencyStaysBounded`,
-  `activeCollector_pinsEngine_acrossChurn`).
-- **Eviction is semantically invisible.** Destroying and recreating an engine preserves each key's
-  stale mark and the namespace watermarks, and still drives the refetch you would have gotten
-  (`evictedEngine_recreation_semanticallyInvisible`).
-- **Invalidation watermarks survive restart and eviction.** A namespace or global invalidation is
-  observed by a key a fresh store has never seen
-  (`invalidateNamespace_watermarkIsObservedForKeyUnseenByFreshStore`).
-- **The memory cache never diverges from durable truth** (`memoryCache_neverDivergesFromDurableTruth`).
+  `activeCollector_pinsEngine_acrossChurn`,
+  `inFlightFetch_pinsEngine_acrossWaiterCancellation_andCommits`).
+- **Eviction does not lose staleness.** Destroying and recreating an engine preserves each key's
+  stale mark and the namespace watermarks, and still triggers the refetch
+  (`evictedEngine_recreation_semanticallyInvisible`). After an eviction, the first read reloads the
+  value from the source of truth, so its origin is `SOT` and not `MEMORY`, and the next fetch sends
+  no ETag.
+- **Invalidation watermarks survive eviction.** A watermark is the bookkeeper's record of a
+  namespace or global invalidation. It also covers keys that the store has never read
+  (`invalidateNamespace_watermarkIsObservedForKeyUnseenByFreshStore`). The default bookkeeper is
+  held in memory, so install a durable bookkeeper if watermarks must survive a process restart.
+  Without one, a stored value that survives a restart has no freshness metadata and reads as stale.
+- **Store keeps the memory cache equal to the source of truth for its own writes and clears**
+  (`memoryCache_neverDivergesFromDurableTruth`). A change made outside the store reaches the memory
+  cache through an active stream of that key, or when Store reloads the key after an eviction. Until
+  then, `get` can return the older value.
+
+## Dispatcher and lifetime
+
+- **Fetches run on `Dispatchers.Default`** (`zeroConfig_fetchesOnDispatchersDefault`). To run them on
+  another dispatcher, call `dispatcher(...)` in the builder. Work that a `get` or `stream` call does
+  itself, such as loading a stored value that is not in memory, stays in the caller's coroutine
+  context.
+- **A store has no parent scope.** It stays open until you call `close()`. To close it when a scope is
+  cancelled, pass that scope to `parentScope(...)` (`cancellingParentScope_closesStoreLikeClose`).
+  The store does not take its dispatcher from the parent scope
+  (`fetch_inheritsParentContextExceptDispatcher`).
 
 ## Deduplication and single flight
 
@@ -111,16 +189,16 @@ kinds and origins.
 
 ## Reader grace
 
-If you subscribe again within a short window after the last collector leaves, the existing pipeline resumes
-and does not start over with a fresh `Loading` frame. The length of the window is an internal
-constant.
+Store keeps the source of truth reader open for a short time after the last collector leaves. A
+collector that arrives within that time reuses the open reader. The length of the window is an
+internal constant.
 
 ## What is *not* defaulted
 
 - **A fetcher is required**, and installing a source of truth does not substitute for one.
-  `store<K, V> { }` without `fetcher { }`, `fetcherOfResult { }`, or `fetcher(Fetcher)` fails at
-  build time with a message that says so.
-- **Telemetry is unset**, and the engine takes a null fast path and does not pay for a sink that does nothing.
+  `store<K, V> { }` without `fetcher { }`, `fetcherOfResult { }`, or `fetcher(Fetcher)` throws
+  `IllegalArgumentException` with a message that says so.
+- **Telemetry is unset.** The engine makes no telemetry calls.
 - **Overlay is unset.** With no overlay installed, nothing is projected onto reads.
 
 ---

@@ -15,7 +15,7 @@ dumps of both bridges.
 > `store6-core` is on the stable track, but its API is not frozen until the beta01 freeze candidate.
 > The seam package is a freeze candidate and is not frozen. Every public `store6-mutations` symbol is
 > `@ExperimentalStoreApi`, including symbols visible through generated Swift. `store6-swift`, a
-> separate Swift package that wraps the core, is not in 6.0.0-alpha01. See [Stability and
+> separate Swift package that wraps the core, is not in 6.0.0-alpha03. See [Stability and
 > compatibility](https://store.mobilenativefoundation.org/llms/store6/stability.md) for the tiers.
 
 ## Switch on sealed hierarchies
@@ -93,7 +93,7 @@ don't share a unit:
 | `StoreResult.Revalidated.age: Duration`   | `int64_t`     | The raw tagged representation of Kotlin `Duration` |
 | `StoreMeta.writtenAtEpochMillis: Long`    | `int64_t`     | Milliseconds since the Unix epoch                  |
 
-With Kotlin 2.3.20, a raw `Duration` holds a unit tag and a value in nanoseconds or milliseconds.
+With Kotlin 2.3.21, a raw `Duration` holds a unit tag and a value in nanoseconds or milliseconds.
 It is not a number in one fixed unit. Passing `5_000` to `FreshnessMaxAge(notOlderThan:)` doesn't
 mean five seconds, and you can't read an exported `age` as milliseconds. `writtenAtEpochMillis` is
 different, because its Kotlin API defines it as Unix epoch milliseconds.
@@ -116,8 +116,8 @@ doesn't mean every adapter or tool publishes that target.
 | `store6-core`               | All 12 targets                                                                        | Includes `iosX64`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, and `tvosArm64`                                             |
 | `store6-room`               | 8 targets, without JS, WasmJS, `mingwX64`, and `iosX64`                               | `androidx.room3` publishes no `iosX64` variant. `iosArm64` and `iosSimulatorArm64` are present.                                               |
 | `store6-sqldelight`         | All 12 targets                                                                        | Runs on Apple and other native targets with a driver. On JS and WasmJS it compiles but doesn't run, because it requires a synchronous driver. |
-| `store6-devtools`           | All 12 targets                                                                        | Not in 6.0.0-alpha01                                                                                                                          |
-| `store6-devtools-inspector` | Android, JVM, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, JS, and WasmJS | Not in 6.0.0-alpha01. No watchOS or tvOS target.                                                                                              |
+| `store6-devtools`           | All 12 targets                                                                        | Includes the same Apple targets as `store6-core`                                                                                              |
+| `store6-devtools-inspector` | Android, JVM, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, JS, and WasmJS | No watchOS or tvOS target.                                                                                                                    |
 
 Check each module before you add it to a shared source set. An x64 iOS simulator can't resolve
 `store6-room`. Use another simulator target, or another persistence implementation for that build.

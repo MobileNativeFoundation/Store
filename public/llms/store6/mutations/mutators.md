@@ -8,8 +8,8 @@ Source kind: site-authored; source path: content/docs/store6/mutations/mutators.
 
 > **Note**
 >
-> **Experimental tier.** `store6-mutations` is a separate artifact in 6.0.0-alpha01, and every public
-> symbol carries `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
+> **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
 > the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it.
 
 ## Register named operations
@@ -195,10 +195,11 @@ don't perform I/O, and don't call back into Store.
 
 > **Note**
 >
-> **A projector or `stales` function that throws parks the intent permanently.** Store reports the exact throwable through
-> `MutationStore.poisoned`, records a normalized durable `PROJECTION` failure, and never returns that
-> parked sequence to the FIFO. The throwable itself doesn't survive a restart. Use
-> [inspection](https://store.mobilenativefoundation.org/llms/store6/mutations/inspection.md) to read the durable dead letter.
+> **A projector or `stales` function that throws parks the intent.** Store reports the exact throwable
+> through `MutationStore.poisoned`, records a normalized durable `PROJECTION` failure, and never sends
+> that intent again. The throwable itself doesn't survive a restart. Read the durable dead letter, and
+> [discard or requeue it](https://store.mobilenativefoundation.org/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter) after
+> you fix the function.
 
 The core `Overlay` contract has its own safeguard. If its `apply` or `changes` contract is broken,
 projection ends for that key, and projected streams fail with an internal exception. Store never
@@ -233,6 +234,10 @@ can't change a stored retry generation through a shared array.
 Only add codec versions. Never remove one early. `decode(version, bytes)` receives the version
 persisted with the row, which can be older than the registered version. Add a new format version,
 and keep every older decoder until all rows that use it have retired and been pruned.
+
+`decode` must read every array that `encode` returns. If a codec can't decode the stored
+arguments of a queued write, Store moves the write to `deadLetters()` with the kind `CODEC` and
+doesn't send it.
 
 ## Prove purity
 

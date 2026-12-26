@@ -6,7 +6,7 @@ Markdown: https\://store.mobilenativefoundation.org/llms/store6/graphql.md
 
 Source kind: source-synced; source path: graphql/README.md
 
-Source revision: 232eb2c08664f907276442957b58d531ebe25e90
+Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
 
 A fetcher kit for GraphQL operations on Store 6. A store built with this module is a document
 cache: each execution of one GraphQL operation, identified by operation name plus canonical
@@ -31,12 +31,12 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha01"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
     implementation("org.mobilenativefoundation.store:store6-graphql")
 }
 ```
 
-Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-graphql:6.0.0-alpha01`.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-graphql:6.0.0-alpha03`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mobilenativefoundation.org/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
 
 ## First result
@@ -138,9 +138,10 @@ construction. Signed zero normalizes to positive zero, and floats with whole num
 a decimal point or exponent so that their canonical identity differs from an integer with the same
 magnitude.
 
-Persisted identities change for negative zero floats and for floats with whole number values that
-were previously rendered without a decimal point or exponent. Rotate the persisted GraphQL
-namespace or discard affected records before reuse. Rebuild keys only from the original typed
-variables: legacy JavaScript keys for an integer and for a float with a whole number value can be
-identical, so textual renaming cannot recover their types. Marking records stale alone does not
-remove those aliases.
+Some `6.0.0-SNAPSHOT` builds before 6.0.0-alpha01 kept the sign of negative zero and, on targets
+such as JavaScript, rendered a float with a whole number value without a decimal point or exponent.
+If such a build persisted keys with those values, rotate the persisted GraphQL namespace or discard
+the affected records before reuse. Rebuild keys only from the original typed variables: legacy
+JavaScript keys for an integer and for a float with a whole number value can be identical, so
+textual renaming cannot recover their types. Marking records stale alone does not remove those
+aliases.

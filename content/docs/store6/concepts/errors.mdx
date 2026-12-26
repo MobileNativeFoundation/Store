@@ -49,9 +49,9 @@ users.stream(UserKey("42")).collect { result ->
 The compiler checks that both matches cover every case. Because the variant set is frozen, a 6.x
 upgrade doesn't break them.
 
-An `Error` frame ends the observed flow only in the initial cycle of `Freshness.MustBeFresh`. Every other failure leaves the flow live,
-and later results, including a successful refetch after invalidation, keep arriving. See
-[Freshness policies](/docs/store6/concepts/freshness).
+An `Error` frame ends the observed flow only in the initial cycle of `Freshness.MustBeFresh`. After
+every other `Error`, the flow stays live, and later results, including a successful refetch after
+invalidation, keep arriving. See [Freshness policies](/docs/store6/concepts/freshness).
 
 ## Read the message
 
@@ -87,8 +87,8 @@ try {
 `get` throws `StoreException` in these cases:
 
 - Fetching or source of truth access failed.
-- A concurrent `clear` removed the key while its fetch was in flight. Its waiters observe
-  `StoreError.Missing`.
+- A `clear`, `clearNamespace`, or `clearAll` discarded the fetch that the call was waiting for
+  (`StoreError.Missing`).
 - `Freshness.LocalOnly` found no local value.
 - The server reported a deletion (`StoreError.Missing`).
 - `FetcherResult.NotModified` or `FetchPlan.Skip` applied with no resident value
@@ -105,8 +105,9 @@ failure. See [Memory, eviction, and store lifecycle](/docs/store6/concepts/memor
 1. **`Freshness.LocalOnly` with nothing local.** `LocalOnly` never calls the fetcher. When no
    value is resident and the source of truth finds nothing, the read fails with `Missing`. It
    emits no `Loading` frame and doesn't call the fetcher.
-2. **A `clear` during a fetch.** After `clear(key)` returns, a fetch that started before the clear
-   can't commit. Its waiters observe `Missing`.
+2. **A clear during a fetch.** After `clear`, `clearNamespace`, or `clearAll` returns, a fetch that
+   started before the clear can't commit. A `get` that was already waiting for that fetch fails with
+   `Missing`. A `get` that starts later, or a `stream`, fetches again.
 3. **A fetcher that returns `FetcherResult.Deleted`.** The remote value was deleted. Store clears
    the resident value and forgets its freshness, and streams and waiters receive `Missing`. The
    deletion doesn't trigger a refetch.
@@ -116,13 +117,15 @@ failure. See [Memory, eviction, and store lifecycle](/docs/store6/concepts/memor
    `FreshnessValidator` through the experimental seam, a `FetchPlan.Skip` decision with no
    resident value yields `Missing`. `get` throws, and `stream` emits `Error`.
 
-In every case, `Missing` means no value exists and none could be produced.
+In every case, `Missing` means that the read has no value to return. After a clear, a new read can
+still fetch one.
 
 ## Render servedStale errors
 
 `StoreResult.Error` carries a second field, `servedStale`. It is `true` when a refresh or a source
 of truth read fails while Store is serving a stale resident value under `Freshness.CachedOrFetch` or
-`Freshness.StaleIfError`. Otherwise it is `false`.
+`Freshness.StaleIfError`. Otherwise it is `false`. `Freshness.MaxAge` withholds a value that is over
+its bound, so an error under that policy has `servedStale = false`.
 
 `servedStale = true` means your user still has usable content on screen. Show the error over that
 content, for example as a banner, a toast, or a retry chip. Don't blank the screen.
@@ -140,14 +143,15 @@ is StoreResult.Error -> {
 }
 ```
 
-After `invalidate`, a failed refresh leaves the old content and an error. After `clear`, it leaves
-an empty screen and an error, because you marked the old value as unsafe to show. See
-[Invalidate or clear](/docs/store6/invalidate-vs-clear) to choose between them.
+After `invalidate`, a failed refresh under the default policy leaves the old content and an error.
+After `clear`, it leaves an empty screen and an error, because you marked the old value as unsafe to
+show. See [Invalidate or clear](/docs/store6/invalidate-vs-clear) to choose between them.
 
 ## Put retries in your fetcher
 
 The engine doesn't retry your fetcher or back off. A failed fetcher call schedules no background
-retry. A later call is new demand. See [Important defaults](/docs/store6/important-defaults).
+retry. A later call is new demand. The exception is an open `MaxAge` stream whose value is too old.
+It tries again after one more bound. See [Important defaults](/docs/store6/important-defaults).
 
 To retry with backoff, jitter, or a circuit breaker, build it inside your fetcher. There you control
 the policy and can see the transport failure, which Store doesn't interpret. To the engine, a

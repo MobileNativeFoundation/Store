@@ -8,8 +8,8 @@ Source kind: site-authored; source path: content/docs/store6/mutations/server.md
 
 > **Note**
 >
-> **Experimental tier.** `store6-mutations` is a separate artifact in 6.0.0-alpha01, and every public
-> symbol carries `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
+> **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
 > the [stability policy](https://store.mobilenativefoundation.org/llms/store6/stability.md) before you adopt it. The transport contract is part
 > of that experimental surface, so expect backend integrations to need changes.
 
@@ -182,6 +182,10 @@ for a repeated request. The acknowledgement type, the authoritative value when p
 and the canonical target must all match. A changed payload isn't a retry. Conflict resolution
 persists generation `g + 1` and its new idempotency key before sending it.
 
+An app can also requeue a write that the store gave up on. The new intent has a new idempotency key,
+so your backend can't recognize it as a repeat. See [Discard or requeue a dead
+letter](https://store.mobilenativefoundation.org/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter).
+
 **Backend acceptance or precondition conflict**
 
 MutationServer sends a deterministic request for generation g and idempotency key k, returns a Present or Absent acknowledgement after backend acceptance, or throws a sanctioned StoreResults.conflict after a precondition conflict.
@@ -288,7 +292,7 @@ the same target, or Store parks the intent as a protocol violation. See
 ### Absent acknowledgements
 
 Return `MutationAbsentAck(etag)` when the entity was deleted. Store adopts that result through its
-`clear` path. This type has no canonical key, so 6.0.0-alpha01 can't rekey on deletion.
+`clear` path. This type has no canonical key, so a deletion can't rekey.
 
 An Absent acknowledgement commits your backend to one rule: every fetch that starts after the
 acknowledgement returns `FetcherResult.Deleted`. Store's tombstones stop journal replay, but
@@ -301,9 +305,11 @@ they do not hide a backend that later serves the deleted entity. The
 `MutationRetirement(clientId, retiredThroughSequence)` that it builds, and the backend returns
 `MutationRetirementAck(confirmedThroughSequence)`.
 
-The offered sequence is the contiguous prefix that is retired locally. It never moves past parked
-or active work. The confirmation tells Store the largest client sequence that the backend durably
-confirmed as retired, so the backend can limit how long it keeps idempotency receipts.
+The offered sequence is the contiguous prefix that is retired locally. It never moves past parked or
+active work. The prefix can include sequences that your backend never received, because an app can
+discard or requeue an intent that was never sent. The confirmation tells Store the largest client
+sequence that the backend durably confirmed as retired, so the backend can limit how long it keeps
+idempotency receipts.
 
 For every acknowledgement:
 

@@ -146,6 +146,21 @@ policy under test needs, such as an overlay. Don't expect `FakeStore` to approxi
 The [mutations testing guide](https://store.mobilenativefoundation.org/llms/store6/mutations/testing.md) covers journal storage, deterministic
 crash scenarios, and projector purity.
 
+### Run fetches in virtual time
+
+A store runs its fetches on `Dispatchers.Default`, so `runTest` doesn't control them. To run them in
+virtual time and close the store when the test ends, add two builder calls inside `runTest`:
+
+```kotlin
+dispatcher(StandardTestDispatcher(testScheduler))
+parentScope(backgroundScope)
+```
+
+Fetches then count as background work, so `advanceUntilIdle` doesn't wait for them. Await the result
+or call `advanceTimeBy`. Value ages still come from the wall clock, so keep `wallClock(clock)` to
+control them. Don't pass the `TestScope` itself to `parentScope`, because the test then can't
+complete until the store closes. `mutationStore` has the same two options.
+
 ## Certify custom seams with contract kits
 
 The contract kits turn seam requirements into inherited tests. Extend

@@ -9,7 +9,6 @@ import { loadFixtureModule } from "./mintlify-test-utils.mjs";
 const ROOT = resolve(import.meta.dirname, "..");
 const ROUTES = {
   "/docs/best-practices/store5/single-or-multiple-stores": ["single-or-multiple-stores", "independent-stores"],
-  "/docs/store6/guides/extending": ["extension-lifecycle", "extension-lifecycle-rollback"],
   "/docs/store6/guides/persistence": ["persistence-read-path"],
   "/docs/store6/migration/from-store5": ["store5-migration"],
   "/docs/store6/mutations/aliases": ["alias-activation"],
@@ -46,7 +45,7 @@ function assertAccessibleSvg($, svg, prefix) {
   });
 }
 
-test("all seven authored diagram routes use the ten reviewed standalone figures", () => {
+test("all six authored diagram routes use the eight reviewed standalone figures", () => {
   assert.deepEqual([...storeDiagramIds].sort(), IDS);
   assert.deepEqual(readdirSync(resolve(ROOT, "public/diagrams")).filter((name) => name.endsWith(".html")).sort(), IDS.map((id) => `${id}.html`).sort());
   const authored = {};
@@ -210,7 +209,7 @@ test("mutation diagrams retain durable boundaries, same-generation replay, and s
   });
 });
 
-test("built documentation includes all ten diagrams before client JavaScript", () => {
+test("built documentation includes all eight diagrams before client JavaScript", () => {
   for (const [route, ids] of Object.entries(ROUTES)) {
     const $ = load(read(`.next/server/app${route}.html`));
     assert.deepEqual($("#content figure[data-diagram]").map((_, element) => $(element).attr("data-diagram")).get(), ids, route);
