@@ -624,6 +624,72 @@ class KeyEnginePlanningTest {
     }
 
     @Test
+    fun freshnessAdvanceDuringFetch_withConcurrentResidentInvalidation_needsOneFollowUpFetch() =
+        runTest {
+            val key = TestKey("freshness-resident-race")
+            val bookkeeper = InMemoryBookkeeper()
+            val acknowledgementCoordinator = MaintenanceCoordinator()
+            var calls = 0
+            val firstStarted = CompletableDeferred<Unit>()
+            val firstGate = CompletableDeferred<Unit>()
+            val followUpStarted = CompletableDeferred<Unit>()
+            val followUpGate = CompletableDeferred<Unit>()
+            val engine =
+                KeyEngine(
+                    key = key,
+                    keyId = KeyId.from(key),
+                    fetcher = ResultFetcher {
+                        when (++calls) {
+                            1 -> {
+                                firstStarted.complete(Unit)
+                                firstGate.await()
+                                FetcherResult.Success("v1", etag = "e1")
+                            }
+
+                            2 -> {
+                                followUpStarted.complete(Unit)
+                                followUpGate.await()
+                                FetcherResult.Success("v2", etag = "e2")
+                            }
+
+                            else -> error("unexpected fetch call $calls")
+                        }
+                    },
+                    sot = InMemorySourceOfTruth(),
+                    bookkeeper = bookkeeper,
+                    validator = DefaultFreshnessValidator,
+                    wallClock = FakeWallClock(now = 0L),
+                    engineScope = backgroundScope,
+                    acknowledgementCoordinator = acknowledgementCoordinator,
+                )
+
+            engine.stream(Freshness.CachedOrFetch).test {
+                assertIs<StoreResult.Loading>(awaitItem())
+                firstStarted.await()
+                bookkeeper.advanceStaleWatermark(key.namespace)
+                acknowledgementCoordinator.advanceNamespaceFreshness(key.namespace.value)
+                firstGate.complete(Unit)
+                followUpStarted.await()
+
+                engine.invalidateResident()
+                assertEquals(1L, engine.state.value.staleEpoch)
+                assertEquals(0L, engine.state.value.invalidationEpoch)
+                followUpGate.complete(Unit)
+
+                var item = awaitItem()
+                while (item !is StoreResult.Data<String> || item.value != "v2") {
+                    item = awaitItem()
+                }
+                assertEquals("v2", item.value)
+                assertFalse(item.isStale)
+                assertEquals(2, calls)
+                assertEquals(false, bookkeeper.status(key)?.durablyStale)
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun freshnessAdvanceDuringConditionalRevalidation_keepsResultStaleAndRefetches() = runTest {
         val key = TestKey("freshness-304-race")
         val bookkeeper = InMemoryBookkeeper()

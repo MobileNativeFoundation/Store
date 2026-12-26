@@ -2545,8 +2545,16 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         stateLock.withLock { successVisibility }
                             ?.let { visibility -> visibility != currentFreshnessVersions() } == true
                 if (status?.durablyStale == true) {
-                    applyEvent(KeyEvent.Invalidate)
-                    invalidated = true
+                    val alreadyStale =
+                        stateLock.withLock {
+                            residence.value?.let {
+                                it.staleEpochAtCommit < mutableState.value.staleEpoch
+                            } == true
+                        }
+                    if (!alreadyStale) {
+                        applyEvent(KeyEvent.Invalidate)
+                        invalidated = true
+                    }
                 } else if (visibleBeforeWatermark) {
                     // The success sequence postdates the watermark, but the value it covers was
                     // already visible when the watermark advanced. Restore durable staleness so
