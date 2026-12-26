@@ -1472,6 +1472,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         snapshot.fetch is FetchSlot.Idle &&
                         snapshot.clearEpoch == committingState.clearEpoch &&
                         snapshot.staleEpoch == committingState.staleEpoch &&
+                        committingState.attribution?.staleEpochAtCommit == snapshot.staleEpoch &&
+                        !freshnessChangedSince(committing) &&
                         !committing.outcome.isCompleted
                     ) {
                         return@withLock PlannedFetchEffect(
@@ -2222,10 +2224,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         supersedeIfBulkClearedLocked(ticket)
                         val freshnessChanged = freshnessChangedSince(ticket)
                         val result =
-                            transition(
-                                mutableState.value,
-                                KeyEvent.CommitRevalidated(ticket, freshnessChanged),
-                            )
+                            transition(mutableState.value, KeyEvent.CommitRevalidated(ticket))
+                        var settledState = result.state
                         val classified =
                             when (result.effect) {
                                 KeyEffect.CommitRevalidation -> {
@@ -2249,15 +2249,25 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                         val age = elapsedAge(now, current.meta)
                                         val meta = EngineStoreMeta(now, etag ?: current.meta?.etag, save)
                                         refreshedMeta = meta
-                                        recordRevalidationSuccess =
-                                            !freshnessChanged &&
-                                                !result.state.invalidatedSince(ticket)
+                                        val staleKept =
+                                            freshnessChanged ||
+                                                result.state.invalidatedSince(ticket)
+                                        if (
+                                            staleKept &&
+                                            result.state.staleEpoch <= ticket.staleEpochAtLaunch
+                                        ) {
+                                            settledState =
+                                                result.state.copy(
+                                                    staleEpoch = result.state.staleEpoch + 1,
+                                                )
+                                        }
+                                        recordRevalidationSuccess = !staleKept
                                         val refreshed =
                                             current.copy(
                                                 origin = Origin.FETCHER,
                                                 meta = meta,
                                                 staleEpochAtCommit =
-                                                    result.state.staleEpochAtCommitFor(
+                                                    settledState.staleEpochAtCommitFor(
                                                         ticket,
                                                         freshnessChanged,
                                                     ),
@@ -2275,8 +2285,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     )
                             }
                         markDisposition(ticket, classified)
-                        mutableState.value = result.state
-                        syncObservedAttributionLocked(result.state)
+                        mutableState.value = settledState
+                        syncObservedAttributionLocked(settledState)
                         classified
                     }
                 if (recordRevalidationSuccess) {
@@ -2545,16 +2555,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         stateLock.withLock { successVisibility }
                             ?.let { visibility -> visibility != currentFreshnessVersions() } == true
                 if (status?.durablyStale == true) {
-                    val alreadyStale =
+                    // A fetch launched after the freshness advance already covers this
+                    // watermark; skip a second invalidation that would make it stale again.
+                    val coveredByFreshFetch =
                         stateLock.withLock {
-                            residence.value?.let {
-                                it.staleEpochAtCommit < mutableState.value.staleEpoch
-                            } == true
+                            (mutableState.value.fetch as? FetchSlot.InFlight)?.ticket
+                                ?.freshnessVersionsAtLaunch == currentFreshnessVersions()
                         }
-                    if (!alreadyStale) {
-                        applyEvent(KeyEvent.Invalidate)
-                        invalidated = true
-                    }
+                    if (!coveredByFreshFetch) applyEvent(KeyEvent.Invalidate)
+                    invalidated = true
                 } else if (visibleBeforeWatermark) {
                     // The success sequence postdates the watermark, but the value it covers was
                     // already visible when the watermark advanced. Restore durable staleness so

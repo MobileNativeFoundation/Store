@@ -29,6 +29,7 @@ import org.mobilenativefoundation.store6.core.FakeWallClock
 import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.StoreError
+import org.mobilenativefoundation.store6.core.StoreException
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -45,6 +46,7 @@ import org.mobilenativefoundation.store6.core.SingleRowTestSourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -742,6 +744,149 @@ class KeyEnginePlanningTest {
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun getMaxAgeDuringStaleCommitTail_doesNotJoinTheStaleFetch() = runTest {
+        val key = TestKey("stale-commit-tail-get")
+        val sourceOfTruth = HeldValueWriteSourceOfTruth("v2")
+        var calls = 0
+        val secondStarted = CompletableDeferred<Unit>()
+        val secondGate = CompletableDeferred<Unit>()
+        val thirdStarted = CompletableDeferred<Unit>()
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    when (++calls) {
+                        1 -> FetcherResult.Success("v1", etag = "e1")
+                        2 -> {
+                            secondStarted.complete(Unit)
+                            secondGate.await()
+                            FetcherResult.Success("v2", etag = "e2")
+                        }
+
+                        3 -> {
+                            thirdStarted.complete(Unit)
+                            FetcherResult.Success("v3", etag = "e3")
+                        }
+
+                        else -> error("unexpected fetch call $calls")
+                    }
+                },
+                sot = sourceOfTruth,
+                bookkeeper = InMemoryBookkeeper(),
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+            )
+
+        assertEquals("v1", engine.get(Freshness.MustBeFresh))
+        engine.invalidate()
+        val first = backgroundScope.async { engine.get(Freshness.MustBeFresh) }
+        secondStarted.await()
+        engine.invalidate()
+        secondGate.complete(Unit)
+        sourceOfTruth.writeStarted.await()
+
+        val late = backgroundScope.async { engine.get(Freshness.MaxAge(1.minutes)) }
+        assertNotNull(withTimeoutOrNull(1_000) { thirdStarted.await() })
+        sourceOfTruth.releaseWrite.complete(Unit)
+
+        assertEquals("v3", late.await())
+        assertEquals("v2", first.await())
+        assertEquals(3, calls)
+    }
+
+    @Test
+    fun obsoleteRevalidationWithFreshnessChange_doesNotMarkNewerValueStale() = runTest {
+        val key = TestKey("obsolete-revalidation-freshness")
+        val acknowledgementCoordinator = MaintenanceCoordinator()
+        var calls = 0
+        val revalidationStarted = CompletableDeferred<Unit>()
+        val revalidationGate = CompletableDeferred<Unit>()
+        val retryGate = CompletableDeferred<Unit>()
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    when (++calls) {
+                        1 -> FetcherResult.Success("v1", etag = "e1")
+                        2 -> {
+                            revalidationStarted.complete(Unit)
+                            revalidationGate.await()
+                            FetcherResult.NotModified("e1")
+                        }
+
+                        3 -> {
+                            retryGate.await()
+                            FetcherResult.Success("v3", etag = "e3")
+                        }
+
+                        else -> error("unexpected fetch call $calls")
+                    }
+                },
+                sot = InMemorySourceOfTruth(),
+                bookkeeper = InMemoryBookkeeper(),
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                acknowledgementCoordinator = acknowledgementCoordinator,
+            )
+
+        assertEquals("v1", engine.get(Freshness.MustBeFresh))
+        val retry = backgroundScope.async { engine.get(Freshness.MustBeFresh) }
+        revalidationStarted.await()
+        val ticket = assertIs<FetchSlot.InFlight>(engine.state.value.fetch).ticket
+        acknowledgementCoordinator.advanceNamespaceFreshness(key.namespace.value)
+        engine.applyWrite("v2")
+        revalidationGate.complete(Unit)
+
+        assertIs<FetchOutcome.ObsoleteRevalidation>(ticket.outcome.await())
+        assertEquals(0L, engine.state.value.staleEpoch)
+        assertEquals(0L, engine.state.value.invalidationEpoch)
+        retryGate.complete(Unit)
+        assertEquals("v3", retry.await())
+    }
+
+    @Test
+    fun invalidateResidentAfterFailedFetch_signalsEvenWhenResidentIsAlreadyStale() = runTest {
+        val key = TestKey("failed-fetch-resident-invalidation")
+        val bookkeeper = InMemoryBookkeeper()
+        val acknowledgementCoordinator = MaintenanceCoordinator()
+        var calls = 0
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    when (++calls) {
+                        1 -> FetcherResult.Success("v1", etag = "e1")
+                        else -> FetcherResult.Error(IllegalStateException("offline"))
+                    }
+                },
+                sot = InMemorySourceOfTruth(),
+                bookkeeper = bookkeeper,
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                acknowledgementCoordinator = acknowledgementCoordinator,
+            )
+
+        assertEquals("v1", engine.get(Freshness.MustBeFresh))
+        engine.invalidate()
+        assertFailsWith<StoreException> { engine.get(Freshness.MustBeFresh) }
+        assertEquals(1L, engine.state.value.staleEpoch)
+        assertEquals(1L, engine.state.value.invalidationEpoch)
+
+        bookkeeper.advanceStaleWatermark(key.namespace)
+        acknowledgementCoordinator.advanceNamespaceFreshness(key.namespace.value)
+        engine.invalidateResident()
+
+        assertEquals(2L, engine.state.value.staleEpoch)
+        assertEquals(2L, engine.state.value.invalidationEpoch)
     }
 
     @Test

@@ -25,8 +25,6 @@ internal sealed interface KeyEvent {
     /** Reports that the fetch represented by [ticket] revalidated the resident value. */
     class CommitRevalidated(
         val ticket: FetchTicket,
-        /** True when a namespace or global invalidation advanced freshness after launch. */
-        val freshnessChanged: Boolean = false,
     ) : KeyEvent
 
     /**
@@ -225,28 +223,14 @@ internal fun transition(
                         slot.clearEpochAtLaunch != state.clearEpoch ->
                             KeyTransition(state = state, effect = KeyEffect.Superseded)
 
-                        else -> {
-                            val staleKept =
-                                event.freshnessChanged || state.invalidatedSince(event.ticket)
-                            val nextStaleEpoch =
-                                if (
-                                    staleKept &&
-                                    state.staleEpoch <= event.ticket.staleEpochAtLaunch
-                                ) {
-                                    state.staleEpoch + 1
-                                } else {
-                                    state.staleEpoch
-                                }
+                        else ->
                             KeyTransition(
-                                state =
-                                    state.copy(
-                                        fetch = FetchSlot.Idle,
-                                        staleEpoch = nextStaleEpoch,
-                                        attribution = null,
-                                    ),
+                                state = state.copy(
+                                    fetch = FetchSlot.Idle,
+                                    attribution = null,
+                                ),
                                 effect = KeyEffect.CommitRevalidation,
                             )
-                        }
                     }
 
                 FetchSlot.Idle ->
