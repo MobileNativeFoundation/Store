@@ -1747,6 +1747,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 // mutation-era observation from later source authority without waiting for stateLock.
                 val closedWriteBoundary = closeSuccessfulWriteBoundary()
                 val committedWriteSequence = withContext(NonCancellable) {
+                    var recordFreshSuccess = false
                     val sequence =
                         stateLock.withLock {
                             val committed =
@@ -1755,6 +1756,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     value = value,
                                     closed = closedWriteBoundary,
                                 )
+                            recordFreshSuccess =
+                                !mutableState.value.invalidatedSince(ticket)
                             ticket.disposition.value =
                                 FetchDisposition.Committed(
                                     successfulWriteSequence = committed.successfulWriteSequence,
@@ -1766,7 +1769,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 )
                             committed.successfulWriteSequence
                         }
-                    recordSuccess(meta, successVisibility)
+                    if (recordFreshSuccess) recordSuccess(meta, successVisibility)
                     sequence
                 }
                 val disposition =
@@ -2206,6 +2209,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 val now = wallClock.nowEpochMillis()
                 val baseline = ticket.residenceRevisionAtLaunch
                 var refreshedMeta: StoreMeta? = null
+                var recordRevalidationSuccess = false
                 val outcome =
                     stateLock.withLock {
                         supersedeIfBulkClearedLocked(ticket)
@@ -2234,6 +2238,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                         val age = elapsedAge(now, current.meta)
                                         val meta = EngineStoreMeta(now, etag ?: current.meta?.etag, save)
                                         refreshedMeta = meta
+                                        recordRevalidationSuccess =
+                                            !result.state.invalidatedSince(ticket)
                                         val refreshed =
                                             current.copy(
                                                 origin = Origin.FETCHER,
@@ -2258,8 +2264,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         syncObservedAttributionLocked(result.state)
                         classified
                     }
-                refreshedMeta?.let { meta ->
-                    withContext(NonCancellable) { recordSuccess(meta, successVisibility) }
+                if (recordRevalidationSuccess) {
+                    refreshedMeta?.let { meta ->
+                        withContext(NonCancellable) { recordSuccess(meta, successVisibility) }
+                    }
                 }
                 outcome
             }

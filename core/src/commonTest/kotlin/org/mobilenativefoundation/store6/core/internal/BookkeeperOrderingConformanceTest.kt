@@ -376,7 +376,7 @@ class BookkeeperOrderingConformanceTest {
                     }
                     if (item is StoreResult.Data && item.value == "v3") break
                 }
-                assertEquals(listOf("success", "markStale", "success", "success"), events)
+                assertEquals(listOf("success", "markStale", "success"), events)
                 assertEquals(
                     3,
                     calls,
