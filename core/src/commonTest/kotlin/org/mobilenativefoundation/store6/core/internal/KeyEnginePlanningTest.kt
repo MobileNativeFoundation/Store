@@ -523,7 +523,7 @@ class KeyEnginePlanningTest {
     }
 
     @Test
-    fun mustBeFreshInvalidationDuringSuccessfulInitialFetch_isSatisfiedByCommit() = runTest {
+    fun mustBeFreshInvalidationDuringSuccessfulInitialFetch_isNotSatisfiedByCommit() = runTest {
         val key = TestKey("1")
         var calls = 0
         val firstStarted = CompletableDeferred<Unit>()
@@ -562,10 +562,10 @@ class KeyEnginePlanningTest {
             engine.invalidate()
             firstGate.complete(Unit)
 
-            assertEquals("v1", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+            assertEquals("v2", assertIs<StoreResult.Data<String>>(awaitItem()).value)
             testScheduler.runCurrent()
-            assertEquals(1, calls)
-            assertFalse(secondStarted.isCompleted)
+            assertEquals(2, calls)
+            assertTrue(secondStarted.isCompleted)
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }

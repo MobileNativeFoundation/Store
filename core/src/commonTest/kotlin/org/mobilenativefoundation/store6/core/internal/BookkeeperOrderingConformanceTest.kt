@@ -371,10 +371,17 @@ class BookkeeperOrderingConformanceTest {
                 assertEquals("v2", withTimeout(1_000) { competingCommit.await() })
                 while (true) {
                     val item = awaitItem()
-                    if (item is StoreResult.Data && item.value == "v2") break
+                    if (item is StoreResult.Data && item.value == "v2") {
+                        assertTrue(item.isStale)
+                    }
+                    if (item is StoreResult.Data && item.value == "v3") break
                 }
-                assertEquals(listOf("success", "markStale", "success"), events)
-                assertEquals(2, calls, "the ordered mark/epoch/success cycle must single-flight")
+                assertEquals(listOf("success", "markStale", "success", "success"), events)
+                assertEquals(
+                    3,
+                    calls,
+                    "the racing fetch cannot clear the invalidation and needs one follow-up fetch",
+                )
                 cancelAndIgnoreRemainingEvents()
             } finally {
                 markGate.release()

@@ -58,6 +58,9 @@ internal sealed interface KeyEvent {
     /** Marks the key stale without removing its value. */
     data object Invalidate : KeyEvent
 
+    /** Marks the key stale after a status read failure; a successful fetch can clear it. */
+    data object InvalidateForRecovery : KeyEvent
+
     /** Destructively removes the key's value and supersedes any in-flight fetch commit. */
     data object Clear : KeyEvent
 
@@ -177,7 +180,7 @@ internal fun transition(
                                         value = event.value,
                                         origin = Origin.FETCHER,
                                         meta = event.meta,
-                                        staleEpochAtCommit = state.staleEpoch,
+                                        staleEpochAtCommit = state.staleEpochAtCommitFor(event.ticket),
                                     ),
                                 ),
                                 effect = KeyEffect.Commit,
@@ -298,6 +301,15 @@ internal fun transition(
         }
 
         KeyEvent.Invalidate ->
+            KeyTransition(
+                state = state.copy(
+                    staleEpoch = state.staleEpoch + 1,
+                    invalidationEpoch = state.invalidationEpoch + 1,
+                ),
+                effect = KeyEffect.Invalidated,
+            )
+
+        KeyEvent.InvalidateForRecovery ->
             KeyTransition(
                 state = state.copy(staleEpoch = state.staleEpoch + 1),
                 effect = KeyEffect.Invalidated,

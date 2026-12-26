@@ -1494,6 +1494,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             statusAtLaunch = status,
                             clearVersionsAtLaunch =
                                 maintenanceCoordinator.clearVersions(keyId.namespace),
+                            invalidationEpochAtLaunch = snapshot.invalidationEpoch,
                         )
                     val result = transition(snapshot, KeyEvent.EnsureFetch(ticket))
                     mutableState.value = result.state
@@ -2237,7 +2238,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                             current.copy(
                                                 origin = Origin.FETCHER,
                                                 meta = meta,
-                                                staleEpochAtCommit = result.state.staleEpoch,
+                                                staleEpochAtCommit =
+                                                    result.state.staleEpochAtCommitFor(ticket),
                                                 directRevalidationOwner = ticket,
                                             )
                                         val revision = replaceResidenceLocked(refreshed)
@@ -5883,7 +5885,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 currentCoroutineContext().ensureActive()
                 stateLock.withLock {
                     statusRecoveryRequired.value = true
-                    val invalidated = transition(mutableState.value, KeyEvent.Invalidate)
+                    val invalidated = transition(mutableState.value, KeyEvent.InvalidateForRecovery)
                     mutableState.value = invalidated.state
                 }
                 val message =

@@ -51,6 +51,9 @@ internal class FetchTicket(
 
     /** Bulk clear versions current at launch; null for a synthetic ticket that never fetches. */
     val clearVersionsAtLaunch: Pair<Any?, Any>? = null,
+
+    /** Invalidation count at launch; a later invalidation keeps this fetch's result stale. */
+    val invalidationEpochAtLaunch: Long = 0L,
 ) {
     /**
      * KMP-safe early classification published with slot settlement, before ordered outcome tails.

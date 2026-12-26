@@ -86,6 +86,69 @@ open class StoreInvalidationConformanceTest : SourceOfTruthSubstitutionTest() {
         }
     }
 
+    // An invalidation while a fetch is in flight is not cleared by that fetch's success.
+    @Test
+    fun invalidateDuringInFlightFetch_isNotClearedByFetchSuccess() = runTest {
+        var calls = 0
+        val refetchStarted = CompletableDeferred<Unit>()
+        val refetchGate = CompletableDeferred<Unit>()
+        val key = TestKey("1")
+        val store = testStore<TestKey, String> {
+            fetcher {
+                when (++calls) {
+                    1 -> "v1"
+                    2 -> {
+                        refetchStarted.complete(Unit)
+                        refetchGate.await()
+                        "v2"
+                    }
+                    3 -> "v3"
+                    else -> error("unexpected fetch call $calls")
+                }
+            }
+        }
+
+        try {
+            val seedReader =
+                store.awaitLocalOnlyMissingReaderBarrier(key, backgroundScope)
+            assertEquals(0, calls)
+            awaitCurrentReaderFirstDelivery(key)
+
+            store.stream(key).test {
+                assertIs<StoreResult.Loading>(awaitItem())
+                val initial = assertIs<StoreResult.Data<String>>(awaitItem())
+                assertEquals("v1", initial.value)
+                assertFalse(initial.isStale)
+                assertFalse(initial.refreshing)
+                seedReader.cancel()
+
+                store.invalidate(key)
+                refetchStarted.awaitFromDefault()
+                store.invalidate(key)
+                store.invalidate(key)
+                refetchGate.complete(Unit)
+
+                var item = awaitItem()
+                while (item !is StoreResult.Data<String> || item.value != "v3") {
+                    if (item is StoreResult.Data<String> && item.value == "v2") {
+                        assertTrue(item.isStale)
+                    }
+                    item = awaitItem()
+                }
+                val fresh = assertIs<StoreResult.Data<String>>(item)
+                assertEquals("v3", fresh.value)
+                assertFalse(fresh.isStale)
+                assertFalse(fresh.refreshing)
+                assertEquals(3, calls)
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            refetchGate.complete(Unit)
+            store.closeAndSettleForTest()
+        }
+    }
+
     // Pinned SWR posture: get on a stale resident serves stale now and refetches in background.
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test

@@ -27,8 +27,11 @@ internal data class KeyState(
     /** The current fetch slot for the key. */
     val fetch: FetchSlot,
 
-    /** Monotone count of invalidations; a resident value is stale when committed under a lower epoch. */
+    /** Monotone count of stale marks; a resident value is stale when committed under a lower epoch. */
     val staleEpoch: Long,
+
+    /** Monotone count of invalidation marks; status-recovery staleness does not advance it. */
+    val invalidationEpoch: Long,
 
     /** Monotone count of clears; guards fetch commits so a pre-clear response can never resurrect. */
     val clearEpoch: Long,
@@ -45,9 +48,18 @@ internal data class KeyState(
             KeyState(
                 fetch = FetchSlot.Idle,
                 staleEpoch = 0L,
+                invalidationEpoch = 0L,
                 clearEpoch = 0L,
                 readerGen = 0L,
                 attribution = null,
             )
     }
 }
+
+/** The stale epoch a fetch commits under, keeping invalidations that arrived after launch. */
+internal fun KeyState.staleEpochAtCommitFor(ticket: FetchTicket): Long =
+    if (invalidationEpoch > ticket.invalidationEpochAtLaunch) {
+        ticket.staleEpochAtLaunch
+    } else {
+        staleEpoch
+    }
