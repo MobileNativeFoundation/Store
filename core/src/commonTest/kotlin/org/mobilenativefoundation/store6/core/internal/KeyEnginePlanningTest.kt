@@ -674,7 +674,7 @@ class KeyEnginePlanningTest {
                 followUpStarted.await()
 
                 engine.invalidateResident()
-                assertEquals(1L, engine.state.value.staleEpoch)
+                assertEquals(2L, engine.state.value.staleEpoch)
                 assertEquals(0L, engine.state.value.invalidationEpoch)
                 followUpGate.complete(Unit)
 
@@ -690,6 +690,130 @@ class KeyEnginePlanningTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun failedPostWatermarkFetch_keepsResidentStale() = runTest {
+        val key = TestKey("failed-post-watermark-fetch")
+        val bookkeeper = InMemoryBookkeeper()
+        val acknowledgementCoordinator = MaintenanceCoordinator()
+        var calls = 0
+        val secondStarted = CompletableDeferred<Unit>()
+        val secondGate = CompletableDeferred<Unit>()
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    when (++calls) {
+                        1 -> FetcherResult.Success("v1", etag = "e1")
+                        2 -> {
+                            secondStarted.complete(Unit)
+                            secondGate.await()
+                            FetcherResult.Error(IllegalStateException("offline"))
+                        }
+
+                        else -> error("unexpected fetch call $calls")
+                    }
+                },
+                sot = InMemorySourceOfTruth(),
+                bookkeeper = bookkeeper,
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                acknowledgementCoordinator = acknowledgementCoordinator,
+            )
+
+        assertEquals("v1", engine.get(Freshness.MustBeFresh))
+        bookkeeper.advanceStaleWatermark(key.namespace)
+        acknowledgementCoordinator.advanceNamespaceFreshness(key.namespace.value)
+        val failing = backgroundScope.async {
+            runCatching { engine.get(Freshness.MustBeFresh) }
+        }
+        secondStarted.await()
+        engine.invalidateResident()
+        assertEquals(1L, engine.state.value.staleEpoch)
+        assertEquals(0L, engine.state.value.invalidationEpoch)
+        secondGate.complete(Unit)
+        assertNotNull(failing.await().exceptionOrNull())
+        assertEquals(true, bookkeeper.status(key)?.durablyStale)
+
+        engine.stream(Freshness.LocalOnly).test {
+            val resident = assertIs<StoreResult.Data<String>>(awaitItem())
+            assertEquals("v1", resident.value)
+            assertTrue(resident.isStale)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun postWatermarkFetchDuringVisibleWatermarkRace_staysFresh() = runTest {
+        val key = TestKey("visible-watermark-post-fetch")
+        val delegate = InMemoryBookkeeper()
+        val successEntered = CompletableDeferred<Unit>()
+        val releaseSuccess = CompletableDeferred<Unit>()
+        var gateSuccess = false
+        val bookkeeper =
+            object : Bookkeeper by delegate {
+                override suspend fun recordSuccess(
+                    key: StoreKey,
+                    meta: StoreMeta,
+                ) {
+                    if (gateSuccess) {
+                        gateSuccess = false
+                        successEntered.complete(Unit)
+                        releaseSuccess.await()
+                    }
+                    delegate.recordSuccess(key, meta)
+                }
+            }
+        val acknowledgementCoordinator = MaintenanceCoordinator()
+        var calls = 0
+        val thirdStarted = CompletableDeferred<Unit>()
+        val thirdGate = CompletableDeferred<Unit>()
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    when (++calls) {
+                        1 -> FetcherResult.Success("v1", etag = "e1")
+                        2 -> FetcherResult.Success("v2", etag = "e2")
+                        3 -> {
+                            thirdStarted.complete(Unit)
+                            thirdGate.await()
+                            FetcherResult.Success("v3", etag = "e3")
+                        }
+
+                        else -> error("unexpected fetch call $calls")
+                    }
+                },
+                sot = InMemorySourceOfTruth(),
+                bookkeeper = bookkeeper,
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                acknowledgementCoordinator = acknowledgementCoordinator,
+            )
+
+        assertEquals("v1", engine.get(Freshness.MustBeFresh))
+        gateSuccess = true
+        val second = backgroundScope.async { engine.get(Freshness.MustBeFresh) }
+        successEntered.await()
+        delegate.advanceStaleWatermark(key.namespace)
+        acknowledgementCoordinator.advanceNamespaceFreshness(key.namespace.value)
+        val third = backgroundScope.async { engine.get(Freshness.MustBeFresh) }
+        thirdStarted.await()
+        releaseSuccess.complete(Unit)
+        assertEquals("v2", second.await())
+
+        engine.invalidateResident()
+        assertEquals(1L, engine.state.value.staleEpoch)
+        assertEquals(0L, engine.state.value.invalidationEpoch)
+        thirdGate.complete(Unit)
+        assertEquals("v3", third.await())
+        assertEquals(false, delegate.status(key)?.durablyStale)
+        assertEquals(3, calls)
+    }
 
     @Test
     fun freshnessAdvanceDuringConditionalRevalidation_keepsResultStaleAndRefetches() = runTest {

@@ -2554,15 +2554,21 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     status != null &&
                         stateLock.withLock { successVisibility }
                             ?.let { visibility -> visibility != currentFreshnessVersions() } == true
+                // A fetch launched after the freshness advance already covers this watermark;
+                // mark resident values stale without invalidating that in-flight fetch.
+                val coveredByFreshFetch =
+                    stateLock.withLock {
+                        (mutableState.value.fetch as? FetchSlot.InFlight)?.ticket
+                            ?.freshnessVersionsAtLaunch == currentFreshnessVersions()
+                    }
                 if (status?.durablyStale == true) {
-                    // A fetch launched after the freshness advance already covers this
-                    // watermark; skip a second invalidation that would make it stale again.
-                    val coveredByFreshFetch =
-                        stateLock.withLock {
-                            (mutableState.value.fetch as? FetchSlot.InFlight)?.ticket
-                                ?.freshnessVersionsAtLaunch == currentFreshnessVersions()
-                        }
-                    if (!coveredByFreshFetch) applyEvent(KeyEvent.Invalidate)
+                    applyEvent(
+                        if (coveredByFreshFetch) {
+                            KeyEvent.InvalidateForRecovery
+                        } else {
+                            KeyEvent.Invalidate
+                        },
+                    )
                     invalidated = true
                 } else if (visibleBeforeWatermark) {
                     // The success sequence postdates the watermark, but the value it covers was
@@ -2575,7 +2581,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     } catch (failure: Throwable) {
                         throw maintenancePersistenceException("invalidate", failure)
                     }
-                    withContext(NonCancellable) { applyEvent(KeyEvent.Invalidate) }
+                    withContext(NonCancellable) {
+                        applyEvent(
+                            if (coveredByFreshFetch) {
+                                KeyEvent.InvalidateForRecovery
+                            } else {
+                                KeyEvent.Invalidate
+                            },
+                        )
+                    }
                     invalidated = true
                 }
             }
