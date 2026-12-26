@@ -606,13 +606,9 @@ class KeyEnginePlanningTest {
         engine.stream(Freshness.CachedOrFetch).test {
             assertIs<StoreResult.Loading>(awaitItem())
             firstStarted.await()
-            val ticket = assertIs<FetchSlot.InFlight>(engine.state.value.fetch).ticket
             bookkeeper.advanceStaleWatermark(key.namespace)
             acknowledgementCoordinator.advanceNamespaceFreshness(key.namespace.value)
             firstGate.complete(Unit)
-            assertIs<FetchOutcome.Committed>(ticket.outcome.await())
-
-            engine.invalidateResident()
 
             var item = awaitItem()
             while (item !is StoreResult.Data<String> || item.value != "v2") {
@@ -621,6 +617,61 @@ class KeyEnginePlanningTest {
             assertEquals("v2", item.value)
             assertFalse(item.isStale)
             assertEquals(2, calls)
+            assertEquals(false, bookkeeper.status(key)?.durablyStale)
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun freshnessAdvanceDuringConditionalRevalidation_keepsResultStaleAndRefetches() = runTest {
+        val key = TestKey("freshness-304-race")
+        val bookkeeper = InMemoryBookkeeper()
+        val acknowledgementCoordinator = MaintenanceCoordinator()
+        var calls = 0
+        val revalidationStarted = CompletableDeferred<Unit>()
+        val revalidationGate = CompletableDeferred<Unit>()
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    when (++calls) {
+                        1 -> FetcherResult.Success("v1", etag = "e1")
+                        2 -> {
+                            revalidationStarted.complete(Unit)
+                            revalidationGate.await()
+                            FetcherResult.NotModified("e1")
+                        }
+
+                        3 -> FetcherResult.Success("v2", etag = "e2")
+                        else -> error("unexpected fetch call $calls")
+                    }
+                },
+                sot = InMemorySourceOfTruth(),
+                bookkeeper = bookkeeper,
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                acknowledgementCoordinator = acknowledgementCoordinator,
+            )
+
+        engine.stream(Freshness.CachedOrFetch).test {
+            assertIs<StoreResult.Loading>(awaitItem())
+            assertEquals("v1", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+            engine.invalidate()
+            revalidationStarted.await()
+            bookkeeper.advanceStaleWatermark(key.namespace)
+            acknowledgementCoordinator.advanceNamespaceFreshness(key.namespace.value)
+            revalidationGate.complete(Unit)
+
+            var item = awaitItem()
+            while (item !is StoreResult.Data<String> || item.value != "v2") {
+                item = awaitItem()
+            }
+            assertEquals("v2", item.value)
+            assertFalse(item.isStale)
+            assertEquals(3, calls)
             assertEquals(false, bookkeeper.status(key)?.durablyStale)
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()

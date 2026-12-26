@@ -25,6 +25,8 @@ internal sealed interface KeyEvent {
     /** Reports that the fetch represented by [ticket] revalidated the resident value. */
     class CommitRevalidated(
         val ticket: FetchTicket,
+        /** True when a namespace or global invalidation advanced freshness after launch. */
+        val freshnessChanged: Boolean = false,
     ) : KeyEvent
 
     /**
@@ -173,24 +175,40 @@ internal fun transition(
                         slot.clearEpochAtLaunch != state.clearEpoch ->
                             KeyTransition(state = state, effect = KeyEffect.Superseded)
 
-                        else ->
+                        else -> {
+                            val staleKept =
+                                event.freshnessChanged || state.invalidatedSince(event.ticket)
+                            val nextStaleEpoch =
+                                if (
+                                    staleKept &&
+                                    state.staleEpoch <= event.ticket.staleEpochAtLaunch
+                                ) {
+                                    state.staleEpoch + 1
+                                } else {
+                                    state.staleEpoch
+                                }
                             KeyTransition(
-                                state = state.copy(
-                                    fetch = FetchSlot.Idle,
-                                    attribution = AttributionTag(
-                                        owner = event.ticket,
-                                        value = event.value,
-                                        origin = Origin.FETCHER,
-                                        meta = event.meta,
-                                        staleEpochAtCommit =
-                                            state.staleEpochAtCommitFor(
-                                                event.ticket,
-                                                event.freshnessChanged,
+                                state =
+                                    state.copy(
+                                        fetch = FetchSlot.Idle,
+                                        staleEpoch = nextStaleEpoch,
+                                        attribution =
+                                            AttributionTag(
+                                                owner = event.ticket,
+                                                value = event.value,
+                                                origin = Origin.FETCHER,
+                                                meta = event.meta,
+                                                staleEpochAtCommit =
+                                                    if (staleKept) {
+                                                        event.ticket.staleEpochAtLaunch
+                                                    } else {
+                                                        state.staleEpoch
+                                                    },
                                             ),
                                     ),
-                                ),
                                 effect = KeyEffect.Commit,
                             )
+                        }
                     }
 
                 FetchSlot.Idle ->
@@ -207,14 +225,28 @@ internal fun transition(
                         slot.clearEpochAtLaunch != state.clearEpoch ->
                             KeyTransition(state = state, effect = KeyEffect.Superseded)
 
-                        else ->
+                        else -> {
+                            val staleKept =
+                                event.freshnessChanged || state.invalidatedSince(event.ticket)
+                            val nextStaleEpoch =
+                                if (
+                                    staleKept &&
+                                    state.staleEpoch <= event.ticket.staleEpochAtLaunch
+                                ) {
+                                    state.staleEpoch + 1
+                                } else {
+                                    state.staleEpoch
+                                }
                             KeyTransition(
-                                state = state.copy(
-                                    fetch = FetchSlot.Idle,
-                                    attribution = null,
-                                ),
+                                state =
+                                    state.copy(
+                                        fetch = FetchSlot.Idle,
+                                        staleEpoch = nextStaleEpoch,
+                                        attribution = null,
+                                    ),
                                 effect = KeyEffect.CommitRevalidation,
                             )
+                        }
                     }
 
                 FetchSlot.Idle ->

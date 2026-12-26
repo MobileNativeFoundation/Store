@@ -2222,7 +2222,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         supersedeIfBulkClearedLocked(ticket)
                         val freshnessChanged = freshnessChangedSince(ticket)
                         val result =
-                            transition(mutableState.value, KeyEvent.CommitRevalidated(ticket))
+                            transition(
+                                mutableState.value,
+                                KeyEvent.CommitRevalidated(ticket, freshnessChanged),
+                            )
                         val classified =
                             when (result.effect) {
                                 KeyEffect.CommitRevalidation -> {

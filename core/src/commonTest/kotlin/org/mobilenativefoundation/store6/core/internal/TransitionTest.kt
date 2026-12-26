@@ -227,6 +227,7 @@ class TransitionTest {
 
         val tag = requireNotNull(result.state.attribution)
         assertEquals(2L, tag.staleEpochAtCommit)
+        assertEquals(3L, result.state.staleEpoch)
     }
 
     @Test
