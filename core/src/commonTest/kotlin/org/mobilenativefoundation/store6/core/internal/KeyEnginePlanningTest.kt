@@ -572,6 +572,62 @@ class KeyEnginePlanningTest {
     }
 
     @Test
+    fun freshnessAdvanceDuringFetch_keepsDurableStaleUntilFollowUpFetch() = runTest {
+        val key = TestKey("freshness-race")
+        val bookkeeper = InMemoryBookkeeper()
+        val acknowledgementCoordinator = MaintenanceCoordinator()
+        var calls = 0
+        val firstStarted = CompletableDeferred<Unit>()
+        val firstGate = CompletableDeferred<Unit>()
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    when (++calls) {
+                        1 -> {
+                            firstStarted.complete(Unit)
+                            firstGate.await()
+                            FetcherResult.Success("v1", etag = "e1")
+                        }
+
+                        2 -> FetcherResult.Success("v2", etag = "e2")
+                        else -> error("unexpected fetch call $calls")
+                    }
+                },
+                sot = InMemorySourceOfTruth(),
+                bookkeeper = bookkeeper,
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                acknowledgementCoordinator = acknowledgementCoordinator,
+            )
+
+        engine.stream(Freshness.CachedOrFetch).test {
+            assertIs<StoreResult.Loading>(awaitItem())
+            firstStarted.await()
+            val ticket = assertIs<FetchSlot.InFlight>(engine.state.value.fetch).ticket
+            bookkeeper.advanceStaleWatermark(key.namespace)
+            acknowledgementCoordinator.advanceNamespaceFreshness(key.namespace.value)
+            firstGate.complete(Unit)
+            assertIs<FetchOutcome.Committed>(ticket.outcome.await())
+
+            engine.invalidateResident()
+
+            var item = awaitItem()
+            while (item !is StoreResult.Data<String> || item.value != "v2") {
+                item = awaitItem()
+            }
+            assertEquals("v2", item.value)
+            assertFalse(item.isStale)
+            assertEquals(2, calls)
+            assertEquals(false, bookkeeper.status(key)?.durablyStale)
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun mustBeFreshFastInitialCommit_doesNotMintAReplacementTicket() = runTest {
         val key = TestKey("fast")
         val sourceOfTruth = WriteStartedSourceOfTruth()

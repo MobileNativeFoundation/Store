@@ -205,6 +205,31 @@ class TransitionTest {
     }
 
     @Test
+    fun commitFetch_afterFreshnessAdvanceDuringFetch_keepsTheLaunchStaleEpoch() {
+        val current =
+            ticket(staleEpochAtLaunch = 2L, invalidationEpochAtLaunch = 2L)
+        val state = KeyState.Initial.copy(
+            fetch = FetchSlot.InFlight(current, clearEpochAtLaunch = 0L),
+            staleEpoch = 2L,
+            invalidationEpoch = 2L,
+        )
+
+        val result =
+            transition(
+                state,
+                KeyEvent.CommitFetch(
+                    ticket = current,
+                    value = "value",
+                    meta = meta(),
+                    freshnessChanged = true,
+                ),
+            )
+
+        val tag = requireNotNull(result.state.attribution)
+        assertEquals(2L, tag.staleEpochAtCommit)
+    }
+
+    @Test
     fun commitFetch_afterRecoveryStaleDuringFetch_clearsIt() {
         val current =
             ticket(staleEpochAtLaunch = 2L, invalidationEpochAtLaunch = 1L)

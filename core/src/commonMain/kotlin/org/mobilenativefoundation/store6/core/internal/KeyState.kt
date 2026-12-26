@@ -61,8 +61,11 @@ internal fun KeyState.invalidatedSince(ticket: FetchTicket): Boolean =
     invalidationEpoch > ticket.invalidationEpochAtLaunch
 
 /** The stale epoch a fetch commits under, keeping invalidations that arrived after launch. */
-internal fun KeyState.staleEpochAtCommitFor(ticket: FetchTicket): Long =
-    if (invalidatedSince(ticket)) {
+internal fun KeyState.staleEpochAtCommitFor(
+    ticket: FetchTicket,
+    freshnessChanged: Boolean = false,
+): Long =
+    if (freshnessChanged || invalidatedSince(ticket)) {
         ticket.staleEpochAtLaunch
     } else {
         staleEpoch

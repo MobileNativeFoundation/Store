@@ -1495,6 +1495,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             clearVersionsAtLaunch =
                                 maintenanceCoordinator.clearVersions(keyId.namespace),
                             invalidationEpochAtLaunch = snapshot.invalidationEpoch,
+                            freshnessVersionsAtLaunch = currentFreshnessVersions(),
                         )
                     val result = transition(snapshot, KeyEvent.EnsureFetch(ticket))
                     mutableState.value = result.state
@@ -1654,6 +1655,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         return launched != maintenanceCoordinator.clearVersions(keyId.namespace)
     }
 
+    private fun freshnessChangedSince(ticket: FetchTicket): Boolean =
+        ticket.freshnessVersionsAtLaunch?.let { it != currentFreshnessVersions() } == true
+
     /** Persists a value, closes raw source order at normal return, then converges the writer. */
     private suspend fun commitFetch(
         ticket: FetchTicket,
@@ -1665,9 +1669,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 val successVisibility = currentFreshnessVersions()
                 val meta = EngineStoreMeta(wallClock.nowEpochMillis(), etag, save)
                 var attribution: AttributionTag? = null
+                var freshnessChanged = false
                 val effect =
                     stateLock.withLock {
                         supersedeIfBulkClearedLocked(ticket)
+                        freshnessChanged = freshnessChangedSince(ticket)
                         val result =
                             transition(
                                 mutableState.value,
@@ -1675,6 +1681,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     ticket = ticket,
                                     value = value,
                                     meta = meta,
+                                    freshnessChanged = freshnessChanged,
                                 ),
                             )
                         attribution = result.state.attribution
@@ -1757,7 +1764,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     closed = closedWriteBoundary,
                                 )
                             recordFreshSuccess =
-                                !mutableState.value.invalidatedSince(ticket)
+                                !freshnessChanged && !mutableState.value.invalidatedSince(ticket)
                             ticket.disposition.value =
                                 FetchDisposition.Committed(
                                     successfulWriteSequence = committed.successfulWriteSequence,
@@ -2213,6 +2220,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 val outcome =
                     stateLock.withLock {
                         supersedeIfBulkClearedLocked(ticket)
+                        val freshnessChanged = freshnessChangedSince(ticket)
                         val result =
                             transition(mutableState.value, KeyEvent.CommitRevalidated(ticket))
                         val classified =
@@ -2239,13 +2247,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                         val meta = EngineStoreMeta(now, etag ?: current.meta?.etag, save)
                                         refreshedMeta = meta
                                         recordRevalidationSuccess =
-                                            !result.state.invalidatedSince(ticket)
+                                            !freshnessChanged &&
+                                                !result.state.invalidatedSince(ticket)
                                         val refreshed =
                                             current.copy(
                                                 origin = Origin.FETCHER,
                                                 meta = meta,
                                                 staleEpochAtCommit =
-                                                    result.state.staleEpochAtCommitFor(ticket),
+                                                    result.state.staleEpochAtCommitFor(
+                                                        ticket,
+                                                        freshnessChanged,
+                                                    ),
                                                 directRevalidationOwner = ticket,
                                             )
                                         val revision = replaceResidenceLocked(refreshed)

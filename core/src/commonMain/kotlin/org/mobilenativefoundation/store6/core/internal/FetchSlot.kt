@@ -54,6 +54,9 @@ internal class FetchTicket(
 
     /** Invalidation count at launch; a later invalidation keeps this fetch's result stale. */
     val invalidationEpochAtLaunch: Long = 0L,
+
+    /** Freshness versions at launch; a later namespace or global invalidation keeps this result stale. */
+    val freshnessVersionsAtLaunch: Pair<Any?, Any>? = null,
 ) {
     /**
      * KMP-safe early classification published with slot settlement, before ordered outcome tails.

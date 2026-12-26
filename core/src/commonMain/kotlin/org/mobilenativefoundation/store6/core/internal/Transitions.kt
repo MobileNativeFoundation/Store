@@ -18,6 +18,8 @@ internal sealed interface KeyEvent {
         val ticket: FetchTicket,
         val value: Any,
         val meta: StoreMeta,
+        /** True when a namespace or global invalidation advanced freshness after launch. */
+        val freshnessChanged: Boolean = false,
     ) : KeyEvent
 
     /** Reports that the fetch represented by [ticket] revalidated the resident value. */
@@ -180,7 +182,11 @@ internal fun transition(
                                         value = event.value,
                                         origin = Origin.FETCHER,
                                         meta = event.meta,
-                                        staleEpochAtCommit = state.staleEpochAtCommitFor(event.ticket),
+                                        staleEpochAtCommit =
+                                            state.staleEpochAtCommitFor(
+                                                event.ticket,
+                                                event.freshnessChanged,
+                                            ),
                                     ),
                                 ),
                                 effect = KeyEffect.Commit,
