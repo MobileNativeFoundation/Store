@@ -38,8 +38,10 @@ import org.mobilenativefoundation.store6.core.StoreKey
  *
  * [apply] must be pure, non-blocking, and no-throw, and must not call back into the Store. It runs
  * outside Store locks. [changes] is filtered by canonical key identity; it may complete normally,
- * but it must not fail. The mutations extension is the intended producer of change signals after
- * its confirmed-commit-then-retire ordering.
+ * but it must not fail. The writer subscribes to it before the first [apply] call, so collecting
+ * it must not block. The producer must update the state that [apply] reads before it emits a key,
+ * because the writer can miss a key emitted before that subscription. The mutations extension is
+ * the intended producer of change signals after its confirmed-commit-then-retire ordering.
  *
  * A defensive violation by [apply] or [changes], including a self-originated cancellation while
  * the engine remains active, terminalizes projection for that key. Every current or future

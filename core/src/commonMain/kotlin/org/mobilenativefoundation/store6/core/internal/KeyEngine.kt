@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
@@ -441,8 +440,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
                     throw failure
                 }
+        // A signal sent before the subscription can be lost. Subscribing before the first projection
+        // is enough, because that projection includes every change made until then.
+        val triggers =
+            channelFlow {
+                launch(start = CoroutineStart.UNDISPATCHED) { overlayTriggers.collect { send(it) } }
+                residenceTriggers.collect { send(it) }
+            }
         try {
-            merge(residenceTriggers, overlayTriggers).collect {
+            triggers.collect {
                 val pending =
                     stateLock.withLock {
                         val base = checkNotNull(projectionResidence).value.base
