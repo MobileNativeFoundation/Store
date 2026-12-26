@@ -314,11 +314,11 @@ class AcknowledgementAuthorityTest {
         releaseAcknowledgement.complete(Unit)
         runCurrent()
         acknowledgement.await()
-        fetch.await()
-        assertEquals(listOf<Pair<String?, String?>>("v2" to "e2", "v1" to "e1"), pairs)
-        assertEquals("v1", engine.get(Freshness.LocalOnly))
-        assertEquals("e1", bookkeeper.status(key)?.meta?.etag)
-        assertEquals("v1", engine.get(Freshness.MustBeFresh))
-        assertEquals(listOf(null, "e1"), conditionalEtags)
+        // The read drops the older answer and fetches again with the acknowledged ETag.
+        assertEquals("v2", fetch.await())
+        assertEquals(listOf<Pair<String?, String?>>("v2" to "e2", "v2" to "e2"), pairs)
+        assertEquals("v2", engine.get(Freshness.LocalOnly))
+        assertEquals("e2", bookkeeper.status(key)?.meta?.etag)
+        assertEquals(listOf(null, "e2"), conditionalEtags)
     }
 }

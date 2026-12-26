@@ -94,14 +94,14 @@ class RealtimeAcknowledgementFenceTest {
             releaseFetch.complete(Unit)
             releaseWrite.complete(Unit)
             adopted.await()
-            assertEquals("old-fetch", oldFetch.await())
+            // The read drops the older answer and fetches again with the pushed ETag.
+            assertEquals("pushed", oldFetch.await())
             releaseLegacyApply.complete(Unit)
             upsert.await()
 
-            assertEquals("old-fetch", store.get(key, Freshness.LocalOnly))
-            assertEquals("old-etag", bookkeeper.status(key)?.meta?.etag)
-            assertEquals("old-fetch", store.get(key, Freshness.MustBeFresh))
-            assertEquals("old-etag", etags.last())
+            assertEquals("pushed", store.get(key, Freshness.LocalOnly))
+            assertEquals("push-etag", bookkeeper.status(key)?.meta?.etag)
+            assertEquals("push-etag", etags.last())
         } finally {
             releaseFetch.complete(Unit)
             releaseWrite.complete(Unit)

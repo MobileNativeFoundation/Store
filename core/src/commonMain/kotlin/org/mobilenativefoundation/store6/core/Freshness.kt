@@ -8,6 +8,12 @@ import kotlin.time.Duration
  * Each read is planned from resident availability, invalidation state, typed metadata, and this
  * policy. Concurrent requests for one key still share a single in-flight fetch even when their
  * policies differ.
+ *
+ * A fetch can run while the store saves a later write that the server accepted. The store drops the
+ * answer of that fetch, because it can be older than the write. A read that still needs a fetched
+ * value then fetches again. If a write overtakes that fetch too, the read serves the written value,
+ * even if its policy would withhold it. If the written value is stale, a stream reports that and
+ * fetches again.
  */
 public sealed interface Freshness {
     /**
@@ -22,7 +28,8 @@ public sealed interface Freshness {
      * invalidated, and its age does not exceed `notOlderThan`; otherwise withhold it and fetch a
      * fresh value. While a [Store.stream] is collected, it does this again each time its value gets
      * older than the bound. [Store.stream] describes when a stream accepts a value that is over the
-     * bound.
+     * bound. [Freshness] describes when a read serves a written value that this policy would
+     * withhold.
      */
     public class MaxAge(
         /** The oldest a served value may be before a fetch is required. */
@@ -31,7 +38,8 @@ public sealed interface Freshness {
 
     /**
      * Never serve a cached value; block until a fresh fetch succeeds and fail when it does not. A
-     * source-of-truth row without freshness metadata is also withheld.
+     * source-of-truth row without freshness metadata is also withheld. [Freshness] describes when a
+     * read serves a written value that this policy would withhold.
      */
     public data object MustBeFresh : Freshness
 

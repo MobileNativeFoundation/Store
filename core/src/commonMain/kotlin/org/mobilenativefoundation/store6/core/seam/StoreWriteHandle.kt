@@ -9,6 +9,18 @@ import org.mobilenativefoundation.store6.core.StoreKey
 /**
  * Engine-backed acknowledgement path for committing and refreshing source-of-truth values.
  *
+ * [apply], [applyAcknowledgement], and [commitAcknowledgement] save what the server already
+ * accepted. A fetch that is in flight when one of them is called can have read the server earlier.
+ * Once the value is saved, the engine therefore drops the answer of that fetch. It also drops the
+ * answer if the call throws and can have saved the value. A read or stream that still needs a
+ * fetched value then fetches again.
+ *
+ * A fetcher can call one of them to save a value for the key that it fetches. The engine keeps its
+ * answer if the call runs in the fetcher's own coroutine or a child of it, and the fetcher then
+ * returns a value. That value must not be older than the saved one. Otherwise, for example after
+ * "not modified" or a deletion through [commitAcknowledgement], the answer can be dropped, and
+ * streams can fetch again without end.
+ *
  * @param K the key type accepted by the owning Store
  * @param V the non-null value type committed by the owning Store
  */
@@ -25,7 +37,7 @@ public interface StoreWriteHandle<K : StoreKey, V : Any> {
      *
      * Cancellation propagates after the synthetic owner state is terminalized. Other persistence
      * failures throw [StoreException] carrying [StoreError.Persistence], retain the original cause,
-     * and leave engine state safe and unchanged.
+     * and leave the resident value and its metadata unchanged.
      */
     public suspend fun apply(
         key: K,
