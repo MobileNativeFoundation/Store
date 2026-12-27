@@ -2544,7 +2544,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     )
                 is FetchOutcome.Revalidated -> FetchDisposition.Revalidated(outcome.envelope)
                 is FetchOutcome.Deleted -> FetchDisposition.Deleted
-                is FetchOutcome.Failed -> FetchDisposition.Failed
+                // If the bookkeeper threw after the write, the value is saved although the fetch
+                // failed. Streams then still need the row of that value.
+                is FetchOutcome.Failed ->
+                    ticket.disposition.value as? FetchDisposition.Committed ?: FetchDisposition.Failed
                 FetchOutcome.ObsoleteRevalidation -> FetchDisposition.ObsoleteRevalidation
                 FetchOutcome.Overtaken -> FetchDisposition.Overtaken
                 FetchOutcome.Superseded -> FetchDisposition.Superseded
@@ -5092,9 +5095,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             }
         }
 
-        private fun clearCommittedWaitLocked(wait: CommittedReaderWait) {
+        private suspend fun clearCommittedWaitLocked(wait: CommittedReaderWait) {
             if (awaitingCommitted === wait) awaitingCommitted = null
-            if (wait.ticket.outcome.isCompleted) {
+            // A fetch can fail after its value was saved. The stream still has to report that.
+            if (wait.ticket.outcome.isCompleted && awaitTicketOutcome(wait.ticket) !is FetchOutcome.Failed) {
                 if (watchedTicket === wait.ticket) watchedTicket = null
                 if (handledCommittedTicket === wait.ticket) handledCommittedTicket = null
             }
