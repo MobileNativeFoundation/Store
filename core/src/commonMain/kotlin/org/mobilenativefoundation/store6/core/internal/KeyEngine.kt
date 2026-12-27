@@ -34,10 +34,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -317,14 +317,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     // Retry above this buffer. A failure that crosses it cancels the mapping below,
                     // and `retryWhen` rethrows a failure that also stopped its own collector.
                     .conflate()
-                    .mapNotNull { event ->
+                    .transform { event ->
                         when (event) {
                             is RawReaderEvent.Row -> {
                                 beforeReaderRecordMappingTestGate()
-                                toRecord(readerGen, event)
+                                toRecord(readerGen, event)?.let { emit(it) }
+                                event.forSecondWrite()
+                                    ?.let { toRecord(readerGen, it) }
+                                    ?.let { emit(it) }
                             }
                             is RawReaderEvent.Failure ->
-                                readerFailureRecord(readerGen, event.exception)
+                                readerFailureRecord(readerGen, event.exception)?.let { emit(it) }
                         }
                     }
                     .retryWhen { failure, _ ->
@@ -668,6 +671,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     pendingCommitFenceAtObservation =
                         pendingWriteAttribution != null &&
                             activeAttributionAtObservation === pendingWriteAttribution,
+                    secondWriteAtObservation =
+                        matchingActiveAttribution.takeIf { it !== activeAttributionAtObservation },
                 )
             }
         }

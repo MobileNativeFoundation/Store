@@ -14,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -1775,6 +1776,50 @@ class OverlayProjectionProtocolTest {
                     awaitDataValue("row+edit")
                     cancelAndIgnoreRemainingEvents()
                 }
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
+        }
+    }
+
+    /** The source can report two writes of the same value as one row. */
+    @Test
+    fun oneRowForTwoEqualWrites_keepsStreamsOnTheOverlay() = runTest {
+        val rows =
+            MutableSharedFlow<String?>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+                .also { check(it.tryEmit("first")) }
+        var writes = 0
+        val source =
+            object : SourceOfTruth<TestKey, String> by ContractSourceOfTruth() {
+                override fun reader(key: TestKey): Flow<String?> = rows
+
+                override suspend fun write(key: TestKey, value: String) {
+                    rows.emit(value)
+                    if (++writes == 2) delay(1)
+                }
+            }
+        val suffix = MutableStateFlow("")
+        val overlay = CountingOverlay<String>({ base -> base?.plus(suffix.value) })
+        val store = store<TestKey, String> {
+            dispatcher(StandardTestDispatcher(testScheduler))
+            persistence(source)
+            overlay(overlay)
+            fetcher { awaitCancellation() }
+        }
+
+        try {
+            store.stream(key, Freshness.LocalOnly).test {
+                awaitDataValue("first")
+                delay(1)
+                repeat(2) { store.runtime()!!.writeHandle.apply(key, "second") }
+                awaitDataValue("second")
+                delay(1)
+
+                suffix.value = "+edit"
+                overlay.signals.emit(key)
+
+                awaitDataValue("second+edit")
                 cancelAndIgnoreRemainingEvents()
             }
         } finally {

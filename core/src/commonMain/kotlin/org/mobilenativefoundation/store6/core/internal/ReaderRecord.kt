@@ -62,7 +62,27 @@ internal sealed interface RawReaderEvent<out V : Any> {
         val followedMatchingActiveWriteRow: Boolean,
         /** True while a pre-return notification is fenced behind its committed writer-current. */
         val pendingCommitFenceAtObservation: Boolean,
-    ) : RawReaderEvent<V>
+        /**
+         * The active write, if this row matches both it and the completed write of the fence. The
+         * source can report both writes as this one row.
+         */
+        val secondWriteAtObservation: AttributionTag? = null,
+    ) : RawReaderEvent<V> {
+        /** Returns this row as the row of [secondWriteAtObservation], or `null` without one. */
+        fun forSecondWrite(): Row<V>? =
+            secondWriteAtObservation?.let { second ->
+                Row(
+                    value = value,
+                    readerGen = readerGen,
+                    rawObservationSequence = rawObservationSequence,
+                    attributionAtObservation = attributionAtObservation,
+                    successfulWriteSequenceAtObservation = successfulWriteSequenceAtObservation,
+                    activeWriteAttributionAtObservation = second,
+                    followedMatchingActiveWriteRow = followedMatchingActiveWriteRow,
+                    pendingCommitFenceAtObservation = false,
+                )
+            }
+    }
 
     class Failure(
         val exception: StoreException,
