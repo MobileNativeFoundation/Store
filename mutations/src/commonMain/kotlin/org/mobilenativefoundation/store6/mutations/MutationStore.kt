@@ -692,7 +692,7 @@ public fun <K : StoreKey, V : Any> mutationStore(
     val lifetime = Job(configuration.parentScope?.coroutineContext?.get(Job))
     val delegate =
         store<K, V> {
-            configuration.applyCoreConfiguration(this)
+            configuration.applyCoreConfiguration(this, engine::onFetchStarted)
             overlay(engine.overlay)
         }
     boundDelegate = delegate
