@@ -11,7 +11,7 @@ import org.mobilenativefoundation.store6.core.StoreKey
  * [apply] receives the latest confirmed value, or `null` when there is none. Returning that
  * same value by equality preserves its envelope, origin, age, staleness, and refresh state.
  * Returning a different non-null value emits it from the overlay with zero age and without
- * staleness; its `refreshing` flag always reflects the live fetch slot. Returning `null` exposes
+ * staleness; its `refreshing` flag is computed as for a confirmed value. Returning `null` exposes
  * the normal absent/loading transition. Consequently a
  * non-null result over a null base is an optimistic create, while a null result over a non-null
  * base is an optimistic delete. `Store.get` is intentionally not projected.
@@ -38,8 +38,10 @@ import org.mobilenativefoundation.store6.core.StoreKey
  *
  * [apply] must be pure, non-blocking, and no-throw, and must not call back into the Store. It runs
  * outside Store locks. [changes] is filtered by canonical key identity; it may complete normally,
- * but it must not fail. The mutations extension is the intended producer of change signals after
- * its confirmed-commit-then-retire ordering.
+ * but it must not fail. The writer subscribes to it before the first [apply] call, so collecting
+ * it must not block. The producer must update the state that [apply] reads before it emits a key,
+ * because the writer can miss a key emitted before that subscription. The mutations extension is
+ * the intended producer of change signals after its confirmed-commit-then-retire ordering.
  *
  * A defensive violation by [apply] or [changes], including a self-originated cancellation while
  * the engine remains active, terminalizes projection for that key. Every current or future

@@ -924,7 +924,7 @@ class KeyEnginePlanningTest {
     }
 
     @Test
-    fun obsoleteRevalidationWithFreshnessChange_doesNotMarkNewerValueStale() = runTest {
+    fun obsoleteRevalidationWithFreshnessChange_doesNotBumpStaleEpoch() = runTest {
         val key = TestKey("obsolete-revalidation-freshness")
         val acknowledgementCoordinator = MaintenanceCoordinator()
         var calls = 0
@@ -965,7 +965,7 @@ class KeyEnginePlanningTest {
         revalidationStarted.await()
         val ticket = assertIs<FetchSlot.InFlight>(engine.state.value.fetch).ticket
         acknowledgementCoordinator.advanceNamespaceFreshness(key.namespace.value)
-        engine.applyWrite("v2")
+        engine.confirmFresh("e2")
         revalidationGate.complete(Unit)
 
         assertIs<FetchOutcome.ObsoleteRevalidation>(ticket.outcome.await())

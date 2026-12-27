@@ -32,7 +32,11 @@ public sealed interface StoreResult<out V> {
          */
         public val isStale: Boolean,
 
-        /** Whether a fetch was in flight for this key when this result was emitted. */
+        /**
+         * Whether a fetch was in flight for this key when this result was emitted. If a later write
+         * was already saved, so that the store will drop the answer of that fetch, this is `true`
+         * only if the stream then fetches again.
+         */
         public val refreshing: Boolean,
     ) : StoreResult<V>
 

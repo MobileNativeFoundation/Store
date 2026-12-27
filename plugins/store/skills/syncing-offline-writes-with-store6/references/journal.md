@@ -99,8 +99,8 @@ A requeued write has a new `idempotencyKey`, so the server cannot recognize it a
 
 | `acceptance` | Meaning | `requeueDeadLetter` |
 | --- | --- | --- |
-| `NOT_ACCEPTED` | The write was never sent, or the server answered its last version with a conflict. | Queues the write again. |
-| `UNKNOWN` | The store prepared the write's last version for sending, and the journal has neither an acknowledgement nor a conflict for it. The server can have accepted it. | Throws `IllegalStateException` unless you pass `allowDuplicate = true`. Pass it only if applying the write twice is safe. |
+| `NOT_ACCEPTED` | The write was never sent, or the server answered its last version with a conflict or, from `6.0.0-alpha04`, refused it. | Queues the write again. |
+| `UNKNOWN` | The store prepared the write's last version for sending, and the journal has no acknowledgement, conflict, or refusal for it. The server can have accepted it. | Throws `IllegalStateException` unless you pass `allowDuplicate = true`. Pass it only if applying the write twice is safe. |
 | `ACCEPTED` | The server accepted the write, but the store could not use the acknowledgement. | Always throws `IllegalStateException`. Discard the write, and read the key with `Freshness.MustBeFresh`. |
 
 ```kotlin
@@ -120,6 +120,8 @@ suspend fun retryDeadLetters(users: MutationStore<UserKey, User>) {
 ```
 
 `requeueDeadLetter` also throws `IllegalStateException` when the write's mutator is not registered or its codec cannot decode the stored arguments. The dead letter stays, so you can fix the app and call it again. Fix the cause of the failure before you requeue, because the new write can fail in the same way.
+
+If a `create` becomes a dead letter while an `update` of the same key is queued, the update has no value to change. It stays queued and blocks the later writes to that key, the requeued `create` included, until a fetch finds a value.
 
 ## Sign out
 

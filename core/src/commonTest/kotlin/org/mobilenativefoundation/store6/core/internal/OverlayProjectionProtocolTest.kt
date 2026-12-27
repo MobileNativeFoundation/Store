@@ -14,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -138,7 +139,7 @@ class OverlayProjectionProtocolTest {
             refEngine(
                 overlay = overlay,
                 sot = source,
-                fetcher = { FetcherResult.Success(value) },
+                fetcher = { awaitCancellation() },
                 afterProjectionApplyTestGate = { base ->
                     if (base === value && blockProjection.compareAndSet(true, false)) {
                         staleGate.pause()
@@ -153,14 +154,19 @@ class OverlayProjectionProtocolTest {
 
         try {
             harness.engine.stream(Freshness.CachedOrFetch).test {
+                overlay.awaitStartupCall()
+                source.write(key, value)
                 awaitRefData()
-                overlay.clearCalls()
-                while (completedProjections.tryReceive().isSuccess) Unit
                 blockProjection.value = true
                 overlay.signals.emit(key)
                 staleGate.awaitEntered()
-                assertSame(value, overlay.awaitCall())
-                val rejectedTag = completedProjections.receive().tag
+                // Nothing is projected while the gate is closed, so the last projection is the
+                // blocked one.
+                overlay.clearCalls()
+                var rejectedTag = completedProjections.receive().tag
+                while (true) {
+                    rejectedTag = completedProjections.tryReceive().getOrNull()?.tag ?: break
+                }
 
                 blockReader.value = true
                 source.write(key, value)
@@ -1775,6 +1781,50 @@ class OverlayProjectionProtocolTest {
                     awaitDataValue("row+edit")
                     cancelAndIgnoreRemainingEvents()
                 }
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            store.close()
+        }
+    }
+
+    /** The source can report two writes of the same value as one row. */
+    @Test
+    fun oneRowForTwoEqualWrites_keepsStreamsOnTheOverlay() = runTest {
+        val rows =
+            MutableSharedFlow<String?>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+                .also { check(it.tryEmit("first")) }
+        var writes = 0
+        val source =
+            object : SourceOfTruth<TestKey, String> by ContractSourceOfTruth() {
+                override fun reader(key: TestKey): Flow<String?> = rows
+
+                override suspend fun write(key: TestKey, value: String) {
+                    rows.emit(value)
+                    if (++writes == 2) delay(1)
+                }
+            }
+        val suffix = MutableStateFlow("")
+        val overlay = CountingOverlay<String>({ base -> base?.plus(suffix.value) })
+        val store = store<TestKey, String> {
+            dispatcher(StandardTestDispatcher(testScheduler))
+            persistence(source)
+            overlay(overlay)
+            fetcher { awaitCancellation() }
+        }
+
+        try {
+            store.stream(key, Freshness.LocalOnly).test {
+                awaitDataValue("first")
+                delay(1)
+                repeat(2) { store.runtime()!!.writeHandle.apply(key, "second") }
+                awaitDataValue("second")
+                delay(1)
+
+                suffix.value = "+edit"
+                overlay.signals.emit(key)
+
+                awaitDataValue("second+edit")
                 cancelAndIgnoreRemainingEvents()
             }
         } finally {

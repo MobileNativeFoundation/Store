@@ -90,6 +90,7 @@ final enum class org.mobilenativefoundation.store6.mutations/MutationFailureKind
     enum entry PERSISTENCE // org.mobilenativefoundation.store6.mutations/MutationFailureKind.PERSISTENCE|null[0]
     enum entry PROJECTION // org.mobilenativefoundation.store6.mutations/MutationFailureKind.PROJECTION|null[0]
     enum entry PROTOCOL // org.mobilenativefoundation.store6.mutations/MutationFailureKind.PROTOCOL|null[0]
+    enum entry REJECTED // org.mobilenativefoundation.store6.mutations/MutationFailureKind.REJECTED|null[0]
     enum entry TRANSPORT // org.mobilenativefoundation.store6.mutations/MutationFailureKind.TRANSPORT|null[0]
 
     final val entries // org.mobilenativefoundation.store6.mutations/MutationFailureKind.entries|#static{}entries[0]
@@ -780,6 +781,10 @@ final class org.mobilenativefoundation.store6.mutations/MutationParked : org.mob
         final fun <get-mutationId>(): kotlin/String // org.mobilenativefoundation.store6.mutations/MutationParked.mutationId.<get-mutationId>|<get-mutationId>(){}[0]
     final val occurredAtEpochMillis // org.mobilenativefoundation.store6.mutations/MutationParked.occurredAtEpochMillis|{}occurredAtEpochMillis[0]
         final fun <get-occurredAtEpochMillis>(): kotlin/Long // org.mobilenativefoundation.store6.mutations/MutationParked.occurredAtEpochMillis.<get-occurredAtEpochMillis>|<get-occurredAtEpochMillis>(){}[0]
+}
+
+final class org.mobilenativefoundation.store6.mutations/MutationRejectedException : kotlin/Exception { // org.mobilenativefoundation.store6.mutations/MutationRejectedException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // org.mobilenativefoundation.store6.mutations/MutationRejectedException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
 }
 
 final class org.mobilenativefoundation.store6.mutations/MutationRetired : org.mobilenativefoundation.store6.mutations/MutationIntentEvent { // org.mobilenativefoundation.store6.mutations/MutationRetired|null[0]

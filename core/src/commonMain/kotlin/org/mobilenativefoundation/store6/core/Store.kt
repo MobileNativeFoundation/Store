@@ -32,7 +32,8 @@ public interface Store<K : StoreKey, out V : Any> {
      * [Freshness.MustBeFresh] always withholds residence and treats an initial-cycle failure as
      * terminal, while a clear that discards its fetch makes it fetch again;
      * [Freshness.StaleIfError] serves invalidated residence while reporting a failed
-     * refresh; and [Freshness.LocalOnly] never fetches.
+     * refresh; and [Freshness.LocalOnly] never fetches. [Freshness] describes when a flow emits a
+     * written value that [Freshness.MaxAge] or [Freshness.MustBeFresh] would withhold.
      *
      * The age of a value counts from before its save, so a save that takes longer than a
      * [Freshness.MaxAge] bound ends with a value that is already over the bound. A flow accepts the

@@ -436,17 +436,23 @@ public abstract class MutationJournalStorageContractKit : JournalStorageKillPoin
         }
         assertTrue(skippedAttemptStorage.transaction { it.failures(CLIENT_ID).isEmpty() })
 
-        val completedParkingStorage = inflightParkingStorage()
-        parkInflight(
-            candidate = completedParkingStorage,
-            kind = MutationFailureKind.TRANSPORT,
-            attemptCount = 1,
-            lastAttemptAt = 40L,
-        )
-        val completedParking = completedParkingStorage.transaction { it.executions(CLIENT_ID).single() }
-        assertEquals(MutationExecutionPhase.PARKED, completedParking.phase)
-        assertEquals(1, completedParking.attempt)
-        assertEquals(40L, completedParking.lastAttemptAt)
+        listOf(MutationFailureKind.TRANSPORT, MutationFailureKind.REJECTED).forEach { kind ->
+            val completedParkingStorage = inflightParkingStorage()
+            parkInflight(
+                candidate = completedParkingStorage,
+                kind = kind,
+                attemptCount = 1,
+                lastAttemptAt = 40L,
+            )
+            val completedParking =
+                completedParkingStorage.transaction { it.executions(CLIENT_ID).single() }
+            val completedFailure =
+                completedParkingStorage.transaction { it.failures(CLIENT_ID).single() }
+            assertEquals(MutationExecutionPhase.PARKED, completedParking.phase)
+            assertEquals(1, completedParking.attempt)
+            assertEquals(40L, completedParking.lastAttemptAt)
+            assertEquals(kind, completedFailure.kind)
+        }
 
         val storage = createStorage()
         appendIntent(storage, sequence = 1L)
@@ -1011,6 +1017,7 @@ public abstract class MutationJournalStorageContractKit : JournalStorageKillPoin
                 "ADOPTION",
                 "EFFECT",
                 "PERSISTENCE",
+                "REJECTED",
             ),
             MutationFailureKind.entries.map { it.name },
         )

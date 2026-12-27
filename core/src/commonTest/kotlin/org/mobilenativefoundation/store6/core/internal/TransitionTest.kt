@@ -12,6 +12,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalStoreApi::class)
 class TransitionTest {
@@ -363,6 +364,63 @@ class TransitionTest {
 
         for (state in listOf(inFlight, KeyState.Initial)) {
             val result = transition(state, KeyEvent.SupersedeFetch(ticket()))
+
+            assertIs<KeyEffect.Ignored>(result.effect)
+            assertSame(state, result.state)
+        }
+    }
+
+    @Test
+    fun overtakeFetch_marksOnlyTheSlot_soThatEveryAnswerIsRejected() {
+        val current = ticket()
+        val state = KeyState.Initial.copy(
+            fetch = FetchSlot.InFlight(current, clearEpochAtLaunch = 3L),
+            staleEpoch = 2L,
+            clearEpoch = 3L,
+            readerGen = 4L,
+            attribution = attribution(),
+        )
+
+        val result = transition(state, KeyEvent.OvertakeFetch(current))
+
+        assertIs<KeyEffect.Overtaken>(result.effect)
+        val slot = assertIs<FetchSlot.InFlight>(result.state.fetch)
+        assertSame(current, slot.ticket)
+        assertEquals(3L, slot.clearEpochAtLaunch)
+        assertTrue(slot.overtaken)
+        assertEquals(state, result.state.copy(fetch = state.fetch))
+        val answers =
+            listOf(
+                commitFetch(current),
+                KeyEvent.CommitRevalidated(current),
+                KeyEvent.CommitDeleted(current),
+            )
+        for (answer in answers) {
+            val rejected = transition(result.state, answer)
+            assertIs<KeyEffect.Overtaken>(rejected.effect)
+            assertSame(result.state, rejected.state)
+        }
+        val settled = transition(result.state, KeyEvent.SettleFetch(current))
+        assertEquals(state.copy(fetch = FetchSlot.Idle), settled.state)
+    }
+
+    @Test
+    fun overtakeFetch_thenClear_isSuperseded() {
+        val current = ticket()
+        val inFlight = KeyState.Initial.copy(fetch = FetchSlot.InFlight(current, clearEpochAtLaunch = 0L))
+        val overtaken = transition(inFlight, KeyEvent.OvertakeFetch(current)).state
+
+        val result = transition(transition(overtaken, KeyEvent.Clear).state, commitFetch(current))
+
+        assertIs<KeyEffect.Superseded>(result.effect)
+    }
+
+    @Test
+    fun overtakeFetch_staleTicketOrIdle_isIgnored() {
+        val inFlight = KeyState.Initial.copy(fetch = FetchSlot.InFlight(ticket(), 0L))
+
+        for (state in listOf(inFlight, KeyState.Initial)) {
+            val result = transition(state, KeyEvent.OvertakeFetch(ticket()))
 
             assertIs<KeyEffect.Ignored>(result.effect)
             assertSame(state, result.state)

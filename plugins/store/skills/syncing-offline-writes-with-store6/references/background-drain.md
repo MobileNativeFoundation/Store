@@ -31,7 +31,7 @@ fun startDraining(scope: CoroutineScope, users: MutationStore<UserKey, User>): M
 - **Never rename a registration.** The system stores the name and uses it after an app update. Use letters, digits, `.`, `_`, or `-`, up to 64 characters, and never put a user id or a build type in it.
 - **Never call `runActivation` from a `MutationServer`, a `MutationKeyResolver`, a mutator, a merge, a source of truth, or a `watch` event handler.** It deadlocks.
 - `close()` on the coordinator does not close the stores or cancel work that the system has already scheduled.
-- One coordinator pass repeats `drain()`. When a write that failed before is accepted, the same pass continues with the other keys in its namespace. A write that fails again stays queued, and the coordinator schedules another pass. A new conflict usually waits for that pass too. On iOS, a pass after a reconnect or a return to the foreground usually resolves it at once.
+- One coordinator pass repeats `drain()`. When a write that failed before is accepted or moves to `deadLetters()`, the same pass continues with the other keys in its namespace. A write that fails again stays queued, and the coordinator schedules another pass. A new conflict usually waits for that pass too. On iOS, a pass after a reconnect or a return to the foreground usually resolves it at once.
 - A finished pass does not prove that a write was sent. Check `pendingWrites()` and `deadLetters()`.
 
 ## Android

@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreException
 import org.mobilenativefoundation.store6.core.seam.KeyStatus
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 
 /** Describes whether a key currently owns a fetch operation. */
@@ -18,6 +20,9 @@ internal sealed interface FetchSlot {
 
         /** The key's clear epoch when this fetch launched; a later clear supersedes the commit. */
         val clearEpochAtLaunch: Long,
+
+        /** Whether a later write was or can have been saved, so that the answer can be older. */
+        val overtaken: Boolean = false,
     ) : FetchSlot
 }
 
@@ -57,6 +62,9 @@ internal class FetchTicket(
 
     /** Freshness versions at launch; a later namespace or global invalidation keeps this result stale. */
     val freshnessVersionsAtLaunch: Pair<Any?, Any>? = null,
+
+    /** Number of the last [ValueSave] that began before this fetch launched. */
+    val lastSaveAtLaunch: Long = 0L,
 ) {
     /**
      * KMP-safe early classification published with slot settlement, before ordered outcome tails.
@@ -64,6 +72,13 @@ internal class FetchTicket(
      * [outcome] remains authoritative.
      */
     val disposition = MutableStateFlow<FetchDisposition>(FetchDisposition.InFlight)
+}
+
+/** Marks the coroutine that runs the fetcher for [ticket]. */
+internal class RunningFetch(
+    val ticket: FetchTicket,
+) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<RunningFetch>
 }
 
 /** Slot-settled ticket identity visible before persistence/bookkeeping tails complete. */
@@ -106,6 +121,8 @@ internal sealed interface FetchDisposition {
 
     data object ObsoleteRevalidation : FetchDisposition
 
+    data object Overtaken : FetchDisposition
+
     data object Superseded : FetchDisposition
 }
 
@@ -147,6 +164,12 @@ internal sealed interface FetchOutcome {
 
     /** A NotModified baseline changed before commit and must be planned again. */
     data object ObsoleteRevalidation : FetchOutcome
+
+    /**
+     * A later write was or can have been saved before the fetch ended. The answer can be older than
+     * the write, so it was dropped.
+     */
+    data object Overtaken : FetchOutcome
 
     /** The fetcher reported server-side deletion; [residenceRevision] names exact absence. */
     class Deleted(

@@ -28,7 +28,10 @@ public interface StoreTelemetry {
     /** Observes the start of a fetch attempt for [key]. */
     public fun onFetchStarted(key: StoreKey) {}
 
-    /** Observes successful fetch commit or revalidation for [key]. */
+    /**
+     * Observes successful fetch commit or revalidation for [key]. Also observes a fetch whose answer
+     * was dropped because of a later write.
+     */
     public fun onFetchSucceeded(
         key: StoreKey,
         duration: Duration,

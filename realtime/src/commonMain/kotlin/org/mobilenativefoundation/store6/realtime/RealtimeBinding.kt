@@ -19,8 +19,8 @@ import org.mobilenativefoundation.store6.core.seam.StoreWriteHandle
  *
  * [apply] is serialized per binding. An adopting [RealtimeMessage.Upsert] captures freshness
  * evidence and commits its value and metadata under one Store commit fence. A later invalidation
- * survives adoption. A fetch already in flight is not cancelled; a fetch commit that runs after
- * adoption is later source-of-truth authority.
+ * survives adoption. A fetch already in flight is not cancelled, but the Store drops its answer,
+ * because it can be older than the adopted value.
  *
  * Failures from the bound Store propagate unchanged: [StoreException] for persistence and
  * bookkeeping failures, and `IllegalStateException` with the message `Store is closed.` after

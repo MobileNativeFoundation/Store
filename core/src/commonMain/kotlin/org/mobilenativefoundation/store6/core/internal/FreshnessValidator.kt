@@ -19,6 +19,14 @@ internal val FetchPlan.servesResident: Boolean
             is FetchPlan.Conditional -> servesResidentWhileFetching
         }
 
+/** Returns this plan with the change that the resident value is served while the fetch runs. */
+internal fun FetchPlan.servingResident(): FetchPlan =
+    when (this) {
+        FetchPlan.Skip -> this
+        is FetchPlan.Fetch -> FetchPlan.Fetch(servesResidentWhileFetching = true)
+        is FetchPlan.Conditional -> FetchPlan.Conditional(etag, servesResidentWhileFetching = true)
+    }
+
 /**
  * Returns elapsed age with the wall-clock posture: missing metadata and backward clocks
  * are zero, while positive subtraction overflow saturates to [Long.MAX_VALUE] milliseconds.
