@@ -138,7 +138,7 @@ final class Engine: @unchecked Sendable {
 
     /// Waits for a call, also if the calling task is cancelled.
     private func completion(
-        of start: (_ finish: @escaping (EngineFailure?) -> Void) -> Void
+        of start: (_ finish: @escaping @Sendable (EngineFailure?) -> Void) -> Void
     ) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             start { failure in

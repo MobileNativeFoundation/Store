@@ -14,10 +14,10 @@ framework on a Mac with Xcode and JDK 17:
 
     git clone --branch store6 https://github.com/MobileNativeFoundation/Store.git
     cd Store
-    ./gradlew :store6-swift:assembleStore6KotlinDebugXCFramework
+    ./gradlew :store6-swift:assembleStore6KotlinReleaseXCFramework
 
 Then add the folder `store6-swift` to your Xcode project as a local package, and the library `Store6`
-to your app's target. This is a debug build, so don't release an app with it.
+to your app's target.
 
 ## Read values
 
@@ -207,5 +207,5 @@ session, for example, start a new `Task` in the closure, call `reset()` there, a
 Only the first one works without a Mac.
 
     ./gradlew :store6-swift:jvmTest
-    ./gradlew :store6-swift:assembleStore6KotlinDebugXCFramework
+    ./gradlew :store6-swift:assembleStore6KotlinReleaseXCFramework
     swift test --package-path store6-swift

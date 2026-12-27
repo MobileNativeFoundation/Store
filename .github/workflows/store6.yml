@@ -741,7 +741,7 @@ jobs:
         run: ./gradlew :store6-swift:macosArm64Test --stacktrace
 
       - name: Assemble Store6Kotlin XCFramework
-        run: ./gradlew :store6-swift:assembleStore6KotlinDebugXCFramework --stacktrace
+        run: ./gradlew :store6-swift:assembleStore6KotlinReleaseXCFramework --stacktrace
 
       - name: Run Swift package tests on macOS
         run: swift test --package-path store6-swift
