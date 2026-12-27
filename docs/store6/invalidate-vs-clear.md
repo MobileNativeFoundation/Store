@@ -24,7 +24,8 @@ Three properties matter here:
   bookkeeper is held in memory.
 - **A fetch in flight satisfies an invalidation.** If that fetch succeeds, its result clears the
   stale mark and Store does not fetch again, even if the server read the data before your change. If
-  that fetch fails, the value stays stale, and active streams fetch again.
+  that fetch fails, the value stays stale, and active streams fetch again. They also fetch again if
+  Store drops the answer of that fetch because of a later write and the value is still stale.
 - **A live collector observes the refetch**, not a gap. A burst of 10,000 invalidations converges
   without losing the final staleness.
 

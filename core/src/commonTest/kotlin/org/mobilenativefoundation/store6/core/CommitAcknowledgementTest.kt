@@ -12,8 +12,11 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +25,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.mobilenativefoundation.store6.core.internal.InMemoryBookkeeper
 import org.mobilenativefoundation.store6.core.seam.AcknowledgementTransaction
@@ -33,7 +39,12 @@ import org.mobilenativefoundation.store6.core.seam.TransactionParticipant
 import org.mobilenativefoundation.store6.core.seam.TransactionalSourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.runtime
 
-@OptIn(ExperimentalStoreApi::class, DelicateStoreApi::class, InternalStoreApi::class)
+@OptIn(
+    ExperimentalStoreApi::class,
+    DelicateStoreApi::class,
+    InternalStoreApi::class,
+    ExperimentalCoroutinesApi::class,
+)
 class CommitAcknowledgementTest {
     private val key = TestKey("ack")
     private val log = mutableListOf<String>()
@@ -481,6 +492,149 @@ class CommitAcknowledgementTest {
             store.close()
         }
     }
+
+    @Test
+    fun writeThatFailsAfterTheCommit_dropsTheAnswerOfAnEarlierFetch() = runTest {
+        val fetchStarted = CompletableDeferred<Unit>()
+        val releaseFetch = CompletableDeferred<Unit>()
+        var fetches = 0
+        val store =
+            store<TestKey, String> {
+                fetcher {
+                    if (++fetches == 1) {
+                        fetchStarted.complete(Unit)
+                        releaseFetch.await()
+                        "fetched before the write"
+                    } else {
+                        "fetched after the write"
+                    }
+                }
+                persistence(source)
+                bookkeeper(bookkeeper)
+            }
+        try {
+            val handle = assertNotNull(store.runtime()).writeHandle
+            handle.applyAcknowledgement(key, "before", "etag", handle.captureFreshness(key))
+            val fetch = async { store.get(key, Freshness.MustBeFresh) }
+            fetchStarted.await()
+
+            source.commitFailure = JointSource.CommitFailure(committed = true)
+            assertFailsWith<StoreException> {
+                handle.commitAcknowledgement(
+                    key,
+                    "accepted",
+                    null,
+                    handle.captureFreshness(key),
+                    null,
+                    transaction(),
+                )
+            }
+            source.commitFailure = null
+            log.clear()
+            releaseFetch.complete(Unit)
+
+            assertEquals("fetched after the write", fetch.await())
+            assertTrue("write fetched before the write" !in log, "$log")
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun transactionThatRollsBack_keepsTheAnswerOfAnEarlierFetch() = runTest {
+        val answers = mutableListOf<CompletableDeferred<String>>()
+        val store = openWithGatedFetches(answers)
+        try {
+            val handle = assertNotNull(store.runtime()).writeHandle
+            val read = async { store.get(key) }
+            runCurrent()
+
+            assertFailsWith<IllegalStateException> {
+                handle.commitAcknowledgement(
+                    key,
+                    "accepted",
+                    null,
+                    handle.captureFreshness(key),
+                    null,
+                    transaction { error("journal") },
+                )
+            }
+            answers.single().complete("fetched")
+
+            assertEquals("fetched", read.await())
+            assertEquals("fetched", source.row.value)
+        } finally {
+            store.close()
+        }
+    }
+
+    /** Neither failed save left a value, so the value from before the read is still too old. */
+    @Test
+    fun savesThatFailDuringTwoFetches_neverMakeAnOldValueFresh() = runTest {
+        for (freshness in listOf(Freshness.MustBeFresh, Freshness.MaxAge(1.minutes))) {
+            for (streams in listOf(false, true)) {
+                val answers = mutableListOf<CompletableDeferred<String>>()
+                val clock = FakeWallClock(now = 0L)
+                val store = openWithGatedFetches(answers) { wallClock(clock) }
+                try {
+                    val handle = assertNotNull(store.runtime()).writeHandle
+                    handle.applyAcknowledgement(key, "an hour old", null, handle.captureFreshness(key))
+                    clock.now += 1.hours.inWholeMilliseconds
+                    // An open reader keeps the value in memory after a failed save.
+                    backgroundScope.launch { store.stream(key, Freshness.LocalOnly).collect {} }
+                    runCurrent()
+                    val shown = mutableListOf<String>()
+                    val reader =
+                        launch {
+                            if (streams) {
+                                store.stream(key, freshness).collect { result ->
+                                    if (result is StoreResult.Data) shown += result.value
+                                }
+                            } else {
+                                shown += store.get(key, freshness)
+                            }
+                        }
+                    runCurrent()
+
+                    source.commitFailure = JointSource.CommitFailure(committed = false)
+                    for (fetch in 0..1) {
+                        assertFailsWith<StoreException> {
+                            handle.commitAcknowledgement(
+                                key,
+                                "accepted",
+                                null,
+                                handle.captureFreshness(key),
+                                null,
+                                transaction(),
+                            )
+                        }
+                        answers[fetch].complete("answer $fetch")
+                        runCurrent()
+                    }
+                    source.commitFailure = null
+                    answers[2].complete("fetched")
+                    runCurrent()
+
+                    assertEquals(listOf("fetched"), shown, "$freshness streams=$streams")
+                    reader.cancel()
+                } finally {
+                    store.close()
+                }
+            }
+        }
+    }
+
+    private fun TestScope.openWithGatedFetches(
+        answers: MutableList<CompletableDeferred<String>>,
+        configure: StoreBuilder<TestKey, String>.() -> Unit = {},
+    ): Store<TestKey, String> =
+        store {
+            fetcher { CompletableDeferred<String>().also { answers += it }.await() }
+            persistence(source)
+            bookkeeper(bookkeeper)
+            dispatcher(StandardTestDispatcher(testScheduler))
+            configure()
+        }
 
     private suspend fun ReceiveTurbine<StoreResult<String>>.awaitValue(expected: String) {
         while (true) {

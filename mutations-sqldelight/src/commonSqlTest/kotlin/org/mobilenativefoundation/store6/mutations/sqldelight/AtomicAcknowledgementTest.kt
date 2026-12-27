@@ -14,6 +14,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -376,6 +377,40 @@ class AtomicAcknowledgementTest {
         val retired = events.indexOfFirst { event -> event is MutationRetired }
         val adopted = events.indexOfFirst { event -> event is MutationAdopted }
         assertTrue(adopted in 0 until retired, "adopted=$adopted retired=$retired")
+    }
+
+    @Test
+    fun answerOfAnOlderFetch_doesNotReplaceTheAcceptedValue() = runTest(timeout = 25.seconds) {
+        val driver = SteppingDriver(freshJournalHarness().driver)
+        val database = AckDatabase(driver)
+        val mutators = ackMutators()
+        val fetchReadTheServer = CompletableDeferred<Unit>()
+        val answerArrives = CompletableDeferred<Unit>()
+        val store =
+            openAckStore(
+                database,
+                AckServer(ServerAnswer.SAME_KEY),
+                mutators,
+                fetch = {
+                    fetchReadTheServer.complete(Unit)
+                    answerArrives.await()
+                    "base"
+                },
+            )
+        try {
+            val read = async { store.get(WRITTEN_KEY) }
+            fetchReadTheServer.await()
+            store.mutate(WRITTEN_KEY, mutators.set, "mine")
+            store.drain(true)
+            answerArrives.complete(Unit)
+
+            assertEquals("accepted-1", read.await())
+            assertEquals("accepted-1", database.value(WRITTEN_KEY))
+            assertEquals("accepted-etag", database.status(WRITTEN_KEY)?.meta?.etag)
+        } finally {
+            store.close()
+            driver.close()
+        }
     }
 
     /** An older store saves the value, its metadata, and the journal step separately. */

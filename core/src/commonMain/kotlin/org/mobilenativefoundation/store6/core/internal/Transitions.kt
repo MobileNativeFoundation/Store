@@ -55,6 +55,11 @@ internal sealed interface KeyEvent {
         val ticket: FetchTicket,
     ) : KeyEvent
 
+    /** Reports that a write later than the fetch represented by [ticket] was or can have been saved. */
+    class OvertakeFetch(
+        val ticket: FetchTicket,
+    ) : KeyEvent
+
     /** Marks the key stale without removing its value. */
     data object Invalidate : KeyEvent
 
@@ -96,6 +101,9 @@ internal sealed interface KeyEffect {
 
     /** The fetch result was rejected because a clear advanced the clear epoch after launch. */
     data object Superseded : KeyEffect
+
+    /** The answer of the fetch can be older than a write that was or can have been saved. */
+    data object Overtaken : KeyEffect
 
     /** The key was marked stale; no residence change is required. */
     data object Invalidated : KeyEffect
@@ -168,6 +176,9 @@ internal fun transition(
                         slot.clearEpochAtLaunch != state.clearEpoch ->
                             KeyTransition(state = state, effect = KeyEffect.Superseded)
 
+                        slot.overtaken ->
+                            KeyTransition(state = state, effect = KeyEffect.Overtaken)
+
                         else ->
                             KeyTransition(
                                 state = state.copy(
@@ -197,6 +208,9 @@ internal fun transition(
 
                         slot.clearEpochAtLaunch != state.clearEpoch ->
                             KeyTransition(state = state, effect = KeyEffect.Superseded)
+
+                        slot.overtaken ->
+                            KeyTransition(state = state, effect = KeyEffect.Overtaken)
 
                         else ->
                             KeyTransition(
@@ -236,6 +250,9 @@ internal fun transition(
 
                         slot.clearEpochAtLaunch != state.clearEpoch ->
                             KeyTransition(state = state, effect = KeyEffect.Superseded)
+
+                        slot.overtaken ->
+                            KeyTransition(state = state, effect = KeyEffect.Overtaken)
 
                         else ->
                             KeyTransition(
@@ -294,6 +311,24 @@ internal fun transition(
                         state = state.copy(clearEpoch = state.clearEpoch + 1),
                         effect = KeyEffect.Superseded,
                     )
+            }
+        }
+
+        is KeyEvent.OvertakeFetch -> {
+            val slot = state.fetch as? FetchSlot.InFlight
+            if (slot?.ticket !== event.ticket) {
+                KeyTransition(state = state, effect = KeyEffect.Ignored)
+            } else {
+                KeyTransition(
+                    state = state.copy(
+                        fetch = FetchSlot.InFlight(
+                            ticket = slot.ticket,
+                            clearEpochAtLaunch = slot.clearEpochAtLaunch,
+                            overtaken = true,
+                        ),
+                    ),
+                    effect = KeyEffect.Overtaken,
+                )
             }
         }
 

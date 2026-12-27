@@ -153,6 +153,14 @@ the store lifecycle.
 - **Cancelling a waiter does not cancel the shared fetch.** The work commits and the next caller
   reuses it (`cancelledWaiterDoesNotCancelSharedFetch`,
   `getAfterStreamCommitted_servesResidentValueWithoutRefetch`).
+- **A fetch does not replace a later write.** If Store saves a write that the server accepted, such
+  as an offline write, while an older fetch runs, it drops the answer of that fetch, because the
+  answer can be older than the write (`olderAnswer_neverReplacesTheWrite`). A read or stream that
+  still needs a fetched value then fetches again (`mustBeFreshGet_fetchesAgain`,
+  `stream_fetchesAgain_whenTheKeyIsInvalidatedAfterTheWrite`). If a write overtakes that fetch too,
+  `MustBeFresh` and `MaxAge` serve the written value, even if it is stale
+  (`mustBeFreshGet_writesDuringTwoFetches_returnsTheLastWrite`,
+  `streamThatWithholdsStaleValues_showsTheWritesAfterTwoDroppedAnswers`).
 
 ## Emission
 

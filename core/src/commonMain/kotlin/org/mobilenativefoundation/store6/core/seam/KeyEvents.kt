@@ -20,8 +20,8 @@ import org.mobilenativefoundation.store6.core.StoreKey
  * [Origin.SOT]. [Invalidated] is produced for per-key invalidation and for each swept resident in
  * namespace or global invalidation. [Deleted] is produced for per-key clear, a committed server
  * deletion, and once per engine in the authoritative first sweep of namespace or global clear.
- * Purge sweeps, nonresident watermark coverage, external source-of-truth changes, and superseded
- * fetches produce no event.
+ * Purge sweeps, nonresident watermark coverage, external source-of-truth changes, superseded
+ * fetches, and fetches whose answer was dropped because of a later write produce no event.
  */
 @ExperimentalStoreApi
 public abstract class KeyEvents internal constructor() {

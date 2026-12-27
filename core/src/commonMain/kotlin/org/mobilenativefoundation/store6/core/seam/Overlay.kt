@@ -11,7 +11,7 @@ import org.mobilenativefoundation.store6.core.StoreKey
  * [apply] receives the latest confirmed value, or `null` when there is none. Returning that
  * same value by equality preserves its envelope, origin, age, staleness, and refresh state.
  * Returning a different non-null value emits it from the overlay with zero age and without
- * staleness; its `refreshing` flag always reflects the live fetch slot. Returning `null` exposes
+ * staleness; its `refreshing` flag is computed as for a confirmed value. Returning `null` exposes
  * the normal absent/loading transition. Consequently a
  * non-null result over a null base is an optimistic create, while a null result over a non-null
  * base is an optimistic delete. `Store.get` is intentionally not projected.

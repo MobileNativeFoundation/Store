@@ -99,8 +99,10 @@ already applied stay applied.
 An adopting `Upsert` commits the value and resident ETag under one engine writer lock. Freshness
 depends on evidence captured before that operation. A key, namespace, or global invalidation that
 arrives after that capture leaves the value stale. The binding does not cancel a fetch that is
-already in flight. If that fetch commits afterward, its value replaces the adopted value in the
-source of truth, and its metadata replaces the adopted metadata in the bookkeeper.
+already in flight, but Store drops the answer of that fetch, because it can be older than the
+adopted value. If a read or stream still needs a fetched value, Store fetches again. A dropped
+answer can also contain a change that the server made after the one in the `Upsert`. Store shows that
+change after its message arrives or after the next fetch.
 
 A custom write handle that inherits the default `applyAcknowledgement` marks the key stale and
 applies the value without claiming freshness. Implementations need their own writer and freshness
