@@ -1,13 +1,15 @@
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
-    id("org.mobilenativefoundation.store.store6.swift-dump.skie")
-    alias(libs.plugins.skie)
 }
 
 kotlin {
     explicitApi()
+
+    // Runs the tests on machines that can't build for Apple platforms.
+    jvm()
 
     val xcf = XCFramework("Store6Kotlin")
     listOf(
@@ -19,27 +21,38 @@ kotlin {
         target.binaries.framework {
             baseName = "Store6Kotlin"
             isStatic = true
-            export(project(":core"))
             xcf.add(this)
         }
+    }
+
+    // Mirrors SQLDelight's linkSqlite() without applying its codegen/database plugin.
+    targets.withType<KotlinNativeTarget>().configureEach {
+        binaries.configureEach { linkerOpts("-lsqlite3") }
     }
 
     sourceSets {
         commonMain {
             dependencies {
-                api(project(":core"))
+                implementation(project(":core"))
+                implementation(project(":mutations"))
+                implementation(project(":sqldelight"))
+                implementation(project(":mutations-sqldelight"))
+            }
+        }
+        jvmMain {
+            dependencies {
+                implementation(libs.sqldelight.sqlite.driver)
+            }
+        }
+        nativeMain {
+            dependencies {
+                implementation(libs.sqldelight.native.driver)
             }
         }
         commonTest {
             dependencies {
                 implementation("org.jetbrains.kotlin:kotlin-test")
-                implementation(libs.kotlinx.coroutines.test)
             }
         }
     }
-}
-
-store6SwiftDump {
-    surfaceName.set("store6-swift")
-    frameworkName.set("Store6Kotlin")
 }
