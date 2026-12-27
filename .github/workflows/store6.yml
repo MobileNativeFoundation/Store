@@ -773,6 +773,12 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Show the size and the system functions of the framework
+        working-directory: store6-swift/build/XCFrameworks/release
+        run: |
+          unzip -lv Store6Kotlin.xcframework.zip
+          nm -u Store6Kotlin.xcframework/ios-arm64/Store6Kotlin.framework/Store6Kotlin | sort -u
+
       - name: Upload Swift facade diagnostics
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
