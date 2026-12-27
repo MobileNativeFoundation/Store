@@ -50,14 +50,22 @@ internal class StorePagingSource<K : StoreKey, V : Any, PK : Any, Item : Any>(
             return LoadResult.Invalid()
         }
 
+        var loadedValue: V? = null
         val loadResult =
             try {
-                when (val terminal = baseline.result) {
-                    is StoreResult.Data -> terminal.toPage(key)
+                val terminal =
+                    baseline.result.let { result ->
+                        if (result is StoreResult.Revalidated) residentAfterRevalidation(key) else result
+                    }
+                when (terminal) {
+                    is StoreResult.Data -> {
+                        loadedValue = terminal.value
+                        terminal.toPage(key)
+                    }
                     is StoreResult.Error -> terminal.toLoadError()
-                    is StoreResult.Revalidated -> residentAfterRevalidation(key)
-                    is StoreResult.Loading ->
-                        error("Loading was selected as a terminal store result.")
+                    is StoreResult.Loading,
+                    is StoreResult.Revalidated,
+                    -> error("A load needs a value or an error, but got $terminal.")
                 }
             } catch (failure: Throwable) {
                 generationWatcher.discard(key, baseline)
@@ -69,30 +77,15 @@ internal class StorePagingSource<K : StoreKey, V : Any, PK : Any, Item : Any>(
             return if (invalid) LoadResult.Invalid() else loadResult
         }
 
-        generationWatcher.watch(key, baseline)
+        generationWatcher.watch(key, baseline, loadedValue)
         return if (invalid) LoadResult.Invalid() else loadResult
     }
 
-    private suspend fun residentAfterRevalidation(key: K): LoadResult<PK, Item> {
-        val resident =
-            store.stream(key, Freshness.LocalOnly)
-                .first { result ->
-                    result is StoreResult.Data || result is StoreResult.Error
-                }
-
-        if (invalid) return LoadResult.Invalid()
-
-        val loadResult =
-            when (resident) {
-                is StoreResult.Data -> resident.toPage(key)
-                is StoreResult.Error -> resident.toLoadError()
-                is StoreResult.Loading,
-                is StoreResult.Revalidated,
-                -> error("LocalOnly produced a non-terminal resident result.")
+    private suspend fun residentAfterRevalidation(key: K): StoreResult<V> =
+        store.stream(key, Freshness.LocalOnly)
+            .first { result ->
+                result is StoreResult.Data || result is StoreResult.Error
             }
-
-        return if (invalid) LoadResult.Invalid() else loadResult
-    }
 
     private fun StoreResult.Data<V>.toPage(key: K): LoadResult.Page<PK, Item> =
         LoadResult.Page(

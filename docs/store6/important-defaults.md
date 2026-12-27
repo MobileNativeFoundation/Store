@@ -181,6 +181,11 @@ kinds and origins.
   Every collector eventually observes the latest row (`everyCollector_eventuallyObservesLatestRow`).
 - **A `NotModified` response surfaces as exactly one `Revalidated(age)`** and clears staleness. It does not
   surface as a redundant `Data` frame (`conditionalRefetch_notModified_emitsOwnerRevalidatedAndClearsStaleness`).
+- **A stream emits its value again after a reader error.** If the reader of the source of truth fails, an
+  open stream emits `Error`. When the reader works again, the stream emits its current value, even if
+  that value did not change (`unchangedValue_isEmittedAgain`). It does not do so if another result,
+  such as a fetch error, came after the reader error
+  (`fetchThatFailsDuringTheOutage_staysTheLastResult`).
 - **A stream that starts after a clear starts absent or loading and never replays data from before the clear**
   (`clear_thenNewStreamEmitsLoadingNeverStaleReplay`,
   `clearNamespace_thenNewStreamEmitsLoadingNeverPreClearData`). A clear that races a fetch in flight
