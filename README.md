@@ -62,8 +62,8 @@ Before you adopt the alpha, note two things about mutations:
 For API tiers, see [STABILITY.md](./STABILITY.md). For planned work, see [ROADMAP.md](./ROADMAP.md).
 The [platform matrix](docs/store6/platforms.md) lists the targets of each artifact.
 
-6.0.0-alpha03 does not include the Swift package for iOS and macOS apps. To build it locally, see
-[store6-swift/README.md](./store6-swift/README.md).
+6.0.0-alpha03 does not include the [Swift package](./store6-swift/README.md) for iOS and macOS apps.
+It is planned for 6.0.0-alpha04.
 
 ---
 
