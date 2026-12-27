@@ -1,0 +1,286 @@
+package org.mobilenativefoundation.store6.swift
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.io.File
+import java.nio.file.Files
+import java.sql.DriverManager
+import kotlin.random.Random
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.seconds
+
+/** Closes and opens stores, and lets SQLite triggers fail. */
+class SavedStateTest {
+    private val folder = Files.createTempDirectory("store6").toFile()
+    private val directory =
+        object : StoreDirectory {
+            override fun create(): DirectoryAnswer {
+                folder.mkdirs()
+                return DirectoryAnswer(folder.canonicalPath, null)
+            }
+
+            override fun clear(): String? {
+                folder.deleteRecursively()
+                return create().problem
+            }
+        }
+
+    @AfterTest
+    fun deleteFolder() {
+        folder.deleteRecursively()
+    }
+
+    private fun sql(statement: String) {
+        DriverManager.getConnection("jdbc:sqlite:$folder/store.sqlite").use { connection ->
+            connection.createStatement().use { it.execute(statement) }
+        }
+    }
+
+    /** Opens a store that has nothing to do yet. Its tables exist when this returns. */
+    private suspend fun open(app: FakeApp): StoreEngine =
+        StoreEngine(app, directory, pushesAutomatically = false).also { it.pushPendingWrites() }
+
+    private suspend fun storageFailure(operation: suspend () -> Unit): String {
+        val failure = assertFailsWith<EngineException> { operation() }.failure
+        assertEquals(EngineFailureKind.STORAGE, failure.kind)
+        return failure.message
+    }
+
+    @Test
+    fun aFetchFailsUntilItsValueCanBeSaved() =
+        runBlocking {
+            val engine = open(FakeApp(onFetch = { _, _ -> FetchAnswer.Value("milk", etag = null) }))
+            sql("CREATE TRIGGER fail BEFORE INSERT ON store6_swift_value BEGIN SELECT RAISE(ABORT, 'full'); END")
+            storageFailure { engine.get("a") }
+            val snapshots = Snapshots(engine, "a")
+            snapshots.first { it.failure?.kind == EngineFailureKind.STORAGE && !it.isFetching }
+
+            sql("DROP TRIGGER fail")
+            assertEquals("milk", engine.get("a"))
+            snapshots.first { it.value == "milk" && it.failure == null }
+            engine.close()
+        }
+
+    @Test
+    fun aClearThatFailsDoesNotEndTheFetch() =
+        runBlocking {
+            val app = FakeApp(onFetch = { _, _ -> FetchAnswer.Value("milk", etag = null) })
+            val engine = open(app)
+            engine.get("a")
+            sql("CREATE TRIGGER fail BEFORE DELETE ON store6_swift_value BEGIN SELECT RAISE(ABORT, 'full'); END")
+            val gate = CompletableDeferred<Unit>()
+            app.onFetch = { _, _ ->
+                gate.await()
+                FetchAnswer.Value("bread", etag = null)
+            }
+            val snapshots = Snapshots(engine, "a", ReadPolicy.MustBeFresh)
+            snapshots.first { it.isFetching }
+            storageFailure { complete { engine.clear("a", it) } }
+            gate.complete(Unit)
+            assertEquals("bread", snapshots.first { !it.isFetching }.describe())
+            engine.close()
+        }
+
+    @Test
+    fun aResetThatCannotDeleteTheFolder() =
+        runBlocking {
+            val directory =
+                object : StoreDirectory by directory {
+                    override fun clear(): String = "The folder is in use."
+                }
+            val engine = StoreEngine(FakeApp(onFetch = { _, _ -> FetchAnswer.Value("milk", null) }), directory, false)
+            val snapshots = Snapshots(engine, "a")
+            snapshots.first { it.value == "milk" }
+            assertEquals("The folder is in use.", storageFailure { complete(engine::reset) })
+            assertEquals("null, STORAGE: The folder is in use.", snapshots.next()?.describe())
+            engine.mutate("a", Edit.Append(", eggs"))
+            snapshots.first { it.value == "milk, eggs" }
+            engine.close()
+        }
+
+    @Test
+    fun aResetThatCannotOpenTheNewFile() =
+        runBlocking {
+            val directory =
+                object : StoreDirectory by directory {
+                    override fun clear(): String? = directory.clear().also { File(folder, "store.sqlite").mkdir() }
+                }
+            val engine = StoreEngine(FakeApp(), directory, false)
+            engine.mutate("a", Edit.Append("milk"))
+            val counts = Channel<Int?>(Channel.UNLIMITED)
+            engine.pendingWrites { counts.trySend(it?.size) }
+            assertEquals(1, counts.receive())
+            storageFailure { complete(engine::reset) }
+            assertEquals(0, withTimeout(5.seconds) { counts.receive() })
+            File(folder, "store.sqlite").delete()
+            assertEquals(true, engine.pushPendingWrites())
+            engine.close()
+        }
+
+    @Test
+    fun aChangeThatCannotBeSavedFails() =
+        runBlocking {
+            val engine = open(FakeApp())
+            sql("CREATE TRIGGER fail BEFORE INSERT ON store6_mutation_intent BEGIN SELECT RAISE(ABORT, 'full'); END")
+            storageFailure { engine.mutate("a", Edit.Append("milk")) }
+            assertEquals(true, engine.pushPendingWrites())
+            engine.close()
+        }
+
+    @Test
+    fun aSavedChangeDoesNotFailIfTheStoreCannotReadItBack() =
+        runBlocking {
+            val engine = open(FakeApp())
+            sql(
+                "CREATE TRIGGER damage AFTER INSERT ON store6_mutation_execution " +
+                    "BEGIN UPDATE store6_mutation_execution SET phase = 'BROKEN', current_generation = 1; END",
+            )
+            engine.mutate("a", Edit.Append("milk"))
+            storageFailure { engine.get("a") }
+            sql("DROP TRIGGER damage")
+            sql("UPDATE store6_mutation_execution SET phase = 'UNPREPARED', current_generation = 0")
+            assertEquals("milk", engine.get("a"))
+            engine.close()
+        }
+
+    @Test
+    fun anAcceptedChangeIsFinishedAfterARestart() =
+        runBlocking {
+            var requests = 0
+            val old =
+                FakeApp(
+                    onFetch = { _, _ -> FetchAnswer.Value("milk", etag = null) },
+                    onPush = {
+                        requests++
+                        PushAnswer.Saved("bread", etag = null, key = null)
+                    },
+                )
+            val engine = open(old)
+            engine.get("a")
+            engine.mutate("a", Edit.Append(", eggs"))
+            sql(
+                "CREATE TRIGGER fail BEFORE UPDATE ON store6_mutation_execution WHEN NEW.phase = 'EFFECTS_PENDING' " +
+                    "BEGIN SELECT RAISE(ABORT, 'full'); END",
+            )
+            assertEquals(false, engine.pushPendingWrites())
+            engine.close()
+            sql("DROP TRIGGER fail")
+
+            val new = FakeApp(onPush = old.onPush).apply { unreadable = "eggs" }
+            val next = StoreEngine(new, directory, pushesAutomatically = false)
+            val snapshots = Snapshots(next, "a")
+            assertEquals("milk, pending", snapshots.next()?.describe())
+            assertEquals(true, next.pushPendingWrites())
+            assertEquals("bread", snapshots.next()?.describe())
+            assertEquals(1, requests)
+            next.close()
+        }
+
+    @Test
+    fun aValueThatANewVersionOfTheAppCannotDecodeIsFetchedWithoutItsETag() =
+        runBlocking {
+            val old = open(FakeApp(onFetch = { _, _ -> FetchAnswer.Value("milk", etag = "1") }))
+            old.get("a")
+            old.close()
+
+            val new =
+                FakeApp(
+                    onFetch = { _, etag ->
+                        if (etag == "1") FetchAnswer.NotModified else FetchAnswer.Value("bread", etag = "1")
+                    },
+                )
+            new.unreadable = "milk"
+            val engine = open(new)
+            assertEquals("bread", engine.get("a"))
+            engine.close()
+        }
+
+    @Test
+    fun anAnswerThatCannotBeUsedMakesTheValueOutOfDateAlsoAfterARestart() =
+        runBlocking {
+            val app = FakeApp(onFetch = { _, _ -> FetchAnswer.Value("milk", etag = null) })
+            app.onPush = { PushAnswer.Saved("secret", etag = null, key = null) }
+            val engine = open(app)
+            engine.get("a")
+            engine.mutate("a", Edit.Append(", eggs"))
+            sql("CREATE TRIGGER fail BEFORE UPDATE ON store6_swift_value BEGIN SELECT RAISE(ABORT, 'full'); END")
+            storageFailure { engine.pushPendingWrites() }
+            engine.close()
+            sql("DROP TRIGGER fail")
+
+            val next = open(FakeApp(onFetch = { _, _ -> FetchAnswer.Value("bread", etag = null) }))
+            assertEquals("bread", next.get("a", ReadPolicy.StaleIfError))
+            next.close()
+        }
+
+    @Test
+    fun aRequestThatCloseCancelledIsSentAgainUnchanged() =
+        runBlocking {
+            val first = CompletableDeferred<EngineRequest>()
+            val engine =
+                open(
+                    FakeApp(
+                        onPush = {
+                            first.complete(it)
+                            awaitCancellation()
+                        },
+                    ),
+                )
+            engine.mutate("a", Edit.Append("milk"))
+            engine.pushPendingWrites { _, _ -> }
+            first.await()
+            engine.close()
+
+            val second = CompletableDeferred<EngineRequest>()
+            val next =
+                open(
+                    FakeApp(
+                        onPush = {
+                            second.complete(it)
+                            PushAnswer.Saved(it.value!!, etag = null, key = null)
+                        },
+                    ),
+                )
+            val describe = { request: EngineRequest -> listOf(request.idempotencyKey, request.value, request.attempt) }
+            assertEquals(describe(first.await()), describe(second.await()))
+            next.close()
+        }
+
+    @Test
+    fun noChangeIsLostOrRepeatedByRestarts() = forEachSeed(3, ::restart)
+
+    private suspend fun restart(seed: Int) {
+        val server = RandomServer(seed)
+        val saved = mutableListOf<String>()
+        val random = Random(seed)
+        repeat(8) { round ->
+            val engine = StoreEngine(server.app, directory, pushesAutomatically = true)
+            engine.pendingWrites { }
+            val closing = random.nextInt(12)
+            for (step in 0..<15) {
+                val word = "$round.$step"
+                if (step == closing) engine.close { }
+                ignoringFailures {
+                    engine.mutate("a", addWord(word))
+                    saved += word
+                }
+                if (random.nextInt(5) == 0) server.add("a", "server.$word")
+            }
+            engine.close()
+        }
+        server.isReliable = true
+        val engine = StoreEngine(server.app, directory, pushesAutomatically = false)
+        ignoringFailures { engine.get("a", ReadPolicy.MustBeFresh) }
+        assertEquals(true, engine.pushPendingWrites())
+        assertEquals(saved, server.words("a").filterNot { it.startsWith("server") })
+        assertEquals(saved.size, server.acceptedCount())
+        engine.close()
+        folder.deleteRecursively()
+    }
+}

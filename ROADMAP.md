@@ -11,7 +11,7 @@ for a release marked as released. For API tiers, the deprecation cycle, and the 
 | 6.0.0-alpha01 | Released 2026-12-21 | The read core, mutations, and the first adapters and integrations. |
 | 6.0.0-alpha02 | Released 2026-12-24 | The devtools and the drain scheduler. |
 | 6.0.0-alpha03 | Released 2026-12-26 | Ways to discard or requeue a write that the store no longer sends, one transaction for an accepted write, and refetching for open `MaxAge` streams. |
-| 6.0.0-beta01 | Q1 to Q2 2027 | Core API freeze candidate, the Swift facade, and Store 5 interop. |
+| 6.0.0-beta01 | Q1 to Q2 2027 | Core API freeze candidate, the Swift package, and Store 5 interop. |
 | 6.0.0 | Q3 2027 | Stable core, testing, adapters, Store 5 interop, and BOM. |
 | 6.1 | After 6.0.0 | First review of mutations for graduation to stable. |
 | 6.3 | After 6.0.0 | Target for mutations graduation to stable. |
@@ -36,7 +36,7 @@ Every artifact except `store6-core` and `store6-bom` is experimental. The
 [stability table](STABILITY.md) lists the tier of each artifact.
 
 Not in alpha01: the devtools artifacts (`store6-devtools`, `store6-devtools-inspector`), the drain
-scheduler (`store6-mutations-drain`, `store6-mutations-drain-meeseeks`), and the Swift facade.
+scheduler (`store6-mutations-drain`, `store6-mutations-drain-meeseeks`), and the Swift package.
 
 ### 6.0.0-alpha02: released 2026-12-24
 
@@ -52,7 +52,7 @@ This release adds four experimental artifacts to the alpha01 artifacts:
 `store6-bom` aligns the versions of all nineteen libraries. For the full list of changes, see the
 [changelog](CHANGELOG.md).
 
-Not in alpha02: the Swift facade and Store 5 interop.
+Not in alpha02: the Swift package and Store 5 interop.
 
 ### 6.0.0-alpha03: released 2026-12-26
 
@@ -66,14 +66,14 @@ This release adds no artifacts. It changes the alpha02 artifacts:
 
 For the full list of changes, see the [changelog](CHANGELOG.md).
 
-Not in alpha03: the Swift facade and Store 5 interop.
+Not in alpha03: the Swift package and Store 5 interop.
 
 ### 6.0.0-beta01: target Q1 to Q2 2027
 
 - beta01 is the core API freeze candidate. From beta01 forward, no core change breaks source
   compatibility without an RC reset.
 - Atomicity on the mutation acknowledgement path.
-- The Swift Package Manager facade.
+- The Swift package for iOS and macOS apps, with reads and offline writes.
 - Store 5 interop with migration lint.
 
 ### 6.0.0: target Q3 2027

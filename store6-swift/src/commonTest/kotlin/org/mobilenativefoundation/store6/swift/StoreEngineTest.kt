@@ -1,0 +1,616 @@
+package org.mobilenativefoundation.store6.swift
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+
+class StoreEngineTest {
+    @Test
+    fun fetchesAndShowsAValue() =
+        runBlocking {
+            val app = FakeApp(onFetch = { key, _ -> FetchAnswer.Value("value of $key", etag = "1") })
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            val snapshots = Snapshots(engine, "a")
+
+            assertEquals("null, fetching", snapshots.next()?.describe())
+            assertEquals("value of a", snapshots.next()?.describe())
+            assertEquals("value of a", engine.get("a"))
+            engine.close()
+            assertEquals(null, snapshots.next())
+        }
+
+    @Test
+    fun showsAChangeAndSendsIt() =
+        runBlocking {
+            val requests = mutableListOf<EngineRequest>()
+            val app =
+                FakeApp(
+                    onFetch = { _, _ -> FetchAnswer.Value("milk", etag = "1") },
+                    onPush = {
+                        requests += it
+                        PushAnswer.Saved(it.value!!, etag = "2", key = null)
+                    },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            val snapshots = Snapshots(engine, "a")
+            snapshots.first { it.value == "milk" }
+
+            engine.mutate("a", Edit.Append(", eggs"))
+            assertEquals("milk, eggs, pending", snapshots.next()?.describe())
+            assertEquals("milk, eggs", engine.get("a"))
+
+            assertEquals(true, engine.pushPendingWrites())
+            assertEquals("milk, eggs", snapshots.next()?.describe())
+            val request = requests.single()
+            val sent = listOf(request.base, request.value, request.etag, request.attempt)
+            assertEquals(listOf<Any?>("milk", "milk, eggs", "1", 1), sent)
+            engine.close()
+        }
+
+    @Test
+    fun showsTheFetchAfterAConflict() =
+        runBlocking {
+            var answer: FetchAnswer = FetchAnswer.Value("milk", etag = "1")
+            val app =
+                FakeApp(
+                    onFetch = { _, _ -> answer },
+                    onPush = { if (it.etag == "2") saved(it) else PushAnswer.Conflict },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            val snapshots = Snapshots(engine, "a")
+            snapshots.first { it.value == "milk" }
+            engine.mutate("a", Edit.Append(", eggs"))
+            assertEquals("milk, eggs, pending", snapshots.next()?.describe())
+
+            answer = FetchAnswer.Failed(appFailure("offline"))
+            assertEquals(false, engine.pushPendingWrites())
+            assertEquals("milk, eggs, fetching, pending", snapshots.next()?.describe())
+            assertEquals("milk, eggs, pending, APP: offline", snapshots.next()?.describe())
+
+            answer = FetchAnswer.Value("milk, tea", etag = "2")
+            assertEquals(true, engine.pushPendingWrites())
+            assertEquals("milk, eggs, fetching, pending, APP: offline", snapshots.next()?.describe())
+            assertEquals("milk, tea, eggs, pending", snapshots.next()?.describe())
+            assertEquals("milk, tea, eggs", snapshots.next()?.describe())
+            engine.close()
+        }
+
+    @Test
+    fun finishesAWriteWhoseConflictLeavesNothingToChange() =
+        runBlocking {
+            var answer: FetchAnswer = FetchAnswer.Value("milk", etag = null)
+            var requests = 0
+            val app =
+                FakeApp(
+                    onFetch = { _, _ -> answer },
+                    onPush = {
+                        requests++
+                        PushAnswer.Conflict
+                    },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            engine.get("a")
+            engine.mutate("a", Edit.Delete)
+            answer = FetchAnswer.Missing
+
+            assertEquals(true, engine.pushPendingWrites())
+            assertEquals(1, requests)
+            assertEquals("null, missing", Snapshots(engine, "a").first { !it.isFetching }.describe())
+            engine.close()
+        }
+
+    @Test
+    fun aChangeFailsIfItsNewResultCannotBeSaved() =
+        runBlocking {
+            var serverText = "milk"
+            val app =
+                FakeApp(
+                    onFetch = { _, _ -> FetchAnswer.Value(serverText, etag = null) },
+                    onPush = { PushAnswer.Conflict },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            for (key in listOf("conflict", "newer value")) {
+                engine.get(key)
+                engine.mutate(key, Edit.Append("et"))
+            }
+            serverText = "secr"
+            engine.get("newer value", ReadPolicy.MustBeFresh)
+
+            assertEquals(true, engine.pushPendingWrites())
+            val failedWrites = CompletableDeferred<List<EngineFailedWrite>?>()
+            engine.failedWrites { failedWrites.complete(it) }
+            assertEquals(
+                listOf("conflict", "newer value").map {
+                    Triple(it, EngineFailureReason.NOT_APPLICABLE, "The text is secret.")
+                },
+                failedWrites.await()?.map { Triple(it.key, it.reason, it.message) },
+            )
+            engine.close()
+        }
+
+    @Test
+    fun aNewKeyThatCannotBeEncodedMakesTheValueOutOfDate() =
+        runBlocking {
+            var serverText = "milk"
+            val app =
+                FakeApp(
+                    onFetch = { _, _ -> FetchAnswer.Value(serverText, etag = null) },
+                    onPush = {
+                        serverText = "bread"
+                        PushAnswer.Saved(serverText, etag = null, key = EncodingAnswer(null, "The key is secret."))
+                    },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            engine.get("a")
+            engine.mutate("a", Edit.Append(", eggs"))
+            assertEquals(true, engine.pushPendingWrites())
+            assertEquals("milk", engine.get("a", ReadPolicy.LocalOnly))
+            assertEquals("bread", engine.get("a", ReadPolicy.StaleIfError))
+            engine.close()
+        }
+
+    @Test
+    fun aFetchThatADeletionOvertookIsNoFailure() =
+        runBlocking {
+            val gate = CompletableDeferred<Unit>()
+            var fetches = 0
+            val app =
+                FakeApp(
+                    onFetch = { _, _ ->
+                        fetches++
+                        if (fetches == 2) gate.await()
+                        if (fetches > 2) FetchAnswer.Missing else FetchAnswer.Value("milk", etag = null)
+                    },
+                    onPush = { PushAnswer.Deleted },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            val snapshots = Snapshots(engine, "a")
+            snapshots.first { it.value == "milk" }
+            engine.mutate("a", Edit.Delete)
+            val read = async { assertFailsWith<EngineException> { engine.get("a", ReadPolicy.MustBeFresh) } }
+            snapshots.first { it.isFetching }
+
+            assertEquals(true, engine.pushPendingWrites())
+            assertEquals("null, missing, fetching", snapshots.next()?.describe())
+            complete { engine.invalidate("a", it) }
+            assertEquals("null, fetching", snapshots.next()?.describe())
+            gate.complete(Unit)
+            assertEquals("null, missing", snapshots.next()?.describe())
+            assertEquals(EngineFailureKind.MISSING, read.await().failure.kind)
+            assertEquals(3, fetches)
+            engine.close()
+        }
+
+    @Test
+    fun aMaxAgeThatIsNotANumberCountsAsZero() =
+        runBlocking {
+            var fetches = 0
+            val app =
+                FakeApp(
+                    onFetch = { _, _ ->
+                        fetches++
+                        FetchAnswer.Value("milk", etag = null)
+                    },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            repeat(2) { engine.get("a", ReadPolicy.MaxAge(Double.NaN)) }
+            assertEquals(2, fetches)
+            engine.close()
+        }
+
+    @Test
+    fun aMaxAgeStreamFetchesAgainAfterAFailure() =
+        runBlocking {
+            val old = FetchAnswer.Value("old", etag = null)
+            val new = FetchAnswer.Value("new", etag = null)
+            val answers = ArrayDeque(listOf(offline, old, offline, new))
+            val times = mutableListOf<TimeSource.Monotonic.ValueTimeMark>()
+            val app =
+                FakeApp(
+                    onFetch = { _, _ ->
+                        times += TimeSource.Monotonic.markNow()
+                        answers.removeFirst()
+                    },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            val snapshots = Snapshots(engine, "a", ReadPolicy.MaxAge(seconds = 0.0))
+
+            for (value in listOf("old", "new")) {
+                assertEquals("null, fetching", snapshots.next()?.describe())
+                assertEquals("null, APP: offline", snapshots.next()?.describe())
+                assertEquals("null, fetching, APP: offline", snapshots.next()?.describe())
+                assertEquals(value, snapshots.next()?.describe())
+            }
+            snapshots.cancel()
+            assertTrue(times.zipWithNext { first, second -> second - first }.all { it > 0.9.seconds })
+            engine.close()
+        }
+
+    @Test
+    fun aFetchedValueThatCannotBeDecodedIsAFailure() =
+        runBlocking {
+            var fetches = 0
+            val app =
+                FakeApp(
+                    onFetch = { _, etag ->
+                        fetches++
+                        if (etag == null) FetchAnswer.Value("unreadable", etag = "1") else FetchAnswer.NotModified
+                    },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            val message = "STORAGE: The app can't decode the fetched value from its own JSON."
+            val snapshots = Snapshots(engine, "a")
+            assertEquals("null, $message", snapshots.first { !it.isFetching }.describe())
+            assertEquals(message, assertFailsWith<EngineException> { engine.get("a") }.message)
+            assertEquals("null, $message", snapshots.first { !it.isFetching }.describe())
+            delay(50.milliseconds)
+            assertEquals(2, fetches)
+            engine.close()
+        }
+
+    @Test
+    fun aGetDuringAClearReturnsTheNewValue() =
+        runBlocking {
+            val engine = StoreEngine(FakeApp(onFetch = { _, _ -> FetchAnswer.Value("milk", etag = null) }), null, false)
+            repeat(200) {
+                engine.clear("a") {}
+                assertEquals("milk", withTimeout(5.seconds) { engine.get("a", ReadPolicy.MustBeFresh) })
+            }
+            engine.close()
+        }
+
+    @Test
+    fun holdsAnActivityWhileItSendsAutomatically() =
+        runBlocking {
+            val activities = CompletableDeferred<Int>()
+            val app = FakeApp()
+            app.onPush = {
+                activities.complete(app.activities.value)
+                PushAnswer.Saved(it.value!!, etag = null, key = null)
+            }
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = true)
+            engine.mutate("a", Edit.Append("milk"))
+            assertEquals(1, activities.await())
+            app.activities.first { it == 0 }
+            engine.close()
+        }
+
+    @Test
+    fun aWakeUpEndsThePauseAfterAFailureAndANewChangeDoesNot() =
+        runBlocking {
+            val attempts = Channel<Int>(capacity = 10)
+            val app =
+                FakeApp(
+                    onPush = {
+                        attempts.send(it.attempt)
+                        PushAnswer.Failed(appFailure("offline"))
+                    },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = true)
+            engine.mutate("a", Edit.Append("milk"))
+            assertEquals(1, attempts.receive())
+            app.activities.first { it == 0 }
+            engine.mutate("b", Edit.Append("bread"))
+            assertEquals(null, withTimeoutOrNull(0.3.seconds) { attempts.receive() })
+            engine.wake()
+            // Without the signal, the store waits for 30 seconds.
+            assertEquals(2, withTimeout(5.seconds) { attempts.receive() })
+            engine.close()
+        }
+
+    @Test
+    fun aFailedChangeCanBeRetriedOrDiscardedAtOnce() =
+        runBlocking {
+            val app = FakeApp(onPush = { PushAnswer.Rejected("no") })
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = true)
+            val edit = Edit.Append("milk")
+            var failures = 0
+            var mostAtOnce = 0
+            val isDone = CompletableDeferred<Unit>()
+            engine.failedWrites { writes ->
+                val id = writes?.firstOrNull()?.id ?: return@failedWrites
+                mostAtOnce = maxOf(mostAtOnce, writes.size)
+                when {
+                    ++failures == 40 -> isDone.complete(Unit)
+                    failures % 2 == 0 -> engine.retry(id) {}
+                    else -> engine.discard(id) { engine.mutate("a", edit, edit.json) {} }
+                }
+            }
+            engine.mutate("a", edit)
+            withTimeout(20.seconds) { isDone.await() }
+            assertEquals(1, mostAtOnce)
+            engine.close()
+        }
+
+    @Test
+    fun pushingAllChangesEndsThePauseAfterAFailure() =
+        runBlocking {
+            val sentKeys = Channel<String>(capacity = 10)
+            var answer: PushAnswer = PushAnswer.Failed(appFailure("offline"))
+            val app =
+                FakeApp(
+                    onPush = {
+                        sentKeys.send(it.key)
+                        answer
+                    },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = true)
+            engine.mutate("a", Edit.Append("milk"))
+            assertEquals("a", sentKeys.receive())
+            app.activities.first { it == 0 }
+            answer = PushAnswer.Saved("milk", etag = null, key = null)
+            assertEquals(true, engine.pushPendingWrites())
+            assertEquals("a", sentKeys.receive())
+            engine.mutate("b", Edit.Append("milk"))
+            assertEquals("b", withTimeout(5.seconds) { sentKeys.receive() })
+            engine.close()
+        }
+
+    @Test
+    fun aChangeThatWaitsForItsValueDoesNotStopTheOthers() =
+        runBlocking {
+            val sentKeys = Channel<String>(capacity = 10)
+            val app = FakeApp()
+            val engine = engineWithWaitingChanges(app, "a")
+            app.onFetch = { _, _ -> offline }
+            app.onPush = { sentKeys.send(it.key).let { _ -> saved(it) } }
+            assertEquals(false, engine.pushPendingWrites())
+            assertEquals("first", sentKeys.receive())
+            // The pause after the failure of "first" has ended.
+            engine.mutate("b", Edit.Append("tea"))
+            assertEquals("b", withTimeout(5.seconds) { sentKeys.receive() })
+            app.activities.first { it == 0 }
+
+            app.onFetch = { _, _ -> milk }
+            engine.get("a")
+            assertEquals("a", withTimeout(5.seconds) { sentKeys.receive() })
+            engine.close()
+        }
+
+    @Test
+    fun fetchesAMissingValueOnceBeforeItWaits() =
+        runBlocking {
+            val sentKeys = Channel<String>(capacity = 10)
+            val app = FakeApp()
+            val engine = engineWithWaitingChanges(app, "a", "b")
+            val fetches = MutableStateFlow(emptyList<String>())
+            app.onFetch = { key, _ ->
+                fetches.update { it + key }
+                if (key == "a") offline else milk
+            }
+            val answersForB = ArrayDeque(listOf(PushAnswer.Conflict))
+            app.onPush = {
+                sentKeys.send(it.key)
+                if (it.key == "b") answersForB.removeFirstOrNull() ?: saved(it) else saved(it)
+            }
+            engine.wake()
+            assertEquals(listOf("first", "b", "b"), List(3) { withTimeout(5.seconds) { sentKeys.receive() } })
+            delay(0.3.seconds)
+            // The store fetches "b" again after the conflict.
+            assertEquals(listOf("a", "b", "b"), fetches.value)
+            engine.close()
+        }
+
+    @Test
+    fun sendsAChangeWhenAReaderFetchesItsValueWhileTheQueueIsBusy() =
+        runBlocking {
+            val sentKeys = Channel<String>(capacity = 10)
+            val app = FakeApp()
+            val engine = engineWithWaitingChanges(app, "a", "b")
+            // The store can't fetch "a". Then it waits for "b".
+            val waitsForB = CompletableDeferred<Unit>()
+            val answerForB = CompletableDeferred<FetchAnswer>()
+            app.onFetch = { key, _ -> if (key == "a") offline else waitsForB.complete(Unit).let { answerForB.await() } }
+            app.onPush = { sentKeys.send(it.key).let { _ -> saved(it) } }
+            engine.wake()
+            withTimeout(5.seconds) { waitsForB.await() }
+            assertEquals("first", sentKeys.receive())
+
+            app.onFetch = { key, _ -> if (key == "a") milk else offline }
+            engine.get("a", ReadPolicy.MustBeFresh)
+            answerForB.complete(offline)
+            // Without a signal, the store waits for 30 seconds.
+            assertEquals("a", withTimeout(5.seconds) { sentKeys.receive() })
+            engine.close()
+        }
+
+    @Test
+    fun aPushCancelledDuringAFetchDoesNotDelayItsChange() =
+        runBlocking {
+            val app = FakeApp()
+            val engine = engineWaitingForTheValueOfA(app)
+            val isFetching = CompletableDeferred<Unit>()
+            val answer = CompletableDeferred<FetchAnswer>()
+            app.onFetch = { _, _ -> isFetching.complete(Unit).let { answer.await() } }
+            val sentKey = CompletableDeferred<String>()
+            app.onPush = { sentKey.complete(it.key).let { _ -> saved(it) } }
+            val push = async { engine.pushPendingWrites() }
+            withTimeout(5.seconds) { isFetching.await() }
+            push.cancelAndJoin()
+            answer.complete(milk)
+            // Without a signal, the store waits for 30 seconds.
+            assertEquals("a", withTimeout(5.seconds) { sentKey.await() })
+            engine.close()
+        }
+
+    @Test
+    fun aPushCancelledWhileItSendsDoesNotDelayItsChange() =
+        runBlocking {
+            val app = FakeApp()
+            val engine = engineWaitingForTheValueOfA(app)
+            app.onFetch = { _, _ -> milk }
+            val isSending = CompletableDeferred<Unit>()
+            val sentKey = CompletableDeferred<String>()
+            app.onPush = {
+                if (isSending.complete(Unit)) awaitCancellation()
+                sentKey.complete(it.key)
+                saved(it)
+            }
+            val push = async { engine.pushPendingWrites() }
+            withTimeout(5.seconds) { isSending.await() }
+            push.cancelAndJoin()
+            // Without a signal, the store waits for 30 seconds.
+            assertEquals("a", withTimeout(5.seconds) { sentKey.await() })
+            engine.close()
+        }
+
+    @Test
+    fun sendsAChangeWhoseValueTheAppClearsDuringTheFetch() =
+        runBlocking {
+            val sentKeys = Channel<String>(capacity = 10)
+            val app = FakeApp()
+            val engine = engineWithWaitingChanges(app, "a")
+            val isFetching = CompletableDeferred<Unit>()
+            app.onFetch = { _, _ -> if (isFetching.complete(Unit)) awaitCancellation() else milk }
+            app.onPush = { sentKeys.send(it.key).let { _ -> saved(it) } }
+            engine.wake()
+            withTimeout(5.seconds) { isFetching.await() }
+            complete { engine.clear("a", it) }
+            assertEquals(listOf("first", "a"), List(2) { withTimeout(5.seconds) { sentKeys.receive() } })
+            engine.close()
+        }
+
+    private val milk = FetchAnswer.Value("milk", etag = null)
+    private val offline = FetchAnswer.Failed(appFailure("offline"))
+
+    private fun saved(request: EngineRequest) = PushAnswer.Saved(request.value!!, etag = null, key = null)
+
+    /**
+     * Sending a change of the key "first" has failed, so the store pauses. Behind it, each of [keys] has a
+     * change that needs the server's value, which isn't on the device anymore.
+     */
+    private suspend fun engineWithWaitingChanges(
+        app: FakeApp,
+        vararg keys: String,
+    ): StoreEngine {
+        val hasFailed = CompletableDeferred<Unit>()
+        app.onFetch = { _, _ -> milk }
+        app.onPush = { hasFailed.complete(Unit).let { PushAnswer.Failed(appFailure("offline")) } }
+        val engine = StoreEngine(app, directory = null, pushesAutomatically = true)
+        engine.mutate("first", Edit.Append("tea"))
+        hasFailed.await()
+        app.activities.first { it == 0 }
+        for (key in keys) {
+            engine.get(key)
+            engine.mutate(key, Edit.Append(", eggs"))
+            complete { engine.clear(key, it) }
+        }
+        return engine
+    }
+
+    /** The store couldn't fetch the value that a change of the key "a" needs, so it pauses. */
+    private suspend fun engineWaitingForTheValueOfA(app: FakeApp): StoreEngine {
+        val engine = engineWithWaitingChanges(app, "a")
+        val hasSentFirst = CompletableDeferred<Unit>()
+        app.onFetch = { _, _ -> offline }
+        app.onPush = { hasSentFirst.complete(Unit).let { _ -> saved(it) } }
+        engine.wake()
+        hasSentFirst.await()
+        app.activities.first { it == 0 }
+        return engine
+    }
+
+    @Test
+    fun aNewChangeDoesNotEndThePauseAfterAConflictWhoseFetchFailed() =
+        runBlocking {
+            val fetches = Channel<Unit>(capacity = 10)
+            val app =
+                FakeApp(
+                    onFetch = { _, _ ->
+                        fetches.send(Unit)
+                        FetchAnswer.Failed(appFailure("offline"))
+                    },
+                    onPush = { PushAnswer.Conflict },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = true)
+            engine.mutate("a", Edit.Append("milk"))
+            withTimeout(5.seconds) { fetches.receive() }
+            app.activities.first { it == 0 }
+            val writes = CompletableDeferred<List<EnginePendingWrite>?>()
+            engine.pendingWrites { writes.complete(it) }
+            assertEquals(listOf(0), writes.await()?.map { it.failedAttempts }, "A conflict isn't a failed attempt.")
+            engine.mutate("b", Edit.Append("bread"))
+            assertEquals(null, withTimeoutOrNull(0.3.seconds) { fetches.receive() })
+            engine.close()
+        }
+
+    @Test
+    fun closeWaitsUntilTheFunctionsOfTheAppHaveEnded() =
+        runBlocking {
+            val running = MutableStateFlow(0)
+            suspend fun runUntilCancelled(): Nothing {
+                running.update { it + 1 }
+                try {
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) { delay(50.milliseconds) }
+                    running.update { it - 1 }
+                }
+            }
+            val app = FakeApp(onFetch = { _, _ -> runUntilCancelled() }, onPush = { runUntilCancelled() })
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            engine.mutate("a", Edit.Append("milk"))
+            engine.pushPendingWrites { _, _ -> }
+            engine.get("b", ReadPolicy.MustBeFresh) { _, _ -> }
+            withTimeout(5.seconds) { running.first { it == 2 } }
+            engine.close()
+            assertEquals(0, running.value)
+        }
+
+    @Test
+    fun wakingDoesNotOpenAStoreThatNothingUses() =
+        runBlocking {
+            var isOpened = false
+            val directory =
+                object : StoreDirectory {
+                    override fun create(): DirectoryAnswer {
+                        isOpened = true
+                        return DirectoryAnswer(null, "There is no folder.")
+                    }
+
+                    override fun clear(): String? = null
+                }
+            val engine = StoreEngine(FakeApp(), directory, pushesAutomatically = false)
+            engine.wake()
+            engine.close()
+            assertEquals(false, isOpened)
+        }
+
+    @Test
+    fun reportsAnErrorOfTheAppUnchanged() =
+        runBlocking {
+            val failure = appFailure("offline")
+            val engine = StoreEngine(FakeApp(onFetch = { _, _ -> FetchAnswer.Failed(failure) }), null, false)
+            val thrown = assertFailsWith<EngineException> { engine.get("a") }
+            assertTrue(thrown.failure === failure)
+            engine.close()
+        }
+
+    @Test
+    fun aChangeWhoseValueCannotBeSavedFails() =
+        runBlocking {
+            val engine = StoreEngine(FakeApp(), directory = null, pushesAutomatically = false)
+            val thrown = assertFailsWith<EngineException> { engine.mutate("a", Edit.Append("secret")) }
+            assertEquals("STORAGE: The text is secret.", thrown.message)
+            assertEquals(true, engine.pushPendingWrites())
+            engine.close()
+        }
+}

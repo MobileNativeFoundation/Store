@@ -242,6 +242,9 @@ jobs:
           -Pkotlin.apple.xcodeCompatibility.nowarn=true
           --stacktrace
 
+      - name: Test the Kotlin half of the Swift package
+        run: ./gradlew :store6-swift:jvmTest --stacktrace
+
       - name: Build Store6 mutations-drain
         run: >
           ./gradlew :mutations-drain:build
@@ -327,7 +330,7 @@ jobs:
           # The SQLDelight adapters and the mutation journal join one transaction through API that is
           # public only because Kotlin has no visibility between modules.
           internal_api_modules=" sqldelight mutations mutations-sqldelight "
-          for module in extension-probe testing sqldelight compose compose-demo room benchmarks devtools devtools-inspector devtools-demo devtools-demo/android mutations mutations-quickstart mutations-testing mutations-sqldelight mutations-drain mutations-drain/sample mutations-drain-meeseeks mutations-conflicts paging-androidx paging-androidx/sample graphql graphql/sample realtime realtime/sample file file/sample ktor ktor/sample opentelemetry opentelemetry/sample; do
+          for module in extension-probe testing sqldelight compose compose-demo room benchmarks devtools devtools-inspector devtools-demo devtools-demo/android mutations mutations-quickstart mutations-testing mutations-sqldelight mutations-drain mutations-drain/sample mutations-drain-meeseeks mutations-conflicts paging-androidx paging-androidx/sample graphql graphql/sample realtime realtime/sample file file/sample ktor ktor/sample opentelemetry opentelemetry/sample store6-swift; do
             source_dir="${module}/src"
             if [[ ! -d "${source_dir}" ]]; then
               echo "ERROR: expected extension source directory is missing: ${source_dir}" >&2
@@ -740,8 +743,19 @@ jobs:
       - name: Assemble Store6Kotlin XCFramework
         run: ./gradlew :store6-swift:assembleStore6KotlinDebugXCFramework --stacktrace
 
-      - name: Run Swift package tests
+      - name: Run Swift package tests on macOS
         run: swift test --package-path store6-swift
+
+      - name: Run Swift package tests on an iPhone simulator
+        shell: bash
+        working-directory: store6-swift
+        run: |
+          set -euo pipefail
+          device_id="$(
+            xcrun simctl list devices available -j |
+              jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | first | .udid // empty'
+          )"
+          xcodebuild test -quiet -scheme Store6 -destination "id=${device_id:?No iPhone simulator is available.}"
 
       - name: Upload Swift facade diagnostics
         if: ${{ failure() }}

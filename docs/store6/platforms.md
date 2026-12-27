@@ -54,12 +54,12 @@ or later, and core library desugaring. See its
 
 ## Swift
 
-6.0.0-alpha03 does not include the [Swift facade](../../store6-swift/README.md). Its local
-XCFramework declares `iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`. The
-[Swift package](../../store6-swift/Package.swift) supports iOS 15 and macOS 12 or later. It declares no watchOS
-or tvOS product.
+The [Swift package](../../store6-swift/README.md) is for iOS and macOS apps without Kotlin code. No
+release includes it yet. It supports iOS 15 and macOS 12 or later. Its local XCFramework declares
+`iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`. It declares no watchOS or tvOS product.
+See its [limits](../../store6-swift/README.md#limits).
 
-Some raw Kotlin maintenance failures, acknowledgement and status failures, and failures on a closed
-Store lack declared Swift error conversion and can terminate the process. Swift `async throws` alone
-does not make them catchable. See the facade's
-[boundaries](../../store6-swift/README.md#boundaries).
+An app can also call Store's Kotlin API from Swift, through its own Kotlin framework. Store's
+functions declare no `@Throws`, so an exception such as `StoreException` can then terminate the
+process, and Swift `async throws` alone does not make it catchable. Call them through Kotlin
+functions of the app that declare `@Throws`. The Swift package reports such failures as Swift errors.

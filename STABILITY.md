@@ -55,7 +55,7 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
 | `store6-mutations-drain` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. | alpha02 |
 | `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only. | alpha02 |
-| `store6-swift` | Prerelease Swift facade. You build the XCFramework locally. | Distribution deferred. Not an alpha03 Maven artifact. |
+| `store6-swift` | Prerelease Swift package. You build the XCFramework locally. | Distribution deferred. Not an alpha03 Maven artifact. |
 
 `store5-interop` targets 6.0.0 and is not in alpha03.
 
@@ -300,7 +300,7 @@ remains, such as `FETCHER` or `SOT`.
 
 **`Store.get` is unprojected.** Overlays apply only to `stream`, so an optimistic mutation is
 invisible to `get`. `get` reads the committed value. To observe your own optimistic write, observe
-`stream`.
+`stream`. The Swift package differs: its `get` includes pending writes, like its `stream`.
 
 ## 10. Kotlin floor
 
