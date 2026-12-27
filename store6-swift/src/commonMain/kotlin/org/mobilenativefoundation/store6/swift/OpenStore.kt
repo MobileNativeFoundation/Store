@@ -550,7 +550,7 @@ internal class OpenStore private constructor(
         if (!delegate.canDecodeKey(write.key) || write.change.swift == null) {
             throw StoreFailure(EngineFailureKind.STORAGE, UNREADABLE_CHANGE)
         }
-        database.requeue(id)
+        mutating.withLock { database.requeue(id) }
         load()
         newWrites.trySend(Unit)
     }
@@ -597,7 +597,8 @@ internal class OpenStore private constructor(
             load()
             val triedKeys = mutableSetOf<String>()
             while (true) {
-                val before = content.pending.map { it.id }
+                // The database contains a new change a moment before the Kotlin store can send it.
+                val before = mutating.withLock { content.pending.map { it.id } }
                 val answersBefore = pushAnswers
                 val failuresBefore = pushFailures
                 database.drain()
@@ -611,6 +612,8 @@ internal class OpenStore private constructor(
                     pushAnswers > answersBefore || !pending.containsAll(before) -> continue
                     // The store couldn't fetch the server's value after a conflict.
                     content.pending.any { it.phase == MutationExecutionPhase.REFRESH_REQUIRED } -> return Queue.BLOCKED
+                    // A change arrived after the store had looked for changes to send.
+                    !before.containsAll(pending) -> continue
                     !fetchMissingValues(triedKeys) -> return Queue.WAITS_FOR_VALUES
                 }
             }
@@ -624,7 +627,7 @@ internal class OpenStore private constructor(
      */
     private suspend fun fetchMissingValues(triedKeys: MutableSet<String>): Boolean {
         var canContinue = false
-        for (key in content.pending.map { it.key }.distinct()) {
+        for (key in content.pending.filter { it.change.startedFromValue }.map { it.key }.distinct()) {
             if (!triedKeys.add(key)) continue
             load(key)
             // Another reader can have fetched the value just now.

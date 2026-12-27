@@ -183,6 +183,30 @@ class SavedStateTest {
         }
 
     @Test
+    fun aChangeThatNeedsNoValueFetchesNone() =
+        runBlocking {
+            var fetches = 0
+            val app =
+                FakeApp(
+                    onFetch = { _, _ ->
+                        fetches++
+                        FetchAnswer.Missing
+                    },
+                    onPush = { PushAnswer.Saved("milk", etag = null, key = null) },
+                )
+            val engine = open(app)
+            engine.mutate("a", Edit.Append("milk"))
+            // The server accepts the change, but the store can't finish it.
+            sql(
+                "CREATE TRIGGER fail BEFORE UPDATE ON store6_mutation_execution WHEN NEW.phase = 'EFFECTS_PENDING' " +
+                    "BEGIN SELECT RAISE(ABORT, 'full'); END",
+            )
+            assertEquals(false, engine.pushPendingWrites())
+            assertEquals(0, fetches)
+            engine.close()
+        }
+
+    @Test
     fun aValueThatANewVersionOfTheAppCannotDecodeIsFetchedWithoutItsETag() =
         runBlocking {
             val old = open(FakeApp(onFetch = { _, _ -> FetchAnswer.Value("milk", etag = "1") }))

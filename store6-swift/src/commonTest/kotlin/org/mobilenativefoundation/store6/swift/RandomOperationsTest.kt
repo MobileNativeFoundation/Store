@@ -63,6 +63,25 @@ class RandomOperationsTest {
             assertEquals(41, fetches.value)
         }
 
+    @Test
+    fun aPushSendsChangesThatArriveWhileItRuns() =
+        runBlocking {
+            val fetches = MutableStateFlow(0)
+            val app =
+                FakeApp(
+                    onFetch = { _, _ -> fetches.update { it + 1 }.let { FetchAnswer.Missing } },
+                    onPush = { PushAnswer.Saved("milk", etag = null, key = null) },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            repeat(50) { round ->
+                val change = launch(Dispatchers.Default) { engine.mutate("$round", Edit.Append("milk")) }
+                assertEquals(true, engine.pushPendingWrites(), "round $round")
+                change.join()
+            }
+            engine.close()
+            assertEquals(0, fetches.value)
+        }
+
     private suspend fun changeEverywhere(
         seed: Int,
         keys: List<String>,
