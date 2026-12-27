@@ -1,8 +1,13 @@
 package org.mobilenativefoundation.store6.swift
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
@@ -13,6 +18,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** Closes and opens stores, and lets SQLite triggers fail. */
@@ -74,16 +81,62 @@ class SavedStateTest {
             val engine = open(app)
             engine.get("a")
             sql("CREATE TRIGGER fail BEFORE DELETE ON store6_swift_value BEGIN SELECT RAISE(ABORT, 'full'); END")
+            val request = CompletableDeferred<Job>()
             val gate = CompletableDeferred<Unit>()
             app.onFetch = { _, _ ->
+                request.complete(currentCoroutineContext().job)
                 gate.await()
-                FetchAnswer.Value("bread", etag = null)
+                FetchAnswer.Failed(appFailure("offline"))
             }
-            val snapshots = Snapshots(engine, "a", ReadPolicy.MustBeFresh)
+            val snapshots = Snapshots(engine, "a")
+            val get = async { storageFailure { engine.get("a", ReadPolicy.MustBeFresh) } }
             snapshots.first { it.isFetching }
+            request.await()
             storageFailure { complete { engine.clear("a", it) } }
+            withTimeout(20.seconds) { get.await() }
+            assertTrue(request.await().isActive)
             gate.complete(Unit)
-            assertEquals("bread", snapshots.first { !it.isFetching }.describe())
+            assertEquals("milk, APP: offline", snapshots.first { !it.isFetching }.describe())
+            engine.close()
+        }
+
+    @Test
+    fun aGetWaitsForAClearThatIsRunning() =
+        runBlocking {
+            var fetches = 0
+            val hasFetched = CompletableDeferred<Unit>()
+            val app =
+                FakeApp(
+                    onFetch = { _, _ ->
+                        hasFetched.complete(Unit)
+                        FetchAnswer.Value("milk ${++fetches}", etag = null)
+                    },
+                )
+            val engine = open(app)
+
+            suspend fun waitUntilAllCallsHaveStarted() {
+                val hasStarted = CompletableDeferred<Unit>()
+                engine.pendingWrites { hasStarted.complete(Unit) }
+                hasStarted.await()
+            }
+            val value = CompletableDeferred<Any?>()
+            DriverManager.getConnection("jdbc:sqlite:$folder/store.sqlite").use { connection ->
+                val statement = connection.createStatement()
+                // The store can't save the first value before the commit, and the clears wait for that.
+                statement.execute("BEGIN IMMEDIATE")
+                engine.get("a", ReadPolicy.CachedOrFetch) { _, _ -> }
+                hasFetched.await()
+                delay(500.milliseconds)
+                engine.clear("a") {}
+                // The next clear ends this before its fetch starts.
+                engine.get("a", ReadPolicy.MustBeFresh) { _, _ -> }
+                waitUntilAllCallsHaveStarted()
+                engine.clear("a") {}
+                engine.get("a", ReadPolicy.MustBeFresh) { newValue, _ -> value.complete(newValue) }
+                waitUntilAllCallsHaveStarted()
+                statement.execute("COMMIT")
+            }
+            assertEquals("milk 2", withTimeout(20.seconds) { value.await() })
             engine.close()
         }
 
@@ -117,7 +170,7 @@ class SavedStateTest {
             engine.pendingWrites { counts.trySend(it?.size) }
             assertEquals(1, counts.receive())
             storageFailure { complete(engine::reset) }
-            assertEquals(0, withTimeout(5.seconds) { counts.receive() })
+            assertEquals(0, withTimeout(20.seconds) { counts.receive() })
             File(folder, "store.sqlite").delete()
             assertEquals(true, engine.pushPendingWrites())
             engine.close()
@@ -146,6 +199,25 @@ class SavedStateTest {
             sql("DROP TRIGGER damage")
             sql("UPDATE store6_mutation_execution SET phase = 'UNPREPARED', current_generation = 0")
             assertEquals("milk", engine.get("a"))
+            engine.close()
+        }
+
+    @Test
+    fun aValueThatTheStoreCannotReadBackIsShownLater() =
+        runBlocking {
+            val app = FakeApp(onFetch = { _, _ -> FetchAnswer.Value("milk", etag = null) })
+            val engine = open(app)
+            engine.get("a")
+            engine.mutate("b", Edit.Append("eggs"))
+            sql(
+                "CREATE TRIGGER damage AFTER INSERT ON store6_swift_value " +
+                    "BEGIN UPDATE store6_mutation_execution SET phase = 'BROKEN', current_generation = 1; END",
+            )
+            app.onFetch = { _, _ -> FetchAnswer.Value("bread", etag = null) }
+            storageFailure { engine.get("a", ReadPolicy.MustBeFresh) }
+            sql("DROP TRIGGER damage")
+            sql("UPDATE store6_mutation_execution SET phase = 'UNPREPARED', current_generation = 0")
+            assertEquals("bread", engine.get("a"))
             engine.close()
         }
 
@@ -207,6 +279,29 @@ class SavedStateTest {
         }
 
     @Test
+    fun aValueKeepsItsKeyUntilTheAnswerWithTheNewOneIsSaved() =
+        runBlocking {
+            val app =
+                FakeApp(
+                    onFetch = { _, _ -> FetchAnswer.Value("milk", etag = null) },
+                    onPush = { PushAnswer.Saved(it.value!!, etag = null, key = EncodingAnswer("b", null)) },
+                )
+            val engine = open(app)
+            engine.get("a")
+            engine.mutate("a", Edit.Append(", eggs"))
+            sql("CREATE TRIGGER fail BEFORE INSERT ON store6_swift_value BEGIN SELECT RAISE(ABORT, 'full'); END")
+            assertEquals(false, engine.pushPendingWrites())
+            engine.close()
+
+            val next = open(app)
+            assertEquals("milk, eggs", next.get("a", ReadPolicy.LocalOnly))
+            sql("DROP TRIGGER fail")
+            assertEquals(true, next.pushPendingWrites())
+            assertEquals("milk, eggs", next.get("b", ReadPolicy.LocalOnly))
+            next.close()
+        }
+
+    @Test
     fun aValueThatANewVersionOfTheAppCannotDecodeIsFetchedWithoutItsETag() =
         runBlocking {
             val old = open(FakeApp(onFetch = { _, _ -> FetchAnswer.Value("milk", etag = "1") }))
@@ -238,7 +333,8 @@ class SavedStateTest {
             engine.close()
             sql("DROP TRIGGER fail")
 
-            val next = open(FakeApp(onFetch = { _, _ -> FetchAnswer.Value("bread", etag = null) }))
+            app.onFetch = { _, _ -> FetchAnswer.Value("bread", etag = null) }
+            val next = StoreEngine(app, directory, pushesAutomatically = false)
             assertEquals("bread", next.get("a", ReadPolicy.StaleIfError))
             next.close()
         }

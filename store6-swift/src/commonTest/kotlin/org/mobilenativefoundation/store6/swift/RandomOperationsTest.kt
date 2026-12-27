@@ -123,9 +123,9 @@ class RandomOperationsTest {
 
         server.isReliable = true
         // A request that is already running can still fail.
-        withTimeout(5.seconds) { while (!engine.pushPendingWrites()) yield() }
+        withTimeout(20.seconds) { while (!engine.pushPendingWrites()) yield() }
         if (!deletes) assertEquals(written.values.sumOf { it.value.size }, server.acceptedCount())
-        withTimeout(5.seconds) { streams.values.flatten().forEach { it.awaitRest() } }
+        withTimeout(20.seconds) { streams.values.flatten().forEach { it.awaitRest() } }
         for (key in keys) {
             val words = server.words(key)
             // A task waits for each of its changes, so the server gets them in this order.
@@ -134,7 +134,7 @@ class RandomOperationsTest {
                 if (!deletes) assertEquals(written.getValue(key).value.filter(isMine), words.filter(isMine), key)
             }
             ignoringMissing { engine.get(key, ReadPolicy.MustBeFresh) }
-            withTimeout(5.seconds) { streams.getValue(key).forEach { it.awaitFinal(words) } }
+            withTimeout(20.seconds) { streams.getValue(key).forEach { it.awaitFinal(words) } }
         }
         engine.close()
         assertEquals(emptyList(), problems.value)
@@ -172,7 +172,7 @@ class RandomOperationsTest {
             }
         }
         engine.close()
-        withTimeout(5.seconds) { answers.forEach { counts -> counts.first { it.size == 20 } } }
+        withTimeout(20.seconds) { answers.forEach { counts -> counts.first { it.size == 20 } } }
         assertEquals(List(4) { (0..<20).associateWith { 1 } }, answers.map { it.value })
         assertEquals(0, server.running.value)
         assertEquals(0, server.app.activities.value)

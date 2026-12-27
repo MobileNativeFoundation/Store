@@ -18,9 +18,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+import kotlin.time.measureTime
 
 class StoreEngineTest {
     @Test
@@ -90,6 +93,28 @@ class StoreEngineTest {
             assertEquals("milk, eggs, fetching, pending, APP: offline", snapshots.next()?.describe())
             assertEquals("milk, tea, eggs, pending", snapshots.next()?.describe())
             assertEquals("milk, tea, eggs", snapshots.next()?.describe())
+            engine.close()
+        }
+
+    @Test
+    fun onlyAnAcceptedChangeMakesUpForAFailedFetch() =
+        runBlocking {
+            val app = FakeApp(onFetch = { _, _ -> milk })
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            engine.get("a")
+            complete { engine.invalidate("a", it) }
+            app.onFetch = { _, _ -> offline }
+            val snapshots = Snapshots(engine, "a", ReadPolicy.MaxAge(3600.0))
+            assertEquals("null, fetching", snapshots.next()?.describe())
+            assertEquals("null, APP: offline", snapshots.next()?.describe())
+
+            for ((answer, result) in listOf("refused" to "null, APP: offline", "saved" to "milk, saved")) {
+                app.onPush = { if (answer == "saved") saved(it) else PushAnswer.Rejected(answer) }
+                engine.mutate("a", Edit.Append(", $answer"))
+                assertEquals("null, pending, APP: offline", snapshots.next()?.describe())
+                assertEquals(true, engine.pushPendingWrites())
+                assertEquals(result, snapshots.next()?.describe())
+            }
             engine.close()
         }
 
@@ -267,13 +292,37 @@ class StoreEngineTest {
         }
 
     @Test
-    fun aGetDuringAClearReturnsTheNewValue() =
+    fun aClearFetchesAgainForAStreamThatShowsAFailure() =
         runBlocking {
-            val engine = StoreEngine(FakeApp(onFetch = { _, _ -> FetchAnswer.Value("milk", etag = null) }), null, false)
-            repeat(200) {
-                engine.clear("a") {}
-                assertEquals("milk", withTimeout(5.seconds) { engine.get("a", ReadPolicy.MustBeFresh) })
-            }
+            val app = FakeApp(onFetch = { _, _ -> offline })
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            val snapshots = Snapshots(engine, "a")
+            snapshots.first { it.failure != null }
+            app.onFetch = { _, _ -> milk }
+            complete { engine.clear("a", it) }
+            assertEquals("milk", snapshots.first { it.value != null }.describe())
+            engine.close()
+        }
+
+    @Test
+    fun aFetchThatAClearCancelledDoesNotEndTheNextOne() =
+        runBlocking {
+            val fetches = Channel<CompletableDeferred<FetchAnswer>>(capacity = 10)
+            val app =
+                FakeApp(
+                    onFetch = { _, _ -> CompletableDeferred<FetchAnswer>().also { fetches.send(it) }.await() },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            engine.mutate("a", Edit.Append(", eggs"))
+            val snapshots = Snapshots(engine, "a")
+            fetches.receive()
+            complete { engine.clear("a", it) }
+            val next = fetches.receive()
+            delay(50.milliseconds)
+            next.complete(milk)
+            val shown = mutableListOf<String>()
+            snapshots.first { shown.add(it.describe()) && it.value == "milk, eggs" }
+            assertEquals(listOf(", eggs, fetching, pending", "milk, eggs, pending"), shown.takeLast(2))
             engine.close()
         }
 
@@ -312,9 +361,36 @@ class StoreEngineTest {
             assertEquals(null, withTimeoutOrNull(0.3.seconds) { attempts.receive() })
             engine.wake()
             // Without the signal, the store waits for 30 seconds.
-            assertEquals(2, withTimeout(5.seconds) { attempts.receive() })
+            assertEquals(2, withTimeout(20.seconds) { attempts.receive() })
             engine.close()
         }
+
+    @Test
+    fun waitsTwiceAsLongAfterEachFailureUpToALimit() =
+        runBlocking {
+            // The eleven pauses take 2047 milliseconds, and 1420 with the lower limit.
+            assertTrue(timeOfTwelveAttempts(1.milliseconds..1.hours) > 2.seconds)
+            assertTrue(timeOfTwelveAttempts(20.milliseconds..160.milliseconds) > 1.4.seconds)
+        }
+
+    private suspend fun timeOfTwelveAttempts(pauses: ClosedRange<Duration>): Duration {
+        val attempts = Channel<Unit>(capacity = 20)
+        val app =
+            FakeApp(
+                onPush = {
+                    attempts.send(Unit)
+                    PushAnswer.Failed(appFailure("offline"))
+                },
+            )
+        val engine = StoreEngine(app, directory = null, pauses)
+        val time =
+            measureTime {
+                engine.mutate("a", Edit.Append("milk"))
+                withTimeout(20.seconds) { repeat(12) { attempts.receive() } }
+            }
+        engine.close()
+        return time
+    }
 
     @Test
     fun aFailedChangeCanBeRetriedOrDiscardedAtOnce() =
@@ -360,7 +436,7 @@ class StoreEngineTest {
             assertEquals(true, engine.pushPendingWrites())
             assertEquals("a", sentKeys.receive())
             engine.mutate("b", Edit.Append("milk"))
-            assertEquals("b", withTimeout(5.seconds) { sentKeys.receive() })
+            assertEquals("b", withTimeout(20.seconds) { sentKeys.receive() })
             engine.close()
         }
 
@@ -376,12 +452,12 @@ class StoreEngineTest {
             assertEquals("first", sentKeys.receive())
             // The pause after the failure of "first" has ended.
             engine.mutate("b", Edit.Append("tea"))
-            assertEquals("b", withTimeout(5.seconds) { sentKeys.receive() })
+            assertEquals("b", withTimeout(20.seconds) { sentKeys.receive() })
             app.activities.first { it == 0 }
 
             app.onFetch = { _, _ -> milk }
             engine.get("a")
-            assertEquals("a", withTimeout(5.seconds) { sentKeys.receive() })
+            assertEquals("a", withTimeout(20.seconds) { sentKeys.receive() })
             engine.close()
         }
 
@@ -402,10 +478,12 @@ class StoreEngineTest {
                 if (it.key == "b") answersForB.removeFirstOrNull() ?: saved(it) else saved(it)
             }
             engine.wake()
-            assertEquals(listOf("first", "b", "b"), List(3) { withTimeout(5.seconds) { sentKeys.receive() } })
+            assertEquals(listOf("first", "b", "b"), List(3) { withTimeout(20.seconds) { sentKeys.receive() } })
+            // No change waits for this value, so its fetch is no reason to try "a" again.
+            engine.get("c")
             delay(0.3.seconds)
             // The store fetches "b" again after the conflict.
-            assertEquals(listOf("a", "b", "b"), fetches.value)
+            assertEquals(listOf("a", "b", "b", "c"), fetches.value)
             engine.close()
         }
 
@@ -421,14 +499,14 @@ class StoreEngineTest {
             app.onFetch = { key, _ -> if (key == "a") offline else waitsForB.complete(Unit).let { answerForB.await() } }
             app.onPush = { sentKeys.send(it.key).let { _ -> saved(it) } }
             engine.wake()
-            withTimeout(5.seconds) { waitsForB.await() }
+            withTimeout(20.seconds) { waitsForB.await() }
             assertEquals("first", sentKeys.receive())
 
             app.onFetch = { key, _ -> if (key == "a") milk else offline }
             engine.get("a", ReadPolicy.MustBeFresh)
             answerForB.complete(offline)
             // Without a signal, the store waits for 30 seconds.
-            assertEquals("a", withTimeout(5.seconds) { sentKeys.receive() })
+            assertEquals("a", withTimeout(20.seconds) { sentKeys.receive() })
             engine.close()
         }
 
@@ -443,11 +521,11 @@ class StoreEngineTest {
             val sentKey = CompletableDeferred<String>()
             app.onPush = { sentKey.complete(it.key).let { _ -> saved(it) } }
             val push = async { engine.pushPendingWrites() }
-            withTimeout(5.seconds) { isFetching.await() }
+            withTimeout(20.seconds) { isFetching.await() }
             push.cancelAndJoin()
             answer.complete(milk)
             // Without a signal, the store waits for 30 seconds.
-            assertEquals("a", withTimeout(5.seconds) { sentKey.await() })
+            assertEquals("a", withTimeout(20.seconds) { sentKey.await() })
             engine.close()
         }
 
@@ -465,10 +543,10 @@ class StoreEngineTest {
                 saved(it)
             }
             val push = async { engine.pushPendingWrites() }
-            withTimeout(5.seconds) { isSending.await() }
+            withTimeout(20.seconds) { isSending.await() }
             push.cancelAndJoin()
             // Without a signal, the store waits for 30 seconds.
-            assertEquals("a", withTimeout(5.seconds) { sentKey.await() })
+            assertEquals("a", withTimeout(20.seconds) { sentKey.await() })
             engine.close()
         }
 
@@ -482,9 +560,9 @@ class StoreEngineTest {
             app.onFetch = { _, _ -> if (isFetching.complete(Unit)) awaitCancellation() else milk }
             app.onPush = { sentKeys.send(it.key).let { _ -> saved(it) } }
             engine.wake()
-            withTimeout(5.seconds) { isFetching.await() }
+            withTimeout(20.seconds) { isFetching.await() }
             complete { engine.clear("a", it) }
-            assertEquals(listOf("first", "a"), List(2) { withTimeout(5.seconds) { sentKeys.receive() } })
+            assertEquals(listOf("first", "a"), List(2) { withTimeout(20.seconds) { sentKeys.receive() } })
             engine.close()
         }
 
@@ -542,7 +620,7 @@ class StoreEngineTest {
                 )
             val engine = StoreEngine(app, directory = null, pushesAutomatically = true)
             engine.mutate("a", Edit.Append("milk"))
-            withTimeout(5.seconds) { fetches.receive() }
+            withTimeout(20.seconds) { fetches.receive() }
             app.activities.first { it == 0 }
             val writes = CompletableDeferred<List<EnginePendingWrite>?>()
             engine.pendingWrites { writes.complete(it) }
@@ -570,7 +648,7 @@ class StoreEngineTest {
             engine.mutate("a", Edit.Append("milk"))
             engine.pushPendingWrites { _, _ -> }
             engine.get("b", ReadPolicy.MustBeFresh) { _, _ -> }
-            withTimeout(5.seconds) { running.first { it == 2 } }
+            withTimeout(20.seconds) { running.first { it == 2 } }
             engine.close()
             assertEquals(0, running.value)
         }

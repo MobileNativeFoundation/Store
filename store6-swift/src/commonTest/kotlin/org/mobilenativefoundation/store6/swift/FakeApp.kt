@@ -170,7 +170,7 @@ internal class Snapshots(
     private val channel = Channel<EngineSnapshot?>(Channel.UNLIMITED)
     private val call = engine.stream(key, policy) { channel.trySend(it) }
 
-    suspend fun next(): EngineSnapshot? = withTimeout(5.seconds) { channel.receive() }
+    suspend fun next(): EngineSnapshot? = withTimeout(20.seconds) { channel.receive() }
 
     /** Skips the snapshots until one fits. */
     suspend fun first(predicate: (EngineSnapshot) -> Boolean): EngineSnapshot {

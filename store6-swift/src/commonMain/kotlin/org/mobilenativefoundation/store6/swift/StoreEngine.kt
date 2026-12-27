@@ -19,6 +19,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The engine of one Swift store.
@@ -26,12 +29,16 @@ import kotlinx.coroutines.withContext
  * Nothing here throws. Each completion is called once, and each observer gets null when its stream
  * ends. Both are called on a background thread.
  */
-public class StoreEngine(
+public class StoreEngine internal constructor(
     private val delegate: StoreDelegate,
     /** Null for a store in memory. */
     private val directory: StoreDirectory?,
-    private val pushesAutomatically: Boolean,
+    /** How long the automatic pushes wait after a failure, at first and at most. Null if there are none. */
+    private val pauses: ClosedRange<Duration>?,
 ) {
+    public constructor(delegate: StoreDelegate, directory: StoreDirectory?, pushesAutomatically: Boolean) :
+        this(delegate, directory, (30.seconds..1.hours).takeIf { pushesAutomatically })
+
     /** Runs one coroutine at a time, so that they can share the state of the engine. */
     private val state = Dispatchers.Default.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + state)
@@ -46,7 +53,7 @@ public class StoreEngine(
     private var folder: String? = null
 
     init {
-        if (pushesAutomatically) wake()
+        if (pauses != null) wake()
     }
 
     public fun stream(
@@ -146,7 +153,7 @@ public class StoreEngine(
     public fun wake() {
         scope.launch {
             store?.let { return@launch it.wake() }
-            if (!pushesAutomatically) return@launch
+            if (pauses == null) return@launch
             try {
                 // The store sends its pending writes when it opens.
                 open()
@@ -259,7 +266,7 @@ public class StoreEngine(
             }.also { store = it }
         }
 
-    private suspend fun openStore(): OpenStore = OpenStore.open(delegate, streams, state, folder, pushesAutomatically)
+    private suspend fun openStore(): OpenStore = OpenStore.open(delegate, streams, state, folder, pauses)
 
     private suspend fun shutDown() {
         val old = store

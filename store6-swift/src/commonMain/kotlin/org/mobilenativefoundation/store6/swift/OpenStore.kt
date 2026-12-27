@@ -43,9 +43,7 @@ import org.mobilenativefoundation.store6.mutations.MutationRetirementAck
 import org.mobilenativefoundation.store6.mutations.storage.MutationExecutionPhase
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * One open database, with its fetches and its queue. A reset replaces it.
@@ -99,7 +97,7 @@ internal class OpenStore private constructor(
 
     // Lifetime
 
-    private suspend fun start(pushesAutomatically: Boolean) {
+    private suspend fun start(pauses: ClosedRange<Duration>?) {
         database.parkUnreadableWrites()
         load()
         settleAcceptedWrites()
@@ -112,7 +110,7 @@ internal class OpenStore private constructor(
                 }
             }
         }
-        if (pushesAutomatically) scope.launch { pushAutomatically() }
+        if (pauses != null) scope.launch { pushAutomatically(pauses) }
     }
 
     /** Cancels all requests, and returns when they have ended and the file is closed. */
@@ -654,8 +652,8 @@ internal class OpenStore private constructor(
         load()
     }
 
-    private suspend fun pushAutomatically() {
-        var pause = firstPause
+    private suspend fun pushAutomatically(pauses: ClosedRange<Duration>) {
+        var pause = pauses.start
         while (true) {
             // What happened before now needs no other try.
             newWrites.tryReceive()
@@ -678,7 +676,7 @@ internal class OpenStore private constructor(
                         if (queue != Queue.BLOCKED) newWrites.onReceive {}
                     }
                 }
-            pause = if (signal == null) minOf(pause * 2, lastPause) else firstPause
+            pause = if (signal == null) minOf(pause * 2, pauses.endInclusive) else pauses.start
         }
     }
 
@@ -751,9 +749,6 @@ internal class OpenStore private constructor(
     }
 
     companion object {
-        private val firstPause = 30.seconds
-        private val lastPause = 1.hours
-
         /** After so many conflicts of one write, the store waits like after a failure. */
         private const val CONFLICT_LIMIT = 5
 
@@ -763,7 +758,7 @@ internal class OpenStore private constructor(
             streams: Streams,
             state: CoroutineDispatcher,
             directory: String?,
-            pushesAutomatically: Boolean,
+            pauses: ClosedRange<Duration>?,
         ): OpenStore {
             val store =
                 withContext(Dispatchers.Default) {
@@ -776,7 +771,7 @@ internal class OpenStore private constructor(
                     }
                 }
             try {
-                store.start(pushesAutomatically)
+                store.start(pauses)
             } catch (failure: Throwable) {
                 store.shutDown()
                 throw failure

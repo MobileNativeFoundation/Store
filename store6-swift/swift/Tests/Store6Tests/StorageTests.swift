@@ -130,6 +130,26 @@ final class StorageTests: StoreTestCase {
         check(await store.failed.isEmpty)
     }
 
+    func testAChangeWhoseKeyANewVersionOfTheAppCantDecode() async throws {
+        let old = MutationStore<String, NoteChange>(storage: disk(), pushesAutomatically: false) { _ in
+            nil
+        } push: { _ in
+            .deleted
+        }
+        try await old.mutate("trip", .create(note))
+        await old.close()
+
+        let server = FakeServer()
+        let store = NoteStore(server, storage: disk())
+        let writes = await store.failed
+        check(writes.map(\.reason) == [.unreadable])
+        check(writes.first?.key == nil && writes.first?.mutation != nil)
+        check(isStorageError(await error { try await store.retry(writes[0]) }))
+        try await store.mutate(note.key, .create(note))
+        check(try await store.pushPendingWrites(), "The unreadable change doesn't stop the others.")
+        check(await server.note(note.key) == note)
+    }
+
     func testANewVersionOfTheAppWithAnotherValueType() async throws {
         let requests = Recorder<[String]>()
         let old = MutationStore<String, OldRename>(storage: disk(), pushesAutomatically: false) { _ in
