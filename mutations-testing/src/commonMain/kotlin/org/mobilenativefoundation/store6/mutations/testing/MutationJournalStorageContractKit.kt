@@ -2438,6 +2438,136 @@ public abstract class MutationJournalStorageContractKit : JournalStorageKillPoin
         }
     }
 
+    @Test
+    public fun causalLowerSuccessor_retiresWhileAnEarlierWriteHoldsThePrefix(): TestResult = runTest {
+        listOf(false, true).forEach { parked ->
+            val storage = heldPrefixSuccessorStorage(parked)
+            assertFailsWith<IllegalArgumentException>("parked = $parked") {
+                storage.transaction { transaction ->
+                    finalizeHeldPrefixSuccessor(transaction, retiredThrough = 3L)
+                }
+            }
+
+            storage.transaction { transaction ->
+                finalizeHeldPrefixSuccessor(transaction, retiredThrough = 0L)
+            }
+
+            reopenStorage(storage).transaction { transaction ->
+                assertEquals(0L, requireNotNull(transaction.client(CLIENT_ID)).retiredThroughSequence)
+                assertEquals(
+                    listOf(
+                        if (parked) {
+                            MutationExecutionPhase.PARKED
+                        } else {
+                            MutationExecutionPhase.UNPREPARED
+                        },
+                        MutationExecutionPhase.RETIRED,
+                        MutationExecutionPhase.RETIRED,
+                    ),
+                    transaction.executions(CLIENT_ID).map { it.phase },
+                )
+                assertEquals(MutationAliasState.ACTIVE, transaction.aliases().single().state)
+                val superseded = transaction.tombstones().single()
+                assertEquals(MutationTombstoneState.SUPERSEDED, superseded.state)
+                assertEquals(2L, superseded.supersededBySequence)
+            }
+        }
+    }
+
+    /**
+     * Sequence 1 is still queued or `PARKED`. Sequence 3 has deleted the target that the
+     * acknowledgement of sequence 2 redirects to, and sequence 2 is ready to retire.
+     */
+    private suspend fun heldPrefixSuccessorStorage(parked: Boolean): MutationJournalStorage =
+        createStorage().also { storage ->
+            (1L..3L).forEach { sequence -> appendIntent(storage, sequence) }
+            if (parked) parkForRemoval(storage, sequence = 1L, generation = 0)
+
+            prepareForPush(storage, sequence = 3L)
+            storage.transaction { transaction ->
+                transaction.insertAck(absentAck(sequence = 3L, generation = 1))
+                transaction.insertTombstone(tombstone(sequence = 3L, canonicalId = "item-3"))
+                advanceToEffectsPending(transaction, sequence = 3L)
+                transaction.advanceTombstone(
+                    tombstone(
+                        sequence = 3L,
+                        canonicalId = "item-3",
+                        state = MutationTombstoneState.ACTIVE,
+                        activatedAt = 60L,
+                    ),
+                )
+                transaction.advanceExecution(retiredExecution(sequence = 3L, retiredAt = 60L))
+            }
+
+            prepareForPush(storage, sequence = 2L)
+            storage.transaction { transaction ->
+                transaction.insertAck(
+                    ack(sequence = 2L, generation = 1, canonicalTargetId = "item-3"),
+                )
+                transaction.insertAlias(
+                    alias(sourceId = "item-2", targetId = "item-3", sequence = 2L),
+                )
+                advanceToEffectsPending(transaction, sequence = 2L)
+            }
+        }
+
+    private fun finalizeHeldPrefixSuccessor(
+        transaction: MutationJournalTransaction,
+        retiredThrough: Long,
+    ) {
+        transaction.advanceAlias(
+            alias(
+                sourceId = "item-2",
+                targetId = "item-3",
+                sequence = 2L,
+                state = MutationAliasState.ACTIVE,
+                activatedAt = 70L,
+            ),
+        )
+        transaction.advanceTombstone(
+            tombstone(
+                sequence = 3L,
+                canonicalId = "item-3",
+                state = MutationTombstoneState.SUPERSEDED,
+                activatedAt = 60L,
+                supersededBySequence = 2L,
+                supersededAt = 70L,
+            ),
+        )
+        transaction.advanceExecution(retiredExecution(sequence = 2L, retiredAt = 70L))
+        transaction.advanceClient(client(lastAllocated = 3L, retiredThrough = retiredThrough))
+    }
+
+    private fun advanceToEffectsPending(
+        transaction: MutationJournalTransaction,
+        sequence: Long,
+    ) {
+        listOf(MutationExecutionPhase.ACKED, MutationExecutionPhase.EFFECTS_PENDING).forEach { phase ->
+            transaction.advanceExecution(
+                execution(
+                    sequence = sequence,
+                    phase = phase,
+                    generation = 1,
+                    attemptCount = 1,
+                    lastAttemptAt = 50L,
+                ),
+            )
+        }
+    }
+
+    private fun retiredExecution(
+        sequence: Long,
+        retiredAt: Long,
+    ): MutationExecutionRecord =
+        execution(
+            sequence = sequence,
+            phase = MutationExecutionPhase.RETIRED,
+            generation = 1,
+            attemptCount = 1,
+            lastAttemptAt = 50L,
+            retiredAt = retiredAt,
+        )
+
     private suspend fun parkForRemoval(
         storage: MutationJournalStorage,
         sequence: Long,
