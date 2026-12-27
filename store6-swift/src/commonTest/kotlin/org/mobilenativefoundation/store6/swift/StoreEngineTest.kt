@@ -566,14 +566,87 @@ class StoreEngineTest {
             engine.close()
         }
 
+    @Test
+    fun aPushGoesOnAfterAClearThatEndsItsFetch() =
+        runBlocking {
+            val app = FakeApp(onFetch = { _, _ -> milk }, onPush = { saved(it) })
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            engine.addWaitingChange("a")
+            val isFetching = CompletableDeferred<Unit>()
+            app.onFetch = { _, _ -> if (isFetching.complete(Unit)) awaitCancellation() else milk }
+            val push = async { engine.pushPendingWrites() }
+            withTimeout(20.seconds) { isFetching.await() }
+            complete { engine.clear("a", it) }
+            assertEquals(true, withTimeout(20.seconds) { push.await() })
+            engine.close()
+        }
+
+    @Test
+    fun aPushGoesOnAfterAClearOfAValueThatItHasFetched() =
+        runBlocking {
+            val app = FakeApp(onFetch = { _, _ -> milk }, onPush = { saved(it) })
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            engine.addWaitingChange("a")
+            engine.addWaitingChange("b")
+            // The push fetches both values before it sends the changes.
+            val fetches = MutableStateFlow(emptyList<String>())
+            app.onFetch = { key, _ ->
+                fetches.update { it + key }
+                if (key == "b") complete { engine.clear("a", it) }
+                milk
+            }
+            assertEquals(true, withTimeout(20.seconds) { engine.pushPendingWrites() })
+            assertEquals(listOf("a", "b", "a"), fetches.value)
+            engine.close()
+        }
+
+    @Test
+    fun aPushGoesOnWhileItSendsChanges() =
+        runBlocking {
+            val app = FakeApp(onFetch = { _, _ -> milk })
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            app.onPush = { request ->
+                val number = request.key.toInt()
+                if (number < 10) engine.addWaitingChange("${number + 1}")
+                saved(request)
+            }
+            engine.addWaitingChange("1")
+            assertEquals(true, withTimeout(20.seconds) { engine.pushPendingWrites() })
+            engine.close()
+        }
+
+    @Test
+    fun aPushEndsIfTheAppClearsTheValueInEachFetch() =
+        runBlocking {
+            val app = FakeApp(onFetch = { _, _ -> milk })
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            engine.addWaitingChange("a")
+            val fetches = MutableStateFlow(0)
+            app.onFetch = { _, _ ->
+                fetches.update { it + 1 }
+                complete { engine.clear("a", it) }
+                milk
+            }
+            assertEquals(false, withTimeout(20.seconds) { engine.pushPendingWrites() })
+            assertEquals(5, fetches.value)
+            engine.close()
+        }
+
     private val milk = FetchAnswer.Value("milk", etag = null)
     private val offline = FetchAnswer.Failed(appFailure("offline"))
 
     private fun saved(request: EngineRequest) = PushAnswer.Saved(request.value!!, etag = null, key = null)
 
+    /** Makes a change that needs the server's value, which isn't on the device anymore. */
+    private suspend fun StoreEngine.addWaitingChange(key: String) {
+        get(key)
+        mutate(key, Edit.Append(", eggs"))
+        complete { clear(key, it) }
+    }
+
     /**
      * Sending a change of the key "first" has failed, so the store pauses. Behind it, each of [keys] has a
-     * change that needs the server's value, which isn't on the device anymore.
+     * change that waits for the server's value.
      */
     private suspend fun engineWithWaitingChanges(
         app: FakeApp,
@@ -586,11 +659,7 @@ class StoreEngineTest {
         engine.mutate("first", Edit.Append("tea"))
         hasFailed.await()
         app.activities.first { it == 0 }
-        for (key in keys) {
-            engine.get(key)
-            engine.mutate(key, Edit.Append(", eggs"))
-            complete { engine.clear(key, it) }
-        }
+        for (key in keys) engine.addWaitingChange(key)
         return engine
     }
 
