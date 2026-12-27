@@ -5,7 +5,8 @@ device and fetches them when the app needs them. A `MutationStore` also accepts 
 device is offline, shows them at once, and sends them to the server later.
 
 The app needs no Kotlin code. The package uses the Kotlin library
-[Store 6](https://github.com/MobileNativeFoundation/Store/tree/store6) as a compiled framework.
+[Store 6](https://github.com/MobileNativeFoundation/Store/tree/store6) as a compiled framework, and makes
+the app about 4 MB bigger.
 
 ## Add the package
 
@@ -65,11 +66,11 @@ The store calls this closure, the parameter `fetch`, to get a value from the ser
 and `stream` use the value on the device, and fetch it only if there is none or if the app marked it as
 out of date with `invalidate`. To ask for a newer value, pass a `Freshness`. For example,
 `notes.get(id, freshness: .maxAge(60))` fetches the value if it is older than 60 seconds, and
-`.mustBeFresh` always fetches it.
+`.mustBeFresh` always waits for a fetch.
 
 `get` returns the value. If the device has none, or only one that is too old for the `Freshness`, `get`
-waits for a fetch. If that fetch fails, `get` throws the error of your closure. If the server has no such
-value, `get` throws `StoreError.missing`.
+waits for a fetch. If that fetch fails, `get` throws the error of your closure, or returns the old value
+if you pass `.staleIfError`. If the server has no such value, `get` throws `StoreError.missing`.
 
 `stream` yields a snapshot of the current state, and a new one after each change. A snapshot contains
 the `value`, whether a fetch is running (`isFetching`), and whether the store knows that the value

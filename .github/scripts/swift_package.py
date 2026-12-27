@@ -68,15 +68,6 @@ def build_app(repository, version):
             run('xcodebuild', 'archive', '-quiet', '-project', project.parent, '-scheme', 'App',
                 '-destination', f'generic/platform={platform}', '-archivePath', archive,
                 '-derivedDataPath', app / 'build', 'CODE_SIGNING_ALLOWED=NO')
-            product = archive / 'Products/Applications/App.app'
-            for file in sorted(product.rglob('*')):
-                if file.is_file():
-                    import zlib
-                    print(f'{platform}: {file.stat().st_size:,} bytes in {file.relative_to(product)}, '
-                          f'{len(zlib.compress(file.read_bytes())):,} compressed', flush=True)
-                    if file.name == 'App':
-                        subprocess.run(['file', str(file)])
-                        subprocess.run(['nm', '-u', str(file)])
         run(archive / 'Products/Applications/App.app/Contents/MacOS/App', timeout=60)
 
 

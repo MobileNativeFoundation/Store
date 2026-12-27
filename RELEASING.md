@@ -181,11 +181,11 @@ works in this order:
    the Mac app.
 6. It pushes the tag without `v`.
 
-From then on, don't move or delete either tag, and don't replace or delete the attached framework,
-because builds of apps with this version would then fail. GitHub's setting for immutable releases must
-stay off, because step 3 adds a file to a public release.
+From then on, don't move, replace or delete the two tags, the GitHub Release, or the attached framework.
+Apps that use this version need them to build. GitHub's setting for immutable releases must stay off,
+because step 3 adds a file to a public release.
 
-If the job fails, the last line of the script's output names the problem:
+If the job fails, the end of its log shows the failed step:
 
 | Failed step | What to do |
 | --- | --- |
@@ -195,8 +195,8 @@ If the job fails, the last line of the script's output names the problem:
 | 4 or 5 | Repeat the job. If it fails again, the script or the package has a mistake. Fix it for the next version, and add to the release notes that this version has no Swift package. |
 
 To repeat the job, open the run of `ci.yml` for the release tag and click the two arrows next to the job's
-name. This works for 30 days, because GitHub doesn't repeat older runs and then also deletes the saved
-framework.
+name. Don't choose **Re-run all jobs**, because `publish` fails for a release that exists already. You can
+repeat the job for 30 days. After that, GitHub doesn't repeat the run, and has deleted the saved framework.
 
 To run the script on a Mac, you need Apple silicon, Xcode, and the `gh` command, signed in with an account
 that can push to this repository. Run this in a checkout of the release tag:
