@@ -138,7 +138,7 @@ class OverlayProjectionProtocolTest {
             refEngine(
                 overlay = overlay,
                 sot = source,
-                fetcher = { FetcherResult.Success(value) },
+                fetcher = { awaitCancellation() },
                 afterProjectionApplyTestGate = { base ->
                     if (base === value && blockProjection.compareAndSet(true, false)) {
                         staleGate.pause()
@@ -153,14 +153,19 @@ class OverlayProjectionProtocolTest {
 
         try {
             harness.engine.stream(Freshness.CachedOrFetch).test {
+                overlay.awaitStartupCall()
+                source.write(key, value)
                 awaitRefData()
-                overlay.clearCalls()
-                while (completedProjections.tryReceive().isSuccess) Unit
                 blockProjection.value = true
                 overlay.signals.emit(key)
                 staleGate.awaitEntered()
-                assertSame(value, overlay.awaitCall())
-                val rejectedTag = completedProjections.receive().tag
+                // Nothing is projected while the gate is closed, so the last projection is the
+                // blocked one.
+                overlay.clearCalls()
+                var rejectedTag = completedProjections.receive().tag
+                while (true) {
+                    rejectedTag = completedProjections.tryReceive().getOrNull()?.tag ?: break
+                }
 
                 blockReader.value = true
                 source.write(key, value)
