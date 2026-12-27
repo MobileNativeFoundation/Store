@@ -1305,8 +1305,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         envelope: ValueEnvelope<V>?,
         nowEpochMillis: Long,
         status: KeyStatus?,
-    ): FetchPlan =
-        validator.plan(
+    ): FetchPlan {
+        val unrecorded = isUnrecordedSuccess(envelope, snapshot, status)
+        return validator.plan(
             FreshnessContext(
                 hasResidentValue = envelope != null,
                 meta = envelope?.meta,
@@ -1314,8 +1315,44 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     (envelope != null && envelope.staleEpochAtCommit < snapshot.staleEpoch),
                 freshness = freshness,
                 nowEpochMillis = nowEpochMillis,
-                status = status,
+                status = if (unrecorded) status?.withoutStaleMark() else status,
             ),
+        )
+    }
+
+    /**
+     * Returns whether [envelope] was fetched or confirmed after the last invalidation, but the
+     * bookkeeper did not record that, because it threw or absorbed its own failure. The key can then
+     * still have the stale mark that caused the fetch. A plan that trusted this mark would fetch
+     * again after every fetch.
+     *
+     * Returns `false` if the key was marked stale after the value was saved. The one exception is a
+     * mark that another process added to an existing one, because [KeyStatus] does not tell them
+     * apart.
+     */
+    private fun isUnrecordedSuccess(
+        envelope: ValueEnvelope<V>?,
+        state: KeyState,
+        status: KeyStatus?,
+    ): Boolean {
+        val meta = envelope?.meta as? EngineStoreMeta
+        val success = meta?.save?.success?.value ?: return false
+        val noSuccessSinceLaunch =
+            status?.lastSuccessSequence == success.lastSuccessSequenceAtLaunch
+        val isOldMark = noSuccessSinceLaunch && success.durablyStaleAtLaunch
+        return (success.bookkeeperThrew || noSuccessSinceLaunch) &&
+            (status?.durablyStale != true || isOldMark) &&
+            success.freshnessVersions == currentFreshnessVersions() &&
+            envelope.staleEpochAtCommit >= state.staleEpoch
+    }
+
+    private fun KeyStatus.withoutStaleMark(): KeyStatus =
+        KeyStatus(
+            meta = meta,
+            lastSuccessSequence = lastSuccessSequence,
+            lastFailureAtEpochMillis = lastFailureAtEpochMillis,
+            consecutiveFailures = consecutiveFailures,
+            durablyStale = false,
         )
 
     private fun planFor(
@@ -1392,7 +1429,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     isEngineConfirmedEnvelope(envelope, snapshot.confirmedWriterEnvelope) &&
                         envelope.meta != null &&
                         envelope.staleEpochAtCommit >= snapshot.state.staleEpoch &&
-                        snapshot.status?.durablyStale != true
+                        (
+                            snapshot.status?.durablyStale != true ||
+                                isUnrecordedSuccess(envelope, snapshot.state, snapshot.status)
+                        )
                 } == true
 
             Freshness.CachedOrFetch,
@@ -1801,7 +1841,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 )
                             committed.successfulWriteSequence
                         }
-                    recordSuccess(meta, successVisibility)
+                    recordSuccess(meta, successVisibility, ticket)
                     sequence
                 }
                 val disposition =
@@ -2317,7 +2357,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         classified
                     }
                 refreshedMeta?.let { meta ->
-                    withContext(NonCancellable) { recordSuccess(meta, successVisibility) }
+                    withContext(NonCancellable) { recordSuccess(meta, successVisibility, ticket) }
                 }
                 outcome
             }
@@ -3596,8 +3636,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         serverDeletionObserved = false
                         effectiveTicket = null
                     }
+                    val needsFetch =
+                        if (completedOuterOutcome is FetchOutcome.Failed) {
+                            needsFetchAfterFailureLocked(snapshot, plan)
+                        } else {
+                            plan !is FetchPlan.Skip
+                        }
                     val replacement =
-                        if (plan is FetchPlan.Skip) null else ensureFetchForCollector(collectorPlan)
+                        if (needsFetch) ensureFetchForCollector(collectorPlan) else null
                     if (replacement != null) {
                         if (completedOuterOutcome is FetchOutcome.Failed) {
                             enqueueFailureHandoff(
@@ -3875,10 +3921,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     ),
                                 )
                                 effectiveTicket =
-                                    if (plan is FetchPlan.Skip) {
-                                        null
-                                    } else {
+                                    if (needsFetchAfterFailureLocked(snapshot, plan)) {
                                         ensureFetchForCollector(collectorPlan)
+                                    } else {
+                                        null
                                     }
                                 continue@replacementClassification
                             }
@@ -4739,7 +4785,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 !demandSatisfied &&
                 settledTicket != null &&
                 completedSettledOutcome != null &&
-                completedSettledOutcome !is FetchOutcome.Deleted
+                completedSettledOutcome !is FetchOutcome.Deleted &&
+                (
+                    completedSettledOutcome !is FetchOutcome.Failed ||
+                        needsFetchAfterFailureLocked(row.snapshot(resolution), rowPlan)
+                )
             ) {
                 val outcome = completedSettledOutcome
                 if (outcome !is FetchOutcome.Committed) {
@@ -4963,6 +5013,24 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 is Freshness.MaxAge,
                 -> plan is FetchPlan.Skip
             }
+        }
+
+        /**
+         * Returns whether this stream has to fetch again after a fetch failed. If the bookkeeper
+         * failed to record the current value, another fetch would only fail again. [plan] can ask for
+         * one anyway: a `MustBeFresh` plan always does, and this stream can plan from an older value
+         * because it does not show a "not modified" answer that failed.
+         *
+         * Another caller can be saving the current value. Whether that succeeds is known when the save
+         * ends, so this waits for it.
+         */
+        private suspend fun needsFetchAfterFailureLocked(
+            snapshot: ResidenceSnapshot<V>,
+            plan: FetchPlan,
+        ): Boolean {
+            if (plan is FetchPlan.Skip) return false
+            (snapshot.envelope?.meta as? EngineStoreMeta)?.save?.endedAtEpochMillis?.first { it != null }
+            return !isUnrecordedSuccess(snapshot.envelope, snapshot.state, snapshot.status)
         }
 
         /** Authorizes only the exact writer row after durable return, never a CAS fallback. */
@@ -5344,8 +5412,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     watchedTicket = null
                     val snapshot = residenceSnapshot()
                     val collectorPlan = collectorPlanFor(snapshot)
-                    val plan = collectorPlan.plan
-                    if (plan !is FetchPlan.Skip) {
+                    if (needsFetchAfterFailureLocked(snapshot, collectorPlan.plan)) {
                         val replacement = ensureFetchForCollector(collectorPlan)
                         replacement?.let(::watchTicketLocked)
                         if (replacement == null) {
@@ -6135,23 +6202,41 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /**
      * Records durable success for a value that became visible while [visibility] was current. The
      * versions let a later resident invalidation recognize a watermark that advanced after the
-     * value was visible but before its success sequence was assigned. [alreadyDurable] means that
-     * the transaction that saved the value also saved the success.
+     * value was visible but before its success sequence was assigned. [ticket] is the fetch that
+     * confirmed the value, if there was one. [alreadyDurable] means that the transaction that saved
+     * the value also saved the success.
      */
     private suspend fun recordSuccess(
         meta: StoreMeta,
         visibility: Pair<Any?, Any>,
+        ticket: FetchTicket? = null,
         alreadyDurable: Boolean = false,
     ) {
         val coveredEpoch = stateLock.withLock {
             residence.value?.takeIf { it.meta === meta }?.staleEpochAtCommit
         }
-        if (!alreadyDurable) bookkeeper.recordSuccess(key, meta)
+        val success = (meta as? EngineStoreMeta)?.save?.success
+        val sequenceAtLaunch = ticket?.statusAtLaunch?.lastSuccessSequence
+        val staleAtLaunch = ticket?.statusAtLaunch?.durablyStale == true
+        try {
+            if (!alreadyDurable) bookkeeper.recordSuccess(key, meta)
+        } catch (failure: Throwable) {
+            success?.value =
+                SaveSuccess(visibility, sequenceAtLaunch, staleAtLaunch, bookkeeperThrew = true)
+            stateLock.withLock { endStatusRecoveryLocked(coveredEpoch) }
+            throw failure
+        }
+        success?.value = SaveSuccess(visibility, sequenceAtLaunch, staleAtLaunch)
         stateLock.withLock {
             successVisibility = visibility
-            if (coveredEpoch != null && mutableState.value.staleEpoch == coveredEpoch) {
-                statusRecoveryRequired.value = false
-            }
+            endStatusRecoveryLocked(coveredEpoch)
+        }
+    }
+
+    /** The value of [coveredEpoch] was fetched or confirmed after the status read failed. */
+    private fun endStatusRecoveryLocked(coveredEpoch: Long?) {
+        if (coveredEpoch != null && mutableState.value.staleEpoch == coveredEpoch) {
+            statusRecoveryRequired.value = false
         }
     }
 

@@ -14,7 +14,24 @@ import kotlin.time.Duration
 internal class ValueSave(val number: Long) {
     /** Wall clock time at which the save ended, or `null` while it is in progress. */
     val endedAtEpochMillis = MutableStateFlow<Long?>(null)
+
+    /**
+     * Set after the bookkeeper was asked to record this save as a success. It stays `null` for a
+     * save that does not prove its value fresh.
+     */
+    val success = MutableStateFlow<SaveSuccess?>(null)
 }
+
+/**
+ * The success of a save that began under [freshnessVersions]. The other values describe the
+ * bookkeeping of the key when the fetch of the saved value began.
+ */
+internal class SaveSuccess(
+    val freshnessVersions: Pair<Any?, Any>,
+    val lastSuccessSequenceAtLaunch: Long?,
+    val durablyStaleAtLaunch: Boolean,
+    val bookkeeperThrew: Boolean = false,
+)
 
 /**
  * Decides when the values of one `MaxAge` stream are too old for it.
