@@ -52,7 +52,8 @@ public enum class MutationFailureKind {
     /**
      * [MutationServer.push] or [MutationServer.retire] threw a non-cancellation failure, or the
      * refresh that a conflicted intent needs before it can resume failed. A failed refresh leaves
-     * the intent in [MutationPendingState.REFRESHING] for a later pass.
+     * the intent in [MutationPendingState.REFRESHING] for a later pass. A push that throws a
+     * [MutationRejectedException] has the kind [REJECTED] instead.
      */
     TRANSPORT,
 
@@ -68,6 +69,9 @@ public enum class MutationFailureKind {
      * [MutationPendingState.PENDING] for a later pass.
      */
     PERSISTENCE,
+
+    /** The server refused the write: [MutationServer.push] threw a [MutationRejectedException]. */
+    REJECTED,
 }
 
 /**
@@ -193,12 +197,15 @@ public class PendingIntent internal constructor(
 /** What a [DeadLetter] shows about whether the server accepted the intent. */
 @ExperimentalStoreApi
 public enum class MutationAcceptance {
-    /** The intent was never sent, or the server answered its last generation with a conflict. */
+    /**
+     * The intent was never sent, or the server answered its last generation with a conflict or
+     * refused it.
+     */
     NOT_ACCEPTED,
 
     /**
-     * The intent's last generation was prepared for sending, and the journal has neither an
-     * acknowledgement nor a conflict for it. The server can have accepted it.
+     * The intent's last generation was prepared for sending, and the journal has no
+     * acknowledgement, conflict, or refusal for it. The server can have accepted it.
      */
     UNKNOWN,
 

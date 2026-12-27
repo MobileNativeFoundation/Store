@@ -89,6 +89,9 @@ internal const val DRAIN_FAILURE_DETAIL_BASE_READ: String = "base-read-failed"
 /** Stable machine detail for an acknowledged value that the codec can't encode. */
 internal const val DRAIN_FAILURE_DETAIL_ACK_ENCODE: String = "ack-value-encode"
 
+/** Stable machine detail for a write that the server refused. */
+internal const val DRAIN_FAILURE_DETAIL_PUSH_REJECTED: String = "push-rejected"
+
 /** Stable machine detail for a failed freshness read of a conflicted key. */
 internal const val DRAIN_FAILURE_DETAIL_CONFLICT_REFRESH: String = "conflict-refresh-failed"
 
@@ -2538,6 +2541,10 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                     server.push(push)
                 } catch (failure: Throwable) {
                     if (failure is CancellationException) throw failure
+                    if (failure is MutationRejectedException) {
+                        parkRejectedPush(entry, attempt, failure)
+                        continue
+                    }
                     val conflict = (failure as? StoreException)?.error as? StoreError.Conflict
                     if (conflict == null) {
                         recordDurableTransportFailure(entry, failure)
@@ -3540,7 +3547,13 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         // written, the durable phase never becomes ACKED, and the store doesn't push the accepted
         // generation again. Without the park, the intent would return to READY under backoff
         // forever.
-        parkRejectedAck(entry, rejection)
+        parkCompletedAttempt(
+            identity = rejection.source,
+            entry = entry,
+            kind = rejection.kind,
+            detail = rejection.detail,
+            message = rejection.message,
+        )
         clearDurableAckTargetReceipt(rejection)
         return DurableAckReceiptOutcome.PARKED
     }
@@ -3638,22 +3651,42 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         }
     }
 
-    /** The [rejection] failure and the completed INFLIGHT attempt park atomically. */
-    private suspend fun parkRejectedAck(
+    /** A refusal is terminal, because the server would refuse every later attempt too. */
+    private suspend fun parkRejectedPush(
         entry: JournalEntry<V>,
-        rejection: DurableAckReceiptDecision.Reject,
+        attempt: MutationAttemptRecord,
+        rejection: MutationRejectedException,
+    ) {
+        parkCompletedAttempt(
+            identity = KeyIdentity(attempt.effectiveNamespace, attempt.effectiveCanonicalId),
+            entry = entry,
+            kind = MutationFailureKind.REJECTED,
+            detail = DRAIN_FAILURE_DETAIL_PUSH_REJECTED,
+            message =
+                rejection.message?.lineSequence()?.firstOrNull(String::isNotBlank)
+                    ?: "The server refused the write without a message.",
+        )
+    }
+
+    /** The failure and the completed INFLIGHT attempt park atomically. */
+    private suspend fun parkCompletedAttempt(
+        identity: KeyIdentity,
+        entry: JournalEntry<V>,
+        kind: MutationFailureKind,
+        detail: String,
+        message: String,
     ) {
         val durable = requireNotNull(durableJournal)
         val previous = requireNotNull(durableExecutions[entry.mutationId])
         require(previous.phase == StoredExecutionPhase.INFLIGHT) {
-            "Acknowledgement rejection parking requires INFLIGHT, but was ${previous.phase}."
+            "Parking a completed attempt requires INFLIGHT, but was ${previous.phase}."
         }
         val occurredAt = wallClock.nowEpochMillis()
         val normalized =
             sanitizedMutationFailure(
-                kind = rejection.kind,
-                detail = rejection.detail,
-                message = rejection.message,
+                kind = kind,
+                detail = detail,
+                message = message,
                 occurredAtEpochMillis = occurredAt,
             )
         withContext(NonCancellable) {
@@ -3679,7 +3712,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                     transaction.advanceExecution(parked)
                     DurableParkCommit(failure = failure, execution = parked)
                 }
-            publishDurablePark(rejection.source, entry, commit)
+            publishDurablePark(identity, entry, commit)
         }
     }
 
@@ -5296,6 +5329,7 @@ private fun acceptanceOf(
     when {
         failure.kind == MutationFailureKind.PROTOCOL ||
             failure.detail == DRAIN_FAILURE_DETAIL_ACK_ENCODE -> MutationAcceptance.ACCEPTED
+        failure.kind == MutationFailureKind.REJECTED -> MutationAcceptance.NOT_ACCEPTED
         attempt == null || attempt.conflictMetaPresent != null -> MutationAcceptance.NOT_ACCEPTED
         else -> MutationAcceptance.UNKNOWN
     }

@@ -255,6 +255,27 @@ public class MutationPush<K : StoreKey, V : Any> internal constructor(
 )
 
 /**
+ * Thrown by [MutationServer.push] to report that the server refused a write and would refuse it
+ * again.
+ *
+ * The store moves the write to [MutationStore.deadLetters] and does not push it again, so the write
+ * no longer blocks the later writes in its namespace. The failure has the kind
+ * [MutationFailureKind.REJECTED] and the first line of this exception's message that is not blank,
+ * cut at 1,024 UTF-8 bytes. [cause] is not stored.
+ *
+ * [DeadLetter.acceptance] is then [MutationAcceptance.NOT_ACCEPTED], so an app can requeue the write
+ * under a new idempotency key. If the server applied the write in this attempt or in an earlier one
+ * with the same [MutationPush.idempotencyKey], return the acknowledgement instead. For a temporary
+ * failure, such as an expired sign in, throw any other exception that is not a conflict. The write
+ * then stays queued.
+ */
+@ExperimentalStoreApi
+public class MutationRejectedException public constructor(
+    message: String,
+    cause: Throwable? = null,
+) : Exception(message, cause)
+
+/**
  * The application-owned mutation transport.
  *
  * Implementations own deterministic wire encoding of the library-built carriers. A precondition
@@ -266,6 +287,8 @@ public class MutationPush<K : StoreKey, V : Any> internal constructor(
  *     cause,
  * )
  * ```
+ *
+ * A write that the server would refuse again is signalled with [MutationRejectedException].
  */
 // docs:snippet:mutations-server-interface
 @ExperimentalStoreApi
@@ -276,7 +299,8 @@ public interface MutationServer<K : StoreKey, V : Any> {
      * Retries of one [MutationPush.idempotencyKey] must be idempotent: a duplicate success must
      * return the same authoritative presence, value, etag, and canonical target. A thrown
      * `CancellationException` is rethrown by the library and leaves the in-flight generation
-     * intact for exact replay.
+     * intact for exact replay. A thrown [MutationRejectedException] parks the intent. After any
+     * other exception that is not a conflict, a later drain pushes the same generation again.
      *
      * Backend coherence obligation for confirmed deletion, certified by returning
      * [MutationAbsentAck]: Every fetch begun after an Absent acknowledgement returns
