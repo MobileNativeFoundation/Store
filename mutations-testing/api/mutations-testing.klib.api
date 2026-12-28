@@ -111,6 +111,9 @@ abstract class org.mobilenativefoundation.store6.mutations.testing/MutationJourn
     final fun blobs_areCopiedOnEntryAndDelivery() // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.blobs_areCopiedOnEntryAndDelivery|blobs_areCopiedOnEntryAndDelivery(){}[0]
 
     // Targets: [native]
+    final fun causalLowerSuccessor_retiresWhileAnEarlierWriteHoldsThePrefix() // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.causalLowerSuccessor_retiresWhileAnEarlierWriteHoldsThePrefix|causalLowerSuccessor_retiresWhileAnEarlierWriteHoldsThePrefix(){}[0]
+
+    // Targets: [native]
     final fun clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation() // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation|clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation(){}[0]
 
     // Targets: [native]
@@ -207,6 +210,9 @@ abstract class org.mobilenativefoundation.store6.mutations.testing/MutationJourn
     final fun blobs_areCopiedOnEntryAndDelivery(): kotlin.js/Promise<kotlin/Unit> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.blobs_areCopiedOnEntryAndDelivery|blobs_areCopiedOnEntryAndDelivery(){}[0]
 
     // Targets: [js]
+    final fun causalLowerSuccessor_retiresWhileAnEarlierWriteHoldsThePrefix(): kotlin.js/Promise<kotlin/Unit> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.causalLowerSuccessor_retiresWhileAnEarlierWriteHoldsThePrefix|causalLowerSuccessor_retiresWhileAnEarlierWriteHoldsThePrefix(){}[0]
+
+    // Targets: [js]
     final fun clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation(): kotlin.js/Promise<kotlin/Unit> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation|clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation(){}[0]
 
     // Targets: [js]
@@ -301,6 +307,9 @@ abstract class org.mobilenativefoundation.store6.mutations.testing/MutationJourn
 
     // Targets: [wasmJs]
     final fun blobs_areCopiedOnEntryAndDelivery(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.blobs_areCopiedOnEntryAndDelivery|blobs_areCopiedOnEntryAndDelivery(){}[0]
+
+    // Targets: [wasmJs]
+    final fun causalLowerSuccessor_retiresWhileAnEarlierWriteHoldsThePrefix(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.causalLowerSuccessor_retiresWhileAnEarlierWriteHoldsThePrefix|causalLowerSuccessor_retiresWhileAnEarlierWriteHoldsThePrefix(){}[0]
 
     // Targets: [wasmJs]
     final fun clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.mutations.testing/MutationJournalStorageContractKit.clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation|clientRecord_enforcesThreeWayInvariantAndMonotonicConfirmation(){}[0]

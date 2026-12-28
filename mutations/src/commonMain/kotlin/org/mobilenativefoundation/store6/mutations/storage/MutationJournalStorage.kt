@@ -180,6 +180,8 @@ public interface MutationJournalTransaction {
      * accepted only as part of the exact causal retirement transaction that proves the successor's
      * unique namespace authority, PRESENT acknowledgement and alias, terminal effects, routing
      * activation, truthful retirement prefix, and complete tombstone collapse atomically.
+     * The truthful prefix stops before the client's first write, in any namespace, that is not
+     * `RETIRED`, so this transaction can leave it unchanged.
      */
     public fun advanceTombstone(record: MutationKeyTombstoneRecord)
 
