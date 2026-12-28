@@ -1520,6 +1520,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         plan = plan,
                         joinedSupersededFetch =
                             result.effect is KeyEffect.Join && isFetchSupersededLocked(snapshot),
+                        joinedInvalidatedFetch =
+                            (result.effect as? KeyEffect.Join)?.ticket?.let { joined ->
+                                snapshot.invalidatedSince(joined) || freshnessChangedSince(joined)
+                            } == true,
                     )
                 }
 
@@ -1551,6 +1555,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 plan = reservation.plan,
                 joinedSupersededFetch = reservation.joinedSupersededFetch,
                 joinedCommittingFetch = reservation.joinedCommittingFetch,
+                joinedInvalidatedFetch = reservation.joinedInvalidatedFetch,
             )
         }
     }
@@ -1694,6 +1699,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
     private fun freshnessChangedSince(ticket: FetchTicket): Boolean =
         ticket.freshnessVersionsAtLaunch?.let { it != currentFreshnessVersions() } == true
+
+    /** Returns whether the caller runs inside the fetcher for this key's in-flight fetch. */
+    private suspend fun inRunningFetcher(): Boolean {
+        val running = currentCoroutineContext()[RunningFetch]?.ticket ?: return false
+        return (mutableState.value.fetch as? FetchSlot.InFlight)?.ticket === running
+    }
 
     /** Persists a value, closes raw source order at normal return, then converges the writer. */
     private suspend fun commitFetch(
@@ -1873,7 +1884,16 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
                     // A committed durable mark must revoke earlier evidence even if its caller
                     // was cancelled before the matching state transition could acquire its lock.
-                    withContext(NonCancellable) { applyEvent(KeyEvent.InvalidateForRecovery) }
+                    // Only the running fetcher's own mark may be cleared by its answer.
+                    withContext(NonCancellable) {
+                        applyEvent(
+                            if (inRunningFetcher()) {
+                                KeyEvent.InvalidateForRecovery
+                            } else {
+                                KeyEvent.Invalidate
+                            },
+                        )
+                    }
                     currentCoroutineContext().ensureActive()
                 }
                 val meta = EngineStoreMeta(wallClock.nowEpochMillis(), etag, save)
@@ -2333,7 +2353,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                                 directRevalidationOwner = ticket,
                                             )
                                         val revision = replaceResidenceLocked(refreshed)
-                                        FetchOutcome.Revalidated(revision, refreshed, age)
+                                        FetchOutcome.Revalidated(
+                                            residenceRevision = revision,
+                                            envelope = refreshed,
+                                            age = age,
+                                            keptInvalidationAtCommit = staleKept,
+                                        )
                                     }
                                 }
 
@@ -2405,9 +2430,19 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             }
                         if (deleteFailure != null) return@withContext deleteFailure
 
+                        var invalidationKept = false
                         val absenceRevision = stateLock.withLock {
+                            val freshnessChanged = freshnessChangedSince(ticket)
+                            invalidationKept =
+                                freshnessChanged || mutableState.value.invalidatedSince(ticket)
                             val result =
-                                transition(mutableState.value, KeyEvent.CommitDeleted(ticket))
+                                transition(
+                                    mutableState.value,
+                                    KeyEvent.CommitDeleted(
+                                        ticket = ticket,
+                                        freshnessChanged = freshnessChanged,
+                                    ),
+                                )
                             check(result.effect == KeyEffect.CommitDelete) {
                                 "Commit-deleted transition produced an invalid effect: ${result.effect}"
                             }
@@ -2418,6 +2453,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         }
                         try {
                             bookkeeper.forget(key)
+                            if (invalidationKept) bookkeeper.markStale(key)
                         } catch (cancellation: CancellationException) {
                             throw cancellation
                         } catch (failure: Throwable) {
@@ -2430,7 +2466,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 atEpochMillis = wallClock.nowEpochMillis(),
                             )
                         }
-                        FetchOutcome.Deleted(absenceRevision)
+                        FetchOutcome.Deleted(
+                            residenceRevision = absenceRevision,
+                            invalidationKept = invalidationKept,
+                        )
                     } finally {
                         finishDestructiveMutation(barrier)
                     }
@@ -2597,7 +2636,16 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     throw maintenancePersistenceException("invalidate", failure)
                 }
                 // Durable staleness and its evidence revocation share the protected write tail.
-                withContext(NonCancellable) { applyEvent(KeyEvent.Invalidate) }
+                // A fetcher invalidating its own key cannot cause an endless refetch loop.
+                withContext(NonCancellable) {
+                    applyEvent(
+                        if (inRunningFetcher()) {
+                            KeyEvent.InvalidateForRecovery
+                        } else {
+                            KeyEvent.Invalidate
+                        },
+                    )
+                }
             }
         }
         telemetry?.onInvalidated(key)
@@ -3091,9 +3139,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
                             is FetchOutcome.Deleted -> {
                                 delivery.clearInitialTicket(ticket)
-                                delivery.deliverTerminalOutcome(outcome)
-                                close()
-                                return@interruptibleChannelFlow
+                                if (outcome.invalidationKept) {
+                                    initialTicket = ensureFetch(freshness)
+                                    if (initialTicket == null) break
+                                } else {
+                                    delivery.deliverTerminalOutcome(outcome)
+                                    close()
+                                    return@interruptibleChannelFlow
+                                }
                             }
                         }
                     }
@@ -5461,8 +5514,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
 
                 is FetchOutcome.Deleted -> {
-                    serverDeletionObserved = true
-                    surfaceTerminalOutcomeLocked(outcome, servedStaleForTicket)
+                    if (outcome.invalidationKept) {
+                        serverDeletionObserved = false
+                        requestAndDeliverLocked(forceRequest = true)
+                    } else {
+                        serverDeletionObserved = true
+                        surfaceTerminalOutcomeLocked(outcome, servedStaleForTicket)
+                    }
                 }
 
                 FetchOutcome.Superseded -> requestAndDeliverLocked(forceRequest = true)
@@ -5989,6 +6047,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private suspend fun getValue(freshness: Freshness): V {
         ensureOpen()
         var rejectedJoinedValue = false
+        var rejectedInvalidatedAnswer = false
         var overtakenBefore = false
         while (true) {
             var snapshot = residenceSnapshot()
@@ -6016,6 +6075,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             beforeTicketOutcomeDeliveryTestGate()
             when (outcome) {
                 is FetchOutcome.Committed -> {
+                    // A demand that joined a fetch already invalidated must not accept that older
+                    // answer under a policy that requires fresh data. Reject at most one answer,
+                    // because the next fetch starts after this demand did.
+                    if (
+                        reservation.joinedInvalidatedFetch &&
+                        !rejectedInvalidatedAnswer &&
+                        (freshness == Freshness.MustBeFresh || freshness is Freshness.MaxAge)
+                    ) {
+                        rejectedInvalidatedAnswer = true
+                        continue
+                    }
                     // A committing value was stamped before this demand joined it, so its age can
                     // pass a MaxAge bound during the rest of the save. At most one such value is
                     // rejected, because every later fetch starts after that join. Later values are
@@ -6038,19 +6108,39 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 is FetchOutcome.Revalidated -> {
                     val snapshot = residenceSnapshot()
                     if (snapshot.envelope === outcome.envelope) {
-                        // Demand joins a revalidation before it is stamped, so its age is judged
-                        // at the stamp and a save slower than a MaxAge bound does not reject it.
-                        val stampedAt = snapshot.envelope.meta?.writtenAtEpochMillis
-                        val plan =
-                            planFor(
-                                freshness = freshness,
-                                snapshot =
-                                    snapshot.copy(
-                                        nowEpochMillis = stampedAt ?: snapshot.nowEpochMillis,
-                                    ),
-                            )
-                        if (revalidatedSatisfiesDemand(freshness, snapshot, plan)) {
+                        val freshPolicy =
+                            freshness == Freshness.MustBeFresh || freshness is Freshness.MaxAge
+                        val rejectsJoinedInvalidated =
+                            outcome.keptInvalidationAtCommit &&
+                                reservation.joinedInvalidatedFetch &&
+                                !rejectedInvalidatedAnswer &&
+                                freshPolicy
+                        if (rejectsJoinedInvalidated) {
+                            rejectedInvalidatedAnswer = true
+                        } else if (freshness == Freshness.StaleIfError) {
+                            // StaleIfError may return a stale value.
                             snapshot.envelope?.let { return serve(it.value, it.origin) }
+                        } else if (outcome.keptInvalidationAtCommit && freshPolicy) {
+                            // A demand that started before the invalidation keeps the 304 answer;
+                            // otherwise every invalidated 304 would make this loop endless.
+                            snapshot.envelope?.let { return serve(it.value, it.origin) }
+                        } else {
+                            // Demand joins a revalidation before it is stamped, so its age is
+                            // judged at the stamp and a save slower than a MaxAge bound does not
+                            // reject it.
+                            val stampedAt = snapshot.envelope.meta?.writtenAtEpochMillis
+                            val plan =
+                                planFor(
+                                    freshness = freshness,
+                                    snapshot =
+                                        snapshot.copy(
+                                            nowEpochMillis =
+                                                stampedAt ?: snapshot.nowEpochMillis,
+                                        ),
+                                )
+                            if (revalidatedSatisfiesDemand(freshness, snapshot, plan)) {
+                                snapshot.envelope?.let { return serve(it.value, it.origin) }
+                            }
                         }
                     }
                 }
@@ -6371,6 +6461,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val plan: FetchPlan,
         val joinedSupersededFetch: Boolean = false,
         val joinedCommittingFetch: Boolean = false,
+        val joinedInvalidatedFetch: Boolean = false,
     )
 
     private data class FetchReservation<V : Any>(
@@ -6382,6 +6473,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val joinedSupersededFetch: Boolean,
         /** True when [ticket] had already stamped its value before this demand joined it. */
         val joinedCommittingFetch: Boolean,
+        /** True when an invalidation arrived after [ticket] launched and before this demand joined it. */
+        val joinedInvalidatedFetch: Boolean = false,
     )
 
     /** Marks an engine-side raw-stamping defect so the adapter retry boundary rethrows it. */

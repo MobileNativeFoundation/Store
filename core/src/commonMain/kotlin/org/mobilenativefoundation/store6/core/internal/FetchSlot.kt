@@ -160,6 +160,8 @@ internal sealed interface FetchOutcome {
         val envelope: Any,
         /** Elapsed time since the value's previous commit, measured at revalidation. */
         val age: Duration,
+        /** True when an invalidation arrived after launch and before this revalidation committed. */
+        val keptInvalidationAtCommit: Boolean = false,
     ) : FetchOutcome
 
     /** A NotModified baseline changed before commit and must be planned again. */
@@ -171,8 +173,13 @@ internal sealed interface FetchOutcome {
      */
     data object Overtaken : FetchOutcome
 
-    /** The fetcher reported server-side deletion; [residenceRevision] names exact absence. */
+    /**
+     * The fetcher reported server-side deletion; [residenceRevision] names exact absence.
+     * [invalidationKept] is true when an invalidation arrived after the fetch launched, so open
+     * demand needs one more fetch instead of treating the absence as settled.
+     */
     class Deleted(
         val residenceRevision: Long,
+        val invalidationKept: Boolean = false,
     ) : FetchOutcome
 }

@@ -42,6 +42,8 @@ internal sealed interface KeyEvent {
     /** Reports that the fetch represented by [ticket] observed a server-side deletion. */
     class CommitDeleted(
         val ticket: FetchTicket,
+        /** True when a namespace or global invalidation advanced freshness after launch. */
+        val freshnessChanged: Boolean = false,
     ) : KeyEvent
 
     /** Reports that the fetch represented by [ticket] reached a terminal outcome. */
@@ -279,20 +281,31 @@ internal fun transition(
                         slot.overtaken ->
                             KeyTransition(state = state, effect = KeyEffect.Overtaken)
 
-                        else ->
+                        else -> {
+                            val invalidationKept =
+                                event.freshnessChanged || state.invalidatedSince(event.ticket)
                             KeyTransition(
-                                // staleEpoch deliberately unchanged: a deleted key is absent-and-
-                                // satisfied, so streams are not driven into a refetch loop; the
-                                // next demand fetches. clearEpoch advances because the removal is
-                                // destructive.
+                                // A deleted key is absent-and-satisfied, so normally staleEpoch
+                                // stays unchanged and streams are not driven into a refetch loop;
+                                // the next demand fetches. An invalidation that arrived during the
+                                // fetch can mean the server recreated the key, so it advances the
+                                // epoch once more to make open demand fetch again. clearEpoch
+                                // advances because the removal is destructive.
                                 state = state.copy(
                                     fetch = FetchSlot.Idle,
                                     clearEpoch = state.clearEpoch + 1,
+                                    staleEpoch =
+                                        if (invalidationKept) {
+                                            state.staleEpoch + 1
+                                        } else {
+                                            state.staleEpoch
+                                        },
                                     readerGen = state.readerGen + 1,
                                     attribution = null,
                                 ),
                                 effect = KeyEffect.CommitDelete,
                             )
+                        }
                     }
 
                 FetchSlot.Idle ->
