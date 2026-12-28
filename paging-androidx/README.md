@@ -60,8 +60,9 @@ Each load consumes one terminal outcome from `Store.stream` and then keeps that 
 collection open as the generation's watcher. A later data frame, or a transition to loading
 with an absent value, invalidates the paging source. That invalidation is how
 `store.invalidate(key)`, `clear(key)`, and a namespace watermark reach the screen. Revalidation
-and error frames do not invalidate. Neither does a repeat of the optimistic page that the load
-returned, which the stream emits after an error when the page has no confirmed value.
+and error frames do not invalidate. Neither does a repeat of the page that the load returned, if the
+page is optimistic or if the stream repeats it after a persistence error. The stream does this
+when the reader of the source of truth works again.
 
 ## Refresh keys
 
