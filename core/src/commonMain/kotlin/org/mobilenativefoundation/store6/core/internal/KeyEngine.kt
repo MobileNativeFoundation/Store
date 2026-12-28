@@ -3161,8 +3161,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private var serverDeletionObserved = false
         private var lastDataFingerprint: DataFingerprint<V>? = null
 
-        /** Whether the last result is a value that reported a fetch in flight. */
-        private var lastResultRefreshing = false
+        /** The last result, if it is a value that reported a fetch in flight. */
+        private var lastRefreshingResult: RefreshingResult<V>? = null
+
+        /** The last fetch for whose end this stream started to wait in [awaitFetchEndLocked]. */
+        private var fetchWithAwaitedEnd: FetchTicket? = null
 
         /** Whether the last result is a reader's error. */
         private var readerErrorVisible = false
@@ -3182,11 +3185,129 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
         private suspend fun sendLocked(result: StoreResult<V>) {
             producer.send(result)
-            lastResultRefreshing = result is StoreResult.Data && result.refreshing
+            lastRefreshingResult = null
             readerErrorVisible = false
             repeatResultAfterReaderError = false
             if (result is StoreResult.Data) lastSentValue = result.value
         }
+
+        /** Sends [data], which reports that [fetch] is in flight unless [fetch] is `null`. */
+        private suspend fun sendDataLocked(
+            data: StoreResult.Data<V>,
+            fetch: FetchTicket?,
+        ) {
+            sendLocked(data)
+            if (fetch != null) awaitFetchEndLocked(data, fetch)
+        }
+
+        private fun awaitFetchEndLocked(
+            data: StoreResult.Data<V>,
+            fetch: FetchTicket,
+        ) {
+            lastRefreshingResult = RefreshingResult(data, fetch)
+            if (fetchWithAwaitedEnd === fetch) return
+            fetchWithAwaitedEnd = fetch
+            producer.launch {
+                fetch.outcome.join()
+                mutex.withLock { reportFetchEndLocked() }
+            }
+        }
+
+        /**
+         * Sends the visible value again without `refreshing` if the last result reported a fetch
+         * that has ended since then, and no other fetch runs. This stream learns nothing else about
+         * the end of a fetch that it doesn't wait for, or whose value an overlay hides. If the
+         * policy withholds the value by now, first requests a fetch, and sends the value only if
+         * that starts no fetch. [requested] tells that this was done.
+         *
+         * Does nothing while another result can follow, from a fetch that this stream waits for, a
+         * reader row or a projection. The code that handles those calls this again.
+         */
+        private suspend fun reportFetchEndLocked(requested: Boolean = false) {
+            val last = lastRefreshingResult ?: return
+            val visible = lastDataFingerprint ?: return
+            if (!last.fetch.outcome.isCompleted) return
+            if (watchedTicket != null || awaitingCommitted != null) return
+            val runningFetch = fetchReplacing(visible.envelope)
+            if (runningFetch != null) {
+                awaitFetchEndLocked(last.data, runningFetch)
+                return
+            }
+
+            val saved = last.fetch.disposition.value as? FetchDisposition.Committed
+            if (saved != null && !isRowDelivered(last.fetch, saved)) return
+            val current = residence.value
+            if (current?.value != visible.envelope?.value) return
+            if (overlay != null && !isProjected(visible)) return
+            if (!requested && !visible.isOverlaid && withholds(current)) {
+                requestAndDeliverLocked(forceRequest = true)
+                // A custom validator can keep the value. The request then sends nothing.
+                reportFetchEndLocked(requested = true)
+                return
+            }
+            val data =
+                if (visible.isOverlaid || current == null) {
+                    StoreResult.Data(
+                        value = last.data.value,
+                        origin = last.data.origin,
+                        age = last.data.age,
+                        isStale = last.data.isStale,
+                        refreshing = false,
+                    )
+                } else {
+                    // Another caller's 304 can have confirmed the value.
+                    toData(
+                        envelope = current,
+                        freshness = freshness,
+                        originOverride = last.data.origin,
+                        refreshingOverride = false,
+                    ).also { publicServedStale = it.isStale && staleServingTolerated(freshness) }
+                }
+            sendLocked(data)
+            telemetry?.onServe(key, data.origin)
+        }
+
+        /** Returns whether the overlay still gives the [visible] value. */
+        private fun isProjected(visible: DataFingerprint<V>): Boolean {
+            val ready = projectionSnapshot?.value as? ProjectionSnapshot.Ready<V> ?: return false
+            if (!ready.base.matches(checkNotNull(projectionResidence).value.base)) return false
+            return when (val projection = ready.projection) {
+                is Projection.Value -> !visible.isOverlaid
+                is Projection.Overlaid ->
+                    visible.isOverlaid && projection.value == visible.overlaidValue
+                Projection.Absent -> false
+            }
+        }
+
+        /**
+         * Returns whether the policy hides [envelope], which this stream already shows. Doesn't
+         * read the status, because the visible value could change during that.
+         */
+        private fun withholds(envelope: ValueEnvelope<V>?): Boolean {
+            if (freshness !is Freshness.MaxAge && freshness != Freshness.MustBeFresh) return false
+            val meta = envelope?.meta ?: return true
+            return envelope.staleEpochAtCommit < state.value.staleEpoch ||
+                ageLimit?.accepts(meta, wallClock.nowEpochMillis()) == false
+        }
+
+        /** Returns whether this stream has handled the reader row that [fetch] saved. */
+        private fun isRowDelivered(
+            fetch: FetchTicket,
+            saved: FetchDisposition.Committed,
+        ): Boolean =
+            latestReaderRecord?.let { record ->
+                isCausallyCurrent(
+                    record,
+                    CommittedReaderWait(
+                        ticket = fetch,
+                        successfulWriteSequenceAtOutcome = saved.successfulWriteSequence,
+                        attribution = saved.attribution,
+                        rawReaderGen = saved.rawReaderGen,
+                        rawCommitCutoff = saved.rawCommitCutoff,
+                        authoritativeRawSequence = saved.authoritativeRawSequence,
+                    ),
+                )
+            } == true
 
         /** Propagates cooperative fetch cancellation to the owning public stream. */
         private suspend fun awaitTicketOutcome(ticket: FetchTicket): FetchOutcome =
@@ -4389,6 +4510,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         mutex.withLock {
                             beforeProjectionDeliveryTestGate()
                             deliverProjectionSnapshotLocked(snapshot)
+                            reportFetchEndLocked()
                             afterProjectionDeliveryTestGate()
                         }
                     }
@@ -4420,6 +4542,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     beforeTicketOutcomeDeliveryTestGate()
                     mutex.withLock {
                         deliverWatchedOutcomeLocked(ticket, outcome)
+                        reportFetchEndLocked()
                     }
                 }
                 state.staleEpochsAfter(planningEpoch).collect {
@@ -4531,7 +4654,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 demandSatisfiedAt(snapshot.revision)
                 val visible = lastDataFingerprint
                 // Without a fingerprint, rendering an unchanged value emits it again.
-                if (lastResultRefreshing && snapshot.state.fetch !is FetchSlot.InFlight) {
+                if (lastRefreshingResult != null && snapshot.state.fetch !is FetchSlot.InFlight) {
                     lastDataFingerprint = null
                 }
                 val decision =
@@ -4577,17 +4700,19 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 )
 
         /**
-         * Returns whether a fetch in flight can still replace [envelope]. The answer of an overtaken
+         * Returns the fetch in flight that can still replace [envelope]. The answer of an overtaken
          * fetch is dropped, so that fetch counts only if this stream waits for it and then needs
          * another one.
          */
-        private suspend fun isRefreshing(envelope: ValueEnvelope<V>?): Boolean {
-            val slot = state.value.fetch as? FetchSlot.InFlight ?: return false
-            if (!slot.overtaken) return true
-            if (watchedTicket !== slot.ticket) return false
+        private suspend fun fetchReplacing(envelope: ValueEnvelope<V>?): FetchTicket? {
+            val slot = state.value.fetch as? FetchSlot.InFlight ?: return null
+            if (!slot.overtaken) return slot.ticket
+            if (watchedTicket !== slot.ticket) return null
             val snapshot = residenceSnapshot()
             val plan = planFor(freshness, snapshot, envelope)
-            return !satisfiesWithoutFetch(envelope, snapshot, plan, dropped = slot.ticket)
+            return slot.ticket.takeUnless {
+                satisfiesWithoutFetch(envelope, snapshot, plan, dropped = it)
+            }
         }
 
         private suspend fun requestReplacementLocked(expired: StoreMeta?) {
@@ -4649,6 +4774,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     repeatResultAfterReaderError = readerErrorVisible
                 }
                 deliverReaderRecordLocked(record)
+                reportFetchEndLocked()
             }
         }
 
@@ -5314,6 +5440,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 beforeTicketOutcomeDeliveryTestGate()
                 mutex.withLock {
                     deliverWatchedOutcomeLocked(ticket, outcome)
+                    reportFetchEndLocked()
                 }
             }
         }
@@ -5583,12 +5710,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 refreshVisibleStaleOwnershipLocked()
                 return DataDeliveryDecision.ForeignDirectRevalidation
             }
+            val fetch = fetchReplacing(envelope)
             val data =
                 toData(
                     envelope = envelope,
                     freshness = freshness,
                     originOverride = originOverride,
-                    refreshingOverride = isRefreshing(envelope),
+                    refreshingOverride = fetch != null,
                 )
             if (
                 lastDataFingerprint == fingerprint &&
@@ -5602,7 +5730,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
                 return DataDeliveryDecision.AlreadyVisible
             }
-            sendLocked(data)
+            sendDataLocked(data, fetch)
             telemetry?.onServe(key, data.origin)
             lastDataFingerprint = fingerprint
             lastConfirmedRevision = revision
@@ -5813,15 +5941,16 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 if (watchedTicket != null) servedStaleForWatchedTicket = publicServedStale
                 return DataDeliveryDecision.AlreadyVisible
             }
+            val fetch = fetchReplacing(authorization.base.envelope)
             val data =
                 StoreResult.Data(
                     value = value,
                     origin = Origin.OVERLAY,
                     age = Duration.ZERO,
                     isStale = false,
-                    refreshing = isRefreshing(authorization.base.envelope),
+                    refreshing = fetch != null,
                 )
-            sendLocked(data)
+            sendDataLocked(data, fetch)
             telemetry?.onServe(key, Origin.OVERLAY)
             lastDataFingerprint = fingerprint
             lastConfirmedRevision = authorization.base.revision
@@ -6584,6 +6713,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val ticket: FetchTicket,
         val outcome: FetchOutcome,
         val servedStale: Boolean,
+    )
+
+    private class RefreshingResult<V : Any>(
+        val data: StoreResult.Data<V>,
+        val fetch: FetchTicket,
     )
 
     private data class CommittedReaderWait(
