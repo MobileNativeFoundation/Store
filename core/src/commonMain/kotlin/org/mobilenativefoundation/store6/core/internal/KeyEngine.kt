@@ -1056,7 +1056,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }
     }
 
-    /** Reuses only a confirmFresh-advanced envelope for the exact committed raw writer token. */
+    /**
+     * Reuses only an envelope advanced by confirmFresh or by a 304, for the exact committed raw
+     * writer token.
+     */
     private fun recordForConfirmFreshAdvancedEnvelopeLocked(
         event: RawReaderEvent.Row<V>,
         resolution: RawCommitResolution<V>,
@@ -1075,13 +1078,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         if (!committedEnvelope.matchesWriterAttribution(value, attribution)) return null
 
         if (currentEnvelope.value != value) return null
-        if (currentEnvelope.origin != committedEnvelope.origin) return null
+        if (
+            currentEnvelope.directRevalidationOwner == null &&
+            currentEnvelope.origin != committedEnvelope.origin
+        ) {
+            return null
+        }
         if (currentEnvelope.sourceAdoption !== committedEnvelope.sourceAdoption) return null
         if (currentEnvelope.meta == null || currentEnvelope.meta === committedEnvelope.meta) {
             return null
         }
         if (currentEnvelope.staleEpochAtCommit < committedEnvelope.staleEpochAtCommit) return null
-        if (currentEnvelope.directRevalidationOwner != null) return null
 
         return ReaderRecord.Row(
             envelope = currentEnvelope,
@@ -3162,6 +3169,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
         /** Whether the reader works again after that error, so an unchanged result is due again. */
         private var repeatResultAfterReaderError = false
+
+        /** The value that the collector received last. */
+        private var lastSentValue: V? = null
         private var lastConfirmedRevision: Long? = null
         private var projectionAuthorization: ProjectionAuthorization<V>? = null
         private var projectionObserverStarted = false
@@ -3175,6 +3185,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             lastResultRefreshing = result is StoreResult.Data && result.refreshing
             readerErrorVisible = false
             repeatResultAfterReaderError = false
+            if (result is StoreResult.Data) lastSentValue = result.value
         }
 
         /** Propagates cooperative fetch cancellation to the owning public stream. */
@@ -3359,13 +3370,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 return EligibleBaseline(current, row?.residenceRevision ?: checkNotNull(lastConfirmedRevision))
             }
             val mapped = row?.envelope
-            val sameValue =
-                mapped != null &&
-                    if (overlay == null) {
-                        mapped.value == current?.value
-                    } else {
-                        mapped.value === current?.value
-                    }
+
+            fun isCurrentValue(value: V?): Boolean =
+                if (overlay == null) value == current?.value else value === current?.value
+            val sameValue = mapped != null && isCurrentValue(mapped.value)
             return if (
                 current?.directRevalidationOwner != null &&
                     mapped?.directRevalidationOwner == null &&
@@ -3373,6 +3381,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     !(ageLimit != null && visible.confirmsLaterThan(mapped))
             ) {
                 EligibleBaseline(mapped, row.residenceRevision)
+            } else if (
+                row != null && current?.directRevalidationOwner != null && !isCurrentValue(visible?.value)
+            ) {
+                // The row of a save can arrive after a 304 has confirmed the saved value.
+                EligibleBaseline(current, row.residenceRevision)
             } else {
                 EligibleBaseline(
                     envelope = visible,
@@ -4196,6 +4209,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             projectionBase: ProjectionBase<V>?,
         ): Boolean {
             if (overlay == null) {
+                // The 304 can confirm a saved value whose row the reader has not reported yet.
+                if (lastSentValue != null && lastSentValue != envelope.value) {
+                    deliverConfirmedDataLocked(
+                        envelope = envelope,
+                        revision = outcome.residenceRevision,
+                        authority = DataDeliveryAuthority.OwnerOutcome,
+                    )
+                }
                 sendLocked(StoreResult.Revalidated(outcome.age))
                 telemetry?.onServe(key, envelope.origin)
                 lastDataFingerprint = DataFingerprint(envelope)

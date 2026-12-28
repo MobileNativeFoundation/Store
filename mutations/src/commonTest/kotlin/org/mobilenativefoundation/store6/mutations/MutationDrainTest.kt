@@ -302,7 +302,10 @@ class MutationDrainTest {
             return mutationId
         }
 
-        val adoptionId = stage(adoption, mutations.plain, JournalFailPointBoundary.ADOPTION_ADVANCE)
+        // The save must fail. After a failure of the journal step alone, a retry doesn't save again.
+        handle.remainingApplyFailures[adoption.identity()] = 1
+        val adoptionId = engine.mutate(adoption, mutations.plain, "+${adoption.canonicalId()}")
+        assertNotNull(captureDrainPhaseFailure { engine.drain(adoption) })
         // Keep effect 2 PENDING after effect 1's one-shot marker failure during this setup pass.
         handle.remainingMarkStaleFailures[mutations.effectTargets(effect).last().identity()] = 1
         val effectId = stage(effect, mutations.effectful, JournalFailPointBoundary.EFFECT_MARKER)

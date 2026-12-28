@@ -160,16 +160,15 @@ class StoreCoroutineConfigTest {
                 store<TestKey, String> {
                     fetcher { throw IllegalStateException("boom") }
                     parentScope(CoroutineScope(parentJob))
-                } as RealStore<TestKey, String>
+                }
 
             assertFailsWith<StoreException> { store.get(TestKey("failure")) }
             assertTrue(parentJob.isActive, "a fetch failure must not cancel the parent scope")
 
             store.close()
-            store.awaitTerminationForTest()
-
-            assertTrue(parentJob.isActive, "closing the store must not cancel the parent scope")
-            assertEquals(0, parentJob.children.count(), "a closed store must leave its parent")
+            assertTrue(parentJob.complete(), "closing the store must not cancel the parent scope")
+            parentJob.join()
+            assertFalse(parentJob.isCancelled, "closing the store must not cancel the parent scope")
         }
 
     @Test

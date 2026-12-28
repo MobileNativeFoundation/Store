@@ -744,7 +744,7 @@ private class InMemoryTransaction(
             },
         ) { "a lower causal successor must collapse every ACTIVE tombstone in its route" }
 
-        requireTruthfulPrefixAdvance(successor.clientId)
+        requireTruthfulPrefix(successor.clientId)
         require(
             state.executions.values.none { execution ->
                 execution.clientId == successor.clientId &&
@@ -754,18 +754,14 @@ private class InMemoryTransaction(
         ) { "a lower causal successor must release namespace authority in the same commit" }
     }
 
-    private fun requireTruthfulPrefixAdvance(clientId: String) {
-        val prefixTransitions =
-            clientTransitions.filter { transition ->
-                transition.previous.clientId == clientId &&
-                    transition.next.retiredThroughSequence >
-                    transition.previous.retiredThroughSequence
-            }
-        require(prefixTransitions.isNotEmpty()) {
-            "a lower causal successor must advance the client retirement prefix"
-        }
-        val startingPrefix = prefixTransitions.first().previous.retiredThroughSequence
+    private fun requireTruthfulPrefix(clientId: String) {
         val finalClient = requireNotNull(state.clients[clientId])
+        val startingPrefix =
+            clientTransitions
+                .firstOrNull { transition -> transition.previous.clientId == clientId }
+                ?.previous
+                ?.retiredThroughSequence
+                ?: finalClient.retiredThroughSequence
         var truthfulPrefix = startingPrefix
         while (truthfulPrefix < finalClient.lastAllocatedSequence) {
             // An allocated sequence without a row belonged to a removed PARKED intent.
@@ -773,10 +769,10 @@ private class InMemoryTransaction(
             if (next != null && next.phase != MutationExecutionPhase.RETIRED) break
             truthfulPrefix += 1L
         }
-        require(
-            finalClient.retiredThroughSequence > startingPrefix &&
-                finalClient.retiredThroughSequence == truthfulPrefix,
-        ) { "a lower causal successor requires an exact truthful retirement-prefix advance" }
+        // The prefix can be unchanged, because an earlier write may not be RETIRED yet.
+        require(finalClient.retiredThroughSequence == truthfulPrefix) {
+            "a lower causal successor requires the exact truthful retirement prefix"
+        }
     }
 
     private fun requireNamespaceAuthorityAvailable(candidate: MutationExecutionRecord) {

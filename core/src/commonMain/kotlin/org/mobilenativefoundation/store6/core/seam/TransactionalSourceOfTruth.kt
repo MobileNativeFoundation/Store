@@ -20,8 +20,8 @@ public interface TransactionalSourceOfTruth<K : StoreKey, V : Any> : SourceOfTru
      *
      * Normal return means that every write in [block] committed. If this throws, none of them did,
      * with one exception: code that the app runs after the commit, such as a query listener, can
-     * throw too. The [reader] collections that [block] affected receive the committed rows in both
-     * cases, and never before the commit.
+     * throw too. The [reader][SourceOfTruth.reader] collections that [block] affected receive the
+     * committed rows in both cases, and never before the commit.
      */
     // docs:snippet:guides-persistence-transaction-signature
     public suspend fun <R> withTransaction(block: suspend () -> R): R

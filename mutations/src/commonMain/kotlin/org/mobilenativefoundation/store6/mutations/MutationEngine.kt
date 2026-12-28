@@ -234,6 +234,9 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     private val legacyPendingPresentAcks =
         AtomicMutableMap<String, LegacyPendingPresentAck<K, V>>()
 
+    // One watch for each acknowledged result that the journal does not yet record as adopted.
+    private val adoptionWatches = MutableStateFlow<Map<String, AdoptionWatch>>(emptyMap())
+
     // An ack target must remain stable even when the first legal receipt transaction rolls back.
     // This process-local guard is read and written only while [mutations] is held; durable ACKED
     // generations never consult it because they are never retransmitted.
@@ -394,6 +397,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             legacyPendingPresentAcks.clear()
             preparedAcknowledgements.clear()
             acknowledgedProjections.clear()
+            adoptionWatches.value = emptyMap()
             effectSnapshots.clear()
             durableEffectRows.clear()
             drainFailures.clear()
@@ -605,6 +609,16 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                         durableAcks[intent.mutationId]?.authoritativePresence == MutationPresenceState.PRESENT
                     ) {
                         acknowledgedProjections[intent.mutationId] = prepared
+                    }
+                    if (phase == MutationExecutionPhase.ACKED) {
+                        savedIdentity(attempt, durableAcks[intent.mutationId])?.let { target ->
+                            watchForNewerFetch(
+                                mutationId = intent.mutationId,
+                                generation = attempt.generation,
+                                target = terminalIdentity(target, hydratedAliases),
+                                successBeforePush = null,
+                            )
+                        }
                     }
                 }
                 entriesByIdentity
@@ -2536,6 +2550,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                     attempt = execution.attempt + 1,
                 ),
             )
+            val successBeforePush = latestSuccessOrNull(currentKey)
             val ack =
                 try {
                     server.push(push)
@@ -2557,13 +2572,13 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 }
             when (ack) {
                 is MutationPresentAck -> {
-                    when (recordDurableAckReceipt(entry, attempt, ack)) {
+                    when (recordDurableAckReceipt(currentKey, entry, attempt, ack, successBeforePush)) {
                         DurableAckReceiptOutcome.ACKED -> Unit
                         DurableAckReceiptOutcome.PARKED -> continue
                     }
                 }
                 is MutationAbsentAck -> {
-                    when (recordDurableAckReceipt(entry, attempt, ack)) {
+                    when (recordDurableAckReceipt(currentKey, entry, attempt, ack, successBeforePush)) {
                         DurableAckReceiptOutcome.ACKED -> Unit
                         DurableAckReceiptOutcome.PARKED -> continue
                     }
@@ -3490,10 +3505,21 @@ internal class MutationEngine<K : StoreKey, V : Any>(
      * acknowledged value that the codec can't encode has no receipt, so the intent parks.
      */
     private suspend fun recordDurableAckReceipt(
+        key: K,
         entry: JournalEntry<V>,
         attempt: MutationAttemptRecord,
         ack: MutationAck<K, V>,
+        successBeforePush: LatestSuccess?,
     ): DurableAckReceiptOutcome {
+        // Watch before anything suspends, so that a fetch which starts from now on is known to be newer.
+        val acknowledgedKey = (ack as? MutationPresentAck)?.canonicalKey ?: key
+        val target = aliasRouter.terminalOf(acknowledgedKey.identity())
+        watchForNewerFetch(
+            mutationId = entry.mutationId,
+            generation = attempt.generation,
+            target = target,
+            successBeforePush = successBeforePush.takeIf { target == key.identity() },
+        )
         val receipt:
             Pair<DurableAckReceiptDecision.Reject?, MutationAcknowledged?> =
             durableAckAdmission.withLock {
@@ -3883,13 +3909,140 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         )
     }
 
-    /** Adopts one acknowledged presence and advances its owner to EFFECTS_PENDING. */
+    /**
+     * Records that a fetch of [key] starts to read the server. The baseline is the latest success at
+     * that time, so that a later success shows that this fetch, or one after it, was saved.
+     */
+    internal suspend fun onFetchStarted(key: K) {
+        val identity = key.identity()
+        while (true) {
+            // Mark the watches first. Until the baseline is known, a drain can't tell whether the
+            // answer of this fetch was saved.
+            val started = NewerFetch(successAtStart = null)
+            adoptionWatches.update { watches ->
+                watches.mapValues { (_, watch) ->
+                    if (watch.target == identity && watch.newerFetch?.successAtStart == null) {
+                        watch.copy(newerFetch = started)
+                    } else {
+                        watch
+                    }
+                }
+            }
+            if (adoptionWatches.value.values.none { watch -> watch.newerFetch === started }) return
+            // Core lets a fetch start while the answer of an older one is still being saved. The
+            // success of the older one has to be part of the baseline.
+            if (!awaitRunningSave(key)) return
+            val success = latestSuccessOrNull(key) ?: return
+            adoptionWatches.update { watches ->
+                watches.mapValues { (_, watch) ->
+                    if (watch.newerFetch === started) {
+                        watch.copy(newerFetch = NewerFetch(success))
+                    } else {
+                        watch
+                    }
+                }
+            }
+            // The server can have answered another write in the meantime. Look again.
+        }
+    }
+
+    /**
+     * Watches [target], which no active alias redirects, for fetches that start after the server's
+     * answer. If the store could not record the answer, it sends the same generation again and gets
+     * the same answer, so a fetch that started after the first answer stays newer.
+     */
+    private fun watchForNewerFetch(
+        mutationId: String,
+        generation: Int,
+        target: KeyIdentity,
+        successBeforePush: LatestSuccess?,
+    ) {
+        adoptionWatches.update { watches ->
+            val current = watches[mutationId]
+            if (current?.target == target && current.generation == generation) {
+                watches
+            } else {
+                watches + (mutationId to AdoptionWatch(target, generation, successBeforePush))
+            }
+        }
+    }
+
+    /**
+     * Returns whether the store saved the answer of a fetch that started after the server's answer.
+     * Null means that it can't tell. That includes a success since the push of a fetch that started
+     * before the server's answer arrived. That fetch can have read the server before the write.
+     *
+     * Once such a fetch has started, a success that was removed counts as saved too. The fetch found
+     * the key deleted, or the app cleared the key. There is no row then, and the next read fetches.
+     */
+    private suspend fun savedNewerFetch(
+        key: K,
+        entry: JournalEntry<V>,
+    ): Boolean? {
+        if (!awaitRunningSave(key)) return null
+        val watch = adoptionWatches.value[entry.mutationId] ?: return null
+        if (watch.target != key.identity()) return null
+        val newerFetch = watch.newerFetch
+        val before =
+            (if (newerFetch == null) watch.successBeforePush else newerFetch.successAtStart)
+                ?: return null
+        val now = latestSuccessOrNull(key) ?: return null
+        val isSuccessChanged = now != before
+        return if (newerFetch == null) false.takeUnless { isSuccessChanged } else true.takeIf { isSuccessChanged }
+    }
+
+    /** Waits until no save of [key] runs. Returns false if that is unknown. */
+    private suspend fun awaitRunningSave(key: K): Boolean =
+        try {
+            // Capturing freshness takes the key's write lock.
+            handle.captureFreshness(key)
+            true
+        } catch (failure: Throwable) {
+            if (failure is CancellationException) throw failure
+            false
+        }
+
+    /** The latest success that the bookkeeper has for [key], or null if it can't be read. */
+    private suspend fun latestSuccessOrNull(key: K): LatestSuccess? =
+        try {
+            LatestSuccess(bookkeeper.status(key)?.lastSuccessSequence)
+        } catch (failure: Throwable) {
+            if (failure is CancellationException) throw failure
+            null
+        }
+
+    /**
+     * Adopts one acknowledged presence and advances its owner to EFFECTS_PENDING.
+     *
+     * The result must not replace a newer value, so adoption does not save it if [savedNewerFetch]
+     * is true. If that is unknown, adoption saves the result without freshness evidence, which marks
+     * the key stale. If an earlier attempt already saved the result, only the journal step is
+     * repeated.
+     */
     private suspend fun resumeDurableAck(
         key: K,
         effectiveKey: K,
         entry: JournalEntry<V>,
     ) {
         val ack = requireNotNull(durableAcks[entry.mutationId])
+        val targetKey =
+            when (ack.authoritativePresence) {
+                MutationPresenceState.PRESENT -> effectiveKey
+                MutationPresenceState.ABSENT -> key
+            }
+        val savedNewerFetch = savedNewerFetch(targetKey, entry)
+        val watch =
+            adoptionWatches.value[entry.mutationId]?.takeIf { candidate ->
+                candidate.target == targetKey.identity()
+            }
+        if (
+            savedNewerFetch == true ||
+            watch?.resultSaved == true ||
+            (watch?.attempted == true && isAdoptionCommitted(entry))
+        ) {
+            persistDurableEffectsPending(entry)
+            return
+        }
         val authoritative =
             when (ack.authoritativePresence) {
                 MutationPresenceState.PRESENT -> decodeAcknowledgedValue(entry, ack)
@@ -3897,26 +4050,28 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             }
         val prepared =
             if (authoritative == null) null else requireNotNull(acknowledgedProjections[entry.mutationId])
+        val freshnessEvidence = if (savedNewerFetch == false) prepared?.freshnessEvidence else null
         val advance = acknowledgementJournal?.let { journal -> AdoptionAdvance(entry, journal) }
+        updateWatch(entry) { current -> current.copy(attempted = true) }
         try {
             when {
                 advance != null ->
                     handle.commitAcknowledgement(
-                        key = if (authoritative == null) key else effectiveKey,
+                        key = targetKey,
                         value = authoritative,
                         etag = ack.etag,
-                        freshnessEvidence = prepared?.freshnessEvidence,
+                        freshnessEvidence = freshnessEvidence,
                         adoption = prepared?.adoption,
                         transaction = advance,
                     )
-                authoritative == null -> absentAdoption(key)
+                authoritative == null -> absentAdoption(targetKey)
                 else ->
                     handle.applyAcknowledgement(
-                        effectiveKey,
+                        targetKey,
                         authoritative,
                         ack.etag,
-                        checkNotNull(prepared).freshnessEvidence,
-                        prepared.adoption,
+                        freshnessEvidence,
+                        checkNotNull(prepared).adoption,
                     )
             }
         } catch (failure: Throwable) {
@@ -3935,7 +4090,38 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 message = failure.message ?: "Mutation adoption failed without a message.",
             )
         }
-        if (advance == null) persistDurableEffectsPending(entry)
+        if (advance == null) {
+            updateWatch(entry) { current ->
+                current.copy(resultSaved = current.target == targetKey.identity())
+            }
+            persistDurableEffectsPending(entry)
+        }
+    }
+
+    private fun updateWatch(
+        entry: JournalEntry<V>,
+        change: (AdoptionWatch) -> AdoptionWatch,
+    ) {
+        adoptionWatches.update { watches ->
+            val watch = watches[entry.mutationId] ?: return@update watches
+            watches + (entry.mutationId to change(watch))
+        }
+    }
+
+    /**
+     * Returns whether the transaction of a failed attempt committed. A commit can succeed and still
+     * throw, for example from a query listener.
+     */
+    private suspend fun isAdoptionCommitted(entry: JournalEntry<V>): Boolean {
+        if (acknowledgementJournal == null) return false
+        val durable = requireNotNull(durableJournal)
+        return retryablePostAckPersistence(entry) {
+            durable.storage.transaction { transaction ->
+                transaction.executions(clientId).single { execution ->
+                    execution.clientSequence == entry.durableClientSequence
+                }.phase == StoredExecutionPhase.EFFECTS_PENDING
+            }
+        }
     }
 
     private suspend fun decodeAcknowledgedValue(
@@ -4509,6 +4695,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     ) {
         durableExecutions[entry.mutationId] = effectsPending
         phases[entry.mutationId] = MutationExecutionPhase.EFFECTS_PENDING
+        adoptionWatches.update { watches -> watches - entry.mutationId }
         val attempt = requireNotNull(durableAttempts[entry.mutationId])
         val ack = requireNotNull(durableAcks[entry.mutationId])
         eventBus.tryEmit(
@@ -5118,6 +5305,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     private fun releaseAcknowledgement(mutationId: String) {
         acknowledgedProjections.remove(mutationId)
         preparedAcknowledgements.remove(mutationId)
+        adoptionWatches.update { watches -> watches - mutationId }
     }
 
     private fun copiedPresence(presence: MutationPresence<V>): MutationPresence<V> =
@@ -5662,6 +5850,26 @@ private class PreparedAcknowledgement<V : Any>(
 ) {
     val adoption = SourceAdoption()
 }
+
+/** What the engine knows about an acknowledged result that it still has to adopt under [target]. */
+private data class AdoptionWatch(
+    val target: KeyIdentity,
+    val generation: Int,
+    /** The latest success before the write was sent, or null if that is unknown. */
+    val successBeforePush: LatestSuccess?,
+    /** The first fetch of [target] that started after the server's answer arrived, or null. */
+    val newerFetch: NewerFetch? = null,
+    /** Whether a drain has started to save the result. */
+    val attempted: Boolean = false,
+    /** Whether the result is saved, so that only the journal step is left. */
+    val resultSaved: Boolean = false,
+)
+
+/** [successAtStart] is the latest success when the fetch started, or null if that is unknown. */
+private class NewerFetch(val successAtStart: LatestSuccess?)
+
+/** [sequence] is null if the bookkeeper has no success for the key. */
+private data class LatestSuccess(val sequence: Long?)
 
 private class LegacyPendingPresentAck<K : StoreKey, V : Any>(
     val sourceKey: K,

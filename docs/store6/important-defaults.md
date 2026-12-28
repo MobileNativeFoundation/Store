@@ -181,6 +181,9 @@ kinds and origins.
   Every collector eventually observes the latest row (`everyCollector_eventuallyObservesLatestRow`).
 - **A `NotModified` response surfaces as exactly one `Revalidated(age)`** and clears staleness. It does not
   surface as a redundant `Data` frame (`conditionalRefetch_notModified_emitsOwnerRevalidatedAndClearsStaleness`).
+  If the last value that the stream emitted differs from the confirmed one, for example because the source of
+  truth reports the row of a save late, the stream emits `Data` with the confirmed value first
+  (`ownNotModifiedAnswer_showsTheSavedValueFirst`).
 - **A stream emits its value again after a reader error.** If the reader of the source of truth fails, an
   open stream emits `Error`. When the reader works again, the stream emits its current value, even if
   that value did not change (`unchangedValue_isEmittedAgain`). It does not do so if another result,

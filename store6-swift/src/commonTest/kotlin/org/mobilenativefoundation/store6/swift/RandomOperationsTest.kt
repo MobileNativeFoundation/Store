@@ -64,6 +64,25 @@ class RandomOperationsTest {
         }
 
     @Test
+    fun aPushLeavesNoChangeIfTheAppClearsTheValueMeanwhile() =
+        runBlocking {
+            val server = RandomServer(seed = 0).apply { isReliable = true }
+            server.add("a", "first")
+            val random = Random(seed = 0)
+            val engine = StoreEngine(server.app, directory = null, pushesAutomatically = false)
+            Snapshots(engine, "a").first { it.value != null }
+            repeat(100) { round ->
+                engine.mutate("a", addWord("$round"))
+                complete { engine.clear("a", it) }
+                val pause = random.nextInt(2_000).microseconds
+                val clear = launch(Dispatchers.Default) { delay(pause).also { complete { engine.clear("a", it) } } }
+                assertEquals(true, engine.pushPendingWrites(), "round $round")
+                clear.join()
+            }
+            engine.close()
+        }
+
+    @Test
     fun aPushSendsChangesThatArriveWhileItRuns() =
         runBlocking {
             val fetches = MutableStateFlow(0)

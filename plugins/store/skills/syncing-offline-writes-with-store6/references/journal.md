@@ -71,8 +71,9 @@ mutationStore(/* registry, server, keyResolver, codec */) {
 - Pass the same driver object three times. Two drivers for one file don't count.
 - Create the driver with the app's own schema. The adapters add their tables to it.
 - Don't open two mutation stores on the journal in one database. If the app has two mutation stores, give each its own database file, with its values and its journal.
-- With Room, a custom source of truth, or a second driver, the store saves in separate steps, as in earlier releases. After a crash between those steps, the next drain saves the accepted value again, which can replace a newer fetched value. Don't call `requireAtomicAcknowledgement()` there.
-- One transaction does not remove that risk completely. If the app stops after the store recorded the server's answer and before the transaction commits, the next drain still saves the accepted value and can replace a newer fetched value.
+- With Room, a custom source of truth, or a second driver, the store saves in separate steps, as in earlier releases. Don't call `requireAtomicAcknowledgement()` there. If the app stops between those steps, the next drain saves the accepted value again.
+- In every setup, the app can also stop after the store recorded the server's answer and before it saves the accepted value. The next drain then saves it.
+- From `6.0.0-alpha04`, that drain keeps a newer value if the store fetched it after the restart. It can still replace a value that was fetched before the app stopped. It then marks the key stale, so the next read fetches the key again.
 
 **Moving an existing journal.** Changing the driver does not move the queue. Writes that are still queued stay in the old file and are never sent, and the dead letters and the records of redirected keys stay there too. Before you create the store on the shared driver, open the old journal with the old setup, drain until `pendingWrites()` is empty, and handle `deadLetters()`. If you can't be sure that every install did that, keep the separate journal.
 
