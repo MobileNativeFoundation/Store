@@ -187,6 +187,45 @@ class InvalidationDuringFetchGapsTest {
     }
 
     @Test
+    fun mustBeFreshGetAfterInvalidation_doesNotThrowWhenJoinedDeletedFetchWasInvalidated() =
+        runTest {
+            var calls = 0
+            val secondStarted = CompletableDeferred<Unit>()
+            val secondAnswers = CompletableDeferred<Unit>()
+            val key = TestKey("1")
+            val store = store<TestKey, String> {
+                fetcherOfResult {
+                    when (++calls) {
+                        1 -> FetcherResult.Success("v1")
+                        2 -> {
+                            secondStarted.complete(Unit)
+                            secondAnswers.await()
+                            FetcherResult.Deleted
+                        }
+
+                        else -> FetcherResult.Success("v3")
+                    }
+                }
+            }
+
+            try {
+                assertEquals("v1", store.get(key))
+                val refreshing = backgroundScope.async { runCatching { store.get(key, Freshness.MustBeFresh) } }
+                awaitFromDefault { secondStarted.await() }
+                store.invalidate(key) // server recreated the item
+                val read = backgroundScope.async { store.get(key, Freshness.MustBeFresh) }
+                testScheduler.runCurrent()
+                secondAnswers.complete(Unit)
+                awaitFromDefault { refreshing.await() }
+                assertEquals("v3", awaitFromDefault { read.await() })
+                assertEquals(3, calls)
+            } finally {
+                secondAnswers.complete(Unit)
+                store.closeAndSettleForTest()
+            }
+        }
+
+    @Test
     fun fetcherInvalidatingOwnKeyDuring304_doesNotFetchForever() = runTest {
         var calls = 0
         val key = TestKey("1")
@@ -212,6 +251,40 @@ class InvalidationDuringFetchGapsTest {
                 awaitFromDefault { withTimeout(3_000) { read.await() } },
             )
             assertEquals(2, calls)
+        } finally {
+            store.closeAndSettleForTest()
+        }
+    }
+
+    @Test
+    fun fetcherInvalidatingOwnKey_streamDoesNotRefetchForever() = runTest {
+        var calls = 0
+        val key = TestKey("1")
+        lateinit var store: Store<TestKey, String>
+        store = store {
+            fetcherOfResult {
+                calls++
+                store.invalidate(key)
+                FetcherResult.Success("v1")
+            }
+        }
+
+        try {
+            val emissions = mutableListOf<StoreResult<String>>()
+            val collector =
+                backgroundScope.launch(Dispatchers.Default) {
+                    store.stream(key).collect { emissions += it }
+                }
+            awaitFromDefault {
+                withTimeout(3_000) {
+                    while (emissions.filterIsInstance<StoreResult.Data<String>>().none { it.value == "v1" }) {
+                        kotlinx.coroutines.delay(10)
+                    }
+                }
+            }
+            kotlinx.coroutines.delay(200)
+            collector.cancel()
+            assertEquals(1, calls)
         } finally {
             store.closeAndSettleForTest()
         }

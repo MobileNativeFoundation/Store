@@ -6184,7 +6184,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 FetchOutcome.Superseded ->
                     if (!reservation.joinedSupersededFetch) throw supersededException()
 
-                is FetchOutcome.Deleted -> throw serverDeletedException()
+                is FetchOutcome.Deleted -> {
+                    if (
+                        reservation.joinedInvalidatedFetch &&
+                        !rejectedInvalidatedAnswer &&
+                        (freshness == Freshness.MustBeFresh || freshness is Freshness.MaxAge)
+                    ) {
+                        rejectedInvalidatedAnswer = true
+                        continue
+                    }
+                    throw serverDeletedException()
+                }
             }
         }
     }
