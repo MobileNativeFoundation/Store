@@ -123,7 +123,12 @@ public class MutationAcknowledged internal constructor(
     public val presence: MutationPresenceState,
 ) : MutationIntentEvent
 
-/** A durable acknowledgement was adopted into the Store. */
+/**
+ * A durable acknowledgement was adopted into the Store.
+ *
+ * The store keeps the result of a fetch that started after the acknowledgement arrived, if it was
+ * saved first. [presence] always describes the acknowledgement.
+ */
 @ExperimentalStoreApi
 public class MutationAdopted internal constructor(
     @ExperimentalStoreApi
