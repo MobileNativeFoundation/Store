@@ -95,6 +95,7 @@ class KeyEngineSourceOfTruthRaceTest {
                     sourceOfTruth.recovered.await()
                 }
                 assertTrue(sourceOfTruth.readerCalls >= 4)
+                assertEquals("seed", assertIs<StoreResult.Data<String>>(awaitItem()).value)
                 expectNoEvents()
                 cancelAndIgnoreRemainingEvents()
             }
@@ -125,6 +126,7 @@ class KeyEngineSourceOfTruthRaceTest {
                     sourceOfTruth.recovered.await()
                 }
                 assertTrue(sourceOfTruth.readerCalls >= 4)
+                assertEquals("seed", assertIs<StoreResult.Data<String>>(awaitItem()).value)
                 expectNoEvents()
                 cancelAndIgnoreRemainingEvents()
             }

@@ -757,6 +757,22 @@ jobs:
           )"
           xcodebuild test -quiet -scheme Store6 -destination "id=${device_id:?No iPhone simulator is available.}"
 
+      - name: Pack the framework
+        working-directory: store6-swift/build/XCFrameworks/release
+        run: zip --quiet --recurse-paths --symlinks Store6Kotlin.xcframework.zip Store6Kotlin.xcframework
+
+      - name: Build an app that adds the Swift package by URL
+        run: python3 .github/scripts/swift_package.py check store6-swift/build/XCFrameworks/release/Store6Kotlin.xcframework.zip
+
+      # A release publishes this file.
+      - name: Save the tested framework
+        uses: actions/upload-artifact@v4
+        with:
+          name: store6-swift-framework-${{ github.run_id }}-${{ github.run_attempt }}
+          path: store6-swift/build/XCFrameworks/release/Store6Kotlin.xcframework.zip
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload Swift facade diagnostics
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4

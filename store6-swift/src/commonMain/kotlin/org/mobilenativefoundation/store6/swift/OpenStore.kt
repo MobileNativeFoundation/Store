@@ -593,7 +593,8 @@ internal class OpenStore private constructor(
         pushing.withLock {
             conflicts.clear()
             load()
-            val triedKeys = mutableSetOf<String>()
+            val failedKeys = mutableSetOf<String>()
+            var tries = 0
             while (true) {
                 // The database contains a new change a moment before the Kotlin store can send it.
                 val before = mutating.withLock { content.pending.map { it.id } }
@@ -607,30 +608,34 @@ internal class OpenStore private constructor(
                     pending.isEmpty() -> return Queue.EMPTY
                     pushFailures > failuresBefore -> return Queue.BLOCKED
                     pending.any { conflicts.getOrElse(it) { 0 } >= CONFLICT_LIMIT } -> return Queue.BLOCKED
-                    pushAnswers > answersBefore || !pending.containsAll(before) -> continue
+                    pushAnswers > answersBefore || !pending.containsAll(before) -> tries = 0
                     // The store couldn't fetch the server's value after a conflict.
                     content.pending.any { it.phase == MutationExecutionPhase.REFRESH_REQUIRED } -> return Queue.BLOCKED
                     // A change arrived after the store had looked for changes to send.
                     !before.containsAll(pending) -> continue
-                    !fetchMissingValues(triedKeys) -> return Queue.WAITS_FOR_VALUES
+                    // The app can clear a value before the store has sent the change.
+                    ++tries > TRY_LIMIT || !fetchMissingValues(failedKeys) -> return Queue.WAITS_FOR_VALUES
                 }
             }
         }
     }
 
     /**
-     * Fetches the values that pending writes wait for. Returns whether the store can send one of these
-     * writes now. Leaves out [triedKeys] and adds the others to it, so that sending the queue comes to an
-     * end.
+     * Fetches the values that pending writes wait for. Returns whether the store should try again to send
+     * the queue. Doesn't fetch the values of [failedKeys] again, and adds each key whose fetch fails.
      */
-    private suspend fun fetchMissingValues(triedKeys: MutableSet<String>): Boolean {
+    private suspend fun fetchMissingValues(failedKeys: MutableSet<String>): Boolean {
         var canContinue = false
         for (key in content.pending.filter { it.change.startedFromValue }.map { it.key }.distinct()) {
-            if (!triedKeys.add(key)) continue
             load(key)
             // Another reader can have fetched the value just now.
             val isKnown = content.value(key) != null || key in missing
-            if (isKnown || startFetch(key).apply { isForQueue = true }.result.await() == null) canContinue = true
+            when {
+                isKnown -> canContinue = true
+                key in failedKeys -> continue
+                startFetch(key).apply { isForQueue = true }.result.await() == null -> canContinue = true
+                else -> failedKeys += key
+            }
         }
         return canContinue
     }
@@ -751,6 +756,9 @@ internal class OpenStore private constructor(
     companion object {
         /** After so many conflicts of one write, the store waits like after a failure. */
         private const val CONFLICT_LIMIT = 5
+
+        /** A push gives up after it has fetched missing values so many times in a row without sending a change. */
+        private const val TRY_LIMIT = 5
 
         /** Opens the database in [directory], or a new one in memory. */
         suspend fun open(

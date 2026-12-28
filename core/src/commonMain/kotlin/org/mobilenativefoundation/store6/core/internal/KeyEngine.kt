@@ -1056,7 +1056,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }
     }
 
-    /** Reuses only a confirmFresh-advanced envelope for the exact committed raw writer token. */
+    /**
+     * Reuses only an envelope advanced by confirmFresh or by a 304, for the exact committed raw
+     * writer token.
+     */
     private fun recordForConfirmFreshAdvancedEnvelopeLocked(
         event: RawReaderEvent.Row<V>,
         resolution: RawCommitResolution<V>,
@@ -1075,13 +1078,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         if (!committedEnvelope.matchesWriterAttribution(value, attribution)) return null
 
         if (currentEnvelope.value != value) return null
-        if (currentEnvelope.origin != committedEnvelope.origin) return null
+        if (
+            currentEnvelope.directRevalidationOwner == null &&
+            currentEnvelope.origin != committedEnvelope.origin
+        ) {
+            return null
+        }
         if (currentEnvelope.sourceAdoption !== committedEnvelope.sourceAdoption) return null
         if (currentEnvelope.meta == null || currentEnvelope.meta === committedEnvelope.meta) {
             return null
         }
         if (currentEnvelope.staleEpochAtCommit < committedEnvelope.staleEpochAtCommit) return null
-        if (currentEnvelope.directRevalidationOwner != null) return null
 
         return ReaderRecord.Row(
             envelope = currentEnvelope,
@@ -3159,6 +3166,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
         /** The last fetch for whose end this stream started to wait in [awaitFetchEndLocked]. */
         private var fetchWithAwaitedEnd: FetchTicket? = null
+
+        /** Whether the last result is a reader's error. */
+        private var readerErrorVisible = false
+
+        /** Whether the reader works again after that error, so an unchanged result is due again. */
+        private var repeatResultAfterReaderError = false
+
+        /** The value that the collector received last. */
+        private var lastSentValue: V? = null
         private var lastConfirmedRevision: Long? = null
         private var projectionAuthorization: ProjectionAuthorization<V>? = null
         private var projectionObserverStarted = false
@@ -3170,6 +3186,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private suspend fun sendLocked(result: StoreResult<V>) {
             producer.send(result)
             lastRefreshingResult = null
+            readerErrorVisible = false
+            repeatResultAfterReaderError = false
+            if (result is StoreResult.Data) lastSentValue = result.value
         }
 
         /** Sends [data], which reports that [fetch] is in flight unless [fetch] is `null`. */
@@ -3472,13 +3491,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 return EligibleBaseline(current, row?.residenceRevision ?: checkNotNull(lastConfirmedRevision))
             }
             val mapped = row?.envelope
-            val sameValue =
-                mapped != null &&
-                    if (overlay == null) {
-                        mapped.value == current?.value
-                    } else {
-                        mapped.value === current?.value
-                    }
+
+            fun isCurrentValue(value: V?): Boolean =
+                if (overlay == null) value == current?.value else value === current?.value
+            val sameValue = mapped != null && isCurrentValue(mapped.value)
             return if (
                 current?.directRevalidationOwner != null &&
                     mapped?.directRevalidationOwner == null &&
@@ -3486,6 +3502,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     !(ageLimit != null && visible.confirmsLaterThan(mapped))
             ) {
                 EligibleBaseline(mapped, row.residenceRevision)
+            } else if (
+                row != null && current?.directRevalidationOwner != null && !isCurrentValue(visible?.value)
+            ) {
+                // The row of a save can arrive after a 304 has confirmed the saved value.
+                EligibleBaseline(current, row.residenceRevision)
             } else {
                 EligibleBaseline(
                     envelope = visible,
@@ -4179,7 +4200,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         }
                     }
                 }
-                startupReaderFailure?.let { emitErrorLocked(it) }
+                startupReaderFailure?.let { emitErrorLocked(it, fromReader = true) }
                 if (
                     !replacementClassificationCapped &&
                     !replacementCommittingTailRetained &&
@@ -4309,6 +4330,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             projectionBase: ProjectionBase<V>?,
         ): Boolean {
             if (overlay == null) {
+                // The 304 can confirm a saved value whose row the reader has not reported yet.
+                if (lastSentValue != null && lastSentValue != envelope.value) {
+                    deliverConfirmedDataLocked(
+                        envelope = envelope,
+                        revision = outcome.residenceRevision,
+                        authority = DataDeliveryAuthority.OwnerOutcome,
+                    )
+                }
                 sendLocked(StoreResult.Revalidated(outcome.age))
                 telemetry?.onServe(key, envelope.origin)
                 lastDataFingerprint = DataFingerprint(envelope)
@@ -4740,7 +4769,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             beforeReaderDeliveryLockTestGate(record)
             mutex.withLock {
                 beforeReaderDeliveryTestGate()
-                if (record !is ReaderRecord.Failure) latestReaderRecord = record
+                if (record !is ReaderRecord.Failure) {
+                    latestReaderRecord = record
+                    repeatResultAfterReaderError = readerErrorVisible
+                }
                 deliverReaderRecordLocked(record)
                 reportFetchEndLocked()
             }
@@ -4750,7 +4782,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private suspend fun deliverReaderRecordLocked(record: ReaderRecord<V>) {
             val resolution = resolveCurrentRecord(record) ?: return
             when (val resolved = resolution.record) {
-                is ReaderRecord.Failure -> emitErrorLocked(resolved.exception)
+                is ReaderRecord.Failure -> emitErrorLocked(resolved.exception, fromReader = true)
                 is ReaderRecord.Row ->
                     deliverRowLocked(
                         notification = record,
@@ -5686,7 +5718,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     originOverride = originOverride,
                     refreshingOverride = fetch != null,
                 )
-            if (lastDataFingerprint == fingerprint && publicHasValue) {
+            if (
+                lastDataFingerprint == fingerprint &&
+                publicHasValue &&
+                !repeatResultAfterReaderError
+            ) {
                 lastConfirmedRevision = revision
                 publicServedStale = data.isStale && staleServingTolerated(freshness)
                 if (watchedTicket != null) {
@@ -5845,7 +5881,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
          */
         private suspend fun renderAbsentLocked(authorization: ProjectionAuthorization<V>) {
             val hidesConfirmedValue = authorization.base.envelope != null
-            if (hidesConfirmedValue) absenceAnswer = null
+            if (hidesConfirmedValue) {
+                absenceAnswer = null
+                if (repeatResultAfterReaderError) loadingVisible = false
+            }
             val fetchCanAnswer =
                 watchedTicket?.outcome?.isCompleted == false || awaitingCommitted != null
             val answer =
@@ -5892,6 +5931,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 } == true
             val samePublicProjection =
                 publicHasValue &&
+                    !repeatResultAfterReaderError &&
                     lastDataFingerprint?.isOverlaid == true &&
                     lastDataFingerprint?.overlaidValue == value
             if (samePublicProjection) {
@@ -6006,7 +6046,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }
 
         private suspend fun emitLocalOnlyMissingLocked() {
-            if (localOnlyMissingEmitted) return
+            if (localOnlyMissingEmitted && !repeatResultAfterReaderError) return
             sendLocked(
                 StoreResult.Error(
                     error = localOnlyMissingException().error,
@@ -6027,11 +6067,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
          *
          * An optimistic create has no confirmed value, so its error reports `servedStale = false`
          * and does not tell the collector to keep the value.
+         *
+         * After an error [fromReader], the stream sends its current result again when the reader
+         * works, even if that result did not change.
          */
         private suspend fun emitErrorLocked(
             exception: StoreException,
             servedStaleOverride: Boolean? = null,
             endsStream: Boolean = false,
+            fromReader: Boolean = false,
         ) {
             sendLocked(
                 StoreResult.Error(
@@ -6039,6 +6083,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     servedStale = servedStaleOverride ?: publicServedStale,
                 ),
             )
+            readerErrorVisible = fromReader
             if (endsStream || !publicHasValue) return
             val visible = lastDataFingerprint ?: return
             if (!visible.isOverlaid || visible.envelope != null) return

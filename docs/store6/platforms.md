@@ -54,10 +54,10 @@ or later, and core library desugaring. See its
 
 ## Swift
 
-The [Swift package](../../store6-swift/README.md) is for iOS and macOS apps without Kotlin code. No
-release includes it yet. It supports iOS 15 and macOS 12 or later. Its local XCFramework declares
-`iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`. It declares no watchOS or tvOS product.
-See its [limits](../../store6-swift/README.md#limits).
+The [Swift package](../../store6-swift/README.md) is for iOS and macOS apps without Kotlin code.
+Releases include it from 6.0.0-alpha04 on. It supports iOS 15 and macOS 12 or later. Its XCFramework
+contains `iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`. It has no watchOS or tvOS
+product. See its [limits](../../store6-swift/README.md#limits).
 
 An app can also call Store's Kotlin API from Swift, through its own Kotlin framework. Store's
 functions declare no `@Throws`, so an exception such as `StoreException` can then terminate the

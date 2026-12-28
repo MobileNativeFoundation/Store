@@ -12,8 +12,9 @@ import org.mobilenativefoundation.store6.mutations.sqldelight.SteppingDriver.Ste
 import org.mobilenativefoundation.store6.mutations.storage.MutationExecutionPhase
 
 /**
- * Stops the app at each point of an acknowledgement, reopens the database file, fetches a newer
- * value, and drains. The value, its metadata, and the journal must all be old or all be new.
+ * Stops the app at each point of an acknowledgement, reopens the database file, and drains. The
+ * value, its metadata, and the journal must all be old or all be new. In half of the cells, the
+ * reopened store fetches a newer value first, which the drain must keep.
  */
 class AtomicAcknowledgementStopMatrixTest {
     @Test
@@ -37,7 +38,9 @@ class AtomicAcknowledgementStopMatrixTest {
                     if (answer == ServerAnswer.DIFFERENT_KEY && point == StopPoint.AFTER_METADATA) {
                         continue
                     }
-                    runCell(answer, point, writeAheadLog)
+                    for (fetchesNewerValue in listOf(false, true)) {
+                        runCell(answer, point, writeAheadLog, fetchesNewerValue)
+                    }
                 }
             }
         }
@@ -46,8 +49,9 @@ class AtomicAcknowledgementStopMatrixTest {
         answer: ServerAnswer,
         point: StopPoint,
         writeAheadLog: Boolean,
+        fetchesNewerValue: Boolean,
     ) {
-        val cell = "$answer $point writeAheadLog=$writeAheadLog"
+        val cell = "$answer $point writeAheadLog=$writeAheadLog newer=$fetchesNewerValue"
         val name = "store6-ack-$answer-$point-$writeAheadLog.db"
         val adoptedKey = if (answer == ServerAnswer.DIFFERENT_KEY) CANONICAL_KEY else WRITTEN_KEY
         val server = AckServer(answer)
@@ -81,17 +85,26 @@ class AtomicAcknowledgementStopMatrixTest {
                 remote = "newer"
                 val store = openAckStore(database, server, mutators, fetch = { remote })
                 try {
-                    store.get(adoptedKey, Freshness.MustBeFresh)
-                    assertEquals("newer", database.value(adoptedKey), "$cell: newer fetch")
+                    if (fetchesNewerValue) {
+                        store.get(adoptedKey, Freshness.MustBeFresh)
+                        assertEquals("newer", database.value(adoptedKey), "$cell: newer fetch")
+                    }
                     store.drain(WRITTEN_KEY)
 
                     val expected =
                         when {
-                            point.committed -> "newer"
+                            fetchesNewerValue -> "newer"
                             answer == ServerAnswer.DELETED -> null
                             else -> "accepted-1"
                         }
                     assertEquals(expected, database.value(adoptedKey), "$cell: value after drain")
+                    if (fetchesNewerValue) {
+                        assertEquals(
+                            false,
+                            database.status(adoptedKey)?.durablyStale,
+                            "$cell: stale mark after drain",
+                        )
+                    }
                     assertEquals(emptyList(), store.pending(WRITTEN_KEY), "$cell: pending")
                     assertEquals(1, server.pushes, "$cell: pushes")
                 } finally {

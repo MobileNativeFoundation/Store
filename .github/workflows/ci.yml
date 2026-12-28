@@ -224,6 +224,27 @@ jobs:
           Inspect `publication_status` in this run's publication receipt before taking another publication action. RELEASING.md lists what each status means for a release and what to do next. The reserved draft release prevents automatic publication of the immutable version again.
           EOF
 
+  # This job also runs when `publish` fails, so that it can be repeated alone after the release record is
+  # repaired. The script publishes nothing before the release is complete.
+  publish-swift-package:
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.publish.result != 'skipped' }}
+    runs-on: macos-latest
+    needs: publish
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Publish the Swift package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/swift_package.py publish
+
   # The whole release upload, on the release runner and with the release credentials, for a version
   # that no release uses. This job has no step that asks Central to publish.
   central-trial:
