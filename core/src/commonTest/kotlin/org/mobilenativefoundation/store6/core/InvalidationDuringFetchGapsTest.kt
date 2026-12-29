@@ -270,19 +270,17 @@ class InvalidationDuringFetchGapsTest {
         }
 
         try {
-            val emissions = mutableListOf<StoreResult<String>>()
+            val received = CompletableDeferred<StoreResult.Data<String>>()
             val collector =
                 backgroundScope.launch(Dispatchers.Default) {
-                    store.stream(key).collect { emissions += it }
-                }
-            awaitFromDefault {
-                withTimeout(3_000) {
-                    while (emissions.filterIsInstance<StoreResult.Data<String>>().none { it.value == "v1" }) {
-                        kotlinx.coroutines.delay(10)
+                    store.stream(key).collect { result ->
+                        if (result is StoreResult.Data<String> && result.value == "v1" && !received.isCompleted) {
+                            received.complete(result)
+                        }
                     }
                 }
-            }
-            kotlinx.coroutines.delay(200)
+            awaitFromDefault { withTimeout(3_000) { received.await() } }
+            awaitFromDefault { kotlinx.coroutines.delay(200) }
             collector.cancel()
             assertEquals(1, calls)
         } finally {
