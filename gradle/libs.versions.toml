@@ -4,6 +4,8 @@ androidMinSdk = "24"
 androidCompileSdk = "34"
 # room3 Gradle plugin floor is AGP 8.10.0.
 androidGradlePlugin = "9.3.0"
+# Android lint for a Gradle plugin version X.Y.Z is (X + 23).Y.Z.
+androidLint = "32.3.0"
 androidTargetSdk = "33"
 atomicFu = "0.24.0"
 # Room 3 native KLIBs are ABI 2.3.0; any 2.3.x compiler consumes them.
@@ -93,6 +95,8 @@ molecule-runtime = { module = "app.cash.molecule:molecule-runtime", version.ref 
 rxjava = { group = "io.reactivex.rxjava2", name = "rxjava", version = "2.2.21" }
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "testCore" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
+android-lint-api = { module = "com.android.tools.lint:lint-api", version.ref = "androidLint" }
+android-lint-tests = { module = "com.android.tools.lint:lint-tests", version.ref = "androidLint" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 google-truth = { group = "com.google.truth", name = "truth", version.ref = "truth" }
 touchlab-kermit = { group = "co.touchlab", name = "kermit", version.ref = "kermit" }

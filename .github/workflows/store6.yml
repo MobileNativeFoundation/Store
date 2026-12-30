@@ -299,6 +299,9 @@ jobs:
           -Pkotlin.apple.xcodeCompatibility.nowarn=true
           --stacktrace
 
+      - name: Test the Android lint checks of store5-interop
+        run: ./gradlew :store5-interop-lint:build --stacktrace
+
       - name: Build Store6 store5-interop-mutations
         run: >
           ./gradlew :store5-interop-mutations:build
@@ -936,6 +939,12 @@ jobs:
               artifact_file="${artifact_dir}/${artifact_id}-${version}.${extension}"
               if [[ ! -f "${artifact_file}" ]]; then
                 echo "Missing consumable publication artifact: ${artifact_file}" >&2
+                failed=1
+                continue
+              fi
+              if [[ "${module}${suffix}" == "store5-interop-android" ]] \
+                && ! unzip -l "${artifact_file}" lint.jar >/dev/null; then
+                echo "Missing lint.jar, which holds the Android lint checks: ${artifact_file}" >&2
                 failed=1
                 continue
               fi

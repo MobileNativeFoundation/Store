@@ -39,3 +39,9 @@ kotlin {
         }
     }
 }
+
+dependencies {
+    // Packages the checks as lint.jar in the Android artifact. The Android plugin accepts one jar here,
+    // so the Kotlin standard library stays out.
+    lintPublish(projects.store5InteropLint) { isTransitive = false }
+}
