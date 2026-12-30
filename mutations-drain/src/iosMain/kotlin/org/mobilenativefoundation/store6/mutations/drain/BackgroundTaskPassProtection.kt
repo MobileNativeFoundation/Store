@@ -1,6 +1,5 @@
 package org.mobilenativefoundation.store6.mutations.drain
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.mutations.drain.internal.BackgroundTaskHost
 import org.mobilenativefoundation.store6.mutations.drain.internal.UIKitBackgroundTaskHost
 import platform.UIKit.UIBackgroundTaskInvalid
@@ -22,11 +21,9 @@ import platform.UIKit.UIBackgroundTaskInvalid
  *
  * It requires `UIApplication`, so don't use it in an app extension.
  */
-@ExperimentalStoreApi
 public fun backgroundTaskPassProtection(): DrainPassProtection =
     BackgroundTaskPassProtection(UIKitBackgroundTaskHost)
 
-@OptIn(ExperimentalStoreApi::class)
 internal class BackgroundTaskPassProtection(
     private val host: BackgroundTaskHost,
 ) : DrainPassProtection() {

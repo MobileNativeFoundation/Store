@@ -1,12 +1,10 @@
 // docs:snippet:mutations-server-http-adapter
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
-import org.mobilenativefoundation.store6.core.seam.StoreResults
 import org.mobilenativefoundation.store6.mutations.MutationAbsentAck
 import org.mobilenativefoundation.store6.mutations.MutationAck
+import org.mobilenativefoundation.store6.mutations.MutationConflictException
 import org.mobilenativefoundation.store6.mutations.MutationPresentAck
 import org.mobilenativefoundation.store6.mutations.MutationPush
 import org.mobilenativefoundation.store6.mutations.MutationRetirement
@@ -61,9 +59,10 @@ private class HttpUserMutationServer(
                 MutationAbsentAck(etag = response.etag)
 
             is PushResponse.Conflict ->
-                throw StoreResults.exception(
-                    StoreResults.conflict(response.serverMeta, response.message),
-                    response.cause,
+                throw MutationConflictException(
+                    message = response.message,
+                    serverMeta = response.serverMeta,
+                    cause = response.cause,
                 )
         }
 

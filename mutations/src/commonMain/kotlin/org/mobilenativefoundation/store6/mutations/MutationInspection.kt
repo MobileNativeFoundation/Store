@@ -1,12 +1,9 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations
 
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import kotlin.jvm.JvmField
 
 /** The stable public presence names used by acknowledgement and adoption reporting. */
-@ExperimentalStoreApi
 public enum class MutationPresenceState {
     PRESENT,
     ABSENT,
@@ -22,10 +19,8 @@ public enum class MutationPresenceState {
  * Only the library creates states. A minor release can add one, so a `when` over a state needs an
  * `else` branch.
  */
-@ExperimentalStoreApi
 public class MutationPendingState internal constructor(
     /** The name of the constant, such as `PENDING`. */
-    @ExperimentalStoreApi
     public val name: String,
 ) {
     /** Returns true if [other] is a [MutationPendingState] with the same [name]. */
@@ -36,25 +31,19 @@ public class MutationPendingState internal constructor(
     /** Returns [name]. */
     override fun toString(): String = name
 
-    @ExperimentalStoreApi
     public companion object {
-        @ExperimentalStoreApi
         @JvmField
         public val PENDING: MutationPendingState = MutationPendingState("PENDING")
 
-        @ExperimentalStoreApi
         @JvmField
         public val INFLIGHT: MutationPendingState = MutationPendingState("INFLIGHT")
 
-        @ExperimentalStoreApi
         @JvmField
         public val REFRESHING: MutationPendingState = MutationPendingState("REFRESHING")
 
-        @ExperimentalStoreApi
         @JvmField
         public val ADOPTING: MutationPendingState = MutationPendingState("ADOPTING")
 
-        @ExperimentalStoreApi
         @JvmField
         public val APPLYING_EFFECTS: MutationPendingState = MutationPendingState("APPLYING_EFFECTS")
     }
@@ -65,10 +54,8 @@ public class MutationPendingState internal constructor(
  *
  * A minor release can add a kind, so a `when` over a kind needs an `else` branch.
  */
-@ExperimentalStoreApi
 public class MutationFailureKind internal constructor(
     /** The name of the constant, such as `CODEC`. */
-    @ExperimentalStoreApi
     public val name: String,
 ) {
     /** Returns true if [other] is a [MutationFailureKind] with the same [name]. */
@@ -79,10 +66,8 @@ public class MutationFailureKind internal constructor(
     /** Returns [name]. */
     override fun toString(): String = name
 
-    @ExperimentalStoreApi
     public companion object {
         /** The registered [MutationKeyResolver] returned null, threw, or returned a mismatched pair. */
-        @ExperimentalStoreApi
         @JvmField
         public val IDENTITY: MutationFailureKind = MutationFailureKind("IDENTITY")
 
@@ -91,22 +76,18 @@ public class MutationFailureKind internal constructor(
          * If [MutationFailure.detail] is `ack-value-encode`, the server accepted the write and the
          * codec could not encode the value that the server returned.
          */
-        @ExperimentalStoreApi
         @JvmField
         public val CODEC: MutationFailureKind = MutationFailureKind("CODEC")
 
         /** A registered projection function threw before transport. */
-        @ExperimentalStoreApi
         @JvmField
         public val PROJECTION: MutationFailureKind = MutationFailureKind("PROJECTION")
 
         /** The backend broke the acknowledgement, alias, or retirement-checkpoint protocol. */
-        @ExperimentalStoreApi
         @JvmField
         public val PROTOCOL: MutationFailureKind = MutationFailureKind("PROTOCOL")
 
         /** A precondition conflict ended the intent: the policy threw, or the repeat bound was hit. */
-        @ExperimentalStoreApi
         @JvmField
         public val CONFLICT: MutationFailureKind = MutationFailureKind("CONFLICT")
 
@@ -116,17 +97,14 @@ public class MutationFailureKind internal constructor(
          * the intent in [MutationPendingState.REFRESHING] for a later pass. A push that throws a
          * [MutationRejectedException] has the kind [REJECTED] instead.
          */
-        @ExperimentalStoreApi
         @JvmField
         public val TRANSPORT: MutationFailureKind = MutationFailureKind("TRANSPORT")
 
         /** Writing a durable acknowledgement into the Store failed. */
-        @ExperimentalStoreApi
         @JvmField
         public val ADOPTION: MutationFailureKind = MutationFailureKind("ADOPTION")
 
         /** Applying a durable invalidation effect to its target failed. */
-        @ExperimentalStoreApi
         @JvmField
         public val EFFECT: MutationFailureKind = MutationFailureKind("EFFECT")
 
@@ -135,12 +113,10 @@ public class MutationFailureKind internal constructor(
          * before its first push failed. A failed read leaves the intent in
          * [MutationPendingState.PENDING] for a later pass.
          */
-        @ExperimentalStoreApi
         @JvmField
         public val PERSISTENCE: MutationFailureKind = MutationFailureKind("PERSISTENCE")
 
         /** The server refused the write: [MutationServer.push] threw a [MutationRejectedException]. */
-        @ExperimentalStoreApi
         @JvmField
         public val REJECTED: MutationFailureKind = MutationFailureKind("REJECTED")
 
@@ -178,22 +154,17 @@ public class MutationFailureKind internal constructor(
  * truncated at a code-point boundary after control-character and stack-trace sanitization. The
  * library alone constructs failures.
  */
-@ExperimentalStoreApi
 public class MutationFailure internal constructor(
     /** The broad append-only failure classification. */
-    @ExperimentalStoreApi
     public val kind: MutationFailureKind,
 
     /** Sanitized machine-readable detail; at most 128 UTF-8 bytes. */
-    @ExperimentalStoreApi
     public val detail: String,
 
     /** Sanitized human-readable diagnostic; at most 1,024 UTF-8 bytes. */
-    @ExperimentalStoreApi
     public val message: String,
 
     /** The failure occurrence time in Unix epoch milliseconds. */
-    @ExperimentalStoreApi
     public val occurredAtEpochMillis: Long,
 )
 
@@ -259,39 +230,30 @@ private fun truncateUtf8AtCodePointBoundary(
  * Snapshots are durable-identity carriers: they expose the identity pair rather than a
  * reconstructed `K`, so inspection needs no resolver.
  */
-@ExperimentalStoreApi
 public class PendingIntent internal constructor(
     /** Verbatim effective namespace of the intent. */
-    @ExperimentalStoreApi
     public val namespace: String,
 
     /** Verbatim effective canonical id of the intent. */
-    @ExperimentalStoreApi
     public val canonicalId: String,
 
     /** The opaque public id assigned at enqueue. */
-    @ExperimentalStoreApi
     public val mutationId: String,
 
     /** The registered mutator storage identity. */
-    @ExperimentalStoreApi
     public val mutatorId: String,
 
     /** The public mapping of the current active execution phase. */
-    @ExperimentalStoreApi
     public val state: MutationPendingState,
 
     /** Completed network attempts for the current generation. */
-    @ExperimentalStoreApi
     public val attempt: Int,
 
     /** The durable enqueue time in Unix epoch milliseconds. */
-    @ExperimentalStoreApi
     public val createdAtEpochMillis: Long,
 )
 
 /** What a [DeadLetter] shows about whether the server accepted the intent. */
-@ExperimentalStoreApi
 public enum class MutationAcceptance {
     /**
      * The intent was never sent, or the server answered its last generation with a conflict or
@@ -315,42 +277,32 @@ public enum class MutationAcceptance {
  * the executable FIFO. [MutationStore.discardDeadLetter] removes a dead letter, and
  * [MutationStore.requeueDeadLetter] replaces it with a new intent.
  */
-@ExperimentalStoreApi
 public class DeadLetter internal constructor(
     /** Verbatim effective namespace of the parked intent. */
-    @ExperimentalStoreApi
     public val namespace: String,
 
     /** Verbatim effective canonical id of the parked intent. */
-    @ExperimentalStoreApi
     public val canonicalId: String,
 
     /** The opaque public id assigned at enqueue. */
-    @ExperimentalStoreApi
     public val mutationId: String,
 
     /** The registered mutator storage identity. */
-    @ExperimentalStoreApi
     public val mutatorId: String,
 
     /** The generation current when the intent parked; 0 before first preparation. */
-    @ExperimentalStoreApi
     public val generation: Int,
 
     /** Completed network attempts when the intent parked. */
-    @ExperimentalStoreApi
     public val attempts: Int,
 
     /** The normalized terminal parked reason. */
-    @ExperimentalStoreApi
     public val failure: MutationFailure,
 
     /** The park commit time in Unix epoch milliseconds. */
-    @ExperimentalStoreApi
     public val parkedAtEpochMillis: Long,
 
     /** Whether the server accepted the parked intent, as far as the journal shows. */
-    @ExperimentalStoreApi
     public val acceptance: MutationAcceptance,
 )
 
@@ -360,17 +312,13 @@ public class DeadLetter internal constructor(
  * The same throw parks the row with a normalized durable `PROJECTION` failure; the throwable
  * itself never crosses restart.
  */
-@ExperimentalStoreApi
 public class PoisonedIntent internal constructor(
     /** The opaque public id assigned at enqueue. */
-    @ExperimentalStoreApi
     public val mutationId: String,
 
     /** The identifier of the registered projection that threw. */
-    @ExperimentalStoreApi
     public val mutatorId: String,
 
     /** The exact failure thrown by the projection; in-process only, never durable. */
-    @ExperimentalStoreApi
     public val failure: Throwable,
 )

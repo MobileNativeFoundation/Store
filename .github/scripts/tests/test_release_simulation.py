@@ -188,10 +188,12 @@ for argument in arguments:
     (target.parent / 'maven-metadata.xml').write_text('<metadata/>')
     managed = ''.join(f'<dependency><groupId>{group}</groupId><artifactId>{name}</artifactId>'
                       f'<version>{version}</version></dependency>' for name in artifacts if name != artifact)
+    if project != 'bom':
+        managed = (f'<dependency><groupId>{group}</groupId><artifactId>store6-bom</artifactId>'
+                   f'<version>{version}</version><type>pom</type><scope>import</scope></dependency>')
     files = {'.pom': '<project xmlns="http://maven.apache.org/POM/4.0.0">'
                      f'<groupId>{group}</groupId><artifactId>{artifact}</artifactId><version>{version}</version>'
-                     + (f'<dependencyManagement><dependencies>{managed}</dependencies></dependencyManagement>'
-                        if project == 'bom' else '') + '</project>',
+                     f'<dependencyManagement><dependencies>{managed}</dependencies></dependencyManagement></project>',
              '.module': json.dumps(dict(component=dict(group=group, module=artifact, version=version), variants=[
                  {'name': 'jvm', 'available-at': dict(group=group, module=artifact + '-jvm', version=version)}
                  ] if os.environ.get('STUB_OMIT_TARGET') == project else []))}

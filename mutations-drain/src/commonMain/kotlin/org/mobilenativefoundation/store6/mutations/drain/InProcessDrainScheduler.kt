@@ -7,7 +7,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 
 /**
  * Delay-based scheduler for hosts without an OS scheduler and for tests. Constraints are not
@@ -18,23 +17,19 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *
  * [schedule] throws [IllegalStateException] when [scope] is no longer active.
  */
-@ExperimentalStoreApi
 public class InProcessDrainScheduler(
     private val scope: CoroutineScope,
 ) : DrainScheduler {
     private val timers = MutableStateFlow<Map<String, Job>>(emptyMap())
     private var attached: MutationDrainCoordinator? = null
 
-    @ExperimentalStoreApi
     override fun attach(coordinator: MutationDrainCoordinator): Unit {
         check(attached == null) { "InProcessDrainScheduler is already attached." }
         attached = coordinator
     }
 
-    @ExperimentalStoreApi
     override fun validate(constraints: DrainConstraints): Unit = Unit
 
-    @ExperimentalStoreApi
     override fun schedule(request: DrainRequest): Unit {
         val coordinator =
             checkNotNull(attached) { "InProcessDrainScheduler is not attached." }
@@ -55,7 +50,6 @@ public class InProcessDrainScheduler(
         job.start()
     }
 
-    @ExperimentalStoreApi
     override fun cancel(storeName: String): Unit {
         checkNotNull(attached) { "InProcessDrainScheduler is not attached." }
         timers.remove(storeName)?.cancel()

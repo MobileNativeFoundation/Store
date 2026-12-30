@@ -1,7 +1,6 @@
 package org.mobilenativefoundation.store6.core.seam
 
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -33,7 +32,6 @@ import org.mobilenativefoundation.store6.core.StoreNamespace
  * remove key records but never reset namespace or global watermarks, and watermarks otherwise only
  * advance.
  */
-@ExperimentalStoreApi
 @SubclassOptInRequired(DelicateStoreApi::class)
 public interface Bookkeeper {
     /**
@@ -105,7 +103,6 @@ public interface Bookkeeper {
  * `durablyStale` reflects the exact watermark algebra `max(mark/ns/global) > (success ?: 0)`.
  * A failure-only record therefore reports false until a mark or watermark covers it.
  */
-@ExperimentalStoreApi
 public class KeyStatus(
     /** Metadata from the latest recorded success, or null when none has been recorded. */
     public val meta: StoreMeta?,

@@ -2,7 +2,6 @@ package org.mobilenativefoundation.store6.core.internal
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreException
 import org.mobilenativefoundation.store6.core.seam.KeyStatus
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -32,7 +31,6 @@ internal sealed interface FetchSlot {
  * [outcome] reaches a terminal state either when the owning coroutine publishes its result or
  * when the parent engine begins cancellation.
  */
-@OptIn(ExperimentalStoreApi::class)
 internal class FetchTicket(
     val outcome: CompletableDeferred<FetchOutcome>,
 

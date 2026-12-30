@@ -5,7 +5,7 @@ Store 5 documents eight components: Store, Fetcher, SourceOfTruth, Converter, Va
 | Store 5 component | Store 6 replacement |
 | --- | --- |
 | `Store` | `Store<K, V>` with `stream(key, freshness)`, suspending `get(key, freshness)`, `invalidate*`/`clear*` operations that are aware of namespaces, and explicit `close()` |
-| `Fetcher` | `fetcher { }`, `fetcherOfResult { }`, or the experimental seam `Fetcher` (receives ETags for conditional requests). Last registration wins across all three. Only the `fetcher { }` lambda works without `@OptIn(ExperimentalStoreApi::class)`. |
+| `Fetcher` | `fetcher { }`, `fetcherOfResult { }`, or the seam `Fetcher` (receives ETags for conditional requests). Last registration wins across all three. Up to `6.0.0-alpha04`, only the `fetcher { }` lambda works without `@OptIn(ExperimentalStoreApi::class)`. |
 | `SourceOfTruth` | The seam `SourceOfTruth<K, V>` installed through `persistence(...)`, or a `room`/`sqldelight` adapter |
 | `Converter` | **No direct analog.** Mapping lives in fetcher and persistence callbacks. |
 | `Validator` | Native `Freshness` on each call, `invalidate*`, and the expert `FreshnessValidator` seam for read planning |
@@ -38,7 +38,7 @@ No converter seam exists. A store is typed on one value `V`: map network payload
 
 Store 5's `Validator.isValid(item)` asked one question for each item. Store 6 plans each read from resident availability, freshness metadata, durable staleness, and one of five policies chosen on each call (`CachedOrFetch`, `MaxAge`, `MustBeFresh`, `StaleIfError`, `LocalOnly`). Every `StoreResult.Data` reports `isStale`, and `invalidate*` records staleness directly.
 
-The experimental `FreshnessValidator` seam is not a validity hook for each item. Its pure `plan(context)` returns a fetch plan (`Skip`, `Fetch`, or `Conditional`) for one coherent read snapshot. Most applications should use the native policies.
+The `FreshnessValidator` seam is not a validity hook for each item. Its pure `plan(context)` returns a fetch plan (`Skip`, `Fetch`, or `Conditional`) for one coherent read snapshot. Most applications should use the native policies.
 
 ## Bookkeeper → the journal, with a name collision
 

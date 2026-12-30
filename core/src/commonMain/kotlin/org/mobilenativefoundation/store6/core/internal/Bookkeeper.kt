@@ -3,7 +3,6 @@ package org.mobilenativefoundation.store6.core.internal
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -39,7 +38,7 @@ internal class EngineStoreMeta(
  * fails before mutation instead of wrapping; exhaustion is a practical-lifetime invariant
  * failure, not a recoverable storage failure.
  */
-@OptIn(DelicateStoreApi::class, ExperimentalStoreApi::class)
+@OptIn(DelicateStoreApi::class)
 internal class InMemoryBookkeeper(
     private val beforeMaintenancePublishTestGate: () -> Unit = {},
     initialSequence: Long = 0L,

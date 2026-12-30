@@ -1,5 +1,3 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations.conflicts.docs
 
 import kotlinx.coroutines.test.TestResult

@@ -1,7 +1,6 @@
 package org.mobilenativefoundation.store6.core.seam
 
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 
 /**
  * Supplies wall-clock time only for age and bounds calculations. Implementations must be cheap and
@@ -11,7 +10,6 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * time as an ordering substitute.
  */
 // docs:snippet:guides-extending-wall-clock-seam
-@ExperimentalStoreApi
 @SubclassOptInRequired(DelicateStoreApi::class)
 public interface WallClock {
     /** Returns the current wall-clock time in milliseconds since the Unix epoch. */

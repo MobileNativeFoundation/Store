@@ -1,6 +1,4 @@
 // docs:snippet:mutations-journal-sqldelight-install
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 import org.mobilenativefoundation.store6.mutations.mutationStore
 import org.mobilenativefoundation.store6.mutations.sqldelight.SqlDelightMutationJournalStorage
 

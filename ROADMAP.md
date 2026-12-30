@@ -78,7 +78,8 @@ Not in alpha04: Store 5 interop.
 
 ### 6.0.0-alpha05: target January 2027
 
-- The last planned changes to the core and mutations APIs.
+- The last planned changes to the core and mutations APIs. Calling `mutationStore` no longer needs an
+  opt in to `@ExperimentalStoreApi`.
 - Store 5 interop with migration lint
   ([#834](https://github.com/MobileNativeFoundation/Store/issues/834)).
 - Fixes for known bugs in core, mutations, and the drain scheduler.
@@ -99,8 +100,8 @@ This release contains only fixes.
 - No date makes mutations stable. If the
   [conditions for mutations](STABILITY.md#mutations) are not met, 6.0.0 waits.
 - Paging stays a supported experimental artifact, and `store6-mutations-testing` stays experimental.
-- Creating a journal storage and passing it to a mutation store is stable. Writing your own stays
-  experimental.
+- Some API of core and mutations stays experimental, such as writing your own journal storage. The
+  [stability policy](STABILITY.md#3-artifacts-and-tiers) lists it.
 - `store6-mutations-drain-meeseeks` becomes stable only if it meets its own conditions in the
   [stability table](STABILITY.md#3-artifacts-and-tiers).
 - The migration guides from Store 5 and from Store 4 ship with 6.0.0.

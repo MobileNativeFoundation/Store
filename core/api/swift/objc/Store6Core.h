@@ -293,26 +293,11 @@ __attribute__((swift_name("Store")))
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("StoreBuilder")))
 @interface Store6CoreStoreBuilder<K, V> : Store6CoreBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)bookkeeperBookkeeper:(id<Store6CoreBookkeeper>)bookkeeper __attribute__((swift_name("bookkeeper(bookkeeper:)")));
 - (void)dispatcherDispatcher:(Store6CoreKotlinx_coroutines_coreCoroutineDispatcher *)dispatcher __attribute__((swift_name("dispatcher(dispatcher:)")));
 - (void)fetcherFetch:(id<Store6CoreKotlinSuspendFunction1>)fetch __attribute__((swift_name("fetcher(fetch:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)fetcherFetcher:(id<Store6CoreFetcher>)fetcher __attribute__((swift_name("fetcher(fetcher:)")));
 - (void)fetcherOfResultFetch:(id<Store6CoreKotlinSuspendFunction1>)fetch __attribute__((swift_name("fetcherOfResult(fetch:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)freshnessValidatorValidator:(id<Store6CoreFreshnessValidator>)validator __attribute__((swift_name("freshnessValidator(validator:)")));
 - (void)maxIdleKeysCount:(int32_t)count __attribute__((swift_name("maxIdleKeys(count:)")));
 
@@ -322,23 +307,8 @@ __attribute__((swift_name("StoreBuilder")))
 */
 - (void)overlayOverlay:(id<Store6CoreOverlay>)overlay __attribute__((swift_name("overlay(overlay:)")));
 - (void)parentScopeScope:(id<Store6CoreKotlinx_coroutines_coreCoroutineScope>)scope __attribute__((swift_name("parentScope(scope:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)persistenceSot:(id<Store6CoreSourceOfTruth>)sot __attribute__((swift_name("persistence(sot:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)telemetryTelemetry:(id<Store6CoreStoreTelemetry>)telemetry __attribute__((swift_name("telemetry(telemetry:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)wallClockWallClock:(id<Store6CoreWallClock>)wallClock __attribute__((swift_name("wallClock(wallClock:)")));
 @end
 
@@ -506,7 +476,6 @@ __attribute__((swift_name("AcknowledgementTransaction")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("Bookkeeper")))
@@ -568,11 +537,6 @@ __attribute__((swift_name("Bookkeeper")))
 - (void)statusKey:(id<Store6CoreStoreKey>)key completionHandler:(void (^)(Store6CoreKeyStatus * _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("status(key:completionHandler:)")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((swift_name("FetchPlan")))
 @protocol Store6CoreFetchPlan
 @required
@@ -608,7 +572,6 @@ __attribute__((swift_name("FetchPlanSkip")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("Fetcher")))
@@ -622,11 +585,6 @@ __attribute__((swift_name("Fetcher")))
 - (void)fetchKey:(id<Store6CoreStoreKey>)key etag:(NSString * _Nullable)etag completionHandler:(void (^)(id<Store6CoreFetcherResult> _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("fetch(key:etag:completionHandler:)")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((swift_name("FetcherResult")))
 @protocol Store6CoreFetcherResult
 @required
@@ -666,11 +624,6 @@ __attribute__((swift_name("FetcherResultSuccess")))
 @property (readonly) V value __attribute__((swift_name("value")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("FreshnessContext")))
 @interface Store6CoreFreshnessContext : Store6CoreBase
@@ -696,7 +649,6 @@ __attribute__((swift_name("FreshnessEvidence")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("FreshnessValidator")))
@@ -734,11 +686,6 @@ __attribute__((swift_name("KeyEvents.Written")))
 @property (readonly) Store6CoreOrigin *origin __attribute__((swift_name("origin")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("KeyStatus")))
 @interface Store6CoreKeyStatus : Store6CoreBase
@@ -779,7 +726,6 @@ __attribute__((swift_name("SourceAdoption")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("SourceOfTruth")))
@@ -854,7 +800,6 @@ __attribute__((swift_name("StoreRuntime")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("StoreTelemetry")))
@@ -929,7 +874,6 @@ __attribute__((swift_name("TransactionParticipant")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("TransactionalSourceOfTruth")))
@@ -946,7 +890,6 @@ __attribute__((swift_name("TransactionalSourceOfTruth")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("WallClock")))

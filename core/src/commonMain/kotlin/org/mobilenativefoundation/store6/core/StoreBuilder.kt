@@ -1,5 +1,3 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.core
 
 import kotlinx.coroutines.CoroutineDispatcher
@@ -42,22 +40,16 @@ public fun <K : StoreKey, V : Any> store(
  * @param V the non-null value type produced by the store
  */
 public class StoreBuilder<K : StoreKey, V : Any> internal constructor() {
-    @OptIn(ExperimentalStoreApi::class)
     private var fetcher: Fetcher<K, V>? = null
 
-    @OptIn(ExperimentalStoreApi::class)
     private var sot: SourceOfTruth<K, V>? = null
 
-    @OptIn(ExperimentalStoreApi::class)
     private var wallClock: WallClock = SystemWallClock
 
-    @OptIn(ExperimentalStoreApi::class)
     private var bookkeeper: Bookkeeper = InMemoryBookkeeper()
 
-    @OptIn(ExperimentalStoreApi::class)
     private var validator: FreshnessValidator = DefaultFreshnessValidator
 
-    @OptIn(ExperimentalStoreApi::class)
     private var telemetry: StoreTelemetry? = null
 
     @OptIn(ExperimentalStoreApi::class)
@@ -111,7 +103,6 @@ public class StoreBuilder<K : StoreKey, V : Any> internal constructor() {
      *
      * @param fetcher the fetch source installed for this store
      */
-    @ExperimentalStoreApi
     public fun fetcher(fetcher: Fetcher<K, V>) {
         this.fetcher = fetcher
     }
@@ -193,13 +184,11 @@ public class StoreBuilder<K : StoreKey, V : Any> internal constructor() {
      *
      * @param sot the source of truth used by the store
      */
-    @ExperimentalStoreApi
     public fun persistence(sot: SourceOfTruth<K, V>) {
         this.sot = sot
     }
 
     /** Installs a non-blocking lifecycle observer; leaving it unset preserves the null fast path. */
-    @ExperimentalStoreApi
     public fun telemetry(telemetry: StoreTelemetry) {
         this.telemetry = telemetry
     }
@@ -221,19 +210,16 @@ public class StoreBuilder<K : StoreKey, V : Any> internal constructor() {
      * The default keeps one record per distinct key touched for the store's lifetime; install a
      * persistent implementation when key cardinality can grow without limit.
      */
-    @ExperimentalStoreApi
     public fun bookkeeper(bookkeeper: Bookkeeper) {
         this.bookkeeper = bookkeeper
     }
 
     /** Installs the wall clock used for age and freshness-bound calculations. */
-    @ExperimentalStoreApi
     public fun wallClock(wallClock: WallClock) {
         this.wallClock = wallClock
     }
 
     /** Installs the policy planner used to select a fetch plan for each coherent read snapshot. */
-    @ExperimentalStoreApi
     public fun freshnessValidator(validator: FreshnessValidator) {
         this.validator = validator
     }

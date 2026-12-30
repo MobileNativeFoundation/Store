@@ -1,6 +1,5 @@
 package org.mobilenativefoundation.store6.mutations.drain
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 
 /**
  * A constraint-gated alarm. Implementations invoke the coordinator-bound activation handler for
@@ -13,14 +12,12 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * it. Implementations may transiently hold duplicates, such as during recovery after process
  * death. These duplicates must be bounded and are harmless rather than forbidden.
  */
-@ExperimentalStoreApi
 public interface DrainScheduler {
     /**
      * Binds [coordinator] before any other member is called. This method is called exactly once by
      * [mutationDrainCoordinator]. A second call throws [IllegalStateException]. Calling [schedule]
      * or [cancel] before attachment also throws [IllegalStateException].
      */
-    @ExperimentalStoreApi
     public fun attach(coordinator: MutationDrainCoordinator): Unit
 
     /**
@@ -30,7 +27,6 @@ public interface DrainScheduler {
      * silently downgrading the request. This matches scheduler backends that reject unsupported
      * constraints at schedule time.
      */
-    @ExperimentalStoreApi
     public fun validate(constraints: DrainConstraints): Unit
 
     /**
@@ -39,10 +35,8 @@ public interface DrainScheduler {
      * reported by throwing. The coordinator converts them to [DrainScheduleFailed] advisory
      * events and reports a null scheduled delay in the pass outcome.
      */
-    @ExperimentalStoreApi
     public fun schedule(request: DrainRequest): Unit
 
     /** Cancels the tracked pending activation for [storeName], if any. */
-    @ExperimentalStoreApi
     public fun cancel(storeName: String): Unit
 }

@@ -458,6 +458,18 @@ def publication_versions(repository, version, group, modules, artifacts, expecte
         if not metadata.is_file():
             raise ValueError(f'missing Gradle module metadata: {metadata}')
         data = json.loads(metadata.read_text())
+        if artifact != bom and bom in expected_publications:
+            # Without the BOM, an app can mix versions of modules that call each other's experimental API.
+            imported = [dependency.findtext('m:artifactId', namespaces=ns) for dependency in
+                        root.findall('m:dependencyManagement/m:dependencies/m:dependency', ns)
+                        if dependency.findtext('m:scope', namespaces=ns) == 'import']
+            if bom not in imported:
+                raise ValueError(f'missing BOM import in {pom}')
+            for variant in data.get('variants', []):
+                if ('available-at' not in variant
+                        and variant.get('attributes', {}).get('org.gradle.category') == 'library'
+                        and bom not in [dependency.get('module') for dependency in variant.get('dependencies', [])]):
+                    raise ValueError(f"missing BOM dependency of {variant.get('name')} in {metadata}")
         component = data.get('component', {})
         component_module = component.get('module')
         if component_module == artifact:

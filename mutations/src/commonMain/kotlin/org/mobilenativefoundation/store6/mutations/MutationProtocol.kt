@@ -1,8 +1,5 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -19,13 +16,10 @@ import org.mobilenativefoundation.store6.core.StoreNamespace
  * Consumers construct presence directly (upsert arguments, conflict `Retry(presence)`), so both
  * variants have public constructors.
  */
-@ExperimentalStoreApi
 public sealed interface MutationPresence<out V : Any> {
     /** A value that exists (confirmed) or should exist (projected). */
-    @ExperimentalStoreApi
     public class Present<V : Any> public constructor(
         /** The non-null carried value. */
-        @ExperimentalStoreApi
         public val value: V,
     ) : MutationPresence<V>
 
@@ -35,7 +29,6 @@ public sealed interface MutationPresence<out V : Any> {
      * As a base, [Absent] is an existence precondition: apply only if the entity is still
      * absent. It is never an unconditional write.
      */
-    @ExperimentalStoreApi
     public object Absent : MutationPresence<Nothing>
 }
 
@@ -47,14 +40,11 @@ public sealed interface MutationPresence<out V : Any> {
  * reconstructs the convenience `K` from this exact pair and the engine validates both returned
  * components verbatim.
  */
-@ExperimentalStoreApi
 public class MutationKeyIdentity internal constructor(
     /** Verbatim [StoreNamespace.value] of the effective key. */
-    @ExperimentalStoreApi
     public val namespace: String,
 
     /** Verbatim [StoreKey.canonicalId] of the effective key. */
-    @ExperimentalStoreApi
     public val canonicalId: String,
 )
 
@@ -71,10 +61,8 @@ public class MutationKeyIdentity internal constructor(
  * requested pair; a mismatch is rejected before any transport work. `CancellationException` is
  * always rethrown.
  */
-@ExperimentalStoreApi
 public fun interface MutationKeyResolver<K : StoreKey> {
     /** Returns the key for [identity], or `null` when the pair cannot be resolved. */
-    @ExperimentalStoreApi
     public suspend fun resolve(identity: MutationKeyIdentity): K?
 }
 
@@ -91,7 +79,6 @@ public fun interface MutationKeyResolver<K : StoreKey> {
  * a write that the server hasn't acknowledged, the store moves the write to
  * [MutationStore.deadLetters] with [MutationFailureKind.CODEC] and doesn't send it.
  */
-@ExperimentalStoreApi
 public interface MutationCodec<T : Any> {
     /**
      * Encodes [value] into bytes owned by the caller after return.
@@ -104,11 +91,9 @@ public interface MutationCodec<T : Any> {
      * the copy that a merge receives. If either call throws, the store moves the write to
      * [MutationStore.deadLetters] with [MutationFailureKind.CODEC].
      */
-    @ExperimentalStoreApi
     public fun encode(value: T): ByteArray
 
     /** Decodes [bytes] persisted under [version]; throws when the version or bytes are illegal. */
-    @ExperimentalStoreApi
     public fun decode(version: Int, bytes: ByteArray): T
 }
 
@@ -132,14 +117,11 @@ internal fun <T : Any> MutationCodec<T>.decodeCopied(version: Int, bytes: ByteAr
  * sets before persisting one immutable effect record per key or namespace. The function must be
  * pure: equal inputs must produce structurally equal stale sets.
  */
-@ExperimentalStoreApi
 public class StaleSet<K : StoreKey> public constructor(
     /** Keys whose confirmed values become stale after this mutation's adoption. */
-    @ExperimentalStoreApi
     public val keys: Set<K>,
 
     /** Namespaces invalidated wholesale after this mutation's adoption. */
-    @ExperimentalStoreApi
     public val namespaces: Set<StoreNamespace>,
 )
 
@@ -152,34 +134,26 @@ public class StaleSet<K : StoreKey> public constructor(
  * generation. The selector runs once per newly prepared semantic generation and never on a
  * transport retry.
  */
-@ExperimentalStoreApi
 public class MutationPreconditionCandidate<K : StoreKey, V : Any> internal constructor(
     /** Alone selects the backend entity and feeds preconditions and idempotency. */
-    @ExperimentalStoreApi
     public val identity: MutationKeyIdentity,
 
     /** Process-local adapter context; fields beyond its validated identity are non-authoritative. */
-    @ExperimentalStoreApi
     public val key: K,
 
     /** The opaque public id of the intent whose generation is being prepared. */
-    @ExperimentalStoreApi
     public val mutationId: String,
 
     /** The generation being prepared; a merge prepares `g + 1`, never edits `g`. */
-    @ExperimentalStoreApi
     public val generation: Int,
 
     /** The ordered-capture confirmed base; [MutationPresence.Absent] is an existence precondition. */
-    @ExperimentalStoreApi
     public val base: MutationPresence<V>,
 
     /** The locally projected outcome for this generation. */
-    @ExperimentalStoreApi
     public val mine: MutationPresence<V>,
 
     /** Library-owned snapshot of the captured metadata, before policy selects the frozen result. */
-    @ExperimentalStoreApi
     public val capturedMeta: StoreMeta?,
 )
 
@@ -203,54 +177,41 @@ public class MutationPreconditionCandidate<K : StoreKey, V : Any> internal const
  * `baseMeta` strengthens the existence/value precondition when present; `baseMeta == null` never
  * means an unconditional write — `base` itself is always a precondition.
  */
-@ExperimentalStoreApi
 public class MutationPush<K : StoreKey, V : Any> internal constructor(
     /** Alone selects the backend entity and feeds preconditions and idempotency. */
-    @ExperimentalStoreApi
     public val identity: MutationKeyIdentity,
 
     /** Process-local adapter context; fields beyond its validated identity are non-authoritative. */
-    @ExperimentalStoreApi
     public val key: K,
 
     /** The stable installation/journal identity issuing this push. */
-    @ExperimentalStoreApi
     public val clientId: String,
 
     /** The intent's durable per-client sequence; FIFO and watermark unit. */
-    @ExperimentalStoreApi
     public val clientSequence: Long,
 
     /** The contiguous retired prefix advertised opportunistically for backend receipt cleanup. */
-    @ExperimentalStoreApi
     public val retiredThroughSequence: Long,
 
     /** The opaque public id correlating this push with inspection and events. */
-    @ExperimentalStoreApi
     public val mutationId: String,
 
     /** The semantic attempt generation this push transmits; starts at 1. */
-    @ExperimentalStoreApi
     public val generation: Int,
 
     /** Generation-stable idempotency key; identical across transport retries of one generation. */
-    @ExperimentalStoreApi
     public val idempotencyKey: String,
 
     /** The value-codec version that decodes this generation's base and mine blobs. */
-    @ExperimentalStoreApi
     public val valueCodecVersion: Int,
 
     /** The frozen captured base; always an existence/value precondition. */
-    @ExperimentalStoreApi
     public val base: MutationPresence<V>,
 
     /** The frozen locally projected outcome to apply. */
-    @ExperimentalStoreApi
     public val mine: MutationPresence<V>,
 
     /** The frozen selected precondition metadata; null selects existence/value only. */
-    @ExperimentalStoreApi
     public val baseMeta: StoreMeta?,
 )
 
@@ -269,29 +230,40 @@ public class MutationPush<K : StoreKey, V : Any> internal constructor(
  * failure, such as an expired sign in, throw any other exception that is not a conflict. The write
  * then stays queued.
  */
-@ExperimentalStoreApi
 public class MutationRejectedException public constructor(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)
 
 /**
+ * Thrown by [MutationServer.push] to report that the value on the server changed, so the
+ * precondition of the write no longer holds.
+ *
+ * The write stays queued until a later drain fetches the server's current value. The merge policy
+ * registered in [MutationStoreBuilder.conflicts] then decides whether the store sends the write again.
+ * Without a merge policy, the server's value wins: the write leaves the queue and is not sent again.
+ *
+ * If a write meets three conflicts in a row whose [serverMeta] has the same etag and time, or is null,
+ * the store moves the write to [MutationStore.deadLetters]. The failure then has the kind
+ * [MutationFailureKind.CONFLICT] and the first line of this exception's message, cut at 1,024 UTF-8
+ * bytes. [cause] is not stored.
+ *
+ * @property serverMeta the metadata of the server's current value, or null if the server sent none
+ */
+public class MutationConflictException public constructor(
+    message: String,
+    public val serverMeta: StoreMeta? = null,
+    cause: Throwable? = null,
+) : Exception(message, cause)
+
+/**
  * The application-owned mutation transport.
  *
- * Implementations own deterministic wire encoding of the library-built carriers. A precondition
- * conflict is signalled only through the callable public core door:
- *
- * ```kotlin
- * throw StoreResults.exception(
- *     StoreResults.conflict(serverMeta, message),
- *     cause,
- * )
- * ```
- *
- * A write that the server would refuse again is signalled with [MutationRejectedException].
+ * Implementations own deterministic wire encoding of the library-built carriers. Signal a
+ * precondition conflict with [MutationConflictException], and a write that the server would refuse
+ * again with [MutationRejectedException].
  */
 // docs:snippet:mutations-server-interface
-@ExperimentalStoreApi
 public interface MutationServer<K : StoreKey, V : Any> {
     /**
      * Pushes one immutable attempt generation and returns the backend's acknowledgement.
@@ -307,7 +279,6 @@ public interface MutationServer<K : StoreKey, V : Any> {
      * `FetcherResult.Deleted`. Tombstones stop journal replay; they do not mask a backend that
      * violates this contract.
      */
-    @ExperimentalStoreApi
     public suspend fun push(request: MutationPush<K, V>): MutationAck<K, V>
 
     /**
@@ -320,7 +291,6 @@ public interface MutationServer<K : StoreKey, V : Any> {
      * later pass may resend the same or a greater prefix. A thrown `CancellationException` is
      * rethrown, leaves the server-confirmed prefix unchanged, and prunes nothing.
      */
-    @ExperimentalStoreApi
     public suspend fun retire(request: MutationRetirement): MutationRetirementAck
 }
 // docs:snippet:end
@@ -334,10 +304,8 @@ public interface MutationServer<K : StoreKey, V : Any> {
  *
  * A minor release can add a variant. If your code reads one in a `when`, add an `else` branch.
  */
-@ExperimentalStoreApi
 public sealed interface MutationAck<out K : StoreKey, out V : Any> {
     /** Optional backend entity tag recorded by Store freshness bookkeeping. */
-    @ExperimentalStoreApi
     public val etag: String?
 }
 
@@ -348,17 +316,13 @@ public sealed interface MutationAck<out K : StoreKey, out V : Any> {
  * identity; `null` means the identity is unchanged. A retry of one generation idempotency key
  * must return the same canonical target or the intent parks as a protocol violation.
  */
-@ExperimentalStoreApi
 public class MutationPresentAck<K : StoreKey, V : Any> public constructor(
     /** The backend-authoritative value written into Store's source of truth. */
-    @ExperimentalStoreApi
     public val authoritative: V,
 
-    @ExperimentalStoreApi
     public override val etag: String?,
 
     /** Optional same-namespace canonical redirect; `null` keeps the pushed identity. */
-    @ExperimentalStoreApi
     public val canonicalKey: K?,
 ) : MutationAck<K, V>
 
@@ -370,9 +334,7 @@ public class MutationPresentAck<K : StoreKey, V : Any> public constructor(
  * violates this contract. This variant deliberately has no canonical key, so rekey-on-deletion
  * is unrepresentable in alpha01.
  */
-@ExperimentalStoreApi
 public class MutationAbsentAck<K : StoreKey, V : Any> public constructor(
-    @ExperimentalStoreApi
     public override val etag: String?,
 ) : MutationAck<K, V>
 
@@ -383,14 +345,11 @@ public class MutationAbsentAck<K : StoreKey, V : Any> public constructor(
  * parked or active work. The prefix can include sequences that the server never received, because
  * an app can discard or requeue an intent that was never sent.
  */
-@ExperimentalStoreApi
 public class MutationRetirement internal constructor(
     /** The stable installation/journal identity whose prefix is being confirmed. */
-    @ExperimentalStoreApi
     public val clientId: String,
 
     /** The contiguous locally retired prefix offered for confirmation. */
-    @ExperimentalStoreApi
     public val retiredThroughSequence: Long,
 )
 
@@ -400,10 +359,8 @@ public class MutationRetirement internal constructor(
  * Confirmation is monotonic and cannot exceed its request; the library validates both before
  * persisting the server-confirmed prefix, so this carrier stays plain.
  */
-@ExperimentalStoreApi
 public class MutationRetirementAck public constructor(
     /** The largest client sequence the backend has durably confirmed as retired. */
-    @ExperimentalStoreApi
     public val confirmedThroughSequence: Long,
 )
 
@@ -463,17 +420,13 @@ internal fun <K : StoreKey> requireResolvedKey(
  *
  * A minor release can add an outcome. If your code reads one in a `when`, add an `else` branch.
  */
-@ExperimentalStoreApi
 public sealed interface MutationConflictResolution<out V : Any> {
     /** Retry with a merged outcome; the library persists generation `g + 1` before sending. */
-    @ExperimentalStoreApi
     public class Retry<V : Any> public constructor(
         /** The merged outcome to apply; presence, never nullable `V`. */
-        @ExperimentalStoreApi
         public val value: MutationPresence<V>,
     ) : MutationConflictResolution<V>
 
     /** Accept the authoritative server state and retire without another push. */
-    @ExperimentalStoreApi
     public object ServerWins : MutationConflictResolution<Nothing>
 }

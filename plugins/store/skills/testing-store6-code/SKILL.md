@@ -15,7 +15,7 @@ The testing artifacts are experimental, and Store 6 is in alpha. **If a spelling
 
 - **Artifacts:** `store6-testing` for reads, and `store6-mutations-testing` for journals and mutators. Both are in the group `org.mobilenativefoundation.store`, from `6.0.0-alpha01`. Use the version that the project declares for its other Store 6 artifacts, or import `store6-bom`. Add them to a test source set only.
 - **Packages:** `org.mobilenativefoundation.store6.testing` and `org.mobilenativefoundation.store6.mutations.testing`. `FetcherResult`, `SourceOfTruth`, and `Bookkeeper` are in `org.mobilenativefoundation.store6.core.seam`. `StoreResult`, `Freshness`, `Origin`, and `ExperimentalStoreApi` are in `org.mobilenativefoundation.store6.core`. `InMemoryMutationJournalStorage` is in `org.mobilenativefoundation.store6.mutations.storage`.
-- **Opting in:** every declaration needs `@OptIn(ExperimentalStoreApi::class)`.
+- **Opting in:** every declaration in these two artifacts needs `@OptIn(ExperimentalStoreApi::class)`.
 - **Fakes:** `FakeStore`, `FakeFetcher`, `FakeSourceOfTruth`, `FakeBookkeeper`, `TestWallClock`, `TestStoreResults`, and `TestStoreMeta`. There is no `FakeMutationStore`, `TestStore`, or `StoreTestRule`.
 - **Turbine:** the examples use `app.cash.turbine`. Declare it yourself.
 - **JUnit:** on the JVM and Android, both artifacts depend on JUnit 4 through `kotlin-test-junit`. See [JUnit 5](#junit-5).

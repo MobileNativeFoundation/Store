@@ -3,7 +3,6 @@ package org.mobilenativefoundation.store6.core.seam
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreResult
 
@@ -27,7 +26,6 @@ import org.mobilenativefoundation.store6.core.StoreResult
  * @param K the key type accepted by the fetcher
  * @param V the non-null value type produced by the fetcher
  */
-@ExperimentalStoreApi
 @SubclassOptInRequired(DelicateStoreApi::class)
 public interface Fetcher<K : StoreKey, V : Any> {
     /** Retrieves [key], conditionally against [etag] when one is supplied by the engine. */

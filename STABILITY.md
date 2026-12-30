@@ -42,32 +42,38 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-compose` | Experimental adapter, same graduation. | alpha01 |
 | `store6-graphql` | Experimental (`@ExperimentalStoreApi`). Fetcher integration for GraphQL operations. | alpha01 |
 | `store6-realtime` | Experimental (`@ExperimentalStoreApi`). Bindings from server messages onto stores. | alpha01 |
-| `store6-mutations` | Experimental, separate artifact. Its public API is `@ExperimentalStoreApi`. From 6.0.0-alpha05, the journal storage types need no opt in of their own. Graduates to stable at 6.0.0 under the conditions in [section 8](#mutations). | alpha01 |
-| `store6-mutations-sqldelight` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Durable journal storage backed by SQLDelight. From 6.0.0-alpha05, creating the storage needs no opt in. Same graduation as `store6-mutations`. | alpha01 |
+| `store6-mutations` | Stable track from 6.0.0-alpha05. Before that, every public symbol is `@ExperimentalStoreApi`. Becomes stable at 6.0.0 under the conditions in [section 8](#mutations), which also lists what stays experimental. | alpha01 |
+| `store6-mutations-sqldelight` | Stable track from 6.0.0-alpha05. Durable journal storage backed by SQLDelight. Becomes stable together with `store6-mutations`. | alpha01 |
 | `store6-mutations-testing` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic storage for crash tests. Stays experimental in 6.0.0. | alpha01 |
 | `store6-paging-androidx` | Experimental (`@ExperimentalStoreApi`). Paging 3 interop. | alpha01 |
 | `store6-opentelemetry` | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only. | alpha01 |
 | `store6-ktor` | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit. | alpha01 |
 | `store6-file` | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper. | alpha01 |
-| `store6-mutations-conflicts` | Experimental (`@ExperimentalStoreApi`). Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`. Same graduation as `store6-mutations`. | alpha01 |
+| `store6-mutations-conflicts` | Stable track from 6.0.0-alpha05. Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`. Becomes stable together with `store6-mutations`. | alpha01 |
 | `store6-bom` | Version alignment only. No API surface of its own. | alpha01 |
 | `store6-devtools` | Experimental (`@ExperimentalStoreApi`). Telemetry logger, and a monitor that keeps its state in memory. | alpha02 |
 | `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
-| `store6-mutations-drain` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. Same graduation as `store6-mutations`. | alpha02 |
+| `store6-mutations-drain` | Stable track from 6.0.0-alpha05. Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. Becomes stable together with `store6-mutations`. | alpha02 |
 | `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only. Graduates to stable at 6.0.0 if [#831](https://github.com/MobileNativeFoundation/Store/issues/831) and [#891](https://github.com/MobileNativeFoundation/Store/issues/891) are fixed and a test shows that it can schedule a drain on JS. Otherwise it stays experimental, and 6.0.0 does not wait for it. | alpha02 |
 | `store6-swift` | Experimental. Swift package for iOS and macOS apps, published on GitHub and not on Maven Central. | alpha04 (target) |
 
 `store5-interop` targets 6.0.0-alpha05 and is not in alpha03.
 
-Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points
-for fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
-These types are `@ExperimentalStoreApi`, so you must opt in explicitly to implement one. The package
-is a **freeze candidate and is not frozen.** One type in it is different: `TransactionParticipant`
-is `@InternalStoreApi`, and only the adapters that ship with Store may implement it.
+A type on the stable track needs no opt in to `@ExperimentalStoreApi`, but its API can change until it
+freezes in beta01.
 
-The atomicity work on the acknowledgement path shipped in 6.0.0-alpha03, so `Overlay` and
-`StoreWriteHandle` can freeze with the rest of core at beta01. Their final shapes are planned for
-6.0.0-alpha05.
+Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points.
+Up to 6.0.0-alpha04, all its types are `@ExperimentalStoreApi`, except `TransactionParticipant`. From
+6.0.0-alpha05 it has three tiers:
+
+| Tier | Types |
+|---|---|
+| Stable track | `Fetcher`, `FetcherResult`, `SourceOfTruth`, `TransactionalSourceOfTruth`, `Bookkeeper`, `KeyStatus`, `FreshnessValidator`, `FreshnessContext`, `FetchPlan`, `StoreTelemetry`, `WallClock` |
+| Experimental, also in 6.0.0 | `Overlay`, `StoreWriteHandle`, `SourceAdoption`, `FreshnessEvidence`, `AcknowledgementTransaction`, `StoreRuntime`, `KeyEvents`, `StoreResults` |
+| `@InternalStoreApi` | `TransactionParticipant`. Only the adapters that ship with Store may implement it. |
+
+To implement one of the interfaces on the stable track, you opt in to `@DelicateStoreApi`. The
+function `overlay` of the core builder and the function `runtime` stay experimental too.
 
 Recompile custom `StoreWriteHandle` and `Overlay` implementations against this version. The new
 acknowledgement methods and the projection methods that take adoption into account have Kotlin
@@ -76,6 +82,10 @@ compiled implementations do not gain binary compatibility from those defaults. T
 `StoreWriteHandle.applyAcknowledgement` marks stale and applies without confirming freshness or
 supplying adoption proof. The default `StoreWriteHandle.commitAcknowledgement` throws
 `UnsupportedOperationException`.
+
+From 6.0.0-alpha05, every Store artifact depends on `store6-bom`. Gradle then uses one version for all
+Store artifacts in an app. This is needed because the artifacts call experimental API of each other,
+which a minor release can change.
 
 For the supported targets, see the [platform matrix](docs/store6/platforms.md).
 
@@ -154,15 +164,18 @@ The following subsections state what `store6-mutations` guarantees in 6.0.0-alph
 
 ### (a) The tier
 
-The module is experimental and ships in its own artifact, and every public symbol is
-`@ExperimentalStoreApi`. Shapes can change in any release before beta01.
+The module ships in its own artifact. Up to 6.0.0-alpha04, every public symbol is
+`@ExperimentalStoreApi`. From 6.0.0-alpha05, the module is on the stable track, and an app uses it
+without that opt in. Shapes can change in any release before beta01.
 
-From 6.0.0-alpha05, `MutationJournalStorage`, `InMemoryMutationJournalStorage` and
-`SqlDelightMutationJournalStorage` need no opt in of their own. An app that creates one still opts in
-to call `mutationStore`. Writing your own journal storage stays experimental, also after the module
-becomes stable. To implement `MutationJournalStorage`, you opt in to `@DelicateStoreApi` and
-`@ExperimentalStoreApi`. A minor release can add functions to `MutationJournalTransaction` and change
-the record types of the `mutations.storage` package.
+These parts stay `@ExperimentalStoreApi`, also after the module becomes stable:
+
+- **Writing your own journal storage.** To implement `MutationJournalStorage`, you opt in to
+  `@DelicateStoreApi` and `@ExperimentalStoreApi`. A minor release can add functions to
+  `MutationJournalTransaction` and change the record types of the `mutations.storage` package. Creating
+  a storage that ships with Store and passing it to `mutationStore` needs no opt in.
+- **`MutationFailureKind.named`**, which a custom journal storage uses to read a saved failure kind.
+- **`MutationStore.keyEvents`**, because it returns the experimental `KeyEvents`.
 
 Graduation to stable is planned for 6.0.0. The date of 6.0.0 is a target and not a schedule. Graduation
 requires all of the following:

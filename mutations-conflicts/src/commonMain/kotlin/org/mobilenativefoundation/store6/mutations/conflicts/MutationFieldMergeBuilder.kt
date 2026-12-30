@@ -1,8 +1,5 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations.conflicts
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.mutations.MutationPresence
 
 internal typealias MutationFieldMergeRegistration<V> =
@@ -20,13 +17,11 @@ internal typealias MutationFieldMergeRegistration<V> =
  * unregistered locally-mutated field. Forgetting one silently surrenders that field's local edit.
  * Register every field the app mutates locally.
  */
-@ExperimentalStoreApi
 public class MutationFieldMergeBuilder<V : Any> internal constructor() {
     private val registrations = mutableListOf<MutationFieldMergeRegistration<V>>()
     private var isSealed: Boolean = false
 
     /** Registers one field; contested values resolve by the policy's onBothChanged bias. */
-    @ExperimentalStoreApi
     public fun <F> field(
         get: (V) -> F,
         set: (V, F) -> V,
@@ -35,7 +30,6 @@ public class MutationFieldMergeBuilder<V : Any> internal constructor() {
     }
 
     /** Registers one field with a caller-owned combiner for contested values. */
-    @ExperimentalStoreApi
     public fun <F> field(
         get: (V) -> F,
         set: (V, F) -> V,

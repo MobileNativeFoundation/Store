@@ -1,13 +1,9 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations.conflicts
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.mutations.MutationConflictResolution
 import org.mobilenativefoundation.store6.mutations.MutationPresence
 
 /** Factories for merge policies accepted by the mutation conflict builder. */
-@ExperimentalStoreApi
 public object MutationMerges {
 
     /**
@@ -20,7 +16,6 @@ public object MutationMerges {
      * policy exists so the choice is explicit in code review, pairs with a caller-supplied
      * `precondition { }`, and names the default.
      */
-    @ExperimentalStoreApi
     public fun <V : Any> serverWins(): MutationMergeFunction<V> =
         { _, _, _ -> MutationConflictResolution.ServerWins }
 
@@ -36,7 +31,6 @@ public object MutationMerges {
      * on every rejection never trips the bound, so client-wins retries indefinitely at drain
      * cadence against such a server.
      */
-    @ExperimentalStoreApi
     public fun <V : Any> clientWins(): MutationMergeFunction<V> =
         { _, mine, _ -> MutationConflictResolution.Retry(mine) }
 
@@ -59,7 +53,6 @@ public object MutationMerges {
      * server-assigned or hybrid stamps. A [writtenAt] function that throws parks the intent with
      * kind `CONFLICT` and detail `"merge-failed"`.
      */
-    @ExperimentalStoreApi
     public fun <V : Any> lastWriteWins(
         onMineAbsent: MutationConflictBias = MutationConflictBias.THEIRS,
         onTheirsAbsent: MutationConflictBias = MutationConflictBias.THEIRS,
@@ -122,7 +115,6 @@ public object MutationMerges {
      * them. A [merge] function that throws parks the intent with kind `CONFLICT` and detail
      * `"merge-failed"`.
      */
-    @ExperimentalStoreApi
     public fun <V : Any> threeWay(
         onMineAbsent: MutationConflictBias = MutationConflictBias.THEIRS,
         onTheirsAbsent: MutationConflictBias = MutationConflictBias.THEIRS,
@@ -214,7 +206,6 @@ public object MutationMerges {
      * `get`, `set`, and `combine` must be pure and deterministic. A throw parks the intent with
      * kind `CONFLICT` and detail `"merge-failed"`.
      */
-    @ExperimentalStoreApi
     public fun <V : Any> fields(
         onMineAbsent: MutationConflictBias = MutationConflictBias.THEIRS,
         onTheirsAbsent: MutationConflictBias = MutationConflictBias.THEIRS,

@@ -1,6 +1,4 @@
 // docs:snippet:mutations-conflicts-policy
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.mutations.MutationConflictResolution
 import org.mobilenativefoundation.store6.mutations.MutationPresence

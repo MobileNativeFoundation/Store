@@ -3,11 +3,11 @@
 Store 6 is in alpha. Its first release on Maven Central is 6.0.0-alpha01. Install
 `org.mobilenativefoundation.store:store6-mutations` as the quickstart's Install section shows.
 
-## Experimental tier
+## Stability tier
 
-`store6-mutations` is a separate, experimental artifact. Its public API is marked
-`@ExperimentalStoreApi` and can change in any release. The journal storage types need no opt in of
-their own, but calling `mutationStore` does.
+`store6-mutations` is a separate artifact on the stable track. Its API is not frozen until the beta01
+freeze candidate. Writing your own journal storage stays experimental: `MutationJournalTransaction` and
+the record types are marked `@ExperimentalStoreApi` and can change in any release.
 
 ## Durable acknowledgement
 

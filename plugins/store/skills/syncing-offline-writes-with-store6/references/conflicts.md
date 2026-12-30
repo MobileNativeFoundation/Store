@@ -1,6 +1,6 @@
 # Conflicts
 
-A conflict starts only when `push` throws `StoreResults.exception(StoreResults.conflict(serverMeta, message))`. See [server.md](server.md#map-the-outcome).
+A conflict starts only when `push` throws `StoreResults.exception(StoreResults.conflict(serverMeta, message))`. From `6.0.0-alpha05`, throw `MutationConflictException(message, serverMeta)` instead, which needs no opt in. The first form still works. See [server.md](server.md#map-the-outcome).
 
 ## How a conflict resolves
 

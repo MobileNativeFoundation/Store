@@ -109,6 +109,14 @@ internal fun Project.configureStore6Module() {
             }
         }
 
+        // The modules call experimental API of each other, which can change in a minor release. The
+        // BOM makes Gradle pick one version for all of them in an app.
+        sourceSets.matching { it.name == "commonMain" }.configureEach {
+            dependencies {
+                api(project.dependencies.platform(project(":bom")))
+            }
+        }
+
         // matching{} (not getByName): in the subset variant these source sets appear only
         // once the module declares its targets, after this plugin has applied.
         sourceSets.matching { it.name == "commonTest" }.configureEach {

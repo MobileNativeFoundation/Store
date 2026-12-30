@@ -9,7 +9,7 @@ description: Use when an app writes data through Store 6 (org.mobilenativefounda
 
 A mutation store records each write in a journal, shows it in `stream` at once, and sends it to your server when something calls `drain`. **Nothing sends a write by itself.** Your app owns the journal storage, the server call, and the trigger.
 
-The whole mutation API is experimental, and Store 6 is in alpha. Confirm that the team accepts an API that can change in any release. **If a spelling is not in this skill, its references, the linked pages, or Store 6 source that you can check, assume it does not exist and say so.**
+Store 6 is in alpha, and the mutation API is experimental in every release up to `6.0.0-alpha04`. From `6.0.0-alpha05`, it needs almost no opt in, but it can still change until `6.0.0-beta01`. Confirm that the team accepts an API that can change in any release. **If a spelling is not in this skill, its references, the linked pages, or Store 6 source that you can check, assume it does not exist and say so.**
 
 ## Ground truth
 
@@ -25,7 +25,7 @@ The whole mutation API is experimental, and Store 6 is in alpha. Confirm that th
 
   Before you add a drain artifact, check that [Maven Central](https://repo1.maven.org/maven2/org/mobilenativefoundation/store/store6-bom/maven-metadata.xml) lists `6.0.0-alpha02` or later.
 - **Packages:** `org.mobilenativefoundation.store6.mutations`, `.mutations.sqldelight`, `.mutations.conflicts`, `.mutations.drain`, and `.mutations.drain.meeseeks`. `MutationJournalStorage` and `InMemoryMutationJournalStorage` are in `.mutations.storage`. `StoreResults`, `FetcherResult`, `SourceOfTruth`, and `Bookkeeper` are in `org.mobilenativefoundation.store6.core.seam`. `StoreResult`, `Origin`, `Freshness`, and `ExperimentalStoreApi` are in `org.mobilenativefoundation.store6.core`.
-- **Opting in:** every declaration needs `@OptIn(ExperimentalStoreApi::class)`.
+- **Opting in:** up to `6.0.0-alpha04`, every declaration needs `@OptIn(ExperimentalStoreApi::class)`. From `6.0.0-alpha05`, `mutationStore` and the types that it takes do not. `StoreResults`, `keyEvents`, `store6-mutations-drain-meeseeks`, `store6-mutations-testing`, your own journal storage, and the sources of truth and bookkeepers from `store6-sqldelight`, `store6-room`, and `store6-file` still need it.
 - **Factory:** `mutationStore(registry, server, keyResolver, valueCodecVersion, valueCodec) { fetcherOfResult { } }` returns a `MutationStore<K, V>`, which is also a `Store<K, V>`. The block also takes `persistence`, `bookkeeper`, `journalStorage`, `conflicts`, `clientId`, `freshnessValidator`, `telemetry`, `wallClock`, and `maxIdleKeys`. From `6.0.0-alpha03`, it also takes `dispatcher(...)`, which sets where fetches run, and `parentScope(...)`, which closes the store when the scope is cancelled.
 - **Writing:** `mutate(key, ref, args)` adds one write to the journal and returns its mutation id. It does not send it. `MutableStore`, `Updater`, and `store.write(...)` do not exist in Store 6.
 - **Sending:** a drain is one pass, and it does not loop until a push succeeds.
@@ -171,7 +171,7 @@ private suspend fun attempt(send: suspend () -> Unit) {
 | One journal shared by two mutation stores | On `6.0.0-alpha01`, a global drain in one store moves the other store's writes to `deadLetters()`. From `6.0.0-alpha02`, the second open store throws `IllegalStateException` on its first read or write. Use one database for each store. |
 | Creating a new store on a journal without closing the old store | From `6.0.0-alpha02`, the new store throws `IllegalStateException` until the old one closes. Keep one store for each journal, and call `close()` before you replace it. |
 | `withTimeout` inside `push` | Its timeout is a `CancellationException`, so it cancels the whole drain. Use `withTimeoutOrNull` and throw another exception on `null`. |
-| Throwing any exception for HTTP 409 or 412 | Only `StoreResults.exception(StoreResults.conflict(...))` is a conflict. After any other exception except `MutationRejectedException`, the store sends the same write again. |
+| Throwing any exception for HTTP 409 or 412 | Only `StoreResults.exception(StoreResults.conflict(...))` is a conflict, and from `6.0.0-alpha05` also `MutationConflictException`. After any other exception except `MutationRejectedException`, the store sends the same write again. |
 | Expecting one drain to resolve a conflict | The first pass records it and stops. A later pass fetches the server's value and then merges. `drain()` waits for the backoff first, and `drain(key)` does not. |
 | Treating a write that the server rejects as a failed request | The store sends it again without a limit, and it blocks every other write in the namespace. Throw `MutationRejectedException` for it, or a conflict before `6.0.0-alpha04`. |
 | Reading a clock in a projector | The projector runs many times. Put the timestamp in the arguments. |
