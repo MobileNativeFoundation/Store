@@ -885,6 +885,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     event = event,
                                     attribution = matchingAttribution,
                                     consumedAttribution = tag,
+                                ) ?: recordForCurrentSameValueEnvelopeLocked(
+                                    event = event,
+                                    consumedAttribution = tag,
                                 )
                             }
                         }
@@ -991,14 +994,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     event = event,
                     attribution = matchingAttribution,
                     consumedAttribution = retainedConsumedAttribution,
-                ) ?: if (provisionalRow.dropNonmatchingOnCommit) {
-                    recordForCurrentSameValueEnvelopeLocked(
-                        event = event,
-                        consumedAttribution = retainedConsumedAttribution,
-                    )
-                } else {
-                    null
-                }
+                ) ?: recordForCurrentSameValueEnvelopeLocked(
+                    event = event,
+                    consumedAttribution = retainedConsumedAttribution,
+                )
             } else {
                 mapReaderRowLocked(
                     readerGen = readerGen,
@@ -1097,8 +1096,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         if (!committedEnvelope.matchesWriterAttribution(value, attribution)) return null
 
         if (currentEnvelope.value != value) return null
+        // A 304 changes the origin to FETCHER, and confirmFresh keeps the origin.
         if (
-            currentEnvelope.directRevalidationOwner == null &&
+            currentEnvelope.origin != Origin.FETCHER &&
             currentEnvelope.origin != committedEnvelope.origin
         ) {
             return null
@@ -1144,7 +1144,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         )
     }
 
-    /** Reuses the live same-value envelope for a fenced exact row after residence advancement. */
+    /** Reuses the live same-value envelope for an exact row after residence advancement. */
     private fun recordForCurrentSameValueEnvelopeLocked(
         event: RawReaderEvent.Row<V>,
         consumedAttribution: AttributionTag?,
