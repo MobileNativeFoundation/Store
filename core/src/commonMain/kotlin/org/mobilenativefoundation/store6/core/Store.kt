@@ -96,6 +96,14 @@ public interface Store<K : StoreKey, out V : Any> {
      * The stale mark is durable and survives process restart until a later successful fetch or
      * revalidation clears it.
      *
+     * Do not call this function, [invalidateNamespace], or [invalidateAll] in a fetcher. If the
+     * fetch succeeds, it clears the stale mark that its own fetcher set for its own key. In these
+     * cases a key can stay stale, and active streams can fetch again without end:
+     * - The fetch fails.
+     * - The fetcher makes the call in another coroutine scope, such as an application scope or
+     *   `runBlocking`.
+     * - The fetchers of two or more keys make each other's keys stale.
+     *
      * @param key the key to invalidate
      * @throws StoreException if persisting the stale mark fails; resident state is not signaled
      * @throws IllegalStateException if the store is already closed
@@ -108,6 +116,9 @@ public interface Store<K : StoreKey, out V : Any> {
      * The durable namespace watermark covers keys whether or not they are currently resident.
      * Resident streams are signaled on return unless a later successful fetch already superseded
      * the watermark.
+     *
+     * Do not call this function in a fetcher, because active streams can then fetch again without
+     * end. [invalidate] describes the cases.
      *
      * @param namespace the namespace to invalidate
      * @throws StoreException if persisting the namespace watermark fails; resident state is not
@@ -122,6 +133,9 @@ public interface Store<K : StoreKey, out V : Any> {
      * The durable global watermark covers every namespace, including keys that are not currently
      * resident. Resident streams are signaled on return unless a later successful fetch already
      * superseded the watermark.
+     *
+     * Do not call this function in a fetcher, because active streams can then fetch again without
+     * end. [invalidate] describes the cases.
      *
      * @throws StoreException if persisting the global watermark fails; resident state is not
      * signaled
