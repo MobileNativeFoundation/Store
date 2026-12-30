@@ -298,3 +298,14 @@ announce availability or replace installation text that applies only to the prer
 Set the root `VERSION_NAME` to the next development version. Preserve the released source SHA,
 artifact inventory, BOM and POM inventory, consumer evidence, release receipt, notes, and known limitations.
 Keep the selected target for the next alpha in the published notes.
+
+Save the journals that this version writes, so that each later version is tested against them. When the
+version resolves from Maven Central, run this command with the released version:
+
+```shell
+./gradlew -p tooling/journal-fixtures run -PstoreVersion=6.0.0-alpha04
+```
+
+Commit the new file in `mutations-sqldelight/src/jvmTest/resources/released-journals`.
+`ReleasedJournalUpgradeTest` reads every file in that folder. Don't change or remove the file of an earlier
+version.
