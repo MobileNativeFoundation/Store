@@ -10,9 +10,7 @@ the app about 4 MB bigger.
 
 ## Add the package
 
-The first version with this package is 6.0.0-alpha04. If it isn't in the
-[list of releases](https://github.com/MobileNativeFoundation/Store/releases) yet, you can
-[build the package yourself](#develop-the-package). To add it to an app in Xcode:
+The first version with this package is 6.0.0-alpha04. To add it to an app in Xcode:
 
 1. Choose **File > Add Package Dependencies** and enter
    `https://github.com/MobileNativeFoundation/Store`.
