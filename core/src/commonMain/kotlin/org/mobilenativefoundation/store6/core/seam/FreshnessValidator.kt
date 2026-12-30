@@ -35,7 +35,13 @@ public class FreshnessContext(
      */
     public val nowEpochMillis: Long,
 
-    /** The durable bookkeeping posture captured before the corresponding engine-state snapshot. */
+    /**
+     * The durable bookkeeping posture captured before the corresponding engine-state snapshot.
+     *
+     * A stale mark from before the fetch that last confirmed the resident value does not count here.
+     * If the bookkeeper failed to record that fetch, it still reports the mark, but
+     * [KeyStatus.durablyStale] is false. A later mark counts.
+     */
     public val status: KeyStatus? = null,
 )
 
