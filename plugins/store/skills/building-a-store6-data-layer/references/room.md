@@ -1,6 +1,6 @@
 # Room 3 (`room`)
 
-Sidecar schema and DAO wiring. API spellings below match the `v6.0.0-alpha01` tag.
+Sidecar schema and DAO wiring. API spellings below match the `v6.0.0-alpha03` tag.
 
 Packages: `androidx.room3.*` (not `androidx.room`), `androidx.sqlite.SQLiteConnection`, `org.mobilenativefoundation.store6.room.*`. The builder is the `store` function declared at the top level (`import org.mobilenativefoundation.store6.core.store`). There is no `core.store` package.
 

@@ -111,13 +111,13 @@ class UserFreshnessTest {
 
 ## Time in tests
 
-A real store runs its work on `Dispatchers.Default`. It does not follow the virtual clock of `runTest`:
+By default, a real store runs its work on `Dispatchers.Default`. It then does not follow the virtual clock of `runTest`:
 
 - `advanceUntilIdle()` and `runCurrent()` do not wait for the store. Wait for a result instead: call `get`, or collect `stream` until the expected value arrives.
 - `withTimeout(5.seconds) { store.get(key) }` in `runTest` can fail at once, because virtual time jumps ahead while the store works. Use the `timeout` parameter of `runTest`, or wrap the call in `withContext(Dispatchers.Default)`.
 - `delay` in a fetcher waits in real time. To hold a fetch open, suspend it on a `CompletableDeferred` and complete that from the test.
 - `advanceTimeBy` does not make data older. Install a `TestWallClock` with `wallClock(clock)` and call `clock.advanceBy(...)`.
-- There is no builder option for the store's dispatcher in `6.0.0-alpha01`.
+- To run fetches in virtual time, pass `dispatcher(StandardTestDispatcher(testScheduler))` in the builder. `store { }` takes it from `6.0.0-alpha02`, and `mutationStore` from `6.0.0-alpha03`. A `delay` in a fetcher then follows `advanceTimeBy`. Value ages still come from the wall clock. In `6.0.0-alpha01` there is no such option.
 
 `FakeStore` does not start its own coroutines, so it works with virtual time. Its `Data.age` still comes from its own `wallClock`.
 
@@ -153,10 +153,10 @@ After either change, check in the test report that the inherited tests ran.
 
 ## Documentation pages
 
-The pages describe the release that the [quickstart](https://store.mattramotar.dev/llms/store6/quickstart.md) names. For another version, check each spelling against the API dump at that version's tag, for example <https://raw.githubusercontent.com/MobileNativeFoundation/Store/v6.0.0-alpha01/testing/api/jvm/testing.api>.
+The pages describe the release that the [quickstart](https://store.mattramotar.dev/llms/store6/quickstart.md) names. For another version, check each spelling against the API dump at that version's tag, for example <https://raw.githubusercontent.com/MobileNativeFoundation/Store/v6.0.0-alpha03/testing/api/jvm/testing.api>.
 
 [guides/testing](https://store.mattramotar.dev/llms/store6/guides/testing.md), [mutations/testing](https://store.mattramotar.dev/llms/store6/mutations/testing.md), [concepts/freshness](https://store.mattramotar.dev/llms/store6/concepts/freshness.md), [concepts/read-contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md)
 
 ---
 
-Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`). The drain coordinator test needs `6.0.0-alpha02` and was verified against commit `53d06b7b` on the `store6` branch, before that release. Verify spellings again if you target another release.
+Last verified against the `v6.0.0-alpha03` tag (`d12bafa9`). Verify spellings again if you target another release.
