@@ -232,6 +232,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 readerSession = 0L,
                 readerSessionActive = false,
                 pendingWriteAttribution = null,
+                pendingWriteFollowsUnreportedWrite = false,
             ),
         )
 
@@ -638,24 +639,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         -> ActiveRawPhase.OtherBeforeMatching(activeObservation)
                     }
                 }
-            val activeExactSupersedesPending =
+            // A row that matches only the active write leaves the fence in place, because an
+            // earlier write can have saved the same value.
+            val fenceEnds =
                 value != null &&
-                    activeWriteAttribution != null &&
-                    activeWriteAttribution.value == value
+                    pendingWriteAttribution?.value == value &&
+                    !current.pendingWriteFollowsUnreportedWrite
             val updated =
                 current.copy(
                     latestRawSequence = nextSequence,
                     activeRawPhase = nextPhase,
-                    pendingWriteAttribution =
-                        if (
-                            value != null &&
-                            (pendingWriteAttribution?.value == value ||
-                                activeExactSupersedesPending)
-                        ) {
-                            null
-                        } else {
-                            pendingWriteAttribution
-                        },
+                    pendingWriteAttribution = pendingWriteAttribution.takeUnless { fenceEnds },
                 )
             if (writeObservationBoundary.compareAndSet(current, updated)) {
                 return RawReaderEvent.Row(
@@ -2279,20 +2273,25 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         while (true) {
             val current = writeObservationBoundary.value
             val nextSequence = current.successfulSequence + 1L
-            val pendingWriteAttribution =
-                if (
-                    current.readerSessionActive &&
-                    current.activeRawPhase !is ActiveRawPhase.Matching
-                ) {
-                    current.activeAttribution ?: current.pendingWriteAttribution
-                } else {
-                    current.pendingWriteAttribution
-                }
+            val pending = current.pendingWriteAttribution
+            val active = current.activeAttribution
+            val fences =
+                current.readerSessionActive &&
+                    active != null &&
+                    (pending != null || current.activeRawPhase !is ActiveRawPhase.Matching)
             val updated =
                 current.copy(
                     successfulSequence = nextSequence,
                     activeRawPhase = ActiveRawPhase.Unobserved,
-                    pendingWriteAttribution = pendingWriteAttribution,
+                    pendingWriteAttribution = if (fences) active else pending,
+                    pendingWriteFollowsUnreportedWrite =
+                        if (fences) {
+                            pending != null &&
+                                (current.pendingWriteFollowsUnreportedWrite ||
+                                    pending.value != active.value)
+                        } else {
+                            current.pendingWriteFollowsUnreportedWrite
+                        },
                 )
             if (writeObservationBoundary.compareAndSet(current, updated)) {
                 return ClosedWriteBoundary(
@@ -6825,7 +6824,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val activeRawPhase: ActiveRawPhase,
         val readerSession: Long,
         val readerSessionActive: Boolean,
+        /** The last write, until the reader reports its row. Rows before it can be outdated. */
         val pendingWriteAttribution: AttributionTag?,
+        /**
+         * True if the reader had not reported the row of an earlier write with another value when
+         * [pendingWriteAttribution] was saved. A row that matches can then belong to a still
+         * earlier write with the same value, so it does not end the fence. A new session does.
+         */
+        val pendingWriteFollowsUnreportedWrite: Boolean,
     )
 
     private data class ClosedWriteBoundary(
