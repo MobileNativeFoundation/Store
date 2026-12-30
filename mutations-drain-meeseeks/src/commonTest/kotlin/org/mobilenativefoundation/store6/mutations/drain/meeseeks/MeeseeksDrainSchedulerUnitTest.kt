@@ -147,6 +147,50 @@ class MeeseeksDrainSchedulerUnitTest {
     }
 
     @Test
+    fun taskDeletedBeforeRescheduleIsReplaced() = runTest {
+        val manager = ScriptedBGTaskManager()
+        val scheduler = attachedScheduler(manager)
+        scheduler.schedule(drainRequest())
+        manager.clearCalls()
+        manager.deleteOnReschedule = true
+
+        scheduler.schedule(drainRequest(delaySeconds = 9))
+
+        assertEquals(
+            listOf("status:1", "reschedule:1", "status:1", "schedule:2"),
+            manager.calls,
+        )
+        assertEquals(TaskId("2"), scheduler.trackedTaskIds["users"])
+
+        val recoveredManager = ScriptedBGTaskManager()
+        recoveredManager.listedTasks =
+            listOf(scheduledTask(TaskId("old"), TaskStatus.Pending, StoreDrainPayload("users")))
+        recoveredManager.deleteOnReschedule = true
+        val recoveredScheduler = attachedScheduler(recoveredManager)
+
+        recoveredScheduler.schedule(drainRequest())
+
+        assertEquals(
+            listOf("list", "reschedule:old", "status:old", "schedule:1"),
+            recoveredManager.calls,
+        )
+        assertEquals(TaskId("1"), recoveredScheduler.trackedTaskIds["users"])
+    }
+
+    @Test
+    fun rescheduleFailureOfAnExistingTaskIsThrown() = runTest {
+        val manager = ScriptedBGTaskManager()
+        val scheduler = attachedScheduler(manager)
+        scheduler.schedule(drainRequest())
+        manager.clearCalls()
+        manager.throwOnReschedule = true
+
+        assertFailsWith<IllegalStateException> { scheduler.schedule(drainRequest()) }
+
+        assertEquals(listOf("status:1", "reschedule:1", "status:1"), manager.calls)
+    }
+
+    @Test
     fun concurrentSchedulesConverge() = runTest {
         val manager = ScriptedBGTaskManager()
         val scheduler = attachedScheduler(manager)
@@ -315,6 +359,7 @@ private class ScriptedBGTaskManager : BGTaskManager {
 
     var listedTasks: List<ScheduledTask> = emptyList()
     var throwOnReschedule: Boolean = false
+    var deleteOnReschedule: Boolean = false
 
     val calls: List<String>
         get() = state.value.calls
@@ -363,6 +408,16 @@ private class ScriptedBGTaskManager : BGTaskManager {
     ): TaskId {
         record("reschedule:${id.value}")
         if (throwOnReschedule) error("scripted reschedule rejection")
+        if (deleteOnReschedule) {
+            update { current ->
+                State(
+                    nextId = current.nextId,
+                    calls = current.calls,
+                    statuses = current.statuses - id,
+                )
+            }
+            error("scripted missing task")
+        }
         setStatus(id, TaskStatus.Pending)
         return id
     }
