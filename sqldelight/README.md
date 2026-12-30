@@ -2,7 +2,7 @@
 
 `sqldelight` persists Store 6 values and durable freshness metadata in one SQLDelight database. The adapter leaves your generated schema unchanged and creates its own four `store6_meta*` sidecar tables when it is constructed.
 
-The Store 6 seam is a freeze candidate and is not frozen. See [STABILITY.md](../STABILITY.md).
+Up to `6.0.0-alpha04`, the adapters need `@OptIn(ExperimentalStoreApi::class)`. The API can still change until `6.0.0-beta01`. See [STABILITY.md](../STABILITY.md).
 
 ## Add Store 6 to an existing schema
 

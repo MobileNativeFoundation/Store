@@ -2,7 +2,6 @@ package org.mobilenativefoundation.store6.room
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 
 /**
  * Adapter-owned bookkeeping sidecar.
@@ -11,7 +10,6 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * [Store6BookkeeperDao] accessor, and migrate existing databases with
  * [Store6RoomSchema.createTables]. This sidecar requires no changes to user tables.
  */
-@ExperimentalStoreApi
 @Entity(
     tableName = "store6_bookkeeping",
     primaryKeys = ["namespace", "canonical_id"],

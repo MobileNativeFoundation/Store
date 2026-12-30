@@ -1,12 +1,9 @@
-@file:OptIn(ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.compose
 
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.StoreResult
 import org.mobilenativefoundation.store6.testing.TestStoreResults

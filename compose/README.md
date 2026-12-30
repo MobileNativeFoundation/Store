@@ -1,7 +1,8 @@
 # compose
 
-This module integrates Store 6 with Compose Multiplatform. Everything here is `@ExperimentalStoreApi`.
-The seam it consumes is a freeze candidate and is not frozen. See [STABILITY.md](../STABILITY.md).
+This module integrates Store 6 with Compose Multiplatform. Up to `6.0.0-alpha04`, everything here is
+`@ExperimentalStoreApi`. From `6.0.0-alpha05`, it needs no opt in, but the API can still change until
+`6.0.0-beta01`. See [STABILITY.md](../STABILITY.md).
 
 ## Entry points
 
@@ -36,7 +37,7 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Store
 import org.mobilenativefoundation.store6.core.StoreResult
 
-@OptIn(ExperimentalStoreApi::class)
+@OptIn(ExperimentalStoreApi::class) // not needed from 6.0.0-alpha05
 @Composable
 fun UserName(users: Store<UserKey, User>, id: String) {
     var lastUser by remember(users, id) { mutableStateOf<User?>(null) }

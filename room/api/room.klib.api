@@ -77,5 +77,5 @@ final object org.mobilenativefoundation.store6.room/Store6RoomSchema { // org.mo
     final const val CREATE_WATERMARKS_TABLE // org.mobilenativefoundation.store6.room/Store6RoomSchema.CREATE_WATERMARKS_TABLE|{}CREATE_WATERMARKS_TABLE[0]
         final fun <get-CREATE_WATERMARKS_TABLE>(): kotlin/String // org.mobilenativefoundation.store6.room/Store6RoomSchema.CREATE_WATERMARKS_TABLE.<get-CREATE_WATERMARKS_TABLE>|<get-CREATE_WATERMARKS_TABLE>(){}[0]
 
-    final fun createTables(androidx.sqlite/SQLiteConnection) // org.mobilenativefoundation.store6.room/Store6RoomSchema.createTables|createTables(androidx.sqlite.SQLiteConnection){}[0]
+    final suspend fun createTables(androidx.sqlite/SQLiteConnection) // org.mobilenativefoundation.store6.room/Store6RoomSchema.createTables|createTables(androidx.sqlite.SQLiteConnection){}[0]
 }

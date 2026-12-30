@@ -22,7 +22,7 @@ kotlin {
     sourceSets {
         getByName("main") // KMP: the source set that owns @Database (often commonMain)
             .languageSettings
-            .optIn("org.mobilenativefoundation.store6.core.ExperimentalStoreApi")
+            .optIn("org.mobilenativefoundation.store6.core.ExperimentalStoreApi") // not needed from 6.0.0-alpha05
     }
 }
 
@@ -41,7 +41,7 @@ dependencies {
 | Plugin | `androidx.room3`. Room 2's `room` / `room { }` is a different type identity. |
 | Extension | `room3 { schemaDirectory(...) }`, not `room { }`. |
 | Toolchain | Kotlin ≥ 2.3. Android: AGP ≥ 8.10. |
-| Opting in | `languageSettings.optIn("org.mobilenativefoundation.store6.core.ExperimentalStoreApi")` on the source set also covers generated DAO code. `@OptIn` / `@file:OptIn` at the file level does not. |
+| Opting in | Needed up to `6.0.0-alpha04`. `languageSettings.optIn("org.mobilenativefoundation.store6.core.ExperimentalStoreApi")` on the source set also covers generated DAO code. `@OptIn` / `@file:OptIn` at the file level does not. |
 
 ## Database diff (v1 → v2)
 
@@ -64,7 +64,7 @@ abstract class AppDatabase : RoomDatabase() {
 
 ## Migration
 
-Room 3 `Migration.migrate` is a suspend function. `Store6RoomSchema.createTables` is not (`androidx.sqlite` 2.7.0 `execSQL` is synchronous).
+Room 3 `Migration.migrate` is a suspend function. `Store6RoomSchema.createTables` is one too from `6.0.0-alpha05`. The call is the same in both cases.
 
 ```kotlin
 val addStore6Tables = object : Migration(1, 2) {

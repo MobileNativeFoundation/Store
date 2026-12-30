@@ -1,6 +1,5 @@
 @file:OptIn(
     kotlinx.coroutines.ExperimentalCoroutinesApi::class,
-    org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
 )
 
 package org.mobilenativefoundation.store6.testing
@@ -13,7 +12,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
@@ -32,6 +30,9 @@ import kotlin.test.assertTrue
  * Checks without `@Test` require an explicit test wrapper in the consumer. Fault checks also
  * require an adapter fixture wired into its actual storage boundary.
  *
+ * A minor release can add checks, so an implementation that passes today can fail after an update.
+ * It adds no abstract members.
+ *
  * ```
  * class MySourceOfTruthContractTest : SourceOfTruthContractKit<MyKey, MyValue>() {
  *     override fun createSourceOfTruth() = MySourceOfTruth()
@@ -42,7 +43,6 @@ import kotlin.test.assertTrue
  * }
  * ```
  */
-@ExperimentalStoreApi
 public abstract class SourceOfTruthContractKit<K : StoreKey, V : Any> {
     /** Creates a fresh source of truth for one contract test. */
     public abstract fun createSourceOfTruth(): SourceOfTruth<K, V>

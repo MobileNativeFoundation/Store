@@ -4,7 +4,6 @@ import org.mobilenativefoundation.store6.core.*
 import kotlin.test.*
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalStoreApi::class)
 class TestStoreResultsTest {
     @Test
     fun factories_constructEveryResultStateAndErrorVariant_withoutInternals() {

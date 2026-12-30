@@ -1,3 +1,5 @@
+@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
+
 package org.mobilenativefoundation.store6.compose
 
 import androidx.compose.runtime.Composable
@@ -10,7 +12,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.Flow
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.core.Store
 import org.mobilenativefoundation.store6.core.StoreKey
@@ -29,7 +30,6 @@ import org.mobilenativefoundation.store6.core.seam.StoreResults
  * it — linuxX64, mingwX64 and the non-simulator Apple targets, in practice — pass
  * [lifecycleOwner] explicitly or use [collectAsState].
  */
-@ExperimentalStoreApi
 @Composable
 public fun <K : StoreKey, V : Any> Store<K, V>.collectAsStateWithLifecycle(
     key: K,
@@ -51,7 +51,6 @@ public fun <K : StoreKey, V : Any> Store<K, V>.collectAsStateWithLifecycle(
 }
 
 /** Lifecycle-gated [collectAsStoreState]; see [collectAsStateWithLifecycle]. */
-@ExperimentalStoreApi
 @Composable
 public fun <V> Flow<StoreResult<V>>.collectAsStoreStateWithLifecycle(
     initial: StoreResult<V> = StoreResults.loading(),

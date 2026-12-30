@@ -9,13 +9,13 @@ description: Use when writing or fixing tests for code that uses Store 6 (org.mo
 
 Choose the smallest setup that can prove the behavior. `FakeStore` tests the code that **uses** a store. It does not apply freshness, so a test about freshness, persistence, or writes needs a real store with fake parts.
 
-The testing artifacts are experimental, and Store 6 is in alpha. **If a spelling is not in this skill, its references, the linked pages, or Store 6 source that you can check, assume it does not exist and say so.**
+Store 6 is in alpha, and the API of the testing artifacts can still change. **If a spelling is not in this skill, its references, the linked pages, or Store 6 source that you can check, assume it does not exist and say so.**
 
 ## Ground truth
 
 - **Artifacts:** `store6-testing` for reads, and `store6-mutations-testing` for journals and mutators. Both are in the group `org.mobilenativefoundation.store`, from `6.0.0-alpha01`. Use the version that the project declares for its other Store 6 artifacts, or import `store6-bom`. Add them to a test source set only.
 - **Packages:** `org.mobilenativefoundation.store6.testing` and `org.mobilenativefoundation.store6.mutations.testing`. `FetcherResult`, `SourceOfTruth`, and `Bookkeeper` are in `org.mobilenativefoundation.store6.core.seam`. `StoreResult`, `Freshness`, `Origin`, and `ExperimentalStoreApi` are in `org.mobilenativefoundation.store6.core`. `InMemoryMutationJournalStorage` is in `org.mobilenativefoundation.store6.mutations.storage`.
-- **Opting in:** every declaration in these two artifacts needs `@OptIn(ExperimentalStoreApi::class)`.
+- **Opting in:** every declaration in `store6-mutations-testing` needs `@OptIn(ExperimentalStoreApi::class)`. Up to `6.0.0-alpha04`, every declaration in `store6-testing` does too. The examples show it.
 - **Fakes:** `FakeStore`, `FakeFetcher`, `FakeSourceOfTruth`, `FakeBookkeeper`, `TestWallClock`, `TestStoreResults`, and `TestStoreMeta`. There is no `FakeMutationStore`, `TestStore`, or `StoreTestRule`.
 - **Turbine:** the examples use `app.cash.turbine`. Declare it yourself.
 - **JUnit:** on the JVM and Android, both artifacts depend on JUnit 4 through `kotlin-test-junit`. See [JUnit 5](#junit-5).
@@ -63,7 +63,7 @@ class UserViewModelTest {
 
 - `setValue(key, value)` puts a value in the store. `enqueueFetchValue`, `enqueueFetchError`, and `enqueueFetchRevalidated` add one outcome to a queue for the key.
 - An outcome runs only when something reads the key and the value is absent or stale. To refresh a value that is present, enqueue the outcome first and then call `invalidate(key)`.
-- `FakeStore` records `Freshness` and ignores it. `get(key, Freshness.MustBeFresh)` returns the value that is already there. To check that the code asks for the right policy, read `fake.interactions`.
+- `FakeStore` records `Freshness` and ignores it. `get(key, Freshness.MustBeFresh)` returns the value that is already there. To check that the code asks for the right policy, read `fake.interactions`. From `6.0.0-alpha05`, a `when` over an interaction that returns a value needs an `else` branch.
 - `FakeStore` delivers every frame. A real store can skip intermediate frames, so don't make product code depend on seeing each one.
 - `StoreResult`, `StoreError`, and `StoreException` have no public constructor. Build them with `TestStoreResults`.
 

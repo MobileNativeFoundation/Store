@@ -1,3 +1,5 @@
+@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
+
 package org.mobilenativefoundation.store6.compose
 
 import androidx.compose.runtime.Composable
@@ -6,7 +8,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.Flow
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.core.Store
 import org.mobilenativefoundation.store6.core.StoreKey
@@ -28,7 +29,6 @@ import org.mobilenativefoundation.store6.core.seam.StoreResults
  * and at collection start); a collection cancelled by [Store.close] ends as coroutine
  * cancellation. The close message is engine-internal diagnostic text, not ABI.
  */
-@ExperimentalStoreApi
 @Composable
 public fun <K : StoreKey, V : Any> Store<K, V>.collectAsState(
     key: K,
@@ -54,7 +54,6 @@ public fun <K : StoreKey, V : Any> Store<K, V>.collectAsState(
  * collection from [initial]; prefer the [Store]-receiver overloads, which restart only on real key
  * or freshness changes.
  */
-@ExperimentalStoreApi
 @Composable
 public fun <V> Flow<StoreResult<V>>.collectAsStoreState(
     initial: StoreResult<V> = StoreResults.loading(),

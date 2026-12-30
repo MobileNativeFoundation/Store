@@ -37,7 +37,6 @@ private class UserViewModel(store: Store<UserKey, User>, key: UserKey, scope: Co
             .stateIn(scope, SharingStarted.Eagerly, UserUiState.Loading)
 }
 
-@OptIn(ExperimentalStoreApi::class)
 class UserViewModelSampleTest {
     @Test
     fun viewModel_rendersLoadingDataAndErrorFromFakeStore() = runTest {

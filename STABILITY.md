@@ -36,10 +36,10 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | Artifact | Tier | First release |
 |---|---|---|
 | `store6-core` | Stable track. The API is **not frozen** until the beta01 freeze candidate. | alpha01 |
-| `store6-testing` | Experimental (`@ExperimentalStoreApi`). Every public declaration in the artifact carries the marker. Graduates to stable at 6.0.0. | alpha01 |
-| `store6-sqldelight` | Experimental adapter (`@ExperimentalStoreApi`). Graduates to stable at 6.0.0. | alpha01 |
-| `store6-room` | Experimental adapter, same graduation. | alpha01 |
-| `store6-compose` | Experimental adapter, same graduation. | alpha01 |
+| `store6-testing` | Stable track from 6.0.0-alpha05. Before that, every public declaration is `@ExperimentalStoreApi`. Fakes, and contract kits for a source of truth and a bookkeeper. Becomes stable at 6.0.0. | alpha01 |
+| `store6-sqldelight` | Adapter on the stable track from 6.0.0-alpha05. Before that, it is `@ExperimentalStoreApi`. Becomes stable at 6.0.0. | alpha01 |
+| `store6-room` | Adapter, same tiers as `store6-sqldelight`. | alpha01 |
+| `store6-compose` | Adapter, same tiers as `store6-sqldelight`. | alpha01 |
 | `store6-graphql` | Experimental (`@ExperimentalStoreApi`). Fetcher integration for GraphQL operations. | alpha01 |
 | `store6-realtime` | Experimental (`@ExperimentalStoreApi`). Bindings from server messages onto stores. | alpha01 |
 | `store6-mutations` | Stable track from 6.0.0-alpha05. Before that, every public symbol is `@ExperimentalStoreApi`. Becomes stable at 6.0.0 under the conditions in [section 8](#mutations), which also lists what stays experimental. | alpha01 |
@@ -107,15 +107,25 @@ A removed capability gets the same cycle and a migration note.
 <a id="new-cases"></a>
 
 A `when` that lists every case of a type stops compiling if a release adds a case. These rules say
-which types of core and the mutations artifacts can get new cases in a 6.x minor release. They apply
-to each type from the release in which it becomes stable. An experimental type, such as the enums of
-the `mutations.storage` package, can get new cases in any release.
+which types of core, `store6-testing` and the mutations artifacts can get new cases in a 6.x minor
+release. They apply to each type from the release in which it becomes stable. An experimental type,
+such as the enums of the `mutations.storage` package, can get new cases in any release.
 
 | Rule | Types |
 |---|---|
-| A minor release can add cases. A `when` that returns a value needs an `else` branch, and the compiler asks for it. A `when` used as a statement skips cases that it does not list. | `MutationEvent`, `MutationIntentEvent`, `DrainSchedulerEvent`, `MutationFailureKind`, `MutationPendingState` |
+| A minor release can add cases. A `when` that returns a value needs an `else` branch, and the compiler asks for it. A `when` used as a statement skips cases that it does not list. | `MutationEvent`, `MutationIntentEvent`, `DrainSchedulerEvent`, `MutationFailureKind`, `MutationPendingState`, `FakeStoreInteraction` |
 | A minor release can add cases, but the compiler does not ask for `else`. Apps create these values and pass them to Store. Add `else` if your code also reads them in a `when`. | `Freshness`, `FetcherResult`, `FetchPlan`, `MutationAck`, `MutationConflictResolution`, `MutationConflictBias` |
-| No minor release adds cases. | `StoreResult`, `StoreError`, `Origin`, `MutationPresence`, `MutationPresenceState`, `MutationAcceptance`, `DrainPassOutcome` |
+| No minor release adds cases. | `StoreResult`, `StoreError`, `Origin`, `MutationPresence`, `MutationPresenceState`, `MutationAcceptance`, `DrainPassOutcome`, `MutationFaultPoint` |
+
+### Contract kits and Room tables in 6.x
+
+These rules apply from 6.0.0:
+
+- A minor release can add checks to `SourceOfTruthContractKit` and `BookkeeperContractKit`. The tests of
+  your own source of truth or bookkeeper can then fail after an update. No minor release adds abstract
+  members to the kits.
+- No minor release changes the tables `store6_bookkeeping` and `store6_watermarks`, which `store6-room`
+  adds to an app's Room database. Each change to them needs a migration in the app.
 
 ## 5. Release cadence
 

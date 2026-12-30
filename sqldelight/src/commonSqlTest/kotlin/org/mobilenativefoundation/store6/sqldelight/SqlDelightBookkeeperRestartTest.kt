@@ -2,7 +2,6 @@ package org.mobilenativefoundation.store6.sqldelight
 
 import kotlinx.coroutines.test.runTest
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -13,7 +12,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalStoreApi::class, DelicateStoreApi::class)
+@OptIn(DelicateStoreApi::class)
 class SqlDelightBookkeeperRestartTest {
     @Test
     fun durableAlgebra_survivesBookkeeperRecreation_onSameDriver() = runTest {
