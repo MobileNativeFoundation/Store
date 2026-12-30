@@ -4649,12 +4649,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             projectionBase: ProjectionBase<V>?,
         ): Boolean {
             if (overlay == null) {
-                // The 304 can confirm a saved value whose row the reader has not reported yet, or
-                // whose row this stream skipped because the answer replaced its metadata. If the
-                // policy withholds a value and the stream sent no other one before, the stream
-                // reports only the confirmation.
+                // The 304 can confirm a value that this stream has not sent: a value that its policy
+                // withheld until now, or a saved value whose row it skipped or has not received yet.
+                // A stream that shows stale values also repeats a value that it no longer shows.
                 if (
-                    (lastSentValue != null && lastSentValue != envelope.value) ||
+                    lastSentValue != envelope.value ||
                     (!publicHasValue && staleServingTolerated(freshness))
                 ) {
                     deliverConfirmedDataLocked(

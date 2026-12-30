@@ -104,6 +104,9 @@ For code that reads through `asStore5Store`:
   Store 6 always reads through its memory.
 - When a value is in memory, a cached read of Store 5 emits it from memory and again from the source of
   truth. Store 6 emits it once.
+- If the Store 5 fetcher emits nothing, `fresh(key)` emits the local value with the origin `Fetcher`
+  and then `NoNewData`. Store 5 emits `NoNewData` first, and then the value with the origin `Cache` or
+  `SourceOfTruth`.
 - `StoreReadResponseOrigin.Fetcher.name` is always `null`.
 - `clear` throws `StoreException` if the source of truth fails. Its `cause` is the exception of
   the source of truth, or an `IllegalStateException` if the source of truth timed out.
