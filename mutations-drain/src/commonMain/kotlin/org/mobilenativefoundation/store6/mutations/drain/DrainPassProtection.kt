@@ -15,17 +15,20 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 @ExperimentalStoreApi
 public abstract class DrainPassProtection internal constructor() {
     /**
-     * Requests protection for one pass named [passName]. Returns the function that releases it, or
-     * null when the pass runs without protection.
+     * Requests protection for one pass named [passName]. If the platform grants it, this function
+     * passes the function that releases it to [hold]. Otherwise the pass runs without protection.
      *
-     * The platform can call [onExpiration] on any thread, including before this function returns.
-     * If the coordinator already holds the release function, [onExpiration] calls it before it
-     * returns, unless a pass that is ending is already calling it on another thread. Otherwise the
-     * coordinator calls it as soon as it receives it. An implementation must not suspend after it
-     * acquires the protection, because cancellation would then lose the release function.
+     * The platform can call [onExpiration] on any thread. After [hold] returns, [onExpiration]
+     * releases the protection before it returns, unless a pass that is ending is already releasing
+     * it on another thread. If [onExpiration] runs before [hold], [hold] releases the protection.
+     * The platform can require the release before [onExpiration] returns. An implementation for such
+     * a platform must call [hold] before [onExpiration] can run. No implementation may suspend
+     * between acquiring the protection and calling [hold], because cancellation would then lose the
+     * release function.
      */
     internal abstract suspend fun acquire(
         passName: String,
         onExpiration: () -> Unit,
-    ): (() -> Unit)?
+        hold: (release: () -> Unit) -> Unit,
+    )
 }

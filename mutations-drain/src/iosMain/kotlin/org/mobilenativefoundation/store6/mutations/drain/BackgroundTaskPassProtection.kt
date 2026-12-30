@@ -17,8 +17,8 @@ import platform.UIKit.UIBackgroundTaskInvalid
  * A pass that starts in the background gets no background task. It runs in the time that iOS gave
  * the launch that started it, such as a `BGProcessingTask`.
  *
- * Each pass reads the app state on the main thread before it drains. Don't block the main thread
- * while you wait for a pass, because the pass then can't start.
+ * Each pass reads the app state and begins its background task on the main thread before it drains.
+ * Don't block the main thread while you wait for a pass, because the pass then can't start.
  *
  * It requires `UIApplication`, so don't use it in an app extension.
  */
@@ -33,12 +33,19 @@ internal class BackgroundTaskPassProtection(
     override suspend fun acquire(
         passName: String,
         onExpiration: () -> Unit,
-    ): (() -> Unit)? {
-        // A background task that starts in the background can expire before a BGProcessingTask
-        // does, and its expiration would stop a pass that still has time to run.
-        if (host.isInBackground()) return null
-        val identifier = host.begin(name = "store6-drain-$passName", onExpiration = onExpiration)
-        if (identifier == UIBackgroundTaskInvalid) return null
-        return { host.end(identifier) }
+        hold: (release: () -> Unit) -> Unit,
+    ) {
+        // iOS calls the expiration handler on the main thread and can end the app if the task is
+        // still active when the handler returns. In one block on that thread, the handler can't run
+        // before the pass holds the task.
+        host.onMainThread {
+            // A background task that starts in the background can expire before a BGProcessingTask
+            // does, and its expiration would stop a pass that still has time to run.
+            if (!host.isInBackground()) {
+                val identifier =
+                    host.begin(name = "store6-drain-$passName", onExpiration = onExpiration)
+                if (identifier != UIBackgroundTaskInvalid) hold { host.end(identifier) }
+            }
+        }
     }
 }

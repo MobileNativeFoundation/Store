@@ -297,8 +297,9 @@ public class MutationDrainCoordinator internal constructor(
         val expiration = Job(coroutineContext[Job])
         val lease = DrainPassLease()
         try {
-            val release =
-                protection.acquire(registration.name) {
+            protection.acquire(
+                passName = registration.name,
+                onExpiration = {
                     // The process can be suspended as soon as the lease is released. A pass that
                     // an enqueue started has no safety activation yet, so persist one first.
                     if (!registration.trackedActivation.value && registration.isCurrent()) {
@@ -306,8 +307,9 @@ public class MutationDrainCoordinator internal constructor(
                     }
                     expiration.cancel()
                     lease.release()
-                }
-            if (release != null) lease.hold(release)
+                },
+                hold = lease::hold,
+            )
             return drainAndScheduleFollowUp(registration, overrideBackoff, expiration)
         } finally {
             lease.release()
