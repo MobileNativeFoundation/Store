@@ -25,7 +25,7 @@ The **full set** contains 12 Kotlin targets: `android`, `jvm`, `iosX64`, `iosArm
 | [devtools](../../devtools/build.gradle.kts) | alpha02 | Full set |
 | [devtools-inspector](../../devtools-inspector/build.gradle.kts) | alpha02 | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, `js` (Node), `wasmJs` (browser) |
 | [mutations-drain](../../mutations-drain/build.gradle.kts) | alpha02 | Full set |
-| [mutations-drain-meeseeks](../../mutations-drain-meeseeks/build.gradle.kts) | alpha02 | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `js` (Node) |
+| [mutations-drain-meeseeks](../../mutations-drain-meeseeks/build.gradle.kts) | alpha02 | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64` |
 | [mutations-conflicts](../../mutations-conflicts/build.gradle.kts) | alpha01 | Full set |
 | [paging-androidx](../../paging-androidx/build.gradle.kts) | alpha01 | Full set except `iosX64` |
 | [file](../../file/build.gradle.kts) | alpha01 | Full set |
