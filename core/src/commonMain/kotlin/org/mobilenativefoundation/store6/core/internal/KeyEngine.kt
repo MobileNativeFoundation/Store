@@ -4540,8 +4540,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             projectionBase: ProjectionBase<V>?,
         ): Boolean {
             if (overlay == null) {
-                // The 304 can confirm a saved value whose row the reader has not reported yet.
-                if (lastSentValue != null && lastSentValue != envelope.value) {
+                // The 304 can confirm a saved value whose row the reader has not reported yet, or
+                // whose row this stream skipped because the answer replaced its metadata. If the
+                // policy withholds a value and the stream sent no other one before, the stream
+                // reports only the confirmation.
+                if (
+                    (lastSentValue != null && lastSentValue != envelope.value) ||
+                    (!publicHasValue && staleServingTolerated(freshness))
+                ) {
                     deliverConfirmedDataLocked(
                         envelope = envelope,
                         revision = outcome.residenceRevision,
@@ -5137,6 +5143,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     val current = resolveCurrentRecord(notification)
                     val currentRow = current?.record as? ReaderRecord.Row<V>
                     if (current == null || currentRow == null || !isSameResolvedRow(row, currentRow)) {
+                        deliverConfirmedRowLocked(notification, current)
                         return
                     }
                     resolution = current
@@ -5178,7 +5185,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 // only deliverable if generation, residence revision, and content all survived.
                 val current = resolveCurrentRecord(notification) ?: return
                 val currentRow = current.record as? ReaderRecord.Row<V> ?: return
-                if (!isSameResolvedRow(row, currentRow)) return
+                if (!isSameResolvedRow(row, currentRow)) {
+                    deliverConfirmedRowLocked(notification, current)
+                    return
+                }
                 resolution = current
                 row = currentRow
                 collectorPlan =
@@ -5231,6 +5241,36 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 else -> emitLoadingLocked()
             }
             flushPendingFailureHandoffsLocked()
+        }
+
+        /**
+         * Delivers [notification] with its current metadata after another caller's "not modified"
+         * answer replaced that. The source reports no row for such an answer, so without this a
+         * stream that needs no fetch of its own would never show the value.
+         */
+        private suspend fun deliverConfirmedRowLocked(
+            notification: ReaderRecord<V>,
+            current: ReaderResolution<V>?,
+        ) {
+            val row = notification as? ReaderRecord.Row<V> ?: return
+            val confirmed = current?.record as? ReaderRecord.Row<V> ?: return
+            if (watchedTicket != null || confirmed.envelope.directRevalidationOwner == null) return
+            if (lastDataFingerprint?.envelope?.value == confirmed.envelope.value) return
+            deliverRowLocked(
+                notification =
+                    ReaderRecord.Row(
+                        envelope = confirmed.envelope,
+                        readerGen = row.readerGen,
+                        residenceRevision = confirmed.residenceRevision,
+                        successfulWriteSequenceAtObservation =
+                            row.successfulWriteSequenceAtObservation,
+                        consumedAttribution = row.consumedAttribution,
+                        activeWriteAttributionAtObservation =
+                            row.activeWriteAttributionAtObservation,
+                        rawObservationSequence = row.rawObservationSequence,
+                    ),
+                initialResolution = current,
+            )
         }
 
         /** Defers an absence already owned by an in-flight commit or authoritative delete outcome. */
