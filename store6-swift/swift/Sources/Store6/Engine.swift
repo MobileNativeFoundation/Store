@@ -44,11 +44,11 @@ final class Engine: @unchecked Sendable {
 
     func invalidate(_ key: some Encodable) async throws {
         let json = try json(of: key)
-        try await completion { kotlin.invalidate(key: json, completion: $0) }
+        try await completion { kotlin.invalidate(key: json, completion: $0, fetchId: RunningFetch.id) }
     }
 
     func invalidateAll() async throws {
-        try await completion { kotlin.invalidateAll(completion: $0) }
+        try await completion { kotlin.invalidateAll(completion: $0, fetchId: RunningFetch.id) }
     }
 
     func clear(_ key: some Encodable) async throws {
