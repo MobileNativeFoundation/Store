@@ -104,6 +104,8 @@ internal sealed interface FetchDisposition {
 
     class Revalidated(
         val envelope: Any,
+        /** True when an invalidation arrived after launch and before this revalidation committed. */
+        val keptInvalidationAtCommit: Boolean,
     ) : FetchDisposition
 
     data object Deleted : FetchDisposition

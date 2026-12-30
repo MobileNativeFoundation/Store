@@ -1635,6 +1635,54 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         return save.number > number
     }
 
+    /**
+     * Returns [outcome], or the answer that replaced it if a later fetch confirmed the same value.
+     * Returns `null` if anything else replaced it. A caller that ignored the later answer would fetch
+     * again and replace it, and several callers could do that to each other without end.
+     */
+    private fun latestConfirmation(
+        outcome: FetchOutcome.Revalidated,
+        snapshot: ResidenceSnapshot<V>,
+    ): FetchOutcome.Revalidated? {
+        val current = snapshot.envelope ?: return null
+        if (current === outcome.envelope) return outcome
+        @Suppress("UNCHECKED_CAST")
+        val confirmed = outcome.envelope as ValueEnvelope<V>
+        val save = (confirmed.meta as? EngineStoreMeta)?.save ?: return null
+        val isLaterConfirmation =
+            current.directRevalidationOwner != null &&
+                current.value == confirmed.value &&
+                current.isSavedAfter(save.number)
+        if (!isLaterConfirmation) return null
+        val answer = current.directRevalidationOwner?.disposition?.value as? FetchDisposition.Revalidated
+        return FetchOutcome.Revalidated(
+            residenceRevision = snapshot.revision,
+            envelope = current,
+            age = outcome.age,
+            keptInvalidationAtCommit = answer?.keptInvalidationAtCommit == true,
+        )
+    }
+
+    /**
+     * Returns the snapshot to judge [outcome] by. If a later confirmation replaced that answer, first
+     * waits until its success is recorded or known to be missing if the status still has an older
+     * stale mark. Each caller that fetched again for that mark would bring the next unrecorded
+     * answer.
+     */
+    private suspend fun snapshotToJudge(outcome: FetchOutcome.Revalidated): ResidenceSnapshot<V> {
+        while (true) {
+            val snapshot = residenceSnapshot()
+            if (snapshot.envelope === outcome.envelope) return snapshot
+            if (latestConfirmation(outcome, snapshot) == null) return snapshot
+            val later = snapshot.envelope?.directRevalidationOwner ?: return snapshot
+            // Without this condition, confirmations that follow each other could keep it waiting.
+            val canHaveOldMark =
+                snapshot.status?.durablyStale == true || statusRecoveryRequired.value
+            if (!canHaveOldMark || later.outcome.isCompleted) return snapshot
+            later.outcome.join()
+        }
+    }
+
     /** Returns only the joined/owned identity for non-collector call sites. */
     private suspend fun ensureFetch(freshness: Freshness): FetchTicket? =
         reserveFetch(freshness)?.ticket
@@ -2663,7 +2711,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         rawCommitCutoff = outcome.rawCommitCutoff,
                         authoritativeRawSequence = outcome.authoritativeRawSequence,
                     )
-                is FetchOutcome.Revalidated -> FetchDisposition.Revalidated(outcome.envelope)
+                is FetchOutcome.Revalidated ->
+                    FetchDisposition.Revalidated(
+                        envelope = outcome.envelope,
+                        keptInvalidationAtCommit = outcome.keptInvalidationAtCommit,
+                    )
                 is FetchOutcome.Deleted -> FetchDisposition.Deleted
                 // If the bookkeeper threw after the write, the value is saved although the fetch
                 // failed. Streams then still need the row of that value.
@@ -3626,8 +3678,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
         /**
          * Keeps a mapped SoT value eligible when a later 304 owns only its refreshed metadata. A
-         * `MaxAge` stream that already shows a newer confirmation of that value keeps that one.
-         * With the older metadata the value could seem too old, and streams that confirm the value
+         * stream that already shows a newer confirmation of that value keeps that one. With the
+         * older metadata the value could seem stale or too old, and callers that confirm the value
          * for each other would fetch without end.
          */
         private fun readerEligibleBaseline(
@@ -3635,9 +3687,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             current: ValueEnvelope<V>?,
         ): EligibleBaseline<V> {
             // The overlay can hide a value that this stream has accepted.
-            val visible =
-                lastDataFingerprint?.envelope
-                    ?: projectionAuthorization?.base?.envelope?.takeIf { ageLimit != null }
+            val visible = lastDataFingerprint?.envelope ?: projectionAuthorization?.base?.envelope
             val row = notification as? ReaderRecord.Row<V>
             if (current != null && current === visible) {
                 return EligibleBaseline(current, row?.residenceRevision ?: checkNotNull(lastConfirmedRevision))
@@ -3651,7 +3701,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 current?.directRevalidationOwner != null &&
                     mapped?.directRevalidationOwner == null &&
                     sameValue &&
-                    !(ageLimit != null && visible.confirmsLaterThan(mapped))
+                    !visible.confirmsLaterThan(mapped)
             ) {
                 EligibleBaseline(mapped, row.residenceRevision)
             } else if (
@@ -3667,10 +3717,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             }
         }
 
+        /** Only values that this store saved or confirmed have a save number. */
         private fun ValueEnvelope<V>?.confirmsLaterThan(mapped: ValueEnvelope<V>?): Boolean {
             if (this == null || mapped == null || value != mapped.value) return false
             val shown = (meta as? EngineStoreMeta)?.save ?: return false
-            val saved = (mapped.meta as? EngineStoreMeta)?.save ?: return false
+            val saved = (mapped.meta as? EngineStoreMeta)?.save ?: return true
             return shown.number > saved.number
         }
 
@@ -3844,7 +3895,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 ) {
                     val revalidationDelivery =
                         deliverRevalidatedLocked(
-                            outcome = completedExactRevalidation,
+                            settledOutcome = completedExactRevalidation,
                             watchReplacement = false,
                         )
                     completedExactRevalidationDelivery = revalidationDelivery
@@ -4117,7 +4168,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 initialPublicDeliveryCompleted = true
                                 continue@replacementClassification
                             }
-                            if (snapshot.envelope !== outcome.envelope) {
+                            if (latestConfirmation(outcome, snapshot) == null) {
                                 effectiveTicket =
                                     if (plan is FetchPlan.Skip) {
                                         null
@@ -4129,7 +4180,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             when (
                                 val delivery =
                                     deliverRevalidatedLocked(
-                                        outcome = outcome,
+                                        settledOutcome = outcome,
                                         watchReplacement = false,
                                     )
                             ) {
@@ -4381,11 +4432,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
         /** Rechecks policy after a 304 because epochs and wall-clock age may advance meanwhile. */
         private suspend fun deliverRevalidatedLocked(
-            outcome: FetchOutcome.Revalidated,
+            settledOutcome: FetchOutcome.Revalidated,
             watchReplacement: Boolean,
         ): RevalidatedDelivery {
-            var snapshot = residenceSnapshot()
-            if (snapshot.envelope !== outcome.envelope) return RevalidatedDelivery.Obsolete
+            var snapshot = snapshotToJudge(settledOutcome)
+            val outcome =
+                latestConfirmation(settledOutcome, snapshot) ?: return RevalidatedDelivery.Obsolete
             var plan =
                 planFor(
                     freshness = freshness,
@@ -6351,12 +6403,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
 
                 is FetchOutcome.Revalidated -> {
-                    val snapshot = residenceSnapshot()
-                    if (snapshot.envelope === outcome.envelope) {
+                    val snapshot = snapshotToJudge(outcome)
+                    val confirmation = latestConfirmation(outcome, snapshot)
+                    if (confirmation != null) {
                         val freshPolicy =
                             freshness == Freshness.MustBeFresh || freshness is Freshness.MaxAge
                         val rejectsJoinedInvalidated =
-                            outcome.keptInvalidationAtCommit &&
+                            confirmation.keptInvalidationAtCommit &&
                                 reservation.joinedInvalidatedFetch &&
                                 !rejectedInvalidatedAnswer &&
                                 freshPolicy
@@ -6365,7 +6418,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         } else if (freshness == Freshness.StaleIfError) {
                             // StaleIfError may return a stale value.
                             snapshot.envelope?.let { return serve(it.value, it.origin) }
-                        } else if (outcome.keptInvalidationAtCommit && freshPolicy) {
+                        } else if (confirmation.keptInvalidationAtCommit && freshPolicy) {
                             // A demand that started before the invalidation keeps the 304 answer;
                             // otherwise every invalidated 304 would make this loop endless.
                             snapshot.envelope?.let { return serve(it.value, it.origin) }
@@ -6373,7 +6426,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             // Demand joins a revalidation before it is stamped, so its age is
                             // judged at the stamp and a save slower than a MaxAge bound does not
                             // reject it.
-                            val stampedAt = snapshot.envelope.meta?.writtenAtEpochMillis
+                            val stampedAt = snapshot.envelope?.meta?.writtenAtEpochMillis
                             val plan =
                                 planFor(
                                     freshness = freshness,
