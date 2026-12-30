@@ -3666,7 +3666,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         /** Plans only from residence this collector is authorized to observe. */
         private fun collectorPlanFor(
             snapshot: ResidenceSnapshot<V>,
-            eligibleBaseline: ValueEnvelope<V>? = lastDataFingerprint?.envelope,
+            eligibleBaseline: ValueEnvelope<V>? =
+                lastDataFingerprint?.envelope ?: projectionAuthorization?.base?.envelope,
             eligibleBaselineRevision: Long? =
                 projectionAuthorization?.base?.revision ?: lastConfirmedRevision,
         ): CollectorFetchPlan<V> {
@@ -6393,10 +6394,25 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     renderProjectionLocked(successorAuthorization, ready.projection)
                 }
 
-                // The overlay can stop hiding a value that a `MaxAge` stream accepts.
-                (publicHasValue || ageLimit != null || authorization.base.envelope == null) &&
-                    ready.base.projectsFor(authorization.base) ->
-                    renderProjectionLocked(authorization, ready.projection)
+                // The overlay can stop hiding a value that this stream accepts.
+                ready.base.projectsFor(authorization.base) -> {
+                    val showsValueAgain =
+                        ready.projection is Projection.Value &&
+                            (!publicHasValue || lastDataFingerprint?.isOverlaid == true)
+                    val current =
+                        if (showsValueAgain) {
+                            ProjectionAuthorization(
+                                base = ready.base,
+                                originOverride = authorization.originOverride,
+                                authority = DataDeliveryAuthority.CollectorBaseline,
+                                targetGeneration =
+                                    maxOf(authorization.targetGeneration, ready.generation),
+                            ).also { projectionAuthorization = it }
+                        } else {
+                            authorization
+                        }
+                    renderProjectionLocked(current, ready.projection)
+                }
             }
         }
 
