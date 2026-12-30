@@ -99,6 +99,8 @@ This release contains only fixes.
 - No date makes mutations stable. If the
   [conditions for mutations](STABILITY.md#mutations) are not met, 6.0.0 waits.
 - Paging stays a supported experimental artifact, and `store6-mutations-testing` stays experimental.
+- Creating a journal storage and passing it to a mutation store is stable. Writing your own stays
+  experimental.
 - `store6-mutations-drain-meeseeks` becomes stable only if it meets its own conditions in the
   [stability table](STABILITY.md#3-artifacts-and-tiers).
 - The migration guides from Store 5 and from Store 4 ship with 6.0.0.

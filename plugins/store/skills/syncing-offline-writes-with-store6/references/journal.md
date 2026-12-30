@@ -51,7 +51,7 @@ Create the driver in platform code:
 
 On iOS, an app that doesn't apply the SQLDelight Gradle plugin links SQLite itself: add `-lsqlite3` to **Other Linker Flags** in Xcode.
 
-Drivers for JS and Wasm are asynchronous, and this storage does not support them. The journal is in memory only on those targets, unless you implement `MutationJournalStorage`.
+Drivers for JS and Wasm are asynchronous, and this storage does not support them. The journal is in memory only on those targets, unless you implement `MutationJournalStorage`. Your implementation opts in to `DelicateStoreApi` and `ExperimentalStoreApi`, and any release of Store can break it.
 
 ## Save accepted writes in one transaction
 

@@ -2296,25 +2296,21 @@ __attribute__((swift_name("StaleSet")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
- *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
+ *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi), NormalClass(value=org/mobilenativefoundation/store6/core/ExperimentalStoreApi)])
 */
 __attribute__((swift_name("MutationJournalStorage")))
 @protocol SMSMutationJournalStorage
 @required
 
 /**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)transactionBlock:(id _Nullable (^)(id<SMSMutationJournalTransaction>))block completionHandler:(void (^)(id _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("transaction(block:completionHandler:)")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("InMemoryMutationJournalStorage")))
 @interface SMSInMemoryMutationJournalStorage : SMSBase <SMSMutationJournalStorage>
@@ -2322,6 +2318,8 @@ __attribute__((swift_name("InMemoryMutationJournalStorage")))
 + (instancetype)new __attribute__((availability(swift, unavailable, message="use object initializers instead")));
 
 /**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
