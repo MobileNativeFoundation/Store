@@ -243,7 +243,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
     private val ackEffectiveTargetsByIdempotencyKey = mutableMapOf<String, KeyIdentity>()
 
     // Guarded by [mutations]. A just-committed enqueue cannot drain until its revision and
-    // MutationEnqueued publication complete in the same non-cancellable handoff.
+    // MutationEnqueued publication complete in the same non-cancellable handoff. The event is
+    // emitted while [mutations] is held, so a drain that reacts to it finds the write ready.
     private val pendingEnqueuePublications = mutableSetOf<String>()
 
     // The live key map is CACHE ONLY. Global drain's correctness path is the durable journal
@@ -791,8 +792,8 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             }
         withContext(NonCancellable) {
             signalSink.emit(effectiveKey)
-            eventBus.tryEmit(enqueuedEvent)
             mutations.withLock {
+                eventBus.tryEmit(enqueuedEvent)
                 check(pendingEnqueuePublications.remove(mutationId)) {
                     "Enqueue publication barrier was not retained for '$mutationId'."
                 }
@@ -1158,9 +1159,11 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                     }
                 } ?: return@withContext null
             signalSink.emit(ProjectionRevisionKey(requeued.identity))
-            eventBus.tryEmit(requeued.discarded)
-            eventBus.tryEmit(requeued.enqueued)
-            mutations.withLock { pendingEnqueuePublications.remove(requeued.enqueued.mutationId) }
+            mutations.withLock {
+                eventBus.tryEmit(requeued.discarded)
+                eventBus.tryEmit(requeued.enqueued)
+                pendingEnqueuePublications.remove(requeued.enqueued.mutationId)
+            }
             requeued.enqueued.mutationId
         }
     }
