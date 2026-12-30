@@ -1,12 +1,17 @@
 package org.mobilenativefoundation.store6.swift
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -21,6 +26,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** Closes and opens stores, and lets SQLite triggers fail. */
 class SavedStateTest {
@@ -244,15 +250,85 @@ class SavedStateTest {
             engine.close()
             sql("DROP TRIGGER fail")
 
-            val new = FakeApp(onPush = old.onPush).apply { unreadable = "eggs" }
+            val new = FakeApp(onFetch = { _, _ -> FetchAnswer.Value("bread", etag = null) }, onPush = old.onPush)
+            new.unreadable = "eggs"
             val next = StoreEngine(new, directory, pushesAutomatically = false)
             val snapshots = Snapshots(next, "a")
             assertEquals("milk, pending", snapshots.next()?.describe())
             assertEquals(true, next.pushPendingWrites())
+            // The store no longer knows whether a fetch overtook the answer before the restart.
+            assertEquals("bread, fetching", snapshots.next()?.describe())
             assertEquals("bread", snapshots.next()?.describe())
             assertEquals(1, requests)
             next.close()
         }
+
+    @Test
+    fun aValueThatAFetchOvertookIsOutOfDateAfterARestart() =
+        runBlocking {
+            val server = OvertakingServer(fetchedDuringPush = "milk, eggs, tea")
+            val engine = open(server.app)
+            assertEquals("milk", engine.get("a"))
+            engine.mutate("a", Edit.Append(", eggs"))
+            server.pushWhileFetching(engine)
+            engine.close()
+
+            val next = StoreEngine(server.app, directory, pushesAutomatically = false)
+            val snapshots = Snapshots(next, "a")
+            assertEquals("milk, eggs, fetching", snapshots.next()?.describe())
+            assertEquals("milk, eggs, tea", snapshots.next()?.describe())
+            next.close()
+        }
+
+    @Test
+    fun fetchesAgainIfThePushIsAnsweredWhileAFetchEnds() =
+        runBlocking {
+            val fetches = MutableStateFlow(emptyList<String>())
+            val isPushing = MutableStateFlow(emptySet<String>())
+            val app =
+                FakeApp(
+                    onFetch = { key, _ ->
+                        val number = fetches.updateAndGet { it + key }.count { it == key }
+                        FetchAnswer.Value("value $number", etag = null)
+                    },
+                    onPush = {
+                        isPushing.update { keys -> keys + it.key }
+                        // The fetch has saved its value then, but often it has not ended yet.
+                        waitUntilSaved(it.key, "value 2")
+                        PushAnswer.Saved("answer", etag = null, key = null)
+                    },
+                )
+            val engine = open(app)
+            // The race goes both ways, so this tries it more than once.
+            for (key in List(8) { "key $it" }) {
+                val snapshots = Snapshots(engine, key)
+                snapshots.first { it.value == "value 1" }
+                engine.mutate(key, Edit.Append("!"))
+                val push = async(Dispatchers.Default) { engine.pushPendingWrites() }
+                isPushing.first { key in it }
+                engine.get(key, ReadPolicy.MustBeFresh)
+                assertEquals(true, push.await())
+                snapshots.first { it.value == "value 3" && !it.isFetching }
+                assertEquals(3, fetches.value.count { it == key })
+            }
+            engine.close()
+        }
+
+    private fun waitUntilSaved(
+        key: String,
+        value: String,
+    ) {
+        val limit = TimeSource.Monotonic.markNow() + 20.seconds
+        DriverManager.getConnection("jdbc:sqlite:$folder/store.sqlite").use { connection ->
+            connection.prepareStatement("SELECT 1 FROM store6_swift_value WHERE id = ? AND payload = ?").use { query ->
+                query.setString(1, key)
+                query.setString(2, value)
+                while (!query.executeQuery().use { it.next() }) {
+                    check(limit.hasNotPassedNow()) { "The store didn't save '$value'." }
+                }
+            }
+        }
+    }
 
     @Test
     fun aChangeThatNeedsNoValueFetchesNone() =

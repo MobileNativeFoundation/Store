@@ -16,8 +16,12 @@ import kotlinx.coroutines.flow.update
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
+import org.mobilenativefoundation.store6.core.InternalStoreApi
+import org.mobilenativefoundation.store6.core.StoreKey
+import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.Fetcher
 import org.mobilenativefoundation.store6.core.seam.StoreTelemetry
+import org.mobilenativefoundation.store6.core.seam.TransactionParticipant
 import org.mobilenativefoundation.store6.mutations.MutationAcceptance
 import org.mobilenativefoundation.store6.mutations.MutationConflictResolution
 import org.mobilenativefoundation.store6.mutations.MutationFailureKind
@@ -111,6 +115,12 @@ internal class Database(
     private var knownAliases = emptyMap<String, String>()
     private var settledWrites = -1L
 
+    /** The keys whose next saved value is out of date from the start. */
+    private val staleKeys = MutableStateFlow(emptySet<String>())
+
+    /** The keys that came with the answer of a push and are not saved yet. */
+    private val newKeys = MutableStateFlow(emptySet<String>())
+
     init {
         this.driver.run(
             "CREATE TABLE IF NOT EXISTS $VALUES (" +
@@ -128,7 +138,19 @@ internal class Database(
             readQuery = { key -> ValueQuery(this.driver, key.json, delegate) },
             writeRow = { key, value ->
                 noteChange(key.json)
-                this.driver.run("INSERT OR REPLACE INTO $VALUES VALUES (?, ?, ?, 0)", key.json, value.json, now())
+                val isStale = if (key.json in staleKeys.getAndUpdate { it - key.json }) 1L else 0L
+                // The Kotlin store marks each new key as stale. Without a row, nothing has fetched it before.
+                val isKnownKey = if (key.json in newKeys.getAndUpdate { it - key.json }) 0L else 1L
+                this.driver.run(
+                    "INSERT OR REPLACE INTO $VALUES " +
+                        "VALUES (?, ?, ?, ? AND (? OR EXISTS (SELECT 1 FROM $VALUES WHERE id = ?)))",
+                    key.json,
+                    value.json,
+                    now(),
+                    isStale,
+                    isKnownKey,
+                    key.json,
+                )
             },
             deleteRow = { key ->
                 noteChange(key.json)
@@ -160,7 +182,11 @@ internal class Database(
             fetcher(app)
             telemetry(app)
             persistence(source)
-            bookkeeper(SqlDelightBookkeeper(this@Database.driver, transacter))
+            bookkeeper(
+                ObservedBookkeeper(SqlDelightBookkeeper(this@Database.driver, transacter)) { key ->
+                    staleKeys.update { it + key.canonicalId() }
+                },
+            )
             journalStorage(journal)
             requireAtomicAcknowledgement()
             conflicts { merge { _, _, theirs -> app.resolveConflict(theirs.orNull()) } }
@@ -302,6 +328,11 @@ internal class Database(
         }
     }
 
+    /** Call this before the Kotlin store saves a value under a key that the server has just assigned. */
+    fun noteNewKey(key: String) {
+        newKeys.update { it + key }
+    }
+
     /** Fetches the value, or waits for a fetch that is already running. */
     suspend fun fetch(key: String) {
         store.get(SwiftKey(key), Freshness.MustBeFresh)
@@ -427,6 +458,23 @@ internal fun MutationPresence<SwiftValue>.orNull(): SwiftValue? =
 /** Encodes the result of a change. Throws [StoreFailure] if that fails, so that the write fails. */
 internal fun presence(value: SwiftValue?): MutationPresence<SwiftValue> =
     if (value == null) MutationPresence.Absent else MutationPresence.Present(value.also { it.json })
+
+/**
+ * Reports each key that the Kotlin store marks as stale. The Kotlin store does this just before it saves
+ * the answer of a push, if a fetch can have saved a newer value. If that save is cancelled, the mark
+ * stays for the next saved value, which costs one more fetch.
+ */
+@OptIn(InternalStoreApi::class)
+private class ObservedBookkeeper(
+    private val bookkeeper: SqlDelightBookkeeper,
+    private val onStale: (StoreKey) -> Unit,
+) : Bookkeeper by bookkeeper,
+    TransactionParticipant by bookkeeper {
+    override suspend fun markStale(key: StoreKey) {
+        bookkeeper.markStale(key)
+        onStale(key)
+    }
+}
 
 /** Counts the commits of a driver. */
 private class ObservedDriver(

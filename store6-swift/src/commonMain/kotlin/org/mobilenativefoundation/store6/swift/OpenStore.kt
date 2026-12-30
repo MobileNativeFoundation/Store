@@ -77,6 +77,9 @@ internal class OpenStore private constructor(
 
     /** The writes that deleted the value on the server, until the database shows that. */
     private val deletions = mutableSetOf<String>()
+
+    /** The keys that the store has pushed, and whether a fetch has returned a value since then. */
+    private val overtakenPushes = mutableMapOf<String, Boolean>()
     private val loading = Mutex()
     private val clearing = Mutex()
     private val mutating = Mutex()
@@ -209,11 +212,24 @@ internal class OpenStore private constructor(
 
     /** Fetches the value again if a stream that isn't idle shows it. */
     private fun refreshOpenStreams(key: String) {
-        val open = streams.values.filter { it.key == key && !it.isIdle && it.policy != ReadPolicy.LocalOnly }
+        val open = streams.values.filter { it.shows(key) }
         for (stream in open) stream.waitsForFetch = withholds(key, stream.policy)
         if (open.isNotEmpty()) startFetch(key)
         publish(key)
     }
+
+    /**
+     * Fetches again if a stream shows a value that was saved as out of date. The answer of a push can
+     * replace a newer value that was fetched before the answer arrived. In contrast to an `invalidate`,
+     * the streams show the value until the fetch returns.
+     */
+    private fun refetchOutdatedValue(key: String) {
+        if (content.value(key)?.isInvalidated == true && streams.values.any { it.shows(key) }) startFetch(key)
+    }
+
+    /** Whether a stream that isn't idle shows the value and can fetch it. */
+    private fun ValueStream.shows(key: String): Boolean =
+        this.key == key && !isIdle && policy != ReadPolicy.LocalOnly
 
     /**
      * Starts the idle streams of a key, or of all keys if [key] is null. Also fetches again for a
@@ -311,7 +327,9 @@ internal class OpenStore private constructor(
         for (write in finished) {
             val key = next.newest(write.key)
             fetchErrors -= key
-            if (deletions.remove(write.id)) missing += key
+            // If a fetch overtook the answer of a deletion, another client can have created the value again.
+            val isOvertaken = overtakenPushes.remove(write.key) == true
+            if (deletions.remove(write.id) && !isOvertaken) missing += key
         }
         missing = missing.filterTo(mutableSetOf()) { next.values[it] == null }
         projections.keys.retainAll(next.values.keys)
@@ -320,6 +338,7 @@ internal class OpenStore private constructor(
             // An accepted write can renew a value that was too old.
             if (stream.waitsForFetch) stream.waitsForFetch = withholds(stream.key, stream.policy)
         }
+        for (key in finished.map { next.newest(it.key) }.distinct()) refetchOutdatedValue(key)
         publish()
         streams.pendingWrites.forEach { it.show(pendingWrites) }
         streams.failedWrites.forEach { it.show(failedWrites) }
@@ -443,6 +462,8 @@ internal class OpenStore private constructor(
             for (stream in streams.values) if (stream.key == key) stream.waitsForFetch = false
             // The queue can have given up on this value before.
             if (!fetch.isForQueue) signalNewWrites(key)
+            // The answer of a push can have replaced the value after this fetch had saved it.
+            refetchOutdatedValue(key)
         } else {
             fetchErrors[key] = FetchError(failure, now())
         }
@@ -471,6 +492,7 @@ internal class OpenStore private constructor(
                 // Without an ETag, the store has no value that the server could have confirmed.
                 val result = if (answer == FetchAnswer.NotModified && etag == null) FetchAnswer.Missing else answer
                 fetch?.answer = result
+                if (result is FetchAnswer.Value && key.json in overtakenPushes) overtakenPushes[key.json] = true
                 result
             }
         return when (answer) {
@@ -702,10 +724,13 @@ internal class OpenStore private constructor(
                         idempotencyKey = request.idempotencyKey,
                         attempt = write.failedAttempts + 1,
                     )
+                overtakenPushes.getOrPut(write.key) { false }
                 callApp<PushAnswer> { delegate.push(engineRequest, it) }.also { answer ->
                     if (answer is PushAnswer.Failed) pushFailures++ else pushAnswers++
                     if (answer == PushAnswer.Deleted) deletions += write.id
                     if (answer == PushAnswer.Conflict) conflicts[write.id] = (conflicts[write.id] ?: 0) + 1
+                    // The server didn't apply the write, so no fetch can have overtaken it.
+                    if (answer == PushAnswer.Conflict || answer is PushAnswer.Rejected) overtakenPushes -= write.key
                 }
             }
         return when (answer) {
@@ -717,7 +742,9 @@ internal class OpenStore private constructor(
                     } else {
                         SwiftValue.ofSwift(answer.value, delegate)
                     }
-                MutationPresentAck(value, answer.etag, key?.json?.takeIf { it != request.key.json }?.let(::SwiftKey))
+                val newKey = key?.json?.takeIf { it != request.key.json }
+                newKey?.let(database::noteNewKey)
+                MutationPresentAck(value, answer.etag, newKey?.let(::SwiftKey))
             }
             PushAnswer.Deleted -> MutationAbsentAck(null)
             PushAnswer.Conflict -> {
