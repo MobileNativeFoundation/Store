@@ -1211,7 +1211,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             staleEpochAtCommit = mutableState.value.staleEpoch,
                         )
                 }
-            val revision = replaceResidenceLocked(envelope)
+            val revision =
+                replaceResidenceLocked(
+                    envelope,
+                    preserveProjectionAuthorizationLineage = current != null && envelope.value === current.value,
+                )
             ReaderRecord.Row(
                 envelope = envelope,
                 readerGen = readerGen,
@@ -2399,7 +2403,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                                     ),
                                                 directRevalidationOwner = ticket,
                                             )
-                                        val revision = replaceResidenceLocked(refreshed)
+                                        val revision =
+                                            replaceResidenceLocked(
+                                                refreshed,
+                                                preserveProjectionAuthorizationLineage = true,
+                                            )
                                         FetchOutcome.Revalidated(
                                             residenceRevision = revision,
                                             envelope = refreshed,
@@ -5853,7 +5861,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     check(captured.envelope === envelope && captured.revision == revision) {
                         "A captured projection base must name the delivered residence."
                     }
-                } ?: ProjectionBase(envelope, revision)
+                } ?: ProjectionBase(envelope, revision, lineageOf(envelope))
             val authorization =
                 projectionAuthorization(
                     base = authorizationBase,
@@ -5960,6 +5968,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
             }
         }
+
+        /** The lineage of the live value if [envelope] carries that value. */
+        private fun lineageOf(envelope: ValueEnvelope<V>): ProjectionAuthorizationLineage? =
+            checkNotNull(projectionResidence).value.base
+                .takeIf { it.envelope?.value === envelope.value }
+                ?.authorizationLineage
 
         /** Builds an exact authorization and targets any already-accepted matching generation. */
         private fun projectionAuthorization(
@@ -7011,7 +7025,13 @@ private class ProjectionBase<V : Any>(
         if (currentEnvelope === previousEnvelope) return false
         if (revision <= previous.revision) return false
         if (currentEnvelope.value != previousEnvelope.value) return false
-        if (currentEnvelope.origin != previousEnvelope.origin) return false
+        // A 304 between the two changes the origin to FETCHER.
+        if (
+            currentEnvelope.origin != previousEnvelope.origin &&
+            currentEnvelope.origin != Origin.FETCHER
+        ) {
+            return false
+        }
         if (currentEnvelope.meta == null || currentEnvelope.meta === previousEnvelope.meta) {
             return false
         }
