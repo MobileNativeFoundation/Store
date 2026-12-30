@@ -1,4 +1,4 @@
-@file:OptIn(ObsoleteWorkersApi::class)
+@file:OptIn(ObsoleteWorkersApi::class, kotlinx.cinterop.ExperimentalForeignApi::class)
 
 package org.mobilenativefoundation.store6.mutations.sqldelight
 
@@ -8,6 +8,8 @@ import co.touchlab.sqliter.DatabaseConfiguration
 import co.touchlab.sqliter.interop.Logger
 import kotlin.native.concurrent.ObsoleteWorkersApi
 import kotlin.native.concurrent.Worker
+import kotlinx.cinterop.toKString
+import platform.posix.getenv
 
 // Same configuration as SQLDelight's inMemoryDriver(schema), except that SQLiter's default
 // logger is replaced. The default prints every failed statement with its native stack trace,
@@ -47,3 +49,5 @@ internal object SilentSqliterLogger : Logger {
 }
 
 internal actual fun currentTestThreadId(): Long = Worker.current.id.toLong()
+
+internal actual fun environmentVariable(name: String): String? = getenv(name)?.toKString()

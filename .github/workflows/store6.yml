@@ -932,7 +932,7 @@ jobs:
 
   native-stress:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     outputs:
       source_sha: ${{ steps.provenance.outputs.source_sha }}
       run_id: ${{ steps.provenance.outputs.run_id }}
@@ -1028,6 +1028,37 @@ jobs:
               )
               raise SystemExit(1)
           PY
+
+      - name: Run the mutation stress test for 10 minutes on the JVM and as a macOS native binary
+        shell: bash
+        env:
+          STORE6_MUTATION_STRESS_SECONDS: '600'
+        run: |
+          set -euo pipefail
+          # Gradle doesn't track the environment variable, so --rerun prevents a cached result.
+          for task in jvmTest macosArm64Test; do
+            ./gradlew ":mutations-sqldelight:${task}" --rerun \
+              --tests '*SqlDelightMutationStressTest' \
+              --stacktrace
+            python3 - "mutations-sqldelight/build/test-results/${task}" <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          minimum = int(os.environ["STORE6_MUTATION_STRESS_SECONDS"])
+          seconds = [
+              float(testcase.get("time", "0"))
+              for result_file in Path(sys.argv[1]).glob("TEST-*.xml")
+              for testcase in ET.parse(result_file).iter("testcase")
+              if testcase.get("classname", "").endswith("SqlDelightMutationStressTest")
+              and testcase.find("skipped") is None
+          ]
+          if len(seconds) != 1 or seconds[0] < minimum:
+              raise SystemExit(f"ERROR: expected one stress test of at least {minimum} s, found {seconds}")
+          print(f"The mutation stress test ran for {seconds[0]:.0f} s in {sys.argv[1]}")
+          PY
+          done
 
       - name: Upload test reports
         if: ${{ failure() }}
