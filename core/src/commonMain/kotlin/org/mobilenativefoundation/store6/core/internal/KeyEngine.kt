@@ -3014,8 +3014,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             val closeHandle =
                 closeSignal.invokeOnCompletion { producer.cancel(storeClosedCancellation()) }
             try {
-                val interruptedDemand = startupDemand.restart()
+                val interruptedDemand = startupDemand.ticket
                 if (sendTerminalOutcome(interruptedDemand)) return@interruptibleChannelFlow
+                if (interruptedDemand?.hasSucceeded() == true) startupDemand.finish()
                 val memory = residenceSnapshot()
                 var startupReaderFailure: StoreException? = null
                 var hydrated: ResidenceSnapshot<V>? = null
@@ -3071,6 +3072,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 if (interruptedDemand !== initialReservation?.ticket) {
                     interruptedDemand?.outcome?.join()
                     if (sendTerminalOutcome(interruptedDemand)) return@interruptibleChannelFlow
+                    if (interruptedDemand?.hasSucceeded() == true) startupDemand.finish()
                 }
                 trackStartup(initialReservation?.ticket)
                 val reservedCollectorEnvelope =
@@ -3126,6 +3128,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 initialTicket = initialDelivery.ticket
 
                 if (freshness == Freshness.MustBeFresh && initialTicket != null) {
+                    // Set if the stream already had its startup fetch, so this failure doesn't end it.
+                    var laterFailure: FetchTicket? = null
                     delivery.startProjectionObserver()
                     while (true) {
                         val ticket = initialTicket ?: break
@@ -3181,6 +3185,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             }
 
                             is FetchOutcome.Failed -> {
+                                if (startupDemand.isFinished) {
+                                    laterFailure = ticket
+                                    break
+                                }
                                 delivery.clearInitialTicket(ticket)
                                 delivery.deliverTerminalOutcome(outcome)
                                 close()
@@ -3188,6 +3196,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             }
 
                             is FetchOutcome.Deleted -> {
+                                if (startupDemand.isFinished) {
+                                    laterFailure = ticket
+                                    break
+                                }
                                 delivery.clearInitialTicket(ticket)
                                 if (outcome.invalidationKept) {
                                     initialTicket = ensureFetch(freshness)
@@ -3200,6 +3212,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             }
                         }
                     }
+                    startupDemand.finish()
                     planning = residenceSnapshot()
                     planningEpoch =
                         maxOf(
@@ -3211,7 +3224,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             freshness = freshness,
                             snapshot = planning,
                         )
-                    initialTicket = null
+                    initialTicket = laterFailure
                 }
 
                 startupDemand.finish()
@@ -3274,6 +3287,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             is FetchOutcome.Deleted -> serverDeletedException()
             else -> null
         }
+    }
+
+    /** Returns whether the answer of this fetch was saved or confirmed the resident value. */
+    private suspend fun FetchTicket.hasSucceeded(): Boolean {
+        if (!outcome.isCompleted) return false
+        val settled = outcome.await()
+        return settled is FetchOutcome.Committed || settled is FetchOutcome.Revalidated
     }
 
     /** Collector-local sequencer. Every public send occurs while [mutex] is held. */
@@ -4160,8 +4180,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         }
 
                         is FetchOutcome.Failed -> {
-                            // Keep the ticket, so streamAttempt surfaces the outcome and ends
-                            // the stream, as it does for a fetch that settles later.
+                            // Keep the ticket, so streamAttempt handles the outcome, as it does for
+                            // a fetch that settles later.
                             if (freshness == Freshness.MustBeFresh) break@replacementClassification
                             if (residenceAdvancedFrom(candidate, snapshot)) {
                                 enqueueFailureHandoff(
@@ -6576,24 +6596,20 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /**
      * The fetch that decides whether a MustBeFresh stream ends, kept across the attempts of one
      * collection. A failed status read restarts the attempt, and the new attempt must not replace a
-     * startup fetch that failed in the meantime.
+     * startup fetch that failed in the meantime. After a startup fetch succeeded, a new attempt still
+     * waits for its own first fetch, but a failure of that fetch doesn't end the stream.
      */
     private class StartupDemand {
         private val current = MutableStateFlow<FetchTicket?>(null)
         private val finished = MutableStateFlow(false)
         val ticket: FetchTicket? get() = current.value
-
-        /** Starts a new attempt and returns the fetch that the interrupted attempt waited for. */
-        fun restart(): FetchTicket? {
-            finished.value = false
-            return current.value
-        }
+        val isFinished: Boolean get() = finished.value
 
         fun track(ticket: FetchTicket?) {
             if (!finished.value) current.value = ticket
         }
 
-        /** The startup fetch succeeded, so this attempt stays open when a later fetch fails. */
+        /** The startup fetch succeeded, so the stream stays open when a later fetch fails. */
         fun finish() {
             finished.value = true
             current.value = null
