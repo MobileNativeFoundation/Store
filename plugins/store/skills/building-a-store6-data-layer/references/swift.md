@@ -1,6 +1,6 @@
 # Store 6 from Swift
 
-Spellings from committed dumps `core/api/swift/skie/Store6CoreSkie.swift` and `core/api/swift/objc/Store6Core.h` at the `v6.0.0-alpha01` tag. If a name is not here, check those dumps or the Swift page in the [task map](task-map.md) before you use it.
+Spellings from committed dumps `core/api/swift/skie/Store6CoreSkie.swift` and `core/api/swift/objc/Store6Core.h` at the `v6.0.0-alpha03` tag. If a name is not here, check those dumps or the Swift page in the [task map](task-map.md) before you use it.
 
 ## `onEnum(of:)` case sets
 

@@ -1,6 +1,6 @@
 # Store 5 to Store 6 translation tables
 
-Every spelling below is verified against the `v6.0.0-alpha01` tag, except those marked `6.0.0-alpha02` or `6.0.0-alpha03`. Rows marked "nearest translation" are intent translations, not behavioral equivalents. The differences are stated in the row.
+Every spelling below is verified against the `v6.0.0-alpha03` tag. A row that names a release needs that release or a later one. Rows marked "nearest translation" are intent translations, not behavioral equivalents. The differences are stated in the row.
 
 ## Imports
 

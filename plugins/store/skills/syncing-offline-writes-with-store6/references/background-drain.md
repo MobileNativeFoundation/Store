@@ -195,4 +195,4 @@ Use `InProcessDrainScheduler`. On the JVM and JS, Meeseeks supports no constrain
 
 ---
 
-Verified against commit `ac69c54d`, before `6.0.0-alpha02` was released.
+Verified against the `v6.0.0-alpha03` tag (`d12bafa9`).
