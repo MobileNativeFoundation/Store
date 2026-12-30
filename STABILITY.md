@@ -282,8 +282,8 @@ Stores with different `MutationStoreBuilder.clientId` values can share a journal
 use the same key, even after one of them closes. Two keys are the same when they have the same
 namespace and canonical ID. This includes the keys that the server redirects writes to. The journal
 keeps one record of deleted and redirected keys for all of its stores. If the server redirects a key
-that two stores use, the second store can send its write to the first store's target key, or stop
-sending every write in that namespace.
+that two stores use, the second store can send its write to the first store's target key, move its
+write to dead letters, or stop sending every write in that namespace.
 
 Store does not detect a second process. It also does not detect two storage objects over one
 database when both stores set the same `clientId`, or when the journal has the ID `client-0`. Pass
