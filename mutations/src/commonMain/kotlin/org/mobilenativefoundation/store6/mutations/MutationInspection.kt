@@ -3,6 +3,7 @@
 package org.mobilenativefoundation.store6.mutations
 
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+import kotlin.jvm.JvmField
 
 /** The stable public presence names used by acknowledgement and adoption reporting. */
 @ExperimentalStoreApi
@@ -17,61 +18,156 @@ public enum class MutationPresenceState {
  * `UNPREPARED`/`READY` map to [PENDING], `INFLIGHT` to [INFLIGHT], `REFRESH_REQUIRED` to
  * [REFRESHING], `ACKED` to [ADOPTING], and `EFFECTS_PENDING` to [APPLYING_EFFECTS]. Parked
  * executions appear only in dead letters; retired executions appear in neither inspection API.
+ *
+ * Only the library creates states. A minor release can add one, so a `when` over a state needs an
+ * `else` branch.
  */
 @ExperimentalStoreApi
-public enum class MutationPendingState {
-    PENDING,
-    INFLIGHT,
-    REFRESHING,
-    ADOPTING,
-    APPLYING_EFFECTS,
+public class MutationPendingState internal constructor(
+    /** The name of the constant, such as `PENDING`. */
+    @ExperimentalStoreApi
+    public val name: String,
+) {
+    /** Returns true if [other] is a [MutationPendingState] with the same [name]. */
+    override fun equals(other: Any?): Boolean = other is MutationPendingState && other.name == name
+
+    override fun hashCode(): Int = name.hashCode()
+
+    /** Returns [name]. */
+    override fun toString(): String = name
+
+    @ExperimentalStoreApi
+    public companion object {
+        @ExperimentalStoreApi
+        @JvmField
+        public val PENDING: MutationPendingState = MutationPendingState("PENDING")
+
+        @ExperimentalStoreApi
+        @JvmField
+        public val INFLIGHT: MutationPendingState = MutationPendingState("INFLIGHT")
+
+        @ExperimentalStoreApi
+        @JvmField
+        public val REFRESHING: MutationPendingState = MutationPendingState("REFRESHING")
+
+        @ExperimentalStoreApi
+        @JvmField
+        public val ADOPTING: MutationPendingState = MutationPendingState("ADOPTING")
+
+        @ExperimentalStoreApi
+        @JvmField
+        public val APPLYING_EFFECTS: MutationPendingState = MutationPendingState("APPLYING_EFFECTS")
+    }
 }
 
-/** The broad, append-only classification of a normalized mutation failure. */
+/**
+ * The broad, append-only classification of a normalized mutation failure.
+ *
+ * A minor release can add a kind, so a `when` over a kind needs an `else` branch.
+ */
 @ExperimentalStoreApi
-public enum class MutationFailureKind {
-    /** The registered [MutationKeyResolver] returned null, threw, or returned a mismatched pair. */
-    IDENTITY,
+public class MutationFailureKind internal constructor(
+    /** The name of the constant, such as `CODEC`. */
+    @ExperimentalStoreApi
+    public val name: String,
+) {
+    /** Returns true if [other] is a [MutationFailureKind] with the same [name]. */
+    override fun equals(other: Any?): Boolean = other is MutationFailureKind && other.name == name
 
-    /**
-     * The codec could not encode a value or decode encoded bytes, or the mutator is not registered.
-     * If [MutationFailure.detail] is `ack-value-encode`, the server accepted the write and the
-     * codec could not encode the value that the server returned.
-     */
-    CODEC,
+    override fun hashCode(): Int = name.hashCode()
 
-    /** A registered projection function threw before transport. */
-    PROJECTION,
+    /** Returns [name]. */
+    override fun toString(): String = name
 
-    /** The backend broke the acknowledgement, alias, or retirement-checkpoint protocol. */
-    PROTOCOL,
+    @ExperimentalStoreApi
+    public companion object {
+        /** The registered [MutationKeyResolver] returned null, threw, or returned a mismatched pair. */
+        @ExperimentalStoreApi
+        @JvmField
+        public val IDENTITY: MutationFailureKind = MutationFailureKind("IDENTITY")
 
-    /** A precondition conflict ended the intent: the policy threw, or the repeat bound was hit. */
-    CONFLICT,
+        /**
+         * The codec could not encode a value or decode encoded bytes, or the mutator is not registered.
+         * If [MutationFailure.detail] is `ack-value-encode`, the server accepted the write and the
+         * codec could not encode the value that the server returned.
+         */
+        @ExperimentalStoreApi
+        @JvmField
+        public val CODEC: MutationFailureKind = MutationFailureKind("CODEC")
 
-    /**
-     * [MutationServer.push] or [MutationServer.retire] threw a non-cancellation failure, or the
-     * refresh that a conflicted intent needs before it can resume failed. A failed refresh leaves
-     * the intent in [MutationPendingState.REFRESHING] for a later pass. A push that throws a
-     * [MutationRejectedException] has the kind [REJECTED] instead.
-     */
-    TRANSPORT,
+        /** A registered projection function threw before transport. */
+        @ExperimentalStoreApi
+        @JvmField
+        public val PROJECTION: MutationFailureKind = MutationFailureKind("PROJECTION")
 
-    /** Writing a durable acknowledgement into the Store failed. */
-    ADOPTION,
+        /** The backend broke the acknowledgement, alias, or retirement-checkpoint protocol. */
+        @ExperimentalStoreApi
+        @JvmField
+        public val PROTOCOL: MutationFailureKind = MutationFailureKind("PROTOCOL")
 
-    /** Applying a durable invalidation effect to its target failed. */
-    EFFECT,
+        /** A precondition conflict ended the intent: the policy threw, or the repeat bound was hit. */
+        @ExperimentalStoreApi
+        @JvmField
+        public val CONFLICT: MutationFailureKind = MutationFailureKind("CONFLICT")
 
-    /**
-     * A journal-storage operation failed, or the read of the confirmed value that an intent needs
-     * before its first push failed. A failed read leaves the intent in
-     * [MutationPendingState.PENDING] for a later pass.
-     */
-    PERSISTENCE,
+        /**
+         * [MutationServer.push] or [MutationServer.retire] threw a non-cancellation failure, or the
+         * refresh that a conflicted intent needs before it can resume failed. A failed refresh leaves
+         * the intent in [MutationPendingState.REFRESHING] for a later pass. A push that throws a
+         * [MutationRejectedException] has the kind [REJECTED] instead.
+         */
+        @ExperimentalStoreApi
+        @JvmField
+        public val TRANSPORT: MutationFailureKind = MutationFailureKind("TRANSPORT")
 
-    /** The server refused the write: [MutationServer.push] threw a [MutationRejectedException]. */
-    REJECTED,
+        /** Writing a durable acknowledgement into the Store failed. */
+        @ExperimentalStoreApi
+        @JvmField
+        public val ADOPTION: MutationFailureKind = MutationFailureKind("ADOPTION")
+
+        /** Applying a durable invalidation effect to its target failed. */
+        @ExperimentalStoreApi
+        @JvmField
+        public val EFFECT: MutationFailureKind = MutationFailureKind("EFFECT")
+
+        /**
+         * A journal-storage operation failed, or the read of the confirmed value that an intent needs
+         * before its first push failed. A failed read leaves the intent in
+         * [MutationPendingState.PENDING] for a later pass.
+         */
+        @ExperimentalStoreApi
+        @JvmField
+        public val PERSISTENCE: MutationFailureKind = MutationFailureKind("PERSISTENCE")
+
+        /** The server refused the write: [MutationServer.push] threw a [MutationRejectedException]. */
+        @ExperimentalStoreApi
+        @JvmField
+        public val REJECTED: MutationFailureKind = MutationFailureKind("REJECTED")
+
+        /**
+         * Returns the constant that has [name], or a new kind if this version has no such constant.
+         *
+         * A journal storage calls this to read a kind that it saved by its [name]. A later version of
+         * Store can have saved a kind that this version does not know, so every name is legal.
+         */
+        @ExperimentalStoreApi
+        public fun named(name: String): MutationFailureKind =
+            constants.firstOrNull { constant -> constant.name == name } ?: MutationFailureKind(name)
+
+        private val constants: List<MutationFailureKind> =
+            listOf(
+                IDENTITY,
+                CODEC,
+                PROJECTION,
+                PROTOCOL,
+                CONFLICT,
+                TRANSPORT,
+                ADOPTION,
+                EFFECT,
+                PERSISTENCE,
+                REJECTED,
+            )
+    }
 }
 
 /**

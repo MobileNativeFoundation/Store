@@ -517,23 +517,40 @@ class MutationProtocolTest {
         assertNull(push.baseMeta)
     }
 
-    // Stable public enums expose their exact value sets.
+    // Public names are durable or shown to apps, so none of them changes.
     @Test
-    fun stablePublicEnums_exposeExactRuledValueSets() = runTest {
+    fun publicNames_areExact() = runTest {
         assertEquals(
             listOf("PRESENT", "ABSENT"),
             MutationPresenceState.entries.map(MutationPresenceState::name),
         )
         assertEquals(
             listOf("PENDING", "INFLIGHT", "REFRESHING", "ADOPTING", "APPLYING_EFFECTS"),
-            MutationPendingState.entries.map(MutationPendingState::name),
+            listOf(
+                MutationPendingState.PENDING,
+                MutationPendingState.INFLIGHT,
+                MutationPendingState.REFRESHING,
+                MutationPendingState.ADOPTING,
+                MutationPendingState.APPLYING_EFFECTS,
+            ).map(MutationPendingState::name),
         )
         assertEquals(
             listOf(
                 "IDENTITY", "CODEC", "PROJECTION", "PROTOCOL", "CONFLICT",
                 "TRANSPORT", "ADOPTION", "EFFECT", "PERSISTENCE", "REJECTED",
             ),
-            MutationFailureKind.entries.map(MutationFailureKind::name),
+            listOf(
+                MutationFailureKind.IDENTITY,
+                MutationFailureKind.CODEC,
+                MutationFailureKind.PROJECTION,
+                MutationFailureKind.PROTOCOL,
+                MutationFailureKind.CONFLICT,
+                MutationFailureKind.TRANSPORT,
+                MutationFailureKind.ADOPTION,
+                MutationFailureKind.EFFECT,
+                MutationFailureKind.PERSISTENCE,
+                MutationFailureKind.REJECTED,
+            ).map(MutationFailureKind::name),
         )
     }
 

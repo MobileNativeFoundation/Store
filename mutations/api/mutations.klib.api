@@ -81,39 +81,6 @@ final enum class org.mobilenativefoundation.store6.mutations/MutationAcceptance 
     final fun values(): kotlin/Array<org.mobilenativefoundation.store6.mutations/MutationAcceptance> // org.mobilenativefoundation.store6.mutations/MutationAcceptance.values|values#static(){}[0]
 }
 
-final enum class org.mobilenativefoundation.store6.mutations/MutationFailureKind : kotlin/Enum<org.mobilenativefoundation.store6.mutations/MutationFailureKind> { // org.mobilenativefoundation.store6.mutations/MutationFailureKind|null[0]
-    enum entry ADOPTION // org.mobilenativefoundation.store6.mutations/MutationFailureKind.ADOPTION|null[0]
-    enum entry CODEC // org.mobilenativefoundation.store6.mutations/MutationFailureKind.CODEC|null[0]
-    enum entry CONFLICT // org.mobilenativefoundation.store6.mutations/MutationFailureKind.CONFLICT|null[0]
-    enum entry EFFECT // org.mobilenativefoundation.store6.mutations/MutationFailureKind.EFFECT|null[0]
-    enum entry IDENTITY // org.mobilenativefoundation.store6.mutations/MutationFailureKind.IDENTITY|null[0]
-    enum entry PERSISTENCE // org.mobilenativefoundation.store6.mutations/MutationFailureKind.PERSISTENCE|null[0]
-    enum entry PROJECTION // org.mobilenativefoundation.store6.mutations/MutationFailureKind.PROJECTION|null[0]
-    enum entry PROTOCOL // org.mobilenativefoundation.store6.mutations/MutationFailureKind.PROTOCOL|null[0]
-    enum entry REJECTED // org.mobilenativefoundation.store6.mutations/MutationFailureKind.REJECTED|null[0]
-    enum entry TRANSPORT // org.mobilenativefoundation.store6.mutations/MutationFailureKind.TRANSPORT|null[0]
-
-    final val entries // org.mobilenativefoundation.store6.mutations/MutationFailureKind.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<org.mobilenativefoundation.store6.mutations/MutationFailureKind> // org.mobilenativefoundation.store6.mutations/MutationFailureKind.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<org.mobilenativefoundation.store6.mutations/MutationFailureKind> // org.mobilenativefoundation.store6.mutations/MutationFailureKind.values|values#static(){}[0]
-}
-
-final enum class org.mobilenativefoundation.store6.mutations/MutationPendingState : kotlin/Enum<org.mobilenativefoundation.store6.mutations/MutationPendingState> { // org.mobilenativefoundation.store6.mutations/MutationPendingState|null[0]
-    enum entry ADOPTING // org.mobilenativefoundation.store6.mutations/MutationPendingState.ADOPTING|null[0]
-    enum entry APPLYING_EFFECTS // org.mobilenativefoundation.store6.mutations/MutationPendingState.APPLYING_EFFECTS|null[0]
-    enum entry INFLIGHT // org.mobilenativefoundation.store6.mutations/MutationPendingState.INFLIGHT|null[0]
-    enum entry PENDING // org.mobilenativefoundation.store6.mutations/MutationPendingState.PENDING|null[0]
-    enum entry REFRESHING // org.mobilenativefoundation.store6.mutations/MutationPendingState.REFRESHING|null[0]
-
-    final val entries // org.mobilenativefoundation.store6.mutations/MutationPendingState.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<org.mobilenativefoundation.store6.mutations/MutationPendingState> // org.mobilenativefoundation.store6.mutations/MutationPendingState.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): org.mobilenativefoundation.store6.mutations/MutationPendingState // org.mobilenativefoundation.store6.mutations/MutationPendingState.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<org.mobilenativefoundation.store6.mutations/MutationPendingState> // org.mobilenativefoundation.store6.mutations/MutationPendingState.values|values#static(){}[0]
-}
-
 final enum class org.mobilenativefoundation.store6.mutations/MutationPresenceState : kotlin/Enum<org.mobilenativefoundation.store6.mutations/MutationPresenceState> { // org.mobilenativefoundation.store6.mutations/MutationPresenceState|null[0]
     enum entry ABSENT // org.mobilenativefoundation.store6.mutations/MutationPresenceState.ABSENT|null[0]
     enum entry PRESENT // org.mobilenativefoundation.store6.mutations/MutationPresenceState.PRESENT|null[0]
@@ -205,12 +172,12 @@ sealed interface <#A: out org.mobilenativefoundation.store6.core/StoreKey, #B: o
         abstract fun <get-etag>(): kotlin/String? // org.mobilenativefoundation.store6.mutations/MutationAck.etag.<get-etag>|<get-etag>(){}[0]
 }
 
-sealed interface org.mobilenativefoundation.store6.mutations/MutationEvent { // org.mobilenativefoundation.store6.mutations/MutationEvent|null[0]
+abstract class org.mobilenativefoundation.store6.mutations/MutationEvent { // org.mobilenativefoundation.store6.mutations/MutationEvent|null[0]
     abstract val occurredAtEpochMillis // org.mobilenativefoundation.store6.mutations/MutationEvent.occurredAtEpochMillis|{}occurredAtEpochMillis[0]
         abstract fun <get-occurredAtEpochMillis>(): kotlin/Long // org.mobilenativefoundation.store6.mutations/MutationEvent.occurredAtEpochMillis.<get-occurredAtEpochMillis>|<get-occurredAtEpochMillis>(){}[0]
 }
 
-sealed interface org.mobilenativefoundation.store6.mutations/MutationIntentEvent : org.mobilenativefoundation.store6.mutations/MutationEvent { // org.mobilenativefoundation.store6.mutations/MutationIntentEvent|null[0]
+abstract class org.mobilenativefoundation.store6.mutations/MutationIntentEvent : org.mobilenativefoundation.store6.mutations/MutationEvent { // org.mobilenativefoundation.store6.mutations/MutationIntentEvent|null[0]
     abstract val identity // org.mobilenativefoundation.store6.mutations/MutationIntentEvent.identity|{}identity[0]
         abstract fun <get-identity>(): org.mobilenativefoundation.store6.mutations/MutationKeyIdentity // org.mobilenativefoundation.store6.mutations/MutationIntentEvent.identity.<get-identity>|<get-identity>(){}[0]
     abstract val mutationId // org.mobilenativefoundation.store6.mutations/MutationIntentEvent.mutationId|{}mutationId[0]
@@ -763,6 +730,40 @@ final class org.mobilenativefoundation.store6.mutations/MutationFailure { // org
         final fun <get-occurredAtEpochMillis>(): kotlin/Long // org.mobilenativefoundation.store6.mutations/MutationFailure.occurredAtEpochMillis.<get-occurredAtEpochMillis>|<get-occurredAtEpochMillis>(){}[0]
 }
 
+final class org.mobilenativefoundation.store6.mutations/MutationFailureKind { // org.mobilenativefoundation.store6.mutations/MutationFailureKind|null[0]
+    final val name // org.mobilenativefoundation.store6.mutations/MutationFailureKind.name|{}name[0]
+        final fun <get-name>(): kotlin/String // org.mobilenativefoundation.store6.mutations/MutationFailureKind.name.<get-name>|<get-name>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // org.mobilenativefoundation.store6.mutations/MutationFailureKind.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // org.mobilenativefoundation.store6.mutations/MutationFailureKind.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // org.mobilenativefoundation.store6.mutations/MutationFailureKind.toString|toString(){}[0]
+
+    final object Companion { // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion|null[0]
+        final val ADOPTION // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.ADOPTION|{}ADOPTION[0]
+            final fun <get-ADOPTION>(): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.ADOPTION.<get-ADOPTION>|<get-ADOPTION>(){}[0]
+        final val CODEC // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.CODEC|{}CODEC[0]
+            final fun <get-CODEC>(): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.CODEC.<get-CODEC>|<get-CODEC>(){}[0]
+        final val CONFLICT // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.CONFLICT|{}CONFLICT[0]
+            final fun <get-CONFLICT>(): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.CONFLICT.<get-CONFLICT>|<get-CONFLICT>(){}[0]
+        final val EFFECT // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.EFFECT|{}EFFECT[0]
+            final fun <get-EFFECT>(): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.EFFECT.<get-EFFECT>|<get-EFFECT>(){}[0]
+        final val IDENTITY // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.IDENTITY|{}IDENTITY[0]
+            final fun <get-IDENTITY>(): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.IDENTITY.<get-IDENTITY>|<get-IDENTITY>(){}[0]
+        final val PERSISTENCE // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.PERSISTENCE|{}PERSISTENCE[0]
+            final fun <get-PERSISTENCE>(): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.PERSISTENCE.<get-PERSISTENCE>|<get-PERSISTENCE>(){}[0]
+        final val PROJECTION // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.PROJECTION|{}PROJECTION[0]
+            final fun <get-PROJECTION>(): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.PROJECTION.<get-PROJECTION>|<get-PROJECTION>(){}[0]
+        final val PROTOCOL // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.PROTOCOL|{}PROTOCOL[0]
+            final fun <get-PROTOCOL>(): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.PROTOCOL.<get-PROTOCOL>|<get-PROTOCOL>(){}[0]
+        final val REJECTED // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.REJECTED|{}REJECTED[0]
+            final fun <get-REJECTED>(): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.REJECTED.<get-REJECTED>|<get-REJECTED>(){}[0]
+        final val TRANSPORT // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.TRANSPORT|{}TRANSPORT[0]
+            final fun <get-TRANSPORT>(): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.TRANSPORT.<get-TRANSPORT>|<get-TRANSPORT>(){}[0]
+
+        final fun named(kotlin/String): org.mobilenativefoundation.store6.mutations/MutationFailureKind // org.mobilenativefoundation.store6.mutations/MutationFailureKind.Companion.named|named(kotlin.String){}[0]
+    }
+}
+
 final class org.mobilenativefoundation.store6.mutations/MutationKeyIdentity { // org.mobilenativefoundation.store6.mutations/MutationKeyIdentity|null[0]
     final val canonicalId // org.mobilenativefoundation.store6.mutations/MutationKeyIdentity.canonicalId|{}canonicalId[0]
         final fun <get-canonicalId>(): kotlin/String // org.mobilenativefoundation.store6.mutations/MutationKeyIdentity.canonicalId.<get-canonicalId>|<get-canonicalId>(){}[0]
@@ -781,6 +782,28 @@ final class org.mobilenativefoundation.store6.mutations/MutationParked : org.mob
         final fun <get-mutationId>(): kotlin/String // org.mobilenativefoundation.store6.mutations/MutationParked.mutationId.<get-mutationId>|<get-mutationId>(){}[0]
     final val occurredAtEpochMillis // org.mobilenativefoundation.store6.mutations/MutationParked.occurredAtEpochMillis|{}occurredAtEpochMillis[0]
         final fun <get-occurredAtEpochMillis>(): kotlin/Long // org.mobilenativefoundation.store6.mutations/MutationParked.occurredAtEpochMillis.<get-occurredAtEpochMillis>|<get-occurredAtEpochMillis>(){}[0]
+}
+
+final class org.mobilenativefoundation.store6.mutations/MutationPendingState { // org.mobilenativefoundation.store6.mutations/MutationPendingState|null[0]
+    final val name // org.mobilenativefoundation.store6.mutations/MutationPendingState.name|{}name[0]
+        final fun <get-name>(): kotlin/String // org.mobilenativefoundation.store6.mutations/MutationPendingState.name.<get-name>|<get-name>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // org.mobilenativefoundation.store6.mutations/MutationPendingState.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // org.mobilenativefoundation.store6.mutations/MutationPendingState.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // org.mobilenativefoundation.store6.mutations/MutationPendingState.toString|toString(){}[0]
+
+    final object Companion { // org.mobilenativefoundation.store6.mutations/MutationPendingState.Companion|null[0]
+        final val ADOPTING // org.mobilenativefoundation.store6.mutations/MutationPendingState.Companion.ADOPTING|{}ADOPTING[0]
+            final fun <get-ADOPTING>(): org.mobilenativefoundation.store6.mutations/MutationPendingState // org.mobilenativefoundation.store6.mutations/MutationPendingState.Companion.ADOPTING.<get-ADOPTING>|<get-ADOPTING>(){}[0]
+        final val APPLYING_EFFECTS // org.mobilenativefoundation.store6.mutations/MutationPendingState.Companion.APPLYING_EFFECTS|{}APPLYING_EFFECTS[0]
+            final fun <get-APPLYING_EFFECTS>(): org.mobilenativefoundation.store6.mutations/MutationPendingState // org.mobilenativefoundation.store6.mutations/MutationPendingState.Companion.APPLYING_EFFECTS.<get-APPLYING_EFFECTS>|<get-APPLYING_EFFECTS>(){}[0]
+        final val INFLIGHT // org.mobilenativefoundation.store6.mutations/MutationPendingState.Companion.INFLIGHT|{}INFLIGHT[0]
+            final fun <get-INFLIGHT>(): org.mobilenativefoundation.store6.mutations/MutationPendingState // org.mobilenativefoundation.store6.mutations/MutationPendingState.Companion.INFLIGHT.<get-INFLIGHT>|<get-INFLIGHT>(){}[0]
+        final val PENDING // org.mobilenativefoundation.store6.mutations/MutationPendingState.Companion.PENDING|{}PENDING[0]
+            final fun <get-PENDING>(): org.mobilenativefoundation.store6.mutations/MutationPendingState // org.mobilenativefoundation.store6.mutations/MutationPendingState.Companion.PENDING.<get-PENDING>|<get-PENDING>(){}[0]
+        final val REFRESHING // org.mobilenativefoundation.store6.mutations/MutationPendingState.Companion.REFRESHING|{}REFRESHING[0]
+            final fun <get-REFRESHING>(): org.mobilenativefoundation.store6.mutations/MutationPendingState // org.mobilenativefoundation.store6.mutations/MutationPendingState.Companion.REFRESHING.<get-REFRESHING>|<get-REFRESHING>(){}[0]
+    }
 }
 
 final class org.mobilenativefoundation.store6.mutations/MutationRejectedException : kotlin/Exception { // org.mobilenativefoundation.store6.mutations/MutationRejectedException|null[0]

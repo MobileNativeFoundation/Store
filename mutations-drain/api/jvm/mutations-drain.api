@@ -95,7 +95,7 @@ public abstract interface class org/mobilenativefoundation/store6/mutations/drai
 	public abstract fun validate (Lorg/mobilenativefoundation/store6/mutations/drain/DrainConstraints;)V
 }
 
-public abstract interface class org/mobilenativefoundation/store6/mutations/drain/DrainSchedulerEvent {
+public abstract class org/mobilenativefoundation/store6/mutations/drain/DrainSchedulerEvent {
 	public abstract fun getOccurredAtEpochMillis ()J
 	public abstract fun getStoreName ()Ljava/lang/String;
 }

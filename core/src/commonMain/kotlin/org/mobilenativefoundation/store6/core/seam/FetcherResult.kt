@@ -18,6 +18,8 @@ import org.mobilenativefoundation.store6.core.StoreResult
  * the resident value and forgets its freshness; streams and waiters receive [StoreError.Missing],
  * and the deletion does not trigger an automatic refetch.
  *
+ * A minor release can add a result. If your code reads one in a `when`, add an `else` branch.
+ *
  * @param V the non-null value type produced by the fetcher
  */
 @ExperimentalStoreApi

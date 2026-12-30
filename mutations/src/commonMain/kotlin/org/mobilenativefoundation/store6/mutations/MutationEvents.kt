@@ -18,12 +18,15 @@ import org.mobilenativefoundation.store6.core.StoreMeta
  * acknowledgement, retry, or settlement protocol; durable truth remains `pending`,
  * `pendingWrites`, `deadLetters`, and the journal. No event carries a raw `Throwable` or
  * `StoreError`.
+ *
+ * Only the library creates events. A minor release can add event types, so a `when` over an event
+ * needs an `else` branch.
  */
 @ExperimentalStoreApi
-public sealed interface MutationEvent {
+public abstract class MutationEvent internal constructor() {
     /** The observation time in Unix epoch milliseconds. */
     @ExperimentalStoreApi
-    public val occurredAtEpochMillis: Long
+    public abstract val occurredAtEpochMillis: Long
 }
 
 /**
@@ -32,16 +35,18 @@ public sealed interface MutationEvent {
  * [identity] is the normalized terminal pair stored when enqueue commits until an attempt
  * exists, then the immutable push identity for that generation. An acknowledgement that
  * introduces a canonical target does not rewrite an already-sent generation's event identity.
+ *
+ * A minor release can add event types, so a `when` over an event needs an `else` branch.
  */
 @ExperimentalStoreApi
-public sealed interface MutationIntentEvent : MutationEvent {
+public abstract class MutationIntentEvent internal constructor() : MutationEvent() {
     /** The opaque public id assigned at enqueue. */
     @ExperimentalStoreApi
-    public val mutationId: String
+    public abstract val mutationId: String
 
     /** The effective durable identity pair for this event's generation. */
     @ExperimentalStoreApi
-    public val identity: MutationKeyIdentity
+    public abstract val identity: MutationKeyIdentity
 }
 
 /** One intent durably entered the journal. */
@@ -61,7 +66,7 @@ public class MutationEnqueued internal constructor(
     /** The registered mutator storage identity. */
     @ExperimentalStoreApi
     public val mutatorId: String,
-) : MutationIntentEvent
+) : MutationIntentEvent()
 
 /**
  * One transport invocation began. `attempt` is the one-based transport invocation ordinal,
@@ -83,7 +88,7 @@ public class MutationAttempted internal constructor(
     /** The one-based transport invocation ordinal for `generation`. */
     @ExperimentalStoreApi
     public val attempt: Int,
-) : MutationIntentEvent
+) : MutationIntentEvent()
 
 /** The backend reported a precondition conflict for one generation. */
 @ExperimentalStoreApi
@@ -102,7 +107,7 @@ public class MutationConflictObserved internal constructor(
     /** The server-reported metadata receipt, when one exists. */
     @ExperimentalStoreApi
     public val serverMeta: StoreMeta?,
-) : MutationIntentEvent
+) : MutationIntentEvent()
 
 /** A successful acknowledgement became durable. */
 @ExperimentalStoreApi
@@ -121,7 +126,7 @@ public class MutationAcknowledged internal constructor(
     /** The authoritative presence the backend confirmed. */
     @ExperimentalStoreApi
     public val presence: MutationPresenceState,
-) : MutationIntentEvent
+) : MutationIntentEvent()
 
 /**
  * A durable acknowledgement was adopted into the Store.
@@ -145,7 +150,7 @@ public class MutationAdopted internal constructor(
     /** The adopted authoritative presence. */
     @ExperimentalStoreApi
     public val presence: MutationPresenceState,
-) : MutationIntentEvent
+) : MutationIntentEvent()
 
 /** One durable invalidation effect reached its terminal `APPLIED` disposition. */
 @ExperimentalStoreApi
@@ -164,7 +169,7 @@ public class MutationEffectApplied internal constructor(
     /** The stable normalized index of the completed effect record. */
     @ExperimentalStoreApi
     public val effectIndex: Int,
-) : MutationIntentEvent
+) : MutationIntentEvent()
 
 /** One durable invalidation effect was terminally `SKIPPED` by conflict server-wins. */
 @ExperimentalStoreApi
@@ -183,7 +188,7 @@ public class MutationEffectSkipped internal constructor(
     /** The stable normalized index of the skipped effect record. */
     @ExperimentalStoreApi
     public val effectIndex: Int,
-) : MutationIntentEvent
+) : MutationIntentEvent()
 
 /** An active retryable failure that did not park. */
 @ExperimentalStoreApi
@@ -206,7 +211,7 @@ public class MutationFailed internal constructor(
     /** The normalized failure evidence. */
     @ExperimentalStoreApi
     public val failure: MutationFailure,
-) : MutationIntentEvent
+) : MutationIntentEvent()
 
 /** One intent durably parked and left the executable FIFO. */
 @ExperimentalStoreApi
@@ -225,7 +230,7 @@ public class MutationParked internal constructor(
     /** The normalized terminal parked reason. */
     @ExperimentalStoreApi
     public val failure: MutationFailure,
-) : MutationIntentEvent
+) : MutationIntentEvent()
 
 /** One dead letter was durably removed, either discarded or replaced by a new intent. */
 @ExperimentalStoreApi
@@ -244,7 +249,7 @@ public class MutationDiscarded internal constructor(
     /** The public id of the intent that replaced this one, or null if it was discarded. */
     @ExperimentalStoreApi
     public val requeuedAs: String?,
-) : MutationIntentEvent
+) : MutationIntentEvent()
 
 /** One intent durably retired and the contiguous local high-water advanced. */
 @ExperimentalStoreApi
@@ -263,7 +268,7 @@ public class MutationRetired internal constructor(
     /** The contiguous locally retired prefix after this retirement. */
     @ExperimentalStoreApi
     public val retiredThroughSequence: Long,
-) : MutationIntentEvent
+) : MutationIntentEvent()
 
 /**
  * A validated and persisted retirement-checkpoint receipt. Client-scoped: checkpoint
@@ -286,7 +291,7 @@ public class MutationCheckpointConfirmed internal constructor(
     /** The persisted server-confirmed prefix. */
     @ExperimentalStoreApi
     public val confirmedThroughSequence: Long,
-) : MutationEvent
+) : MutationEvent()
 
 /**
  * A non-cancellation checkpoint transport, protocol, or persistence failure. Client-scoped
@@ -309,7 +314,7 @@ public class MutationCheckpointFailed internal constructor(
     /** The normalized ephemeral failure carrier. */
     @ExperimentalStoreApi
     public val failure: MutationFailure,
-) : MutationEvent
+) : MutationEvent()
 
 /**
  * The internal advisory event bus backing `MutationStore.events`.

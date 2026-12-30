@@ -172,7 +172,7 @@ class MutationEventSurfaceTest {
         assertEquals(9L, checkpointFailed.requestedThroughSequence)
         assertSame(failure, checkpointFailed.failure)
 
-        // Sealed exhaustiveness over the event root needs exactly three branches.
+        // Every current event is an intent event or one of the two checkpoint events.
         val allEvents: List<MutationEvent> = intentEvents + checkpointConfirmed + checkpointFailed
         val described =
             allEvents.map { event ->
@@ -180,6 +180,7 @@ class MutationEventSurfaceTest {
                     is MutationIntentEvent -> "intent"
                     is MutationCheckpointConfirmed -> "checkpoint-confirmed"
                     is MutationCheckpointFailed -> "checkpoint-failed"
+                    else -> "other"
                 }
             }
         assertEquals(List(11) { "intent" } + "checkpoint-confirmed" + "checkpoint-failed", described)

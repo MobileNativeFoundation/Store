@@ -53,7 +53,11 @@ public interface FreshnessValidator {
     public fun plan(context: FreshnessContext): FetchPlan
 }
 
-/** Fetch action selected by a [FreshnessValidator]. */
+/**
+ * Fetch action selected by a [FreshnessValidator].
+ *
+ * A minor release can add a plan. If your code reads one in a `when`, add an `else` branch.
+ */
 @ExperimentalStoreApi
 public sealed interface FetchPlan {
     /**

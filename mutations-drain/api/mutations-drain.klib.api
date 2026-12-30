@@ -38,14 +38,14 @@ sealed interface org.mobilenativefoundation.store6.mutations.drain/DrainPassOutc
     }
 }
 
-sealed interface org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent { // org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent|null[0]
+abstract class org.mobilenativefoundation.store6.mutations.drain/DrainPassProtection // org.mobilenativefoundation.store6.mutations.drain/DrainPassProtection|null[0]
+
+abstract class org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent { // org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent|null[0]
     abstract val occurredAtEpochMillis // org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent.occurredAtEpochMillis|{}occurredAtEpochMillis[0]
         abstract fun <get-occurredAtEpochMillis>(): kotlin/Long // org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent.occurredAtEpochMillis.<get-occurredAtEpochMillis>|<get-occurredAtEpochMillis>(){}[0]
     abstract val storeName // org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent.storeName|{}storeName[0]
         abstract fun <get-storeName>(): kotlin/String // org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent.storeName.<get-storeName>|<get-storeName>(){}[0]
 }
-
-abstract class org.mobilenativefoundation.store6.mutations.drain/DrainPassProtection // org.mobilenativefoundation.store6.mutations.drain/DrainPassProtection|null[0]
 
 final class org.mobilenativefoundation.store6.mutations.drain/DrainActivationCancelled : org.mobilenativefoundation.store6.mutations.drain/DrainSchedulerEvent { // org.mobilenativefoundation.store6.mutations.drain/DrainActivationCancelled|null[0]
     final val occurredAtEpochMillis // org.mobilenativefoundation.store6.mutations.drain/DrainActivationCancelled.occurredAtEpochMillis|{}occurredAtEpochMillis[0]
