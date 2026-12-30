@@ -8,6 +8,7 @@ package org.mobilenativefoundation.store6.mutations
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import org.mobilenativefoundation.store6.core.DelicateStoreApi
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreBuilder
 import org.mobilenativefoundation.store6.core.StoreKey
@@ -42,7 +43,7 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransa
  */
 @ExperimentalStoreApi
 public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() {
-    private var installFetcher: (StoreBuilder<K, V>.() -> Unit)? = null
+    private var installFetcher: InstallFetcher<K, V>? = null
     private var sot: SourceOfTruth<K, V>? = null
     private var bookkeeper: Bookkeeper? = null
     private var telemetry: StoreTelemetry? = null
@@ -67,7 +68,12 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      */
     @ExperimentalStoreApi
     public fun fetcher(fetch: suspend (K) -> V) {
-        installFetcher = { this.fetcher(fetch) }
+        installFetcher = { builder, onFetchStarted ->
+            builder.fetcher { key ->
+                onFetchStarted(key)
+                fetch(key)
+            }
+        }
     }
 
     /**
@@ -80,7 +86,12 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      */
     @ExperimentalStoreApi
     public fun fetcherOfResult(fetch: suspend (K) -> FetcherResult<V>) {
-        installFetcher = { this.fetcherOfResult(fetch) }
+        installFetcher = { builder, onFetchStarted ->
+            builder.fetcherOfResult { key ->
+                onFetchStarted(key)
+                fetch(key)
+            }
+        }
     }
 
     /**
@@ -93,7 +104,20 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      */
     @ExperimentalStoreApi
     public fun fetcher(fetcher: Fetcher<K, V>) {
-        installFetcher = { this.fetcher(fetcher) }
+        installFetcher = { builder, onFetchStarted ->
+            builder.fetcher(
+                @OptIn(DelicateStoreApi::class)
+                object : Fetcher<K, V> {
+                    override suspend fun fetch(
+                        key: K,
+                        etag: String?,
+                    ): FetcherResult<V> {
+                        onFetchStarted(key)
+                        return fetcher.fetch(key, etag)
+                    }
+                },
+            )
+        }
     }
 
     /**
@@ -432,6 +456,9 @@ internal class MutationConflictRegistration<K : StoreKey, V : Any>(
     )?,
 )
 
+/** Installs the app's fetcher so that each fetch first calls the given function. */
+private typealias InstallFetcher<K, V> = (StoreBuilder<K, V>, onFetchStarted: suspend (K) -> Unit) -> Unit
+
 /**
  * One immutable snapshot of a [MutationStoreBuilder]'s retained configuration.
  *
@@ -444,7 +471,7 @@ internal class MutationConflictRegistration<K : StoreKey, V : Any>(
  * the engine uses the mutations-owned system clock.
  */
 internal class MutationStoreConfiguration<K : StoreKey, V : Any>(
-    private val installFetcher: StoreBuilder<K, V>.() -> Unit,
+    private val installFetcher: InstallFetcher<K, V>,
     internal val sourceOfTruth: SourceOfTruth<K, V>,
     internal val bookkeeper: Bookkeeper,
     private val telemetry: StoreTelemetry?,
@@ -472,8 +499,12 @@ internal class MutationStoreConfiguration<K : StoreKey, V : Any>(
                 bookkeeper.transactionOwner === journal.transactionOwner
         }?.let { journal -> AcknowledgementJournal { write -> journal.joinTransaction(write) } }
 
-    internal fun applyCoreConfiguration(builder: StoreBuilder<K, V>) {
-        builder.installFetcher()
+    /** [onFetchStarted] runs in each fetch, before the app's fetcher reads the server. */
+    internal fun applyCoreConfiguration(
+        builder: StoreBuilder<K, V>,
+        onFetchStarted: suspend (K) -> Unit,
+    ) {
+        installFetcher(builder, onFetchStarted)
         builder.persistence(sourceOfTruth)
         builder.bookkeeper(bookkeeper)
         telemetry?.let(builder::telemetry)

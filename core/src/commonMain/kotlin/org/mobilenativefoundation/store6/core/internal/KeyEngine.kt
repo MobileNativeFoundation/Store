@@ -1056,7 +1056,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }
     }
 
-    /** Reuses only a confirmFresh-advanced envelope for the exact committed raw writer token. */
+    /**
+     * Reuses only an envelope advanced by confirmFresh or by a 304, for the exact committed raw
+     * writer token.
+     */
     private fun recordForConfirmFreshAdvancedEnvelopeLocked(
         event: RawReaderEvent.Row<V>,
         resolution: RawCommitResolution<V>,
@@ -1075,13 +1078,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         if (!committedEnvelope.matchesWriterAttribution(value, attribution)) return null
 
         if (currentEnvelope.value != value) return null
-        if (currentEnvelope.origin != committedEnvelope.origin) return null
+        if (
+            currentEnvelope.directRevalidationOwner == null &&
+            currentEnvelope.origin != committedEnvelope.origin
+        ) {
+            return null
+        }
         if (currentEnvelope.sourceAdoption !== committedEnvelope.sourceAdoption) return null
         if (currentEnvelope.meta == null || currentEnvelope.meta === committedEnvelope.meta) {
             return null
         }
         if (currentEnvelope.staleEpochAtCommit < committedEnvelope.staleEpochAtCommit) return null
-        if (currentEnvelope.directRevalidationOwner != null) return null
 
         return ReaderRecord.Row(
             envelope = currentEnvelope,
@@ -1523,6 +1530,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         snapshot.fetch is FetchSlot.Idle &&
                         snapshot.clearEpoch == committingState.clearEpoch &&
                         snapshot.staleEpoch == committingState.staleEpoch &&
+                        committingState.attribution?.staleEpochAtCommit == snapshot.staleEpoch &&
+                        !freshnessChangedSince(committing) &&
                         !committing.outcome.isCompleted
                     ) {
                         return@withLock PlannedFetchEffect(
@@ -1545,6 +1554,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             statusAtLaunch = status,
                             clearVersionsAtLaunch =
                                 maintenanceCoordinator.clearVersions(keyId.namespace),
+                            invalidationEpochAtLaunch = snapshot.invalidationEpoch,
+                            freshnessVersionsAtLaunch = currentFreshnessVersions(),
                             lastSaveAtLaunch = lastSaveNumber.value,
                         )
                     val result = transition(snapshot, KeyEvent.EnsureFetch(ticket))
@@ -1556,6 +1567,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         plan = plan,
                         joinedSupersededFetch =
                             result.effect is KeyEffect.Join && isFetchSupersededLocked(snapshot),
+                        joinedInvalidatedFetch =
+                            (result.effect as? KeyEffect.Join)?.ticket?.let { joined ->
+                                snapshot.invalidatedSince(joined) || freshnessChangedSince(joined)
+                            } == true,
                     )
                 }
 
@@ -1587,6 +1602,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 plan = reservation.plan,
                 joinedSupersededFetch = reservation.joinedSupersededFetch,
                 joinedCommittingFetch = reservation.joinedCommittingFetch,
+                joinedInvalidatedFetch = reservation.joinedInvalidatedFetch,
             )
         }
     }
@@ -1728,6 +1744,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         return launched != maintenanceCoordinator.clearVersions(keyId.namespace)
     }
 
+    private fun freshnessChangedSince(ticket: FetchTicket): Boolean =
+        ticket.freshnessVersionsAtLaunch?.let { it != currentFreshnessVersions() } == true
+
+    /** Returns whether the caller runs inside the fetcher for this key's in-flight fetch. */
+    private suspend fun inRunningFetcher(): Boolean {
+        val running = currentCoroutineContext()[RunningFetch]?.ticket ?: return false
+        return (mutableState.value.fetch as? FetchSlot.InFlight)?.ticket === running
+    }
+
     /** Persists a value, closes raw source order at normal return, then converges the writer. */
     private suspend fun commitFetch(
         ticket: FetchTicket,
@@ -1739,9 +1764,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 val successVisibility = currentFreshnessVersions()
                 val meta = EngineStoreMeta(wallClock.nowEpochMillis(), etag, save)
                 var attribution: AttributionTag? = null
+                var freshnessChanged = false
                 val effect =
                     stateLock.withLock {
                         supersedeIfBulkClearedLocked(ticket)
+                        freshnessChanged = freshnessChangedSince(ticket)
                         val result =
                             transition(
                                 mutableState.value,
@@ -1749,6 +1776,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     ticket = ticket,
                                     value = value,
                                     meta = meta,
+                                    freshnessChanged = freshnessChanged,
                                 ),
                             )
                         attribution = result.state.attribution
@@ -1822,6 +1850,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 // mutation-era observation from later source authority without waiting for stateLock.
                 val closedWriteBoundary = closeSuccessfulWriteBoundary()
                 val committedWriteSequence = withContext(NonCancellable) {
+                    var recordFreshSuccess = false
                     val sequence =
                         stateLock.withLock {
                             val committed =
@@ -1830,6 +1859,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     value = value,
                                     closed = closedWriteBoundary,
                                 )
+                            recordFreshSuccess =
+                                !freshnessChanged && !mutableState.value.invalidatedSince(ticket)
                             ticket.disposition.value =
                                 FetchDisposition.Committed(
                                     successfulWriteSequence = committed.successfulWriteSequence,
@@ -1841,7 +1872,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 )
                             committed.successfulWriteSequence
                         }
-                    recordSuccess(meta, successVisibility, ticket)
+                    if (recordFreshSuccess) recordSuccess(meta, successVisibility, ticket)
                     sequence
                 }
                 val disposition =
@@ -1900,7 +1931,16 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
                     // A committed durable mark must revoke earlier evidence even if its caller
                     // was cancelled before the matching state transition could acquire its lock.
-                    withContext(NonCancellable) { applyEvent(KeyEvent.Invalidate) }
+                    // Only the running fetcher's own mark may be cleared by its answer.
+                    withContext(NonCancellable) {
+                        applyEvent(
+                            if (inRunningFetcher()) {
+                                KeyEvent.InvalidateForRecovery
+                            } else {
+                                KeyEvent.Invalidate
+                            },
+                        )
+                    }
                     currentCoroutineContext().ensureActive()
                 }
                 val meta = EngineStoreMeta(wallClock.nowEpochMillis(), etag, save)
@@ -2304,11 +2344,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 val now = wallClock.nowEpochMillis()
                 val baseline = ticket.residenceRevisionAtLaunch
                 var refreshedMeta: StoreMeta? = null
+                var recordRevalidationSuccess = false
                 val outcome =
                     stateLock.withLock {
                         supersedeIfBulkClearedLocked(ticket)
+                        val freshnessChanged = freshnessChangedSince(ticket)
                         val result =
                             transition(mutableState.value, KeyEvent.CommitRevalidated(ticket))
+                        var settledState = result.state
                         val classified =
                             when (result.effect) {
                                 KeyEffect.CommitRevalidation -> {
@@ -2332,15 +2375,37 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                         val age = elapsedAge(now, current.meta)
                                         val meta = EngineStoreMeta(now, etag ?: current.meta?.etag, save)
                                         refreshedMeta = meta
+                                        val staleKept =
+                                            freshnessChanged ||
+                                                result.state.invalidatedSince(ticket)
+                                        if (
+                                            staleKept &&
+                                            result.state.staleEpoch <= ticket.staleEpochAtLaunch
+                                        ) {
+                                            settledState =
+                                                result.state.copy(
+                                                    staleEpoch = result.state.staleEpoch + 1,
+                                                )
+                                        }
+                                        recordRevalidationSuccess = !staleKept
                                         val refreshed =
                                             current.copy(
                                                 origin = Origin.FETCHER,
                                                 meta = meta,
-                                                staleEpochAtCommit = result.state.staleEpoch,
+                                                staleEpochAtCommit =
+                                                    settledState.staleEpochAtCommitFor(
+                                                        ticket,
+                                                        freshnessChanged,
+                                                    ),
                                                 directRevalidationOwner = ticket,
                                             )
                                         val revision = replaceResidenceLocked(refreshed)
-                                        FetchOutcome.Revalidated(revision, refreshed, age)
+                                        FetchOutcome.Revalidated(
+                                            residenceRevision = revision,
+                                            envelope = refreshed,
+                                            age = age,
+                                            keptInvalidationAtCommit = staleKept,
+                                        )
                                     }
                                 }
 
@@ -2352,12 +2417,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     )
                             }
                         markDisposition(ticket, classified)
-                        mutableState.value = result.state
-                        syncObservedAttributionLocked(result.state)
+                        mutableState.value = settledState
+                        syncObservedAttributionLocked(settledState)
                         classified
                     }
-                refreshedMeta?.let { meta ->
-                    withContext(NonCancellable) { recordSuccess(meta, successVisibility, ticket) }
+                if (recordRevalidationSuccess) {
+                    refreshedMeta?.let { meta ->
+                        withContext(NonCancellable) { recordSuccess(meta, successVisibility, ticket) }
+                    }
                 }
                 outcome
             }
@@ -2410,9 +2477,19 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             }
                         if (deleteFailure != null) return@withContext deleteFailure
 
+                        var invalidationKept = false
                         val absenceRevision = stateLock.withLock {
+                            val freshnessChanged = freshnessChangedSince(ticket)
+                            invalidationKept =
+                                freshnessChanged || mutableState.value.invalidatedSince(ticket)
                             val result =
-                                transition(mutableState.value, KeyEvent.CommitDeleted(ticket))
+                                transition(
+                                    mutableState.value,
+                                    KeyEvent.CommitDeleted(
+                                        ticket = ticket,
+                                        freshnessChanged = freshnessChanged,
+                                    ),
+                                )
                             check(result.effect == KeyEffect.CommitDelete) {
                                 "Commit-deleted transition produced an invalid effect: ${result.effect}"
                             }
@@ -2423,6 +2500,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         }
                         try {
                             bookkeeper.forget(key)
+                            if (invalidationKept) bookkeeper.markStale(key)
                         } catch (cancellation: CancellationException) {
                             throw cancellation
                         } catch (failure: Throwable) {
@@ -2435,7 +2513,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 atEpochMillis = wallClock.nowEpochMillis(),
                             )
                         }
-                        FetchOutcome.Deleted(absenceRevision)
+                        FetchOutcome.Deleted(
+                            residenceRevision = absenceRevision,
+                            invalidationKept = invalidationKept,
+                        )
                     } finally {
                         finishDestructiveMutation(barrier)
                     }
@@ -2605,7 +2686,16 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     throw maintenancePersistenceException("invalidate", failure)
                 }
                 // Durable staleness and its evidence revocation share the protected write tail.
-                withContext(NonCancellable) { applyEvent(KeyEvent.Invalidate) }
+                // A fetcher invalidating its own key cannot cause an endless refetch loop.
+                withContext(NonCancellable) {
+                    applyEvent(
+                        if (inRunningFetcher()) {
+                            KeyEvent.InvalidateForRecovery
+                        } else {
+                            KeyEvent.Invalidate
+                        },
+                    )
+                }
             }
         }
         telemetry?.onInvalidated(key)
@@ -2630,8 +2720,21 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     status != null &&
                         stateLock.withLock { successVisibility }
                             ?.let { visibility -> visibility != currentFreshnessVersions() } == true
+                // A fetch launched after the freshness advance already covers this watermark;
+                // mark resident values stale without invalidating that in-flight fetch.
+                val coveredByFreshFetch =
+                    stateLock.withLock {
+                        (mutableState.value.fetch as? FetchSlot.InFlight)?.ticket
+                            ?.freshnessVersionsAtLaunch == currentFreshnessVersions()
+                    }
                 if (status?.durablyStale == true) {
-                    applyEvent(KeyEvent.Invalidate)
+                    applyEvent(
+                        if (coveredByFreshFetch) {
+                            KeyEvent.InvalidateForRecovery
+                        } else {
+                            KeyEvent.Invalidate
+                        },
+                    )
                     invalidated = true
                 } else if (visibleBeforeWatermark) {
                     // The success sequence postdates the watermark, but the value it covers was
@@ -2644,7 +2747,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     } catch (failure: Throwable) {
                         throw maintenancePersistenceException("invalidate", failure)
                     }
-                    withContext(NonCancellable) { applyEvent(KeyEvent.Invalidate) }
+                    withContext(NonCancellable) {
+                        applyEvent(
+                            if (coveredByFreshFetch) {
+                                KeyEvent.InvalidateForRecovery
+                            } else {
+                                KeyEvent.Invalidate
+                            },
+                        )
+                    }
                     invalidated = true
                 }
             }
@@ -3078,9 +3189,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
                             is FetchOutcome.Deleted -> {
                                 delivery.clearInitialTicket(ticket)
-                                delivery.deliverTerminalOutcome(outcome)
-                                close()
-                                return@interruptibleChannelFlow
+                                if (outcome.invalidationKept) {
+                                    initialTicket = ensureFetch(freshness)
+                                    if (initialTicket == null) break
+                                } else {
+                                    delivery.deliverTerminalOutcome(outcome)
+                                    close()
+                                    return@interruptibleChannelFlow
+                                }
                             }
                         }
                     }
@@ -3197,8 +3313,20 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private var serverDeletionObserved = false
         private var lastDataFingerprint: DataFingerprint<V>? = null
 
-        /** Whether the last result is a value that reported a fetch in flight. */
-        private var lastResultRefreshing = false
+        /** The last result, if it is a value that reported a fetch in flight. */
+        private var lastRefreshingResult: RefreshingResult<V>? = null
+
+        /** The last fetch for whose end this stream started to wait in [awaitFetchEndLocked]. */
+        private var fetchWithAwaitedEnd: FetchTicket? = null
+
+        /** Whether the last result is a reader's error. */
+        private var readerErrorVisible = false
+
+        /** Whether the reader works again after that error, so an unchanged result is due again. */
+        private var repeatResultAfterReaderError = false
+
+        /** The value that the collector received last. */
+        private var lastSentValue: V? = null
         private var lastConfirmedRevision: Long? = null
         private var projectionAuthorization: ProjectionAuthorization<V>? = null
         private var projectionObserverStarted = false
@@ -3209,8 +3337,129 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
         private suspend fun sendLocked(result: StoreResult<V>) {
             producer.send(result)
-            lastResultRefreshing = result is StoreResult.Data && result.refreshing
+            lastRefreshingResult = null
+            readerErrorVisible = false
+            repeatResultAfterReaderError = false
+            if (result is StoreResult.Data) lastSentValue = result.value
         }
+
+        /** Sends [data], which reports that [fetch] is in flight unless [fetch] is `null`. */
+        private suspend fun sendDataLocked(
+            data: StoreResult.Data<V>,
+            fetch: FetchTicket?,
+        ) {
+            sendLocked(data)
+            if (fetch != null) awaitFetchEndLocked(data, fetch)
+        }
+
+        private fun awaitFetchEndLocked(
+            data: StoreResult.Data<V>,
+            fetch: FetchTicket,
+        ) {
+            lastRefreshingResult = RefreshingResult(data, fetch)
+            if (fetchWithAwaitedEnd === fetch) return
+            fetchWithAwaitedEnd = fetch
+            producer.launch {
+                fetch.outcome.join()
+                mutex.withLock { reportFetchEndLocked() }
+            }
+        }
+
+        /**
+         * Sends the visible value again without `refreshing` if the last result reported a fetch
+         * that has ended since then, and no other fetch runs. This stream learns nothing else about
+         * the end of a fetch that it doesn't wait for, or whose value an overlay hides. If the
+         * policy withholds the value by now, first requests a fetch, and sends the value only if
+         * that starts no fetch. [requested] tells that this was done.
+         *
+         * Does nothing while another result can follow, from a fetch that this stream waits for, a
+         * reader row or a projection. The code that handles those calls this again.
+         */
+        private suspend fun reportFetchEndLocked(requested: Boolean = false) {
+            val last = lastRefreshingResult ?: return
+            val visible = lastDataFingerprint ?: return
+            if (!last.fetch.outcome.isCompleted) return
+            if (watchedTicket != null || awaitingCommitted != null) return
+            val runningFetch = fetchReplacing(visible.envelope)
+            if (runningFetch != null) {
+                awaitFetchEndLocked(last.data, runningFetch)
+                return
+            }
+
+            val saved = last.fetch.disposition.value as? FetchDisposition.Committed
+            if (saved != null && !isRowDelivered(last.fetch, saved)) return
+            val current = residence.value
+            if (current?.value != visible.envelope?.value) return
+            if (overlay != null && !isProjected(visible)) return
+            if (!requested && !visible.isOverlaid && withholds(current)) {
+                requestAndDeliverLocked(forceRequest = true)
+                // A custom validator can keep the value. The request then sends nothing.
+                reportFetchEndLocked(requested = true)
+                return
+            }
+            val data =
+                if (visible.isOverlaid || current == null) {
+                    StoreResult.Data(
+                        value = last.data.value,
+                        origin = last.data.origin,
+                        age = last.data.age,
+                        isStale = last.data.isStale,
+                        refreshing = false,
+                    )
+                } else {
+                    // Another caller's 304 can have confirmed the value.
+                    toData(
+                        envelope = current,
+                        freshness = freshness,
+                        originOverride = last.data.origin,
+                        refreshingOverride = false,
+                    ).also { publicServedStale = it.isStale && staleServingTolerated(freshness) }
+                }
+            sendLocked(data)
+            telemetry?.onServe(key, data.origin)
+        }
+
+        /** Returns whether the overlay still gives the [visible] value. */
+        private fun isProjected(visible: DataFingerprint<V>): Boolean {
+            val ready = projectionSnapshot?.value as? ProjectionSnapshot.Ready<V> ?: return false
+            if (!ready.base.matches(checkNotNull(projectionResidence).value.base)) return false
+            return when (val projection = ready.projection) {
+                is Projection.Value -> !visible.isOverlaid
+                is Projection.Overlaid ->
+                    visible.isOverlaid && projection.value == visible.overlaidValue
+                Projection.Absent -> false
+            }
+        }
+
+        /**
+         * Returns whether the policy hides [envelope], which this stream already shows. Doesn't
+         * read the status, because the visible value could change during that.
+         */
+        private fun withholds(envelope: ValueEnvelope<V>?): Boolean {
+            if (freshness !is Freshness.MaxAge && freshness != Freshness.MustBeFresh) return false
+            val meta = envelope?.meta ?: return true
+            return envelope.staleEpochAtCommit < state.value.staleEpoch ||
+                ageLimit?.accepts(meta, wallClock.nowEpochMillis()) == false
+        }
+
+        /** Returns whether this stream has handled the reader row that [fetch] saved. */
+        private fun isRowDelivered(
+            fetch: FetchTicket,
+            saved: FetchDisposition.Committed,
+        ): Boolean =
+            latestReaderRecord?.let { record ->
+                isCausallyCurrent(
+                    record,
+                    CommittedReaderWait(
+                        ticket = fetch,
+                        successfulWriteSequenceAtOutcome = saved.successfulWriteSequence,
+                        attribution = saved.attribution,
+                        rawReaderGen = saved.rawReaderGen,
+                        rawCommitCutoff = saved.rawCommitCutoff,
+                        authoritativeRawSequence = saved.authoritativeRawSequence,
+                    ),
+                )
+            } == true
 
         /** Propagates cooperative fetch cancellation to the owning public stream. */
         private suspend fun awaitTicketOutcome(ticket: FetchTicket): FetchOutcome =
@@ -3394,13 +3643,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 return EligibleBaseline(current, row?.residenceRevision ?: checkNotNull(lastConfirmedRevision))
             }
             val mapped = row?.envelope
-            val sameValue =
-                mapped != null &&
-                    if (overlay == null) {
-                        mapped.value == current?.value
-                    } else {
-                        mapped.value === current?.value
-                    }
+
+            fun isCurrentValue(value: V?): Boolean =
+                if (overlay == null) value == current?.value else value === current?.value
+            val sameValue = mapped != null && isCurrentValue(mapped.value)
             return if (
                 current?.directRevalidationOwner != null &&
                     mapped?.directRevalidationOwner == null &&
@@ -3408,6 +3654,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     !(ageLimit != null && visible.confirmsLaterThan(mapped))
             ) {
                 EligibleBaseline(mapped, row.residenceRevision)
+            } else if (
+                row != null && current?.directRevalidationOwner != null && !isCurrentValue(visible?.value)
+            ) {
+                // The row of a save can arrive after a 304 has confirmed the saved value.
+                EligibleBaseline(current, row.residenceRevision)
             } else {
                 EligibleBaseline(
                     envelope = visible,
@@ -4107,7 +4358,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         }
                     }
                 }
-                startupReaderFailure?.let { emitErrorLocked(it) }
+                startupReaderFailure?.let { emitErrorLocked(it, fromReader = true) }
                 if (
                     !replacementClassificationCapped &&
                     !replacementCommittingTailRetained &&
@@ -4237,6 +4488,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             projectionBase: ProjectionBase<V>?,
         ): Boolean {
             if (overlay == null) {
+                // The 304 can confirm a saved value whose row the reader has not reported yet.
+                if (lastSentValue != null && lastSentValue != envelope.value) {
+                    deliverConfirmedDataLocked(
+                        envelope = envelope,
+                        revision = outcome.residenceRevision,
+                        authority = DataDeliveryAuthority.OwnerOutcome,
+                    )
+                }
                 sendLocked(StoreResult.Revalidated(outcome.age))
                 telemetry?.onServe(key, envelope.origin)
                 lastDataFingerprint = DataFingerprint(envelope)
@@ -4409,6 +4668,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         mutex.withLock {
                             beforeProjectionDeliveryTestGate()
                             deliverProjectionSnapshotLocked(snapshot)
+                            reportFetchEndLocked()
                             afterProjectionDeliveryTestGate()
                         }
                     }
@@ -4440,6 +4700,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     beforeTicketOutcomeDeliveryTestGate()
                     mutex.withLock {
                         deliverWatchedOutcomeLocked(ticket, outcome)
+                        reportFetchEndLocked()
                     }
                 }
                 state.staleEpochsAfter(planningEpoch).collect {
@@ -4551,7 +4812,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 demandSatisfiedAt(snapshot.revision)
                 val visible = lastDataFingerprint
                 // Without a fingerprint, rendering an unchanged value emits it again.
-                if (lastResultRefreshing && snapshot.state.fetch !is FetchSlot.InFlight) {
+                if (lastRefreshingResult != null && snapshot.state.fetch !is FetchSlot.InFlight) {
                     lastDataFingerprint = null
                 }
                 val decision =
@@ -4597,17 +4858,19 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 )
 
         /**
-         * Returns whether a fetch in flight can still replace [envelope]. The answer of an overtaken
+         * Returns the fetch in flight that can still replace [envelope]. The answer of an overtaken
          * fetch is dropped, so that fetch counts only if this stream waits for it and then needs
          * another one.
          */
-        private suspend fun isRefreshing(envelope: ValueEnvelope<V>?): Boolean {
-            val slot = state.value.fetch as? FetchSlot.InFlight ?: return false
-            if (!slot.overtaken) return true
-            if (watchedTicket !== slot.ticket) return false
+        private suspend fun fetchReplacing(envelope: ValueEnvelope<V>?): FetchTicket? {
+            val slot = state.value.fetch as? FetchSlot.InFlight ?: return null
+            if (!slot.overtaken) return slot.ticket
+            if (watchedTicket !== slot.ticket) return null
             val snapshot = residenceSnapshot()
             val plan = planFor(freshness, snapshot, envelope)
-            return !satisfiesWithoutFetch(envelope, snapshot, plan, dropped = slot.ticket)
+            return slot.ticket.takeUnless {
+                satisfiesWithoutFetch(envelope, snapshot, plan, dropped = it)
+            }
         }
 
         private suspend fun requestReplacementLocked(expired: StoreMeta?) {
@@ -4664,8 +4927,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             beforeReaderDeliveryLockTestGate(record)
             mutex.withLock {
                 beforeReaderDeliveryTestGate()
-                if (record !is ReaderRecord.Failure) latestReaderRecord = record
+                if (record !is ReaderRecord.Failure) {
+                    latestReaderRecord = record
+                    repeatResultAfterReaderError = readerErrorVisible
+                }
                 deliverReaderRecordLocked(record)
+                reportFetchEndLocked()
             }
         }
 
@@ -4673,7 +4940,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private suspend fun deliverReaderRecordLocked(record: ReaderRecord<V>) {
             val resolution = resolveCurrentRecord(record) ?: return
             when (val resolved = resolution.record) {
-                is ReaderRecord.Failure -> emitErrorLocked(resolved.exception)
+                is ReaderRecord.Failure -> emitErrorLocked(resolved.exception, fromReader = true)
                 is ReaderRecord.Row ->
                     deliverRowLocked(
                         notification = record,
@@ -5354,6 +5621,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 beforeTicketOutcomeDeliveryTestGate()
                 mutex.withLock {
                     deliverWatchedOutcomeLocked(ticket, outcome)
+                    reportFetchEndLocked()
                 }
             }
         }
@@ -5476,8 +5744,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
 
                 is FetchOutcome.Deleted -> {
-                    serverDeletionObserved = true
-                    surfaceTerminalOutcomeLocked(outcome, servedStaleForTicket)
+                    if (outcome.invalidationKept) {
+                        serverDeletionObserved = false
+                        requestAndDeliverLocked(forceRequest = true)
+                    } else {
+                        serverDeletionObserved = true
+                        surfaceTerminalOutcomeLocked(outcome, servedStaleForTicket)
+                    }
                 }
 
                 FetchOutcome.Superseded -> requestAndDeliverLocked(forceRequest = true)
@@ -5622,14 +5895,19 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 refreshVisibleStaleOwnershipLocked()
                 return DataDeliveryDecision.ForeignDirectRevalidation
             }
+            val fetch = fetchReplacing(envelope)
             val data =
                 toData(
                     envelope = envelope,
                     freshness = freshness,
                     originOverride = originOverride,
-                    refreshingOverride = isRefreshing(envelope),
+                    refreshingOverride = fetch != null,
                 )
-            if (lastDataFingerprint == fingerprint && publicHasValue) {
+            if (
+                lastDataFingerprint == fingerprint &&
+                publicHasValue &&
+                !repeatResultAfterReaderError
+            ) {
                 lastConfirmedRevision = revision
                 publicServedStale = data.isStale && staleServingTolerated(freshness)
                 if (watchedTicket != null) {
@@ -5637,7 +5915,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
                 return DataDeliveryDecision.AlreadyVisible
             }
-            sendLocked(data)
+            sendDataLocked(data, fetch)
             telemetry?.onServe(key, data.origin)
             lastDataFingerprint = fingerprint
             lastConfirmedRevision = revision
@@ -5788,7 +6066,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
          */
         private suspend fun renderAbsentLocked(authorization: ProjectionAuthorization<V>) {
             val hidesConfirmedValue = authorization.base.envelope != null
-            if (hidesConfirmedValue) absenceAnswer = null
+            if (hidesConfirmedValue) {
+                absenceAnswer = null
+                if (repeatResultAfterReaderError) loadingVisible = false
+            }
             val fetchCanAnswer =
                 watchedTicket?.outcome?.isCompleted == false || awaitingCommitted != null
             val answer =
@@ -5835,6 +6116,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 } == true
             val samePublicProjection =
                 publicHasValue &&
+                    !repeatResultAfterReaderError &&
                     lastDataFingerprint?.isOverlaid == true &&
                     lastDataFingerprint?.overlaidValue == value
             if (samePublicProjection) {
@@ -5844,15 +6126,16 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 if (watchedTicket != null) servedStaleForWatchedTicket = publicServedStale
                 return DataDeliveryDecision.AlreadyVisible
             }
+            val fetch = fetchReplacing(authorization.base.envelope)
             val data =
                 StoreResult.Data(
                     value = value,
                     origin = Origin.OVERLAY,
                     age = Duration.ZERO,
                     isStale = false,
-                    refreshing = isRefreshing(authorization.base.envelope),
+                    refreshing = fetch != null,
                 )
-            sendLocked(data)
+            sendDataLocked(data, fetch)
             telemetry?.onServe(key, Origin.OVERLAY)
             lastDataFingerprint = fingerprint
             lastConfirmedRevision = authorization.base.revision
@@ -5948,7 +6231,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }
 
         private suspend fun emitLocalOnlyMissingLocked() {
-            if (localOnlyMissingEmitted) return
+            if (localOnlyMissingEmitted && !repeatResultAfterReaderError) return
             sendLocked(
                 StoreResult.Error(
                     error = localOnlyMissingException().error,
@@ -5969,11 +6252,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
          *
          * An optimistic create has no confirmed value, so its error reports `servedStale = false`
          * and does not tell the collector to keep the value.
+         *
+         * After an error [fromReader], the stream sends its current result again when the reader
+         * works, even if that result did not change.
          */
         private suspend fun emitErrorLocked(
             exception: StoreException,
             servedStaleOverride: Boolean? = null,
             endsStream: Boolean = false,
+            fromReader: Boolean = false,
         ) {
             sendLocked(
                 StoreResult.Error(
@@ -5981,6 +6268,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     servedStale = servedStaleOverride ?: publicServedStale,
                 ),
             )
+            readerErrorVisible = fromReader
             if (endsStream || !publicHasValue) return
             val visible = lastDataFingerprint ?: return
             if (!visible.isOverlaid || visible.envelope != null) return
@@ -6004,6 +6292,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private suspend fun getValue(freshness: Freshness): V {
         ensureOpen()
         var rejectedJoinedValue = false
+        var rejectedInvalidatedAnswer = false
         var overtakenBefore = false
         while (true) {
             var snapshot = residenceSnapshot()
@@ -6031,6 +6320,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             beforeTicketOutcomeDeliveryTestGate()
             when (outcome) {
                 is FetchOutcome.Committed -> {
+                    // A demand that joined a fetch already invalidated must not accept that older
+                    // answer under a policy that requires fresh data. Reject at most one answer,
+                    // because the next fetch starts after this demand did.
+                    if (
+                        reservation.joinedInvalidatedFetch &&
+                        !rejectedInvalidatedAnswer &&
+                        (freshness == Freshness.MustBeFresh || freshness is Freshness.MaxAge)
+                    ) {
+                        rejectedInvalidatedAnswer = true
+                        continue
+                    }
                     // A committing value was stamped before this demand joined it, so its age can
                     // pass a MaxAge bound during the rest of the save. At most one such value is
                     // rejected, because every later fetch starts after that join. Later values are
@@ -6053,19 +6353,39 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 is FetchOutcome.Revalidated -> {
                     val snapshot = residenceSnapshot()
                     if (snapshot.envelope === outcome.envelope) {
-                        // Demand joins a revalidation before it is stamped, so its age is judged
-                        // at the stamp and a save slower than a MaxAge bound does not reject it.
-                        val stampedAt = snapshot.envelope.meta?.writtenAtEpochMillis
-                        val plan =
-                            planFor(
-                                freshness = freshness,
-                                snapshot =
-                                    snapshot.copy(
-                                        nowEpochMillis = stampedAt ?: snapshot.nowEpochMillis,
-                                    ),
-                            )
-                        if (revalidatedSatisfiesDemand(freshness, snapshot, plan)) {
+                        val freshPolicy =
+                            freshness == Freshness.MustBeFresh || freshness is Freshness.MaxAge
+                        val rejectsJoinedInvalidated =
+                            outcome.keptInvalidationAtCommit &&
+                                reservation.joinedInvalidatedFetch &&
+                                !rejectedInvalidatedAnswer &&
+                                freshPolicy
+                        if (rejectsJoinedInvalidated) {
+                            rejectedInvalidatedAnswer = true
+                        } else if (freshness == Freshness.StaleIfError) {
+                            // StaleIfError may return a stale value.
                             snapshot.envelope?.let { return serve(it.value, it.origin) }
+                        } else if (outcome.keptInvalidationAtCommit && freshPolicy) {
+                            // A demand that started before the invalidation keeps the 304 answer;
+                            // otherwise every invalidated 304 would make this loop endless.
+                            snapshot.envelope?.let { return serve(it.value, it.origin) }
+                        } else {
+                            // Demand joins a revalidation before it is stamped, so its age is
+                            // judged at the stamp and a save slower than a MaxAge bound does not
+                            // reject it.
+                            val stampedAt = snapshot.envelope.meta?.writtenAtEpochMillis
+                            val plan =
+                                planFor(
+                                    freshness = freshness,
+                                    snapshot =
+                                        snapshot.copy(
+                                            nowEpochMillis =
+                                                stampedAt ?: snapshot.nowEpochMillis,
+                                        ),
+                                )
+                            if (revalidatedSatisfiesDemand(freshness, snapshot, plan)) {
+                                snapshot.envelope?.let { return serve(it.value, it.origin) }
+                            }
                         }
                     }
                 }
@@ -6109,7 +6429,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 FetchOutcome.Superseded ->
                     if (!reservation.joinedSupersededFetch) throw supersededException()
 
-                is FetchOutcome.Deleted -> throw serverDeletedException()
+                is FetchOutcome.Deleted -> {
+                    if (
+                        reservation.joinedInvalidatedFetch &&
+                        !rejectedInvalidatedAnswer &&
+                        (freshness == Freshness.MustBeFresh || freshness is Freshness.MaxAge)
+                    ) {
+                        rejectedInvalidatedAnswer = true
+                        continue
+                    }
+                    throw serverDeletedException()
+                }
             }
         }
     }
@@ -6185,7 +6515,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 currentCoroutineContext().ensureActive()
                 stateLock.withLock {
                     statusRecoveryRequired.value = true
-                    val invalidated = transition(mutableState.value, KeyEvent.Invalidate)
+                    val invalidated = transition(mutableState.value, KeyEvent.InvalidateForRecovery)
                     mutableState.value = invalidated.state
                 }
                 val message =
@@ -6404,6 +6734,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val plan: FetchPlan,
         val joinedSupersededFetch: Boolean = false,
         val joinedCommittingFetch: Boolean = false,
+        val joinedInvalidatedFetch: Boolean = false,
     )
 
     private data class FetchReservation<V : Any>(
@@ -6415,6 +6746,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val joinedSupersededFetch: Boolean,
         /** True when [ticket] had already stamped its value before this demand joined it. */
         val joinedCommittingFetch: Boolean,
+        /** True when an invalidation arrived after [ticket] launched and before this demand joined it. */
+        val joinedInvalidatedFetch: Boolean = false,
     )
 
     /** Marks an engine-side raw-stamping defect so the adapter retry boundary rethrows it. */
@@ -6628,6 +6961,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val ticket: FetchTicket,
         val outcome: FetchOutcome,
         val servedStale: Boolean,
+    )
+
+    private class RefreshingResult<V : Any>(
+        val data: StoreResult.Data<V>,
+        val fetch: FetchTicket,
     )
 
     private data class CommittedReaderWait(

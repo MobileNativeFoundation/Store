@@ -102,7 +102,8 @@ class WorkflowContract(unittest.TestCase):
         # A row with a bare release label ships. A row marked "(target)" does not.
         shipping = re.findall(r'^\| `([^`]+)` \|.*\| alpha\d+ \|$',
                               (ROOT / 'STABILITY.md').read_text(), re.MULTILINE)
-        self.assertEqual(sorted(shipping), sorted(self.manifest['artifacts']))
+        # The Swift package is not a Maven artifact.
+        self.assertEqual(sorted(name for name in shipping if name != 'store6-swift'), sorted(self.manifest['artifacts']))
 
     def test_every_published_module_uses_the_prefixed_artifact_id(self):
         prefix = self.manifest['artifact_prefix']
@@ -154,12 +155,23 @@ class WorkflowContract(unittest.TestCase):
         self.assertEqual(re.findall(r'release_control\.py ([\w-]+)', trial), ['central-trial'])
         self.assertNotIn('contents: write', trial)
         jobs.pop('workflow-fixtures')
+        self.assertIn("github.event_name == 'push'", jobs.pop('publish-swift-package').split('\n    runs-on:')[0])
         self.assertEqual({name for name in jobs if name}, {'build-and-test', 'release-matrix', 'release-full-suite', 'publish'})
         for name, block in jobs.items():
             if name:
                 with self.subTest(job=name):
                     self.assertIn('!inputs.central_trial', re.split(r'\n    (?:runs-on|uses):', block)[0])
         self.assertIn('        default: false', self.ci.split('central_trial:', 1)[1].split('\npermissions:', 1)[0])
+
+    def test_the_swift_package_contains_the_framework_that_the_matrix_tested(self):
+        job = self.ci.split('\n  publish-swift-package:\n', 1)[1].split('\n  central-trial:\n', 1)[0]
+        self.assertIn('needs: publish\n', job)
+        self.assertIn("needs.publish.result != 'skipped'", job)
+        self.assertEqual(re.findall(r'swift_package\.py (.*)', job), ['publish'])
+        facade = self.matrix.split('\n  swift-facade:\n', 1)[1].split('\n  klib-publication-check:\n', 1)[0]
+        framework = 'store6-swift/build/XCFrameworks/release/Store6Kotlin.xcframework.zip'
+        self.assertIn(f'swift_package.py check {framework}\n', facade)
+        self.assertRegex(facade, r'name: store6-swift-framework-.*\n +path: ' + re.escape(framework))
 
     def test_no_gradle_configuration_releases_a_deployment(self):
         scripts = [*ROOT.glob('*.gradle.kts'), *ROOT.glob('*/build.gradle.kts'), *(ROOT / 'tooling/plugins/src/main').rglob('*.kt')]

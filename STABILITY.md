@@ -55,7 +55,7 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
 | `store6-mutations-drain` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. | alpha02 |
 | `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only. | alpha02 |
-| `store6-swift` | Prerelease Swift package. You build the XCFramework locally. | Distribution deferred. Not an alpha03 Maven artifact. |
+| `store6-swift` | Experimental. Swift package for iOS and macOS apps, published on GitHub and not on Maven Central. | alpha04 (target) |
 
 `store5-interop` targets 6.0.0 and is not in alpha03.
 
@@ -177,16 +177,44 @@ From 6.0.0-alpha03, adoption is one transaction when `SqlDelightSourceOfTruth`,
 `SqlDriver` object. The transaction saves the accepted value, its metadata, and the journal's record
 that adoption is done. After a crash, either all three are saved or none of them is, and adoption
 does not repeat after its commit. Effects and retirement run after that commit and can still repeat.
-Every other configuration saves the three in separate steps. A crash between those steps makes the
-next drain save the accepted value again, which can replace a value that was fetched in the
-meantime. `requireAtomicAcknowledgement()` on the builder makes `mutationStore` throw
+Every other configuration saves the three in separate steps, and a crash can fall between them.
+`requireAtomicAcknowledgement()` on the builder makes `mutationStore` throw
 `IllegalArgumentException` if the configuration needs separate steps. If you move to a shared
 driver, the contents of the existing journal stay in the old database. Before you move, send its
 pending writes and handle its dead letters.
 
-The transaction does not cover the time between the receipt and adoption. If a crash or a failure
-ends adoption before its commit, the next drain saves the accepted value, and that can also replace
-a value that was fetched in the meantime.
+Adoption does not always follow the receipt. The save or the journal step can fail, the drain can be
+cancelled, or the app can stop. The next drain then resumes adoption. From 6.0.0-alpha04, it keeps a
+newer value that a fetch has saved in the meantime:
+
+- If a fetch started after the server's answer arrived, and Store saved the result of that fetch,
+  the drain does not save the accepted value or deletion. After a restart, this applies to fetches
+  that start once the reopened store has read its journal. Every read through the store does that
+  first.
+- Otherwise, if the store that received the answer already saved the accepted value or deletion, it
+  does not save it again.
+- Otherwise, if Store can't tell whether a saved value is newer, the drain saves the accepted value
+  and marks the key stale. An accepted deletion deletes the row. This happens after a restart. It
+  also happens if a fetch started after the answer arrived and then failed, or if a fetch that
+  started earlier saved its value between the push and adoption.
+
+These rules assume that a fetch returns the server's current value. An HTTP cache or a read replica
+can return an older one. The drain can also still replace or delete a newer value as follows:
+
+- The first answer to a write never reached the store. A fetch then saved a newer value, and the
+  store sent the write again. If the app did not restart in between, the accepted value is recorded
+  as fresh.
+- The app stopped after a fetch had saved the value and before the journal recorded the adoption.
+  The accepted value is then marked stale. A deletion removes the row and its metadata. In both
+  cases, the next read with the default freshness policy fetches the key.
+- A fetch saves its value after the drain has checked for one and before the drain saves the
+  accepted value or deletion. The accepted value can then be recorded as fresh.
+- A fetch that started after the answer found that the server had deleted the key, and Store had no
+  recorded success for the key. The accepted value comes back, marked stale.
+
+If a fetch that started after the answer failed and the app then cleared the key, the drain does not
+save the accepted value, and the next read fetches it. If Store had no recorded success for the key
+when that fetch started, the accepted value comes back, marked stale.
 
 Store saves a durable stale mark before the transaction when it can't prove that the accepted value
 is still current. Examples are an answer with a different canonical key, an invalidation after the

@@ -129,8 +129,8 @@ class AtomicAcknowledgementTest {
         store.drain(true)
 
         assertEquals("newer", database.value(WRITTEN_KEY))
-        // The retry writes the value again inside its transaction, and rolls that back.
-        assertTrue(itemWrites in 2..3, "item writes: $itemWrites")
+        // The journal says that the first commit saved the value, so the retry doesn't write it.
+        assertTrue(itemWrites in 1..2, "item writes: $itemWrites")
         assertEquals(1, server.pushes)
         assertEquals(1, adoptions())
         assertEquals(emptyList(), store.pending(WRITTEN_KEY))

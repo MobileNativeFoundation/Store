@@ -36,6 +36,10 @@ public sealed interface StoreResult<out V> {
          * Whether a fetch was in flight for this key when this result was emitted. If a later write
          * was already saved, so that the store will drop the answer of that fetch, this is `true`
          * only if the stream then fetches again.
+         *
+         * After a result with `true`, the stream emits another result once the fetch has ended and
+         * no other fetch runs for the key, also if another caller started the fetch. If the fetch
+         * brought no new value, that result can be the same value with `refreshing = false`.
          */
         public val refreshing: Boolean,
     ) : StoreResult<V>

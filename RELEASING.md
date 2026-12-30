@@ -3,7 +3,8 @@ Releasing
 
 Store 6 follows the release policy in [STABILITY.md](./STABILITY.md). `VERSION_NAME` in
 [`gradle.properties`](./gradle.properties) is the single version source. The publication
-manifest, BOM, and STABILITY release column must describe the same shipping artifacts.
+manifest, BOM, and STABILITY release column must describe the same shipping artifacts. Only STABILITY
+lists `store6-swift`, because the [Swift package](#the-swift-package) isn't on Maven Central.
 
 ## Preparing a release
 
@@ -14,8 +15,9 @@ manifest, BOM, and STABILITY release column must describe the same shipping arti
 2. Set the root `VERSION_NAME`. A release tag requires a version without `-SNAPSHOT`. Manual CI
    dispatch publishes snapshots only. With `central_trial=true`, it runs a [trial
    deployment](#trying-the-release-upload) instead, which publishes nothing. Module properties must
-   not override the root version. Local publication verification reads this same property, so there
-   is no second version to edit.
+   not override the root version. Local publication verification reads this same property. Each release
+   also publishes `store6-swift/README.md`, so change the version there too, in the steps for Xcode and
+   in the example of a `Package.swift`.
 3. Regenerate changed modules' JVM, Android, and KLIB ABI output with their `apiDump` tasks.
    If source that is exposed to Swift changed, run `./gradlew refreshSwiftDumps`, inspect generated output,
    and run `./gradlew checkSwiftDumps`. Commit generated output with its source changes.
@@ -156,6 +158,56 @@ a `deployment_id` and any other status, drop that deployment on the
 `uploading`, look there for a deployment with the trial version and drop it. Don't publish a trial
 deployment.
 
+### The Swift package
+
+Swift Package Manager finds the versions of a package by the tags of its repository, and reads only
+the `Package.swift` at the root. The commit of a release tag, such as `v6.0.0-alpha04`, has none there.
+So each release gets a second tag without `v`, such as `6.0.0-alpha04`, on a commit that has no parent
+and contains only the Swift package. If a version has both tags, Swift Package Manager uses the one
+without `v`.
+
+The Swift code uses the Kotlin code as a compiled framework. The job `swift-facade` of the test matrix
+builds this framework, tests it, and saves it as an Actions artifact. After the `publish` job, the job
+`publish-swift-package` runs [`swift_package.py publish`](./.github/scripts/swift_package.py), which
+works in this order:
+
+1. It fails if the tag without `v` exists.
+2. It fails if the GitHub Release is a draft, or if the attached `publication-receipt.json` is missing,
+   isn't `complete`, or names another commit.
+3. It downloads the framework that the run in the receipt has tested, and attaches it to the GitHub
+   Release as `Store6Kotlin.xcframework.zip`.
+4. It creates the commit. Its `Package.swift` contains the URL and the checksum of the attached file.
+5. It makes release builds of a small app for iOS and macOS that adds this commit as a package, and runs
+   the Mac app.
+6. It pushes the tag without `v`.
+
+From then on, don't move, replace or delete the two tags, the GitHub Release, or the attached framework.
+Apps that use this version need them to build. GitHub's setting for immutable releases must stay off,
+because step 3 adds a file to a public release.
+
+If the job fails, the end of its log shows the failed step:
+
+| Failed step | What to do |
+| --- | --- |
+| 1 | Nothing. The Swift package of this version is already published. |
+| 2 | Follow [Failed releases and record repair](#failed-releases-and-record-repair). Then repeat the job. |
+| 3 or 6 | Repeat the job. If GitHub doesn't let the job write to the repository, run the script on a Mac. |
+| 4 or 5 | Repeat the job. If it fails again, the script or the package has a mistake. Fix it for the next version, and add to the release notes that this version has no Swift package. |
+
+To repeat the job, open the run of `ci.yml` for the release tag and click the two arrows next to the job's
+name. Don't choose **Re-run all jobs**, because `publish` fails for a release that exists already. You can
+repeat the job for 30 days. After that, GitHub doesn't repeat the run, and has deleted the saved framework.
+
+To run the script on a Mac, you need Apple silicon, Xcode, and the `gh` command, signed in with an account
+that can push to this repository. Run this in a checkout of the release tag:
+
+```shell
+python3 .github/scripts/swift_package.py publish
+```
+
+For each pull request, `swift-facade` runs `swift_package.py check`. It does steps 4 and 5 with the
+framework as a file in the commit instead of a URL, and publishes nothing.
+
 ## Workflows on the default branch
 
 GitHub runs schedules only from the default branch, and it offers manual runs only for workflows
@@ -202,7 +254,8 @@ If the run saved no receipt, look on the Central deployments page for a deployme
 ID. If there is no deployment, start again. If Central is still validating or publishing it, wait for the
 result. If its state is `VALIDATED`, drop it and start again. If its state is `FAILED`, don't start again,
 because the run may have sent the publish request. Contact Central support. If its state is `PUBLISHED`,
-complete the GitHub Release by hand, because the record repair needs a receipt.
+complete the GitHub Release by hand, because the record repair needs a receipt. This version then gets
+no Swift package, because the job `publish-swift-package` needs a receipt too.
 
 Releases through `6.0.0-alpha02` used one deployment for each module. In their receipts, `partial`
 means that the modules in `published_modules` were sent for release and the state of
@@ -233,7 +286,7 @@ The workflow checks the tag and source and downloads that attempt's preserved re
 not `complete`, the workflow asks Central for the state of the recorded deployment and continues only if
 that state is `PUBLISHED`. It then uploads the receipt and updates GitHub notes and release visibility. It
 never invokes Maven and never uploads, publishes, or drops a deployment. Repeating this record repair is
-supported.
+supported. After the repair, repeat the job `publish-swift-package` of the original run.
 
 Full suite results and release provenance and receipt artifacts are retained for 90 days. Ordinary
 matrix and root build failure reports are retained for 7 days. Preserve those raw reports before

@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.Store
+import org.mobilenativefoundation.store6.core.StoreError
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreResult
 
@@ -54,6 +55,9 @@ internal class GenerationWatcher<K : StoreKey, V : Any>(
         val baseline = CompletableDeferred<BaselineResult<V>>()
         val armed = CompletableDeferred<Unit>()
         val resolution = CompletableDeferred<Resolution>()
+
+        /** The value of the loaded page. Set before [armed] completes. */
+        var loadedValue: V? = null
         var job: Job? = null
     }
 
@@ -94,15 +98,12 @@ internal class GenerationWatcher<K : StoreKey, V : Any>(
             entry.job =
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     var baselineObserved = false
-                    var optimisticBaseline: StoreResult.Data<V>? = null
+                    var persistenceFailed = false
                     try {
                         store.stream(key, freshness).collect { result ->
                             if (!baselineObserved) {
                                 if (result is StoreResult.Loading) return@collect
                                 baselineObserved = true
-                                optimisticBaseline =
-                                    (result as? StoreResult.Data<V>)
-                                        ?.takeIf { it.origin == Origin.OVERLAY }
                                 entry.baseline.complete(BaselineResult.Frame(result, entry))
                                 entry.armed.await()
                             } else {
@@ -110,15 +111,20 @@ internal class GenerationWatcher<K : StoreKey, V : Any>(
                                     is StoreResult.Data -> {
                                         // A stream emits an unchanged optimistic value again after
                                         // an error. A new generation would fetch, fail, and repeat.
+                                        // It also emits any unchanged value again when a failed
+                                        // reader works again.
                                         val unchanged =
-                                            result.origin == Origin.OVERLAY &&
-                                                result.value == optimisticBaseline?.value
+                                            (persistenceFailed || result.origin == Origin.OVERLAY) &&
+                                                result.value == entry.loadedValue
+                                        persistenceFailed = false
                                         if (!unchanged) requestInvalidation()
                                     }
                                     is StoreResult.Loading -> requestInvalidation()
-                                    is StoreResult.Error,
-                                    is StoreResult.Revalidated,
-                                    -> Unit
+                                    is StoreResult.Error ->
+                                        if (result.error is StoreError.Persistence) {
+                                            persistenceFailed = true
+                                        }
+                                    is StoreResult.Revalidated -> Unit
                                 }
                             }
                         }
@@ -156,8 +162,10 @@ internal class GenerationWatcher<K : StoreKey, V : Any>(
     suspend fun watch(
         key: K,
         baselineFrameObserved: BaselineResult.Frame<V>,
+        loadedValue: V?,
     ) {
         val entry = baselineFrameObserved.entry
+        entry.loadedValue = loadedValue
         val id = KeyId(key.namespace.value, key.canonicalId())
         val arm =
             mutex.withLock {

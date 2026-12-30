@@ -1,3 +1,5 @@
+@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
+
 package org.mobilenativefoundation.store6.core
 
 import app.cash.turbine.test
@@ -15,6 +17,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest as coroutineRunTest
 import kotlinx.coroutines.withContext
+import org.mobilenativefoundation.store6.core.seam.FetcherResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -85,6 +88,131 @@ open class StoreInvalidationConformanceTest : SourceOfTruthSubstitutionTest() {
             store.closeAndSettleForTest()
         }
     }
+
+    @Test
+    fun invalidateNamespaceDuringInFlightFetch_isNotClearedByFetchSuccess() =
+        assertBulkInvalidationDuringInFlightFetchIsNotCleared { store, key ->
+            store.invalidateNamespace(key.namespace)
+        }
+
+    @Test
+    fun invalidateAllDuringInFlightFetch_isNotClearedByFetchSuccess() =
+        assertBulkInvalidationDuringInFlightFetchIsNotCleared { store, key ->
+            store.invalidateAll()
+        }
+
+    private fun assertBulkInvalidationDuringInFlightFetchIsNotCleared(
+        invalidate: suspend (Store<TestKey, String>, TestKey) -> Unit,
+    ): TestResult =
+        runTest {
+            var calls = 0
+            val refetchStarted = CompletableDeferred<Unit>()
+            val refetchGate = CompletableDeferred<Unit>()
+            val key = TestKey("1")
+            val store = testStore<TestKey, String> {
+                fetcher {
+                    when (++calls) {
+                        1 -> "v1"
+                        2 -> {
+                            refetchStarted.complete(Unit)
+                            refetchGate.await()
+                            "v2"
+                        }
+                        3 -> "v3"
+                        else -> error("unexpected fetch call $calls")
+                    }
+                }
+            }
+            try {
+                store.stream(key).test {
+                    assertIs<StoreResult.Loading>(awaitItem())
+                    assertEquals("v1", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                    store.invalidate(key)
+                    refetchStarted.awaitFromDefault()
+                    invalidate(store, key)
+                    refetchGate.complete(Unit)
+
+                    var item = awaitItem()
+                    while (item !is StoreResult.Data<String> || item.value != "v3") {
+                        if (item is StoreResult.Data<String> && item.value == "v2") {
+                            assertTrue(item.isStale)
+                        }
+                        item = awaitItem()
+                    }
+                    val fresh = assertIs<StoreResult.Data<String>>(item)
+                    assertEquals("v3", fresh.value)
+                    assertFalse(fresh.isStale)
+                    assertFalse(fresh.refreshing)
+                    assertEquals(3, calls)
+                    expectNoEvents()
+                    cancelAndIgnoreRemainingEvents()
+                }
+            } finally {
+                refetchGate.complete(Unit)
+                store.closeAndSettleForTest()
+            }
+        }
+
+    @Test
+    fun invalidateNamespaceDuringConditionalRevalidation_isNotClearedByRevalidated() =
+        assertBulkInvalidationDuringRevalidationIsNotCleared { store, key ->
+            store.invalidateNamespace(key.namespace)
+        }
+
+    @Test
+    fun invalidateAllDuringConditionalRevalidation_isNotClearedByRevalidated() =
+        assertBulkInvalidationDuringRevalidationIsNotCleared { store, key ->
+            store.invalidateAll()
+        }
+
+    private fun assertBulkInvalidationDuringRevalidationIsNotCleared(
+        invalidate: suspend (Store<TestKey, String>, TestKey) -> Unit,
+    ): TestResult =
+        runTest {
+            var calls = 0
+            val revalidationStarted = CompletableDeferred<Unit>()
+            val revalidationGate = CompletableDeferred<Unit>()
+            val key = TestKey("1")
+            val store = testStore<TestKey, String> {
+                fetcherOfResult {
+                    when (++calls) {
+                        1 -> FetcherResult.Success("v1", etag = "e1")
+                        2 -> {
+                            revalidationStarted.complete(Unit)
+                            revalidationGate.await()
+                            FetcherResult.NotModified("e1")
+                        }
+                        3 -> FetcherResult.Success("v2", etag = "e2")
+                        else -> error("unexpected fetch call $calls")
+                    }
+                }
+            }
+            try {
+                store.stream(key).test {
+                    assertIs<StoreResult.Loading>(awaitItem())
+                    assertEquals("v1", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                    store.invalidate(key)
+                    revalidationStarted.awaitFromDefault()
+                    invalidate(store, key)
+                    revalidationGate.complete(Unit)
+
+                    var item = awaitItem()
+                    while (item !is StoreResult.Data<String> || item.value != "v2") {
+                        item = awaitItem()
+                    }
+                    val fresh = assertIs<StoreResult.Data<String>>(item)
+                    assertEquals("v2", fresh.value)
+                    assertFalse(fresh.isStale)
+                    assertFalse(fresh.refreshing)
+                    assertEquals(3, calls)
+                    expectNoEvents()
+                    cancelAndIgnoreRemainingEvents()
+                }
+            } finally {
+                revalidationGate.complete(Unit)
+                store.closeAndSettleForTest()
+            }
+        }
 
     // Pinned SWR posture: get on a stale resident serves stale now and refetches in background.
     @OptIn(ExperimentalCoroutinesApi::class)

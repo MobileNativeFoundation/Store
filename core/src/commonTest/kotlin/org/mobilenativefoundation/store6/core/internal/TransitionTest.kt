@@ -16,7 +16,15 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalStoreApi::class)
 class TransitionTest {
-    private fun ticket(): FetchTicket = FetchTicket(CompletableDeferred())
+    private fun ticket(
+        staleEpochAtLaunch: Long = 0L,
+        invalidationEpochAtLaunch: Long = 0L,
+    ): FetchTicket =
+        FetchTicket(
+            CompletableDeferred(),
+            staleEpochAtLaunch = staleEpochAtLaunch,
+            invalidationEpochAtLaunch = invalidationEpochAtLaunch,
+        )
 
     private fun meta(
         writtenAtEpochMillis: Long = 10L,
@@ -149,13 +157,15 @@ class TransitionTest {
     }
 
     @Test
-    fun commitFetch_matchingTicketAndEpoch_stampsValueBoundAttributionAtCommitEpoch() {
-        val current = ticket()
+    fun commitFetch_matchingTicketAndEpoch_stampsValueBoundAttributionAtLaunchEpoch() {
+        val current =
+            ticket(staleEpochAtLaunch = 7L, invalidationEpochAtLaunch = 7L)
         val value = Any()
         val meta = meta(writtenAtEpochMillis = 123L, etag = "v2")
         val state = KeyState.Initial.copy(
             fetch = FetchSlot.InFlight(current, clearEpochAtLaunch = 4L),
-            staleEpoch = 7L,
+            staleEpoch = 9L,
+            invalidationEpoch = 8L,
             clearEpoch = 4L,
             readerGen = 9L,
         )
@@ -175,6 +185,68 @@ class TransitionTest {
         assertSame(meta, tag.meta)
         assertEquals(7L, tag.staleEpochAtCommit)
         assertEquals(9L, result.state.readerGen)
+    }
+
+    @Test
+    fun commitFetch_afterInvalidationDuringFetch_keepsTheLaterStaleMark() {
+        val current =
+            ticket(staleEpochAtLaunch = 2L, invalidationEpochAtLaunch = 2L)
+        val state = KeyState.Initial.copy(
+            fetch = FetchSlot.InFlight(current, clearEpochAtLaunch = 0L),
+            staleEpoch = 5L,
+            invalidationEpoch = 5L,
+        )
+
+        val result = transition(state, commitFetch(current))
+
+        val tag = requireNotNull(result.state.attribution)
+        assertEquals(2L, tag.staleEpochAtCommit)
+        assertEquals(5L, result.state.staleEpoch)
+        assertEquals(5L, result.state.invalidationEpoch)
+    }
+
+    @Test
+    fun commitFetch_afterFreshnessAdvanceDuringFetch_keepsTheLaunchStaleEpoch() {
+        val current =
+            ticket(staleEpochAtLaunch = 2L, invalidationEpochAtLaunch = 2L)
+        val state = KeyState.Initial.copy(
+            fetch = FetchSlot.InFlight(current, clearEpochAtLaunch = 0L),
+            staleEpoch = 2L,
+            invalidationEpoch = 2L,
+        )
+
+        val result =
+            transition(
+                state,
+                KeyEvent.CommitFetch(
+                    ticket = current,
+                    value = "value",
+                    meta = meta(),
+                    freshnessChanged = true,
+                ),
+            )
+
+        val tag = requireNotNull(result.state.attribution)
+        assertEquals(2L, tag.staleEpochAtCommit)
+        assertEquals(3L, result.state.staleEpoch)
+    }
+
+    @Test
+    fun commitFetch_afterRecoveryStaleDuringFetch_clearsIt() {
+        val current =
+            ticket(staleEpochAtLaunch = 2L, invalidationEpochAtLaunch = 1L)
+        val state = KeyState.Initial.copy(
+            fetch = FetchSlot.InFlight(current, clearEpochAtLaunch = 0L),
+            staleEpoch = 5L,
+            invalidationEpoch = 1L,
+        )
+
+        val result = transition(state, commitFetch(current))
+
+        val tag = requireNotNull(result.state.attribution)
+        assertEquals(5L, tag.staleEpochAtCommit)
+        assertEquals(5L, result.state.staleEpoch)
+        assertEquals(1L, result.state.invalidationEpoch)
     }
 
     @Test
@@ -210,7 +282,7 @@ class TransitionTest {
     }
 
     @Test
-    fun invalidate_bumpsOnlyStaleEpoch_andPreservesReaderGenerationAndAttribution() {
+    fun invalidate_bumpsStaleAndInvalidationEpochs_andPreservesClearEpochReaderGenerationAndAttribution() {
         val tag = attribution()
         val state = KeyState.Initial.copy(readerGen = 5L, attribution = tag)
 
@@ -218,10 +290,22 @@ class TransitionTest {
 
         assertIs<KeyEffect.Invalidated>(result.effect)
         assertEquals(1L, result.state.staleEpoch)
+        assertEquals(1L, result.state.invalidationEpoch)
         assertEquals(0L, result.state.clearEpoch)
         assertEquals(5L, result.state.readerGen)
         assertSame(tag, result.state.attribution)
         assertIs<FetchSlot.Idle>(result.state.fetch)
+    }
+
+    @Test
+    fun invalidateForRecovery_bumpsOnlyStaleEpoch() {
+        val state = KeyState.Initial.copy(invalidationEpoch = 4L)
+
+        val result = transition(state, KeyEvent.InvalidateForRecovery)
+
+        assertIs<KeyEffect.Invalidated>(result.effect)
+        assertEquals(1L, result.state.staleEpoch)
+        assertEquals(4L, result.state.invalidationEpoch)
     }
 
     @Test
