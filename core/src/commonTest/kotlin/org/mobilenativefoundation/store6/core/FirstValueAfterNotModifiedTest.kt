@@ -24,6 +24,7 @@ import kotlin.time.Duration.Companion.hours
 @OptIn(ExperimentalStoreApi::class, DelicateStoreApi::class, ExperimentalCoroutinesApi::class)
 class FirstValueAfterNotModifiedTest {
     private val key = TestKey("1")
+    private val clock = FakeWallClock(now = 0L)
 
     /** The policies that withhold the resident value until the server confirms it. */
     @Test
@@ -33,6 +34,7 @@ class FirstValueAfterNotModifiedTest {
                 for (overlay in listOf(null, PassThroughOverlay)) {
                     val store = open(LateSource(), overlay) { FetcherResult.NotModified() }
                     assertNotNull(store.runtime()).writeHandle.apply(key, "v1")
+                    clock.now += 1L // Otherwise the value is not older than zero.
 
                     val results = mutableListOf<String>()
                     val stream = backgroundScope.launch { store.stream(key, freshness).collect { results += name(it) } }
@@ -88,6 +90,7 @@ class FirstValueAfterNotModifiedTest {
     ): Store<TestKey, String> =
         store {
             dispatcher(StandardTestDispatcher(testScheduler))
+            wallClock(clock)
             fetcherOfResult { answer() }
             persistence(source)
             overlay?.let { overlay(it) }
