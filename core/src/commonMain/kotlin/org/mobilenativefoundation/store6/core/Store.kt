@@ -205,6 +205,9 @@ public interface Store<K : StoreKey, out V : Any> {
      * Collectors and value requests waiting on in-flight work are cancelled. Subsequent calls
      * to any operation fail with [IllegalStateException] and the message `Store is closed.`
      * Calling `close()` more than once has no additional effect.
+     *
+     * `close()` does not wait for the cancelled work. A save to the source of truth that has
+     * already started can still finish after `close()` returns.
      */
     public fun close()
 }
