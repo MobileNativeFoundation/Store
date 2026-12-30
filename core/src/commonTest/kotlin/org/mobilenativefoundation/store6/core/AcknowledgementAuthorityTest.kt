@@ -65,6 +65,69 @@ class AcknowledgementAuthorityTest {
         laterInvalidation { it.invalidateAll() }
     }
 
+    @Test
+    fun laterFetchedValue_makesTheAcknowledgementStale() = runTest {
+        laterChange(FetcherResult.Success("fetched")) { it.get(key, Freshness.MustBeFresh) }
+    }
+
+    @Test
+    fun laterFetchedDeletion_makesTheAcknowledgementStale() = runTest {
+        laterChange(FetcherResult.Deleted) { runCatching { it.get(key, Freshness.MustBeFresh) } }
+    }
+
+    @Test
+    fun laterNotModifiedAnswer_makesTheAcknowledgementStale() = runTest {
+        laterChange(FetcherResult.NotModified(null), initial = "base") {
+            it.get(key, Freshness.MustBeFresh)
+        }
+    }
+
+    @Test
+    fun laterFetchedDeletionThatCannotBeSaved_makesTheAcknowledgementStale() = runTest {
+        val source = InMemorySourceOfTruth<TestKey, String>()
+        val failing = object : SourceOfTruth<TestKey, String> by source {
+            override suspend fun delete(key: TestKey): Unit = error("disk full")
+        }
+        laterChange(FetcherResult.Deleted, initial = "base", source = failing) {
+            assertTrue(runCatching { it.get(key, Freshness.MustBeFresh) }.isFailure)
+        }
+    }
+
+    @Test
+    fun laterAppliedValue_makesTheAcknowledgementStale() = runTest {
+        laterChange { assertNotNull(it.runtime()).writeHandle.apply(key, "applied") }
+    }
+
+    @Test
+    fun laterClear_makesTheAcknowledgementStale() = runTest {
+        laterChange { it.clear(key) }
+    }
+
+    private suspend fun laterChange(
+        fetched: FetcherResult<String>? = null,
+        initial: String? = null,
+        source: SourceOfTruth<TestKey, String> = InMemorySourceOfTruth(),
+        change: suspend (Store<TestKey, String>) -> Unit,
+    ) {
+        val bookkeeper = InMemoryBookkeeper()
+        val store = store<TestKey, String> {
+            fetcherOfResult { fetched ?: error("unexpected fetch") }
+            bookkeeper(bookkeeper)
+            persistence(source)
+        }
+        try {
+            val handle = assertNotNull(store.runtime()).writeHandle
+            if (initial != null) handle.apply(key, initial)
+            val evidence = handle.captureFreshness(key)
+            change(store)
+            handle.applyAcknowledgement(key, "acknowledged", "ack-etag", evidence)
+            assertEquals("acknowledged", store.get(key, Freshness.LocalOnly))
+            assertTrue(assertNotNull(bookkeeper.status(key)).durablyStale)
+        } finally {
+            store.close()
+        }
+    }
+
     private suspend fun laterInvalidation(invalidate: suspend (Store<TestKey, String>) -> Unit) {
         val bookkeeper = InMemoryBookkeeper()
         val store = store<TestKey, String> {
