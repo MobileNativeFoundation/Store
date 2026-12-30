@@ -36,28 +36,28 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | Artifact | Tier | First release |
 |---|---|---|
 | `store6-core` | Stable track. The API is **not frozen** until the beta01 freeze candidate. | alpha01 |
-| `store6-testing` | Experimental (`@ExperimentalStoreApi`). Every public declaration in the artifact carries the marker. | alpha01 |
+| `store6-testing` | Experimental (`@ExperimentalStoreApi`). Every public declaration in the artifact carries the marker. Graduates to stable at 6.0.0. | alpha01 |
 | `store6-sqldelight` | Experimental adapter (`@ExperimentalStoreApi`). Graduates to stable at 6.0.0. | alpha01 |
 | `store6-room` | Experimental adapter, same graduation. | alpha01 |
 | `store6-compose` | Experimental adapter, same graduation. | alpha01 |
 | `store6-graphql` | Experimental (`@ExperimentalStoreApi`). Fetcher integration for GraphQL operations. | alpha01 |
 | `store6-realtime` | Experimental (`@ExperimentalStoreApi`). Bindings from server messages onto stores. | alpha01 |
-| `store6-mutations` | Experimental, separate artifact. Every public symbol is `@ExperimentalStoreApi`. See [section 8](#mutations). | alpha01 |
-| `store6-mutations-sqldelight` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Durable journal storage backed by SQLDelight. | alpha01 |
-| `store6-mutations-testing` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic storage for crash tests. | alpha01 |
+| `store6-mutations` | Experimental, separate artifact. Every public symbol is `@ExperimentalStoreApi`. Graduates to stable at 6.0.0 under the conditions in [section 8](#mutations). | alpha01 |
+| `store6-mutations-sqldelight` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Durable journal storage backed by SQLDelight. Same graduation as `store6-mutations`. | alpha01 |
+| `store6-mutations-testing` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic storage for crash tests. Stays experimental in 6.0.0. | alpha01 |
 | `store6-paging-androidx` | Experimental (`@ExperimentalStoreApi`). Paging 3 interop. | alpha01 |
 | `store6-opentelemetry` | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only. | alpha01 |
 | `store6-ktor` | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit. | alpha01 |
 | `store6-file` | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper. | alpha01 |
-| `store6-mutations-conflicts` | Experimental (`@ExperimentalStoreApi`). Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`. | alpha01 |
+| `store6-mutations-conflicts` | Experimental (`@ExperimentalStoreApi`). Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`. Same graduation as `store6-mutations`. | alpha01 |
 | `store6-bom` | Version alignment only. No API surface of its own. | alpha01 |
 | `store6-devtools` | Experimental (`@ExperimentalStoreApi`). Telemetry logger, and a monitor that keeps its state in memory. | alpha02 |
 | `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
-| `store6-mutations-drain` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. | alpha02 |
-| `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only. | alpha02 |
+| `store6-mutations-drain` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. Same graduation as `store6-mutations`. | alpha02 |
+| `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only. Graduates to stable at 6.0.0 if [#831](https://github.com/MobileNativeFoundation/Store/issues/831) and [#891](https://github.com/MobileNativeFoundation/Store/issues/891) are fixed and a test shows that it can schedule a drain on JS. Otherwise it stays experimental, and 6.0.0 does not wait for it. | alpha02 |
 | `store6-swift` | Experimental. Swift package for iOS and macOS apps, published on GitHub and not on Maven Central. | alpha04 (target) |
 
-`store5-interop` targets 6.0.0 and is not in alpha03.
+`store5-interop` targets 6.0.0-alpha05 and is not in alpha03.
 
 Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points
 for fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
@@ -65,9 +65,9 @@ These types are `@ExperimentalStoreApi`, so you must opt in explicitly to implem
 is a **freeze candidate and is not frozen.** One type in it is different: `TransactionParticipant`
 is `@InternalStoreApi`, and only the adapters that ship with Store may implement it.
 
-The `Overlay` and `StoreWriteHandle` surfaces become frozen only after the atomicity work on the
-acknowledgement path is complete. If that work is not complete at beta01, those two ship
-`@ExperimentalStoreApi` outside the frozen tier and the rest of core freezes.
+The atomicity work on the acknowledgement path shipped in 6.0.0-alpha03, so `Overlay` and
+`StoreWriteHandle` can freeze with the rest of core at beta01. Their final shapes are planned for
+6.0.0-alpha05.
 
 Recompile custom `StoreWriteHandle` and `Overlay` implementations against this version. The new
 acknowledgement methods and the projection methods that take adoption into account have Kotlin
@@ -111,10 +111,10 @@ the `mutations.storage` package, can get new cases in any release.
 
 <a id="cadence"></a>
 
-**Alphas ship at least monthly from 6.0.0-alpha01.** Unfinished work does not postpone a release. It
+**Alphas ship at least monthly from 6.0.0-alpha01.** Unfinished work does not postpone an alpha. It
 ships in a later alpha, and the release notes say so.
 
-Each release's notes state the next alpha's target month. Each alpha closes at least one community
+Each release's notes state the next release's target month. Each alpha closes at least one community
 issue, and its release notes link the conformance test that resolves it.
 
 The public roadmap is at [ROADMAP.md](./ROADMAP.md).
@@ -155,16 +155,20 @@ The following subsections state what `store6-mutations` guarantees in 6.0.0-alph
 ### (a) The tier
 
 The module is experimental and ships in its own artifact, and every public symbol is
-`@ExperimentalStoreApi`. Shapes can change in any release.
+`@ExperimentalStoreApi`. Shapes can change in any release before beta01.
 
-The first graduation review is at 6.1. The target for graduation to stable is roughly 6.3. That is
-a target and not a schedule. Graduation requires all of the following:
+Graduation to stable is planned for 6.0.0. The date of 6.0.0 is a target and not a schedule. Graduation
+requires all of the following:
 
-- The API is unchanged across two consecutive minors.
-- The crash matrix and soak tests pass in apps that represent production use.
-- At least three external production adopters report.
+- The API of `store6-core` and `store6-mutations` is unchanged for two weeks, from beta01 to 6.0.0. If
+  a change breaks source compatibility, the two weeks start again.
+- The crash matrix and soak tests pass on real devices, in one Android app and one iOS app that
+  represent production use.
+- Two apps, one on Android and one on iOS, send offline writes on real devices during those two weeks.
+  The two apps can belong to Store's maintainers.
 
-If those are not met, the module stays experimental and the review repeats.
+No outside app is required. Reports from outside apps are welcome. If the conditions are not met, 6.0.0
+waits.
 
 ### (b) The durable acknowledgement posture
 
