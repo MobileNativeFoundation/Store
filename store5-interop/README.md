@@ -15,7 +15,7 @@ version. See [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-bui
 implementation("org.mobilenativefoundation.store:store6-store5-interop:6.0.0-SNAPSHOT")
 ```
 
-The artifact needs Store 5.1.0-beta01 or later, and Gradle upgrades an older Store 5 version to it. It
+The artifact needs Store 5.1.0 or later, and Gradle upgrades an older Store 5 version to it. It
 supports the targets of Store 5: Android, JVM, `iosArm64`, `iosSimulatorArm64`, `iosX64`, `linuxX64`,
 JS, and WasmJS.
 
