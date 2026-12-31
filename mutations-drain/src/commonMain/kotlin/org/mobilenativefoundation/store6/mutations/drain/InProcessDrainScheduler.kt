@@ -44,8 +44,10 @@ public class InProcessDrainScheduler(
         job =
             scope.launch(start = CoroutineStart.LAZY) {
                 delay(request.earliestDelay)
-                timers.removeIfCurrent(request.storeName, job)
-                coordinator.runActivation(request.storeName)
+                // A replaced job must not run. Its safety activation would cancel the replacement.
+                if (timers.removeIfCurrent(request.storeName, job)) {
+                    coordinator.runActivation(request.storeName)
+                }
             }
         val previous = timers.putReplacing(request.storeName, job)
         previous?.cancel()
@@ -87,11 +89,11 @@ public class InProcessDrainScheduler(
     private fun MutableStateFlow<Map<String, Job>>.removeIfCurrent(
         storeName: String,
         job: Job,
-    ) {
+    ): Boolean {
         while (true) {
             val current = value
-            if (current[storeName] !== job) return
-            if (compareAndSet(current, current - storeName)) return
+            if (current[storeName] !== job) return false
+            if (compareAndSet(current, current - storeName)) return true
         }
     }
 }

@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -1702,6 +1703,64 @@ class KeyEnginePlanningTest {
             withTimeout(1_000) { mutate(engine) }
 
             assertEquals("v2", withTimeout(1_000) { engine.get(demand) })
+            assertEquals(2, calls)
+        } finally {
+            settlementGate.release()
+        }
+        withTimeout(1_000) { first.await() }
+    }
+
+    @Test
+    fun invalidationByACoroutineThatOutlivesTheFetch_isNotCoveredByTheSavedAnswer() = runTest {
+        val key = TestKey("late-own-invalidation")
+        val settlementGate = InitialDeliveryGate()
+        val coordinator = MaintenanceCoordinator()
+        val bookkeeper = InMemoryBookkeeper()
+        val running = CompletableDeferred<RunningFetch>()
+        var calls = 0
+        val engine =
+            KeyEngine(
+                key = key,
+                keyId = KeyId.from(key),
+                fetcher = ResultFetcher {
+                    if (++calls == 1) {
+                        running.complete(assertNotNull(currentCoroutineContext()[RunningFetch]))
+                    }
+                    FetcherResult.Success("v$calls")
+                },
+                sot = InMemorySourceOfTruth(),
+                bookkeeper = bookkeeper,
+                validator = DefaultFreshnessValidator,
+                wallClock = FakeWallClock(now = 0L),
+                engineScope = backgroundScope,
+                maintenanceCoordinator = coordinator,
+                acknowledgementCoordinator = coordinator,
+                beforeFetchSettlementTestGate = settlementGate::awaitIfArmed,
+            )
+
+        settlementGate.arm()
+        val first =
+            backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+                engine.get(Freshness.CachedOrFetch)
+            }
+        try {
+            withTimeout(1_000) { settlementGate.entered.await() }
+            val fetch = running.await()
+            // The value is saved, but the fetch has not settled.
+            coordinator.withNamespaceMaintenance(fetch.namespace) {
+                bookkeeper.advanceStaleWatermark(key.namespace)
+                val before = coordinator.freshnessVersions(fetch.namespace)
+                coordinator.advanceNamespaceFreshness(fetch.namespace)
+                fetch.ticket.coverOwnInvalidation(
+                    before = before,
+                    after = coordinator.freshnessVersions(fetch.namespace),
+                )
+            }
+            val second = backgroundScope.async { engine.get(Freshness.MaxAge(1.minutes)) }
+            testScheduler.runCurrent()
+            settlementGate.release()
+
+            assertEquals("v2", withTimeout(1_000) { second.await() })
             assertEquals(2, calls)
         } finally {
             settlementGate.release()

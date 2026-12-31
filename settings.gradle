@@ -69,5 +69,6 @@ include ':mutations-drain-sample'
 project(':mutations-drain-sample').projectDir = file('mutations-drain/sample')
 include ':mutations-drain-meeseeks'
 include ':mutations-conflicts'
+include ':store5-interop'
 include ':bom'
 include ':coverage'
