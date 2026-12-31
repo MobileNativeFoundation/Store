@@ -5911,6 +5911,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 reprocessLatestReaderRecordLocked()
                 return
             }
+            // The plan of MustBeFresh never skips the fetch, also if the value satisfies this stream.
+            val isAnswered =
+                !forceRequest && currentTicket == null &&
+                    envelopeSatisfiesDemand(
+                        eligibleEnvelope,
+                        snapshot.state,
+                        plan,
+                        snapshot.confirmedWriterEnvelope,
+                    )
             when {
                 eligibleEnvelope != null && plan.servesResident -> {
                     val sameResidenceAlreadyVisible =
@@ -5933,7 +5942,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
                 }
 
-                eligibleEnvelope != null && plan is FetchPlan.Skip ->
+                eligibleEnvelope != null && (plan is FetchPlan.Skip || isAnswered) ->
                     deliverDataLocked(
                         eligibleEnvelope,
                         revision = collectorPlan.eligibleRevision,
