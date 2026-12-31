@@ -110,7 +110,7 @@ failure. See [Memory, eviction, and store lifecycle](/docs/store6/concepts/memor
    `Missing`. A `get` that starts later, or a `stream`, fetches again.
 3. **A fetcher that returns `FetcherResult.Deleted`.** The remote value was deleted. Store clears
    the resident value and forgets its freshness, and streams and waiters receive `Missing`. The
-   deletion doesn't trigger a refetch.
+   deletion doesn't trigger a refetch, unless the app invalidated the key while the fetch ran.
 4. **A fetcher that returns `FetcherResult.NotModified` with no resident value.** There is no value
    to revalidate, so the read fails with `Missing`.
 5. **A custom validator that returns `Skip` with no resident value.** If you install a custom

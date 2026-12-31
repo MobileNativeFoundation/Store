@@ -9,7 +9,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/inspectio
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read the [stability
 > policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 > **Note**
@@ -66,7 +66,7 @@ executable FIFO. Retired history and work after acknowledgement don't appear her
 
 | Acceptance     | Meaning                                                                                                              |
 | -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `NOT_ACCEPTED` | The intent was never sent, or the server answered its last generation with a conflict.                               |
+| `NOT_ACCEPTED` | The intent was never sent, or the server answered its last generation with a conflict or refused it.                 |
 | `UNKNOWN`      | The last generation was prepared for sending, and the journal has no answer for it. The server can have accepted it. |
 | `ACCEPTED`     | The server acknowledged the intent, but Store could not use the acknowledgement and did not record it as successful. |
 
@@ -124,7 +124,7 @@ pending inspection nor dead letters.
 
 ## The failure taxonomy
 
-`MutationFailureKind` is an append only classification with nine broad kinds:
+`MutationFailureKind` is an append only classification with ten broad kinds:
 
 | Kind          | Meaning                                                                                                                                                                                                                         |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -133,10 +133,15 @@ pending inspection nor dead letters.
 | `PROJECTION`  | A registered projector or `stales` function threw before transport.                                                                                                                                                             |
 | `PROTOCOL`    | The backend violated the acknowledgement, alias, or retirement checkpoint protocol.                                                                                                                                             |
 | `CONFLICT`    | A precondition conflict ended the intent because policy threw or the repeat bound was reached.                                                                                                                                  |
-| `TRANSPORT`   | `MutationServer.push` or `MutationServer.retire` threw a non cancellation failure, or the refresh that a conflicted intent needs failed.                                                                                        |
+| `REJECTED`    | The server refused the write for good. `MutationServer.push` threw `MutationRejectedException`.                                                                                                                                 |
+| `TRANSPORT`   | `MutationServer.push` threw an exception that is not a conflict, a refusal, or a cancellation, `MutationServer.retire` threw a non cancellation failure, or the refresh that a conflicted intent needs failed.                  |
 | `ADOPTION`    | Writing a durable acknowledgement into Store failed.                                                                                                                                                                            |
 | `EFFECT`      | Applying a durable invalidation effect to its target failed.                                                                                                                                                                    |
 | `PERSISTENCE` | A journal storage operation failed, or Store could not read the confirmed value before the first push of an intent.                                                                                                             |
+
+6.0.0-alpha04 adds `REJECTED`. An earlier version of Store can't use a journal that holds a write with
+this failure. Before an app goes back to an earlier version, discard those writes with
+`discardDeadLetter`.
 
 `MutationFailure` is normalized and restart safe. A raw `StoreError` or `Throwable` is never
 persisted or carried by it. Store removes stack trace lines and remaining ISO control characters,

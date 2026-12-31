@@ -9,7 +9,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/mutators.
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read
 > the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 ## Register named operations

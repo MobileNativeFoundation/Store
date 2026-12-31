@@ -14,7 +14,7 @@ in one build and migrate one screen at a time.
 Store 5 stays available throughout 6.x. At 6.0.0, Store 5 moves to maintenance that ships only
 fixes, and its end of life date is published then.
 
-`store5-interop` is supported for all of 6.x. It targets 6.0.0 and is not in alpha03. Until it
+`store5-interop` is supported for all of 6.x. It targets 6.0.0-alpha05 and is not in alpha04. Until it
 ships, treat the two stores as separate caches of the same backend data. Move a complete screen
 instead of splitting one screen's fetch, persistence, and read sites across the two versions.
 
@@ -188,9 +188,9 @@ If the value is wrong to show, clear it. If it is only old, invalidate it.
 <Callout type="Note">
 
 `store6-mutations` is a separate experimental artifact. Every public symbol is
-`@ExperimentalStoreApi`, so its shapes can change in any release. The first graduation review is at
-6.1, and the target for graduation is roughly 6.3. See [Stability](/docs/store6/stability) for the
-criteria before you adopt it.
+`@ExperimentalStoreApi`, so its shapes can change in any release before beta01. Graduation to stable is
+planned for 6.0.0. See [Stability](/docs/store6/stability#mutations) for the conditions before you
+adopt it.
 
 </Callout>
 

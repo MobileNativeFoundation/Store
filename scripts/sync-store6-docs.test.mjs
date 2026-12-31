@@ -14,12 +14,14 @@ test("agent index maps only known Store6 pages and preserves canonical fragments
     '[Named section](/docs/store6/quickstart#write-path "Section")',
     "[Full corpus](/llms-full.txt)",
     "[External](https://example.org/guide)",
+    "[Swift package](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/README.md)",
   ].join("\n");
   assert.equal(rewriteAgentIndex(input), [
     `[Quickstart](${origin}/llms/store6/quickstart.md)`,
     `[Named section](${origin}/docs/store6/quickstart#write-path "Section")`,
     `[Full corpus](${origin}/llms-full.txt)`,
     "[External](https://example.org/guide)",
+    `[Swift package](${origin}/docs/store6/guides/swift#use-the-swift-package)`,
   ].join("\n"));
 });
 

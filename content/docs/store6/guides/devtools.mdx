@@ -22,7 +22,7 @@ BOM to keep them on the same version as `store6-core`:
 
 ```kotlin
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-devtools")
     implementation("org.mobilenativefoundation.store:store6-devtools-inspector")
 }
@@ -82,7 +82,7 @@ There are six event kinds:
 | `evt` | Additional fields | Meaning |
 | --- | --- | --- |
 | `fetch_started` | none | A fetch attempt started. |
-| `fetch_succeeded` | `fetch_ms` | A fetch committed or revalidated successfully. |
+| `fetch_succeeded` | `fetch_ms` | A fetch committed or revalidated successfully, or Store dropped its answer because of a later write. |
 | `fetch_failed` | `fetch_ms`, `error` | A fetch ended with an error. |
 | `serve` | `origin` | A public read served a visible value. |
 | `invalidate` | none | Invalidation completed. |

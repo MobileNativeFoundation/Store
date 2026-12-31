@@ -6,10 +6,10 @@ Markdown: https\://store.mattramotar.dev/llms/store6/platforms.md
 
 Source kind: source-synced; source path: docs/store6/platforms.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 This page lists the Kotlin targets of each Store 6 library and the platform limitations that affect
-how you use them. For the 6.0.0-alpha03 coordinates, see the [quickstart](https://store.mattramotar.dev/docs/store6/quickstart#install).
+how you use them. For the 6.0.0-alpha04 coordinates, see the [quickstart](https://store.mattramotar.dev/docs/store6/quickstart#install).
 For API tiers, see the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md).
 
 ## Library targets
@@ -62,12 +62,12 @@ or later, and core library desugaring. See its
 
 ## Swift
 
-6.0.0-alpha03 does not include the [Swift facade](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/README.md). Its local
-XCFramework declares `iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`. The
-[Swift package](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/Package.swift) supports iOS 15 and macOS 12 or later. It declares no watchOS
-or tvOS product.
+The [Swift package](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/README.md) is for iOS and macOS apps without Kotlin code.
+Releases include it from 6.0.0-alpha04 on. It supports iOS 15 and macOS 12 or later. Its XCFramework
+contains `iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`. It has no watchOS or tvOS
+product. See its [limits](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/README.md#limits).
 
-Some raw Kotlin maintenance failures, acknowledgement and status failures, and failures on a closed
-Store lack declared Swift error conversion and can terminate the process. Swift `async throws` alone
-does not make them catchable. See the facade's
-[boundaries](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/README.md#boundaries).
+An app can also call Store's Kotlin API from Swift, through its own Kotlin framework. Store's
+functions declare no `@Throws`, so an exception such as `StoreException` can then terminate the
+process, and Swift `async throws` alone does not make it catchable. Call them through Kotlin
+functions of the app that declare `@Throws`. The Swift package reports such failures as Swift errors.

@@ -6,7 +6,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/stability.md
 
 Source kind: source-synced; source path: STABILITY.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 ## 1. What this document is
 
@@ -41,31 +41,31 @@ a minor release is not a SemVer violation.
 The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every artifact ID starts with
 `store6-`. Gradle project paths such as `:core` do not. Packages are `org.mobilenativefoundation.store6.*`.
 
-| Artifact                          | Tier                                                                                                                                                                       | First release                                         |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `store6-core`                     | Stable track. The API is **not frozen** until the beta01 freeze candidate.                                                                                                 | alpha01                                               |
-| `store6-testing`                  | Experimental (`@ExperimentalStoreApi`). Every public declaration in the artifact carries the marker.                                                                       | alpha01                                               |
-| `store6-sqldelight`               | Experimental adapter (`@ExperimentalStoreApi`). Graduates to stable at 6.0.0.                                                                                              | alpha01                                               |
-| `store6-room`                     | Experimental adapter, same graduation.                                                                                                                                     | alpha01                                               |
-| `store6-compose`                  | Experimental adapter, same graduation.                                                                                                                                     | alpha01                                               |
-| `store6-graphql`                  | Experimental (`@ExperimentalStoreApi`). Fetcher integration for GraphQL operations.                                                                                        | alpha01                                               |
-| `store6-realtime`                 | Experimental (`@ExperimentalStoreApi`). Bindings from server messages onto stores.                                                                                         | alpha01                                               |
-| `store6-mutations`                | Experimental, separate artifact. Every public symbol is `@ExperimentalStoreApi`. See [section 8](https://store.mattramotar.dev/docs/store6/stability#mutations).           | alpha01                                               |
-| `store6-mutations-sqldelight`     | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Durable journal storage backed by SQLDelight.                                                     | alpha01                                               |
-| `store6-mutations-testing`        | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic storage for crash tests. | alpha01                                               |
-| `store6-paging-androidx`          | Experimental (`@ExperimentalStoreApi`). Paging 3 interop.                                                                                                                  | alpha01                                               |
-| `store6-opentelemetry`            | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only.                                                                   | alpha01                                               |
-| `store6-ktor`                     | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit.                                                                                                                  | alpha01                                               |
-| `store6-file`                     | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper.                                                                                         | alpha01                                               |
-| `store6-mutations-conflicts`      | Experimental (`@ExperimentalStoreApi`). Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`.                                               | alpha01                                               |
-| `store6-bom`                      | Version alignment only. No API surface of its own.                                                                                                                         | alpha01                                               |
-| `store6-devtools`                 | Experimental (`@ExperimentalStoreApi`). Telemetry logger, and a monitor that keeps its state in memory.                                                                    | alpha02                                               |
-| `store6-devtools-inspector`       | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor.                                                                                   | alpha02                                               |
-| `store6-mutations-drain`          | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. | alpha02                                               |
-| `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only.                                | alpha02                                               |
-| `store6-swift`                    | Prerelease Swift facade. You build the XCFramework locally.                                                                                                                | Distribution deferred. Not an alpha03 Maven artifact. |
+| Artifact                          | Tier                                                                                                                                                                                                                                                                                                                                                                                                                                                  | First release |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `store6-core`                     | Stable track. The API is **not frozen** until the beta01 freeze candidate.                                                                                                                                                                                                                                                                                                                                                                            | alpha01       |
+| `store6-testing`                  | Experimental (`@ExperimentalStoreApi`). Every public declaration in the artifact carries the marker. Graduates to stable at 6.0.0.                                                                                                                                                                                                                                                                                                                    | alpha01       |
+| `store6-sqldelight`               | Experimental adapter (`@ExperimentalStoreApi`). Graduates to stable at 6.0.0.                                                                                                                                                                                                                                                                                                                                                                         | alpha01       |
+| `store6-room`                     | Experimental adapter, same graduation.                                                                                                                                                                                                                                                                                                                                                                                                                | alpha01       |
+| `store6-compose`                  | Experimental adapter, same graduation.                                                                                                                                                                                                                                                                                                                                                                                                                | alpha01       |
+| `store6-graphql`                  | Experimental (`@ExperimentalStoreApi`). Fetcher integration for GraphQL operations.                                                                                                                                                                                                                                                                                                                                                                   | alpha01       |
+| `store6-realtime`                 | Experimental (`@ExperimentalStoreApi`). Bindings from server messages onto stores.                                                                                                                                                                                                                                                                                                                                                                    | alpha01       |
+| `store6-mutations`                | Experimental, separate artifact. Every public symbol is `@ExperimentalStoreApi`. Graduates to stable at 6.0.0 under the conditions in [section 8](https://store.mattramotar.dev/docs/store6/stability#mutations).                                                                                                                                                                                                                                     | alpha01       |
+| `store6-mutations-sqldelight`     | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Durable journal storage backed by SQLDelight. Same graduation as `store6-mutations`.                                                                                                                                                                                                                                                                                         | alpha01       |
+| `store6-mutations-testing`        | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic storage for crash tests. Stays experimental in 6.0.0.                                                                                                                                                                                                                                               | alpha01       |
+| `store6-paging-androidx`          | Experimental (`@ExperimentalStoreApi`). Paging 3 interop.                                                                                                                                                                                                                                                                                                                                                                                             | alpha01       |
+| `store6-opentelemetry`            | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only.                                                                                                                                                                                                                                                                                                                                              | alpha01       |
+| `store6-ktor`                     | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit.                                                                                                                                                                                                                                                                                                                                                                                             | alpha01       |
+| `store6-file`                     | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper.                                                                                                                                                                                                                                                                                                                                                                    | alpha01       |
+| `store6-mutations-conflicts`      | Experimental (`@ExperimentalStoreApi`). Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`. Same graduation as `store6-mutations`.                                                                                                                                                                                                                                                                                   | alpha01       |
+| `store6-bom`                      | Version alignment only. No API surface of its own.                                                                                                                                                                                                                                                                                                                                                                                                    | alpha01       |
+| `store6-devtools`                 | Experimental (`@ExperimentalStoreApi`). Telemetry logger, and a monitor that keeps its state in memory.                                                                                                                                                                                                                                                                                                                                               | alpha02       |
+| `store6-devtools-inspector`       | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor.                                                                                                                                                                                                                                                                                                                                                              | alpha02       |
+| `store6-mutations-drain`          | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. Same graduation as `store6-mutations`.                                                                                                                                                                                                                                     | alpha02       |
+| `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only. Graduates to stable at 6.0.0 if [#831](https://github.com/MobileNativeFoundation/Store/issues/831) and [#891](https://github.com/MobileNativeFoundation/Store/issues/891) are fixed and a test shows that it can schedule a drain on JS. Otherwise it stays experimental, and 6.0.0 does not wait for it. | alpha02       |
+| `store6-swift`                    | Experimental. Swift package for iOS and macOS apps, published on GitHub and not on Maven Central.                                                                                                                                                                                                                                                                                                                                                     | alpha04       |
 
-`store5-interop` targets 6.0.0 and is not in alpha03.
+`store5-interop` targets 6.0.0-alpha05 and is not in alpha04.
 
 Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points
 for fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
@@ -73,9 +73,9 @@ These types are `@ExperimentalStoreApi`, so you must opt in explicitly to implem
 is a **freeze candidate and is not frozen.** One type in it is different: `TransactionParticipant`
 is `@InternalStoreApi`, and only the adapters that ship with Store may implement it.
 
-The `Overlay` and `StoreWriteHandle` surfaces become frozen only after the atomicity work on the
-acknowledgement path is complete. If that work is not complete at beta01, those two ship
-`@ExperimentalStoreApi` outside the frozen tier and the rest of core freezes.
+The atomicity work on the acknowledgement path shipped in 6.0.0-alpha03, so `Overlay` and
+`StoreWriteHandle` can freeze with the rest of core at beta01. Their final shapes are planned for
+6.0.0-alpha05.
 
 Recompile custom `StoreWriteHandle` and `Overlay` implementations against this version. The new
 acknowledgement methods and the projection methods that take adoption into account have Kotlin
@@ -104,10 +104,10 @@ A removed capability gets the same cycle and a migration note.
 
 <a id="cadence"></a>
 
-**Alphas ship at least monthly from 6.0.0-alpha01.** Unfinished work does not postpone a release. It
+**Alphas ship at least monthly from 6.0.0-alpha01.** Unfinished work does not postpone an alpha. It
 ships in a later alpha, and the release notes say so.
 
-Each release's notes state the next alpha's target month. Each alpha closes at least one community
+Each release's notes state the next release's target month. Each alpha closes at least one community
 issue, and its release notes link the conformance test that resolves it.
 
 The public roadmap is at [ROADMAP.md](https://store.mattramotar.dev/llms/store6/roadmap.md).
@@ -139,25 +139,29 @@ You can check the public API of any release from its tag.
   [`core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/`](https://github.com/MobileNativeFoundation/Store/tree/store6/core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core)
   (`*ConformanceTest.kt`).
 
-## 8. Mutations at 6.0.0-alpha03
+## 8. Mutations at 6.0.0-alpha04
 
 <a id="mutations"></a>
 
-The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha03.
+The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha04.
 
 ### (a) The tier
 
 The module is experimental and ships in its own artifact, and every public symbol is
-`@ExperimentalStoreApi`. Shapes can change in any release.
+`@ExperimentalStoreApi`. Shapes can change in any release before beta01.
 
-The first graduation review is at 6.1. The target for graduation to stable is roughly 6.3. That is
-a target and not a schedule. Graduation requires all of the following:
+Graduation to stable is planned for 6.0.0. The date of 6.0.0 is a target and not a schedule. Graduation
+requires all of the following:
 
-* The API is unchanged across two consecutive minors.
-* The crash matrix and soak tests pass in apps that represent production use.
-* At least three external production adopters report.
+* The API of `store6-core` and `store6-mutations` is unchanged for two weeks, from beta01 to 6.0.0. If
+  a change breaks source compatibility, the two weeks start again.
+* The crash matrix and soak tests pass on real devices, in one Android app and one iOS app that
+  represent production use.
+* Two apps, one on Android and one on iOS, send offline writes on real devices during those two weeks.
+  The two apps can belong to Store's maintainers.
 
-If those are not met, the module stays experimental and the review repeats.
+No outside app is required. Reports from outside apps are welcome. If the conditions are not met, 6.0.0
+waits.
 
 ### (b) The durable acknowledgement posture
 
@@ -185,16 +189,44 @@ From 6.0.0-alpha03, adoption is one transaction when `SqlDelightSourceOfTruth`,
 `SqlDriver` object. The transaction saves the accepted value, its metadata, and the journal's record
 that adoption is done. After a crash, either all three are saved or none of them is, and adoption
 does not repeat after its commit. Effects and retirement run after that commit and can still repeat.
-Every other configuration saves the three in separate steps. A crash between those steps makes the
-next drain save the accepted value again, which can replace a value that was fetched in the
-meantime. `requireAtomicAcknowledgement()` on the builder makes `mutationStore` throw
+Every other configuration saves the three in separate steps, and a crash can fall between them.
+`requireAtomicAcknowledgement()` on the builder makes `mutationStore` throw
 `IllegalArgumentException` if the configuration needs separate steps. If you move to a shared
 driver, the contents of the existing journal stay in the old database. Before you move, send its
 pending writes and handle its dead letters.
 
-The transaction does not cover the time between the receipt and adoption. If a crash or a failure
-ends adoption before its commit, the next drain saves the accepted value, and that can also replace
-a value that was fetched in the meantime.
+Adoption does not always follow the receipt. The save or the journal step can fail, the drain can be
+cancelled, or the app can stop. The next drain then resumes adoption. From 6.0.0-alpha04, it keeps a
+newer value that a fetch has saved in the meantime:
+
+* If a fetch started after the server's answer arrived, and Store saved the result of that fetch,
+  the drain does not save the accepted value or deletion. After a restart, this applies to fetches
+  that start once the reopened store has read its journal. Every read through the store does that
+  first.
+* Otherwise, if the store that received the answer already saved the accepted value or deletion, it
+  does not save it again.
+* Otherwise, if Store can't tell whether a saved value is newer, the drain saves the accepted value
+  and marks the key stale. An accepted deletion deletes the row. This happens after a restart. It
+  also happens if a fetch started after the answer arrived and then failed, or if a fetch that
+  started earlier saved its value between the push and adoption.
+
+These rules assume that a fetch returns the server's current value. An HTTP cache or a read replica
+can return an older one. The drain can also still replace or delete a newer value as follows:
+
+* The first answer to a write never reached the store. A fetch then saved a newer value, and the
+  store sent the write again. If the app did not restart in between, the accepted value is recorded
+  as fresh.
+* The app stopped after a fetch had saved the value and before the journal recorded the adoption.
+  The accepted value is then marked stale. A deletion removes the row and its metadata. In both
+  cases, the next read with the default freshness policy fetches the key.
+* A fetch saves its value after the drain has checked for one and before the drain saves the
+  accepted value or deletion. The accepted value can then be recorded as fresh.
+* A fetch that started after the answer found that the server had deleted the key, and Store had no
+  recorded success for the key. The accepted value comes back, marked stale.
+
+If a fetch that started after the answer failed and the app then cleared the key, the drain does not
+save the accepted value, and the next read fetches it. If Store had no recorded success for the key
+when that fetch started, the accepted value comes back, marked stale.
 
 Store saves a durable stale mark before the transaction when it can't prove that the accepted value
 is still current. Examples are an answer with a different canonical key, an invalidation after the
@@ -214,6 +246,11 @@ sends it again. Until you remove it, its client sequence can pin the retirement 
 later completed work does not make all older history eligible for confirmed pruning. Storage can
 continue growing behind that gap.
 
+From 6.0.0-alpha04, `MutationServer.push` can throw `MutationRejectedException` for a write that the
+server would refuse again. The intent is then `PARKED` with a `REJECTED` failure, and it no longer
+blocks the later intents in its namespace. After any other exception that is not a conflict, the
+intent stays queued and a later drain pushes it again.
+
 You can remove a parked intent in two ways:
 
 * `discardDeadLetter(mutationId)` deletes it from the journal.
@@ -224,9 +261,9 @@ You can remove a parked intent in two ways:
 `DeadLetter.acceptance` says whether the server accepted the parked intent:
 
 * `NOT_ACCEPTED`: the intent was never sent, or the server answered its last generation with a
-  conflict. You can requeue it.
-* `UNKNOWN`: the store prepared the intent's last generation for sending, and the journal has
-  neither an acknowledgement nor a conflict for it. The server can have accepted it.
+  conflict or refused it. You can requeue it.
+* `UNKNOWN`: the store prepared the intent's last generation for sending, and the journal has no
+  acknowledgement, conflict, or refusal for it. The server can have accepted it.
   `requeueDeadLetter` throws unless you pass `allowDuplicate = true`, and the server can then apply
   the write twice.
 * `ACCEPTED`: the server acknowledged the intent, and the store could not use the acknowledgement. An
@@ -303,7 +340,7 @@ remains, such as `FETCHER` or `SOT`.
 
 **`Store.get` is unprojected.** Overlays apply only to `stream`, so an optimistic mutation is
 invisible to `get`. `get` reads the committed value. To observe your own optimistic write, observe
-`stream`.
+`stream`. The Swift package differs: its `get` includes pending writes, like its `stream`.
 
 ## 10. Kotlin floor
 

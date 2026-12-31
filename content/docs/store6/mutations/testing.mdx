@@ -237,6 +237,6 @@ certify an application's complete enqueue, drain, acknowledgement, or backend be
 
 Store's own suites exercise the full engine protocol. In application tests, put your own
 deterministic server fake behind the public `MutationServer` interface and cover the backend
-outcomes your app handles, including repeated idempotency keys, conflicts, canonical rekeys,
+outcomes your app handles, including repeated idempotency keys, conflicts, refused writes, canonical rekeys,
 deletions, retirement checkpoints, and transport failures. Keep read policy tests in the
 [general testing artifact](/docs/store6/guides/testing).

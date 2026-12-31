@@ -69,7 +69,7 @@ already has a manager and other workers, add this registration to the existing b
 
 This JVM wiring expects `appContext`, the built `users` store, and `scope` from the host. The
 [source
-file](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain-meeseeks/src/jvmTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/meeseeks/docs/MeeseeksWiringDocsSnippet.kt)
+file](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/mutations-drain-meeseeks/src/jvmTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/meeseeks/docs/MeeseeksWiringDocsSnippet.kt)
 has the full imports. Add `@OptIn(ExperimentalStoreApi::class)` to the enclosing function, or
 `@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)` to the file. The
 annotation inside the snippet applies only to the declaration after it.
@@ -136,7 +136,7 @@ coordinator watch. Two mistakes break this setup:
   Read the manager only when WorkManager creates a worker.
 
 For the code and the manifest entry, see the [Android host
-example](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain-meeseeks/README.md#android)
+example](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/mutations-drain-meeseeks/README.md#android)
 and the [Meeseeks 1.1.2 Android
 guide](https://github.com/matt-ramotar/meeseeks/blob/v1.1.2/docs/platforms/android.md). Android
 supports the `requiresNetwork` and `requiresCharging` constraints. WorkManager can still defer an
@@ -146,7 +146,7 @@ journal lets a later run resume from the same pending intent.
 ## Set up iOS
 
 Initialize one manager at application scope and register `StoreDrainPayload`, as in the [iOS host
-example](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain-meeseeks/README.md#ios).
+example](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/mutations-drain-meeseeks/README.md#ios).
 Complete the host configuration in the [Meeseeks 1.1.2 iOS
 guide](https://github.com/matt-ramotar/meeseeks/blob/v1.1.2/docs/platforms/ios.md), including the
 app refresh and processing background modes. Add both Meeseeks identifiers to
@@ -176,7 +176,7 @@ rebuild the durable store, register the same name, and then start the watch or r
 | Android | WorkManager | Supports `requiresNetwork` and `requiresCharging`. | WorkManager defers work until constraints and the system's background policy allow it. Doze and app restrictions can extend the delay. |
 | iOS | `BGTaskScheduler` | Supports `requiresNetwork` and `requiresCharging`. | The OS grants runs on a best effort basis. A reconnect in the foreground and recovery after a force quit need a host trigger or the next app open. |
 | JVM | Quartz | Network and charging constraints fail at registration. | Scheduled drains run while the process is alive. Pending tasks run after the next start from the same working directory. |
-| JS | Meeseeks runner | Network and charging constraints fail at registration. | Nothing runs beyond the live page or process. Use `InProcessDrainScheduler`. |
+| JS | None | Network and charging constraints fail at registration. | The scheduler doesn't work on JS, although the artifact has a JS target. Use `InProcessDrainScheduler`. See [issue 942](https://github.com/MobileNativeFoundation/Store/issues/942). |
 
 The adapter forwards the two properties of `DrainConstraints`. It doesn't expose every Meeseeks
 precondition or scheduling option. The same activation can be delivered more than once. Passes are
@@ -214,8 +214,8 @@ If the pass runs but sends nothing, the write's retry backoff can still be open.
 ### Registration rejects the default constraints
 
 `DrainConstraints` defaults `requiresNetwork` to `true`. The JVM and JS reject that constraint in
-`coordinator.register` instead of dropping it. Set both flags to `false` only when that is correct
-for your host, or use `InProcessDrainScheduler`.
+`coordinator.register` instead of dropping it. On the JVM, set both flags to `false` if that is
+correct for your host, or use `InProcessDrainScheduler`. On JS, use `InProcessDrainScheduler`.
 
 ### Pending work disappears after a restart
 

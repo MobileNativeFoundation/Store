@@ -10,7 +10,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/journal-s
 >
 > **Experimental tier.** `store6-mutations` and `store6-mutations-sqldelight` are separate
 > experimental artifacts. Their public declarations carry `@ExperimentalStoreApi` and can change or be
-> removed in any release. The SQLDelight artifact has one public type:
+> removed in any release before beta01. The SQLDelight artifact has one public type:
 > `SqlDelightMutationJournalStorage`. Read the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before
 > adopting either artifact.
 
@@ -103,7 +103,8 @@ val store =
 
 After the server accepts a write, Store saves the accepted value, its freshness metadata, and the
 journal's progress. By default these are separate steps. If the app stops between them, the next
-drain saves the accepted value again, which can replace a newer value that was fetched in between.
+drain can save the accepted value again. It keeps a value that the store fetched after the restart.
+It can replace a value that was fetched before the app stopped, and then marks the key stale.
 
 Store saves all three in one transaction when `persistence`, `bookkeeper`, and `journalStorage` are
 the SQLDelight adapters and all three were constructed with the same `SqlDriver` object. The
@@ -115,7 +116,9 @@ With any other configuration, Store uses separate steps and doesn't report it. C
 `IllegalArgumentException` instead.
 
 One transaction doesn't remove every repeat. If the app stops, the drain is cancelled, or the
-transaction fails before the commit, the next drain still saves the accepted value again.
+transaction fails before the commit, the next drain still saves the accepted value, unless the store
+has fetched a newer one in the meantime. [Stability](https://store.mattramotar.dev/docs/store6/stability#mutations) has the exact
+rules.
 
 The transaction runs in the coroutine context that called `drain`, not on `transactionDispatcher`.
 Don't call `drain` on a thread that must not do disk I/O.

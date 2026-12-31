@@ -6,17 +6,41 @@ Markdown: https\://store.mattramotar.dev/llms/store6/guides/swift.md
 
 Source kind: site-authored; source path: content/docs/store6/guides/swift.mdx
 
-This page describes the names, sealed type bridges, coroutine wrappers, and flattened value types
-that Swift code sees through the Objective-C export and SKIE. The repository commits generated
-dumps of both bridges.
+A Swift app can use Store 6 in two ways. An app without Kotlin code adds the Swift package. An app
+that has its own Kotlin framework calls Store's Kotlin API through that framework.
+
+## Use the Swift package
+
+The Swift package `Store6` is for iOS 15 and macOS 12 or later. It has its own Swift API: `Store`
+keeps a server's values on the device, `MutationStore` also accepts changes while the device is
+offline and sends them later, and `StoreReader` shows a value in SwiftUI. The first version with this
+package is 6.0.0-alpha04.
+
+Add it with Swift Package Manager:
+
+```swift
+.package(url: "https://github.com/MobileNativeFoundation/Store", exact: "6.0.0-alpha04")
+```
+
+Pin the exact version, because the API can change in each alpha. Mac apps need Apple silicon. The
+[package's README](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/store6-swift/README.md)
+has the setup in Xcode, examples, and the limits.
+
+If your app has its own Kotlin framework, the package can't use a store from it. Use the Kotlin API
+instead. The rest of this page is about that API.
+
+## Call the Kotlin API
+
+The following sections describe the names, sealed type bridges, coroutine wrappers, and flattened
+value types that Swift code sees through the Objective-C export and SKIE. The repository commits
+generated dumps of both bridges.
 
 > **Note**
 >
 > `store6-core` is on the stable track, but its API is not frozen until the beta01 freeze candidate.
 > The seam package is a freeze candidate and is not frozen. Every public `store6-mutations` symbol is
-> `@ExperimentalStoreApi`, including symbols visible through generated Swift. `store6-swift`, a
-> separate Swift package that wraps the core, is not in 6.0.0-alpha03. See [Stability and
-> compatibility](https://store.mattramotar.dev/llms/store6/stability.md) for the tiers.
+> `@ExperimentalStoreApi`, including symbols visible through generated Swift. The Swift package is
+> experimental too. See [Stability and compatibility](https://store.mattramotar.dev/llms/store6/stability.md) for the tiers.
 
 ## Switch on sealed hierarchies
 

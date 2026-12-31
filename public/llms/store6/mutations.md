@@ -9,15 +9,16 @@ Source kind: site-authored; source path: content/docs/store6/mutations/index.mdx
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release.
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01.
 > `store6-mutations-sqldelight` and `store6-mutations-testing` are experimental too, with
 > `@ExperimentalStoreApi` on their public declarations. The SQLDelight adapter also opts in to
 > `@DelicateStoreApi`, because it implements the mutation journal storage seam.
 >
-> The first graduation review is at 6.1, and the target for graduation is roughly 6.3. Graduation
-> requires an unchanged API across two consecutive minors, passing crash matrix and soak tests in apps
-> that represent production use, and reports from at least three external production adopters. See
-> [Stability](https://store.mattramotar.dev/llms/store6/stability.md) and the [roadmap](https://store.mattramotar.dev/llms/store6/roadmap.md).
+> Graduation to stable is planned for 6.0.0. It requires two weeks without API changes in core and
+> mutations, passing crash matrix and soak tests on real devices, and one Android app and one iOS app
+> that send offline writes on real devices during those two weeks. If these conditions are not met,
+> 6.0.0 waits. `store6-mutations-testing` stays experimental in 6.0.0. See [Stability](https://store.mattramotar.dev/docs/store6/stability#mutations) and the
+> [roadmap](https://store.mattramotar.dev/llms/store6/roadmap.md).
 
 ## Learn the terms
 
@@ -122,7 +123,7 @@ The mutations section has eleven pages, in the order you adopt them:
 | [Mutations quickstart](https://store.mattramotar.dev/llms/store6/mutations/quickstart.md)                  | Configure the five required factory inputs, enqueue the first intent, and drain it.                                                         |
 | [Authoring mutators](https://store.mattramotar.dev/llms/store6/mutations/mutators.md)                      | Register the generic mutator and the typed update, create, delete, and upsert operations. Define presence, purity, and codec version rules. |
 | [Pending write UI](https://store.mattramotar.dev/llms/store6/mutations/pending-write-ui.md)                | Render `Origin.OVERLAY` state, and know the difference between `stream` and `get`.                                                          |
-| [Implementing a MutationServer](https://store.mattramotar.dev/llms/store6/mutations/server.md)             | Implement push and retirement transport, idempotency, conflicts, and acknowledgements of presence or absence.                               |
+| [Implementing a MutationServer](https://store.mattramotar.dev/llms/store6/mutations/server.md)             | Implement push and retirement transport, idempotency, conflicts, refused writes, and acknowledgements of presence or absence.               |
 | [Conflict resolution](https://store.mattramotar.dev/llms/store6/mutations/conflicts.md)                    | Select preconditions, retry merged generations, and understand the final server value step.                                                 |
 | [Aliases and canonical rekeying](https://store.mattramotar.dev/llms/store6/mutations/aliases.md)           | Follow a provisional identity through its durable alias edge to the server's canonical identity.                                            |
 | [Draining, offline, and restart](https://store.mattramotar.dev/llms/store6/mutations/drain-and-restart.md) | Choose keyed or global drains, and rebuild durable identities after a restart.                                                              |

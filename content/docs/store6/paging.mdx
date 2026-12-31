@@ -22,7 +22,7 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-paging-androidx")
 }
 ```
@@ -106,8 +106,9 @@ append of `pageSize`.
 Each load uses the first result from `Store.stream` that isn't `Loading`. After a page is ready,
 that generation keeps the same stream collection active. Any later `Data` frame, including an equal
 or stale rewrite, and any `Loading` for a missing value invalidates the paging source. `Revalidated`
-and `Error` frames don't. Neither does a repeat of the optimistic page that the load returned, which
-the stream emits after an error when the page has no confirmed value.
+and `Error` frames don't. Neither does a repeat of the page that the load returned, if the page is
+optimistic or if the stream repeats it after a persistence error. The stream does this when the
+reader of the source of truth works again.
 
 Calling `invalidate()` on the returned factory invalidates every paging source previously
 created by that factory. When the pager is no longer used, call `invalidate()` on the factory or

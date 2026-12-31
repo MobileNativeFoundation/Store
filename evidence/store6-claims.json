@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
+  "revision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
   "claims": [
     {
       "id": "home/001",
@@ -11,10 +11,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Freshness.kt",
-          "sha256": "cd06a07285f0d774db29416ad2206ac12113bbf8c66f2f8ccd72a1161c0c9e16",
+          "sha256": "ced47d16351f886c26abbcf6ec6bb22fd619dc9ffe89de58acc388d7e8b4859c",
           "lines": {
-            "start": 13,
-            "end": 13
+            "start": 19,
+            "end": 19
           }
         }
       ]
@@ -28,7 +28,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/StoreResult.kt",
-          "sha256": "7c946298e3b4368566a20e83f287443f692fce3b87c5979239372ff34286baa5",
+          "sha256": "648053fcc91d6dfb687705d6e70298afbf4e7ea82a802a184976f12729e9265f",
           "lines": {
             "start": 19,
             "end": 19
@@ -45,10 +45,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/StoreResult.kt",
-          "sha256": "7c946298e3b4368566a20e83f287443f692fce3b87c5979239372ff34286baa5",
+          "sha256": "648053fcc91d6dfb687705d6e70298afbf4e7ea82a802a184976f12729e9265f",
           "lines": {
-            "start": 62,
-            "end": 62
+            "start": 70,
+            "end": 70
           }
         }
       ]
@@ -79,7 +79,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
             "start": 21,
             "end": 21
@@ -124,7 +124,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 109,
             "end": 109
@@ -141,7 +141,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 113,
             "end": 114
@@ -152,13 +152,13 @@
     {
       "id": "docs/003",
       "page": "/docs",
-      "claim": "Store 6 is at 6.0.0-alpha03 and its artifacts are on Maven Central.",
+      "claim": "Store 6 is at 6.0.0-alpha04 and its artifacts are on Maven Central.",
       "verdict": "CONFIRMED",
       "anchors": [
         {
           "repository": "store6",
           "path": "README.md",
-          "sha256": "20c39979e9eb401d6277430ebbd342588eaf47b0495b8bb0a397ea9126b29a3d",
+          "sha256": "bf2e3932ca76167851472cda1b395874da6ebf6ce2377160b0daba8318a19825",
           "lines": {
             "start": 21,
             "end": 21
@@ -175,7 +175,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 38,
             "end": 38
@@ -192,10 +192,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 45,
-            "end": 45
+            "end": 47
           }
         }
       ]
@@ -262,7 +262,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "0b39d5497739b00d1c51803b4f2f642d2ad9611352d6cc03f5acfc4ad034a0b9",
+          "sha256": "d5645219c8f3a6587d1033c6ac2e257463d37df0f08c95607c6d03273cd3cd6c",
           "lines": {
             "start": 270,
             "end": 271
@@ -347,10 +347,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Freshness.kt",
-          "sha256": "cd06a07285f0d774db29416ad2206ac12113bbf8c66f2f8ccd72a1161c0c9e16",
+          "sha256": "ced47d16351f886c26abbcf6ec6bb22fd619dc9ffe89de58acc388d7e8b4859c",
           "lines": {
-            "start": 12,
-            "end": 12
+            "start": 18,
+            "end": 18
           }
         }
       ]
@@ -364,7 +364,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "0b39d5497739b00d1c51803b4f2f642d2ad9611352d6cc03f5acfc4ad034a0b9",
+          "sha256": "d5645219c8f3a6587d1033c6ac2e257463d37df0f08c95607c6d03273cd3cd6c",
           "lines": {
             "start": 266,
             "end": 267
@@ -451,7 +451,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "0b39d5497739b00d1c51803b4f2f642d2ad9611352d6cc03f5acfc4ad034a0b9",
+          "sha256": "d5645219c8f3a6587d1033c6ac2e257463d37df0f08c95607c6d03273cd3cd6c",
           "lines": {
             "start": 274,
             "end": 275
@@ -519,7 +519,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "0b39d5497739b00d1c51803b4f2f642d2ad9611352d6cc03f5acfc4ad034a0b9",
+          "sha256": "d5645219c8f3a6587d1033c6ac2e257463d37df0f08c95607c6d03273cd3cd6c",
           "lines": {
             "start": 222,
             "end": 223
@@ -570,7 +570,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "0b39d5497739b00d1c51803b4f2f642d2ad9611352d6cc03f5acfc4ad034a0b9",
+          "sha256": "d5645219c8f3a6587d1033c6ac2e257463d37df0f08c95607c6d03273cd3cd6c",
           "lines": {
             "start": 226,
             "end": 227
@@ -621,7 +621,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "0b39d5497739b00d1c51803b4f2f642d2ad9611352d6cc03f5acfc4ad034a0b9",
+          "sha256": "d5645219c8f3a6587d1033c6ac2e257463d37df0f08c95607c6d03273cd3cd6c",
           "lines": {
             "start": 206,
             "end": 207
@@ -672,7 +672,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 102,
             "end": 103
@@ -689,7 +689,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 129,
             "end": 132
@@ -706,7 +706,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-owned-targets.json",
-          "sha256": "0b39d5497739b00d1c51803b4f2f642d2ad9611352d6cc03f5acfc4ad034a0b9",
+          "sha256": "d5645219c8f3a6587d1033c6ac2e257463d37df0f08c95607c6d03273cd3cd6c",
           "lines": {
             "start": 210,
             "end": 211
@@ -871,10 +871,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
-            "start": 61,
-            "end": 61
+            "start": 62,
+            "end": 62
           }
         }
       ]
@@ -888,7 +888,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/StoreResult.kt",
-          "sha256": "7c946298e3b4368566a20e83f287443f692fce3b87c5979239372ff34286baa5",
+          "sha256": "648053fcc91d6dfb687705d6e70298afbf4e7ea82a802a184976f12729e9265f",
           "lines": {
             "start": 19,
             "end": 19
@@ -905,7 +905,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 38,
             "end": 38
@@ -922,10 +922,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 45,
-            "end": 45
+            "end": 47
           }
         }
       ]
@@ -939,10 +939,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
-            "start": 72,
-            "end": 72
+            "start": 73,
+            "end": 73
           }
         }
       ]
@@ -956,7 +956,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 54,
             "end": 55
@@ -973,7 +973,7 @@
         {
           "repository": "store6",
           "path": "devtools/README.md",
-          "sha256": "813e7d2e95ec67bad753fec285168eef2ff6a0081508622607a613cffba987ea",
+          "sha256": "7c59d3579a93af94bf3f828a18995dd16bff78dc3586e92948b44471b094a43e",
           "lines": {
             "start": 56,
             "end": 58
@@ -990,7 +990,7 @@
         {
           "repository": "store6",
           "path": "devtools-inspector/README.md",
-          "sha256": "6359424abdab19d32c32c79a229003fb7e2fb6674f6d8ccc540d0de74d26202d",
+          "sha256": "52a4eee13b702294abc6a3dcfb26d3da3fe3f3a619e9c0b5ebeca3a158028e79",
           "lines": {
             "start": 63,
             "end": 64
@@ -1024,7 +1024,7 @@
         {
           "repository": "store6",
           "path": ".github/workflows/store6.yml",
-          "sha256": "171fe205c36705114bca29ff5d557a31127dd5db62b0952cac34ebebda1aac22",
+          "sha256": "df79b75abe9135b303c3668a2fc73e927ad4285ef718afa8474f87073c714d80",
           "lines": {
             "start": 122,
             "end": 123
@@ -1041,7 +1041,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/StoreResult.kt",
-          "sha256": "7c946298e3b4368566a20e83f287443f692fce3b87c5979239372ff34286baa5",
+          "sha256": "648053fcc91d6dfb687705d6e70298afbf4e7ea82a802a184976f12729e9265f",
           "lines": {
             "start": 10,
             "end": 10
@@ -1058,7 +1058,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
             "start": 24,
             "end": 26
@@ -1067,7 +1067,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/quickstart.md",
-          "sha256": "2a3677dfdaa7d96ae144acaf1bacdfe23a3795019de603df1da616e69ff2a549",
+          "sha256": "d1c066a708ade557bd63f98dd6dd9d81d188edde397e4f269e22ec9cfa4f8cde",
           "lines": {
             "start": 221,
             "end": 221
@@ -1084,10 +1084,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 288,
-            "end": 288
+            "start": 325,
+            "end": 325
           }
         }
       ]
@@ -1101,7 +1101,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/quickstart.md",
-          "sha256": "2a3677dfdaa7d96ae144acaf1bacdfe23a3795019de603df1da616e69ff2a549",
+          "sha256": "d1c066a708ade557bd63f98dd6dd9d81d188edde397e4f269e22ec9cfa4f8cde",
           "lines": {
             "start": 283,
             "end": 284
@@ -1118,19 +1118,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 2392,
-            "end": 2568
+            "start": 2409,
+            "end": 2590
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3726,
-            "end": 4035
+            "start": 3785,
+            "end": 4254
           }
         },
         {
@@ -1153,7 +1153,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/quickstart.md",
-          "sha256": "2a3677dfdaa7d96ae144acaf1bacdfe23a3795019de603df1da616e69ff2a549",
+          "sha256": "d1c066a708ade557bd63f98dd6dd9d81d188edde397e4f269e22ec9cfa4f8cde",
           "lines": {
             "start": 271,
             "end": 279
@@ -1170,7 +1170,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 17,
             "end": 18
@@ -1187,7 +1187,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 46,
             "end": 55
@@ -1221,7 +1221,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 148,
             "end": 150
@@ -1238,10 +1238,10 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
-            "start": 174,
-            "end": 175
+            "start": 182,
+            "end": 183
           }
         }
       ]
@@ -1255,7 +1255,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 7,
             "end": 11
@@ -1272,7 +1272,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 33,
             "end": 42
@@ -1289,7 +1289,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 56,
             "end": 58
@@ -1298,10 +1298,10 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
-            "start": 186,
-            "end": 188
+            "start": 215,
+            "end": 217
           }
         }
       ]
@@ -1315,7 +1315,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
             "start": 21,
             "end": 21
@@ -1332,10 +1332,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
-            "start": 77,
-            "end": 77
+            "start": 78,
+            "end": 78
           }
         }
       ]
@@ -1349,7 +1349,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/StoreResult.kt",
-          "sha256": "7c946298e3b4368566a20e83f287443f692fce3b87c5979239372ff34286baa5",
+          "sha256": "648053fcc91d6dfb687705d6e70298afbf4e7ea82a802a184976f12729e9265f",
           "lines": {
             "start": 10,
             "end": 10
@@ -1366,7 +1366,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
             "start": 23,
             "end": 23
@@ -1383,10 +1383,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/StoreResult.kt",
-          "sha256": "7c946298e3b4368566a20e83f287443f692fce3b87c5979239372ff34286baa5",
+          "sha256": "648053fcc91d6dfb687705d6e70298afbf4e7ea82a802a184976f12729e9265f",
           "lines": {
-            "start": 66,
-            "end": 66
+            "start": 74,
+            "end": 74
           }
         }
       ]
@@ -1400,10 +1400,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 288,
-            "end": 288
+            "start": 325,
+            "end": 325
           }
         }
       ]
@@ -1417,10 +1417,10 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
-            "start": 170,
-            "end": 173
+            "start": 178,
+            "end": 181
           }
         }
       ]
@@ -1434,10 +1434,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
-            "start": 205,
-            "end": 205
+            "start": 219,
+            "end": 219
           }
         }
       ]
@@ -1451,10 +1451,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Freshness.kt",
-          "sha256": "cd06a07285f0d774db29416ad2206ac12113bbf8c66f2f8ccd72a1161c0c9e16",
+          "sha256": "ced47d16351f886c26abbcf6ec6bb22fd619dc9ffe89de58acc388d7e8b4859c",
           "lines": {
-            "start": 12,
-            "end": 12
+            "start": 18,
+            "end": 18
           }
         }
       ]
@@ -1468,10 +1468,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Freshness.kt",
-          "sha256": "cd06a07285f0d774db29416ad2206ac12113bbf8c66f2f8ccd72a1161c0c9e16",
+          "sha256": "ced47d16351f886c26abbcf6ec6bb22fd619dc9ffe89de58acc388d7e8b4859c",
           "lines": {
-            "start": 14,
-            "end": 14
+            "start": 20,
+            "end": 20
           }
         }
       ]
@@ -1485,7 +1485,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Freshness.kt",
-          "sha256": "cd06a07285f0d774db29416ad2206ac12113bbf8c66f2f8ccd72a1161c0c9e16",
+          "sha256": "ced47d16351f886c26abbcf6ec6bb22fd619dc9ffe89de58acc388d7e8b4859c",
           "lines": {
             "start": 9,
             "end": 9
@@ -1502,10 +1502,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Freshness.kt",
-          "sha256": "cd06a07285f0d774db29416ad2206ac12113bbf8c66f2f8ccd72a1161c0c9e16",
+          "sha256": "ced47d16351f886c26abbcf6ec6bb22fd619dc9ffe89de58acc388d7e8b4859c",
           "lines": {
-            "start": 49,
-            "end": 49
+            "start": 57,
+            "end": 57
           }
         }
       ]
@@ -1519,7 +1519,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/FreshnessValidator.kt",
-          "sha256": "d39dcc16dd2ec3ed2da8720a80a90fae6977e848204c249b0508dda30db7befc",
+          "sha256": "16d530b03b8e8d7c4259aa06bb0fb5c5802a9674c660ff350f3dc4de05ea66dd",
           "lines": {
             "start": 13,
             "end": 13
@@ -1553,10 +1553,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/FreshnessValidator.kt",
-          "sha256": "d39dcc16dd2ec3ed2da8720a80a90fae6977e848204c249b0508dda30db7befc",
+          "sha256": "16d530b03b8e8d7c4259aa06bb0fb5c5802a9674c660ff350f3dc4de05ea66dd",
           "lines": {
-            "start": 54,
-            "end": 54
+            "start": 60,
+            "end": 60
           }
         }
       ]
@@ -1570,7 +1570,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 46,
             "end": 55
@@ -1587,19 +1587,45 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Freshness.kt",
-          "sha256": "cd06a07285f0d774db29416ad2206ac12113bbf8c66f2f8ccd72a1161c0c9e16",
+          "sha256": "ced47d16351f886c26abbcf6ec6bb22fd619dc9ffe89de58acc388d7e8b4859c",
           "lines": {
-            "start": 23,
-            "end": 25
+            "start": 29,
+            "end": 32
           }
         },
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
-            "start": 44,
-            "end": 51
+            "start": 45,
+            "end": 52
+          }
+        }
+      ]
+    },
+    {
+      "id": "docs/store6/concepts/freshness/010",
+      "page": "/docs/store6/concepts/freshness",
+      "claim": "A fetch that an invalidation interrupts saves its answer but keeps the stale mark, and one more fetch follows; Store drops the answer of a fetch that an accepted write overtakes.",
+      "verdict": "CONFIRMED",
+      "anchors": [
+        {
+          "repository": "store6",
+          "path": "docs/store6/important-defaults.md",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
+          "lines": {
+            "start": 156,
+            "end": 163
+          }
+        },
+        {
+          "repository": "store6",
+          "path": "docs/store6/important-defaults.md",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
+          "lines": {
+            "start": 209,
+            "end": 211
           }
         }
       ]
@@ -1698,7 +1724,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-store6-source-lock.json",
-          "sha256": "d5f6a0d10e247b9c75ba404cbd43bbb40ccd4d795ec4e551b80e0853b3c36b77",
+          "sha256": "44b90a49dce59a7c0db62e6e59ebc010a677e30716c9128cabb9995b6443c615",
           "lines": {
             "start": 21,
             "end": 21
@@ -1715,7 +1741,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/invalidate-vs-clear.md",
-          "sha256": "921fb6a2f4fe025d3ac348f9d4e0eba6981d53a1b9e69b6de092adcfe203c146",
+          "sha256": "c890232a0f1755dea347b0bf2d8cfdcabe9c61a5261f360808cbe0b9b2f4d495",
           "lines": {
             "start": 16,
             "end": 16
@@ -1732,10 +1758,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
-            "start": 95,
-            "end": 95
+            "start": 96,
+            "end": 96
           }
         }
       ]
@@ -1749,10 +1775,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
-            "start": 134,
-            "end": 139
+            "start": 148,
+            "end": 153
           }
         }
       ]
@@ -1766,10 +1792,10 @@
         {
           "repository": "store6",
           "path": "docs/store6/invalidate-vs-clear.md",
-          "sha256": "921fb6a2f4fe025d3ac348f9d4e0eba6981d53a1b9e69b6de092adcfe203c146",
+          "sha256": "c890232a0f1755dea347b0bf2d8cfdcabe9c61a5261f360808cbe0b9b2f4d495",
           "lines": {
-            "start": 79,
-            "end": 86
+            "start": 85,
+            "end": 92
           }
         }
       ]
@@ -1783,10 +1809,10 @@
         {
           "repository": "store6",
           "path": "docs/store6/invalidate-vs-clear.md",
-          "sha256": "921fb6a2f4fe025d3ac348f9d4e0eba6981d53a1b9e69b6de092adcfe203c146",
+          "sha256": "c890232a0f1755dea347b0bf2d8cfdcabe9c61a5261f360808cbe0b9b2f4d495",
           "lines": {
-            "start": 155,
-            "end": 159
+            "start": 161,
+            "end": 165
           }
         }
       ]
@@ -1800,7 +1826,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-store6-source-lock.json",
-          "sha256": "d5f6a0d10e247b9c75ba404cbd43bbb40ccd4d795ec4e551b80e0853b3c36b77",
+          "sha256": "44b90a49dce59a7c0db62e6e59ebc010a677e30716c9128cabb9995b6443c615",
           "lines": {
             "start": 16,
             "end": 16
@@ -1902,7 +1928,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 46,
             "end": 55
@@ -1936,10 +1962,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
-            "start": 205,
-            "end": 205
+            "start": 219,
+            "end": 219
           }
         }
       ]
@@ -2021,7 +2047,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 148,
             "end": 155
@@ -2038,10 +2064,10 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
-            "start": 186,
-            "end": 188
+            "start": 215,
+            "end": 217
           }
         }
       ]
@@ -2055,10 +2081,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
-            "start": 204,
-            "end": 204
+            "start": 218,
+            "end": 218
           }
         }
       ]
@@ -2132,7 +2158,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
             "start": 16,
             "end": 16
@@ -2166,7 +2192,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 28,
             "end": 28
@@ -2177,13 +2203,13 @@
     {
       "id": "docs/store6/concepts/api-tiers/006",
       "page": "/docs/store6/concepts/api-tiers",
-      "claim": "The seam package is a freeze candidate, not frozen; Overlay and StoreWriteHandle freeze only after the acknowledgement-path atomicity work is complete, else they ship experimental outside the frozen tier at beta01 while the rest of core freezes.",
+      "claim": "The seam package is a freeze candidate, not frozen; the atomicity work on the acknowledgement path shipped in 6.0.0-alpha03, so Overlay and StoreWriteHandle can freeze with the rest of core at beta01, and their final shapes are planned for 6.0.0-alpha05.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 62,
             "end": 70
@@ -2192,10 +2218,10 @@
         {
           "repository": "store6",
           "path": ".github/workflows/store6.yml",
-          "sha256": "171fe205c36705114bca29ff5d557a31127dd5db62b0952cac34ebebda1aac22",
+          "sha256": "df79b75abe9135b303c3668a2fc73e927ad4285ef718afa8474f87073c714d80",
           "lines": {
-            "start": 354,
-            "end": 380
+            "start": 357,
+            "end": 383
           }
         }
       ]
@@ -2354,7 +2380,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 46,
             "end": 55
@@ -2422,7 +2448,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/TransactionalSourceOfTruth.kt",
-          "sha256": "9c1ddc1b0bd1cb5be5999ea810e0c676ff15141db8b5132764c514a008bf688c",
+          "sha256": "881dfd5de1ac80c18b154b31f97f882b5ba5ff8000a94c300bf224f3bd8b7ab3",
           "lines": {
             "start": 8,
             "end": 10
@@ -2473,7 +2499,7 @@
         {
           "repository": "store6",
           "path": "room/README.md",
-          "sha256": "cb397a07591d173e66cc386fb16099f8f7f7674b843003c0115433daa07f1610",
+          "sha256": "fa560539a5a00a807b63bb7ec63768b94f39c2a0b26650998dbb36463bb56e65",
           "lines": {
             "start": 165,
             "end": 178
@@ -2533,7 +2559,7 @@
         {
           "repository": "store6",
           "path": "room/README.md",
-          "sha256": "cb397a07591d173e66cc386fb16099f8f7f7674b843003c0115433daa07f1610",
+          "sha256": "fa560539a5a00a807b63bb7ec63768b94f39c2a0b26650998dbb36463bb56e65",
           "lines": {
             "start": 53,
             "end": 75
@@ -2567,7 +2593,7 @@
         {
           "repository": "store6",
           "path": "room/README.md",
-          "sha256": "cb397a07591d173e66cc386fb16099f8f7f7674b843003c0115433daa07f1610",
+          "sha256": "fa560539a5a00a807b63bb7ec63768b94f39c2a0b26650998dbb36463bb56e65",
           "lines": {
             "start": 127,
             "end": 147
@@ -2618,7 +2644,7 @@
         {
           "repository": "store6",
           "path": "room/README.md",
-          "sha256": "cb397a07591d173e66cc386fb16099f8f7f7674b843003c0115433daa07f1610",
+          "sha256": "fa560539a5a00a807b63bb7ec63768b94f39c2a0b26650998dbb36463bb56e65",
           "lines": {
             "start": 164,
             "end": 187
@@ -2635,7 +2661,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-store6-source-lock.json",
-          "sha256": "d5f6a0d10e247b9c75ba404cbd43bbb40ccd4d795ec4e551b80e0853b3c36b77",
+          "sha256": "44b90a49dce59a7c0db62e6e59ebc010a677e30716c9128cabb9995b6443c615",
           "lines": {
             "start": 55,
             "end": 59
@@ -2652,7 +2678,7 @@
         {
           "repository": "store6",
           "path": "sqldelight/README.md",
-          "sha256": "114605eea09ad69a30608057db506f1ea7fc02b14edcfc822937b4403a57fb59",
+          "sha256": "77aebbcbaa5a3c0a6a6bb4ff8dfc26c9fd2a3e0e44c056119bc652752980fbfe",
           "lines": {
             "start": 3,
             "end": 59
@@ -2669,7 +2695,7 @@
         {
           "repository": "store6",
           "path": "sqldelight/README.md",
-          "sha256": "114605eea09ad69a30608057db506f1ea7fc02b14edcfc822937b4403a57fb59",
+          "sha256": "77aebbcbaa5a3c0a6a6bb4ff8dfc26c9fd2a3e0e44c056119bc652752980fbfe",
           "lines": {
             "start": 81,
             "end": 86
@@ -2686,7 +2712,7 @@
         {
           "repository": "store6",
           "path": "sqldelight/README.md",
-          "sha256": "114605eea09ad69a30608057db506f1ea7fc02b14edcfc822937b4403a57fb59",
+          "sha256": "77aebbcbaa5a3c0a6a6bb4ff8dfc26c9fd2a3e0e44c056119bc652752980fbfe",
           "lines": {
             "start": 88,
             "end": 88
@@ -2703,7 +2729,7 @@
         {
           "repository": "store6",
           "path": "sqldelight/README.md",
-          "sha256": "114605eea09ad69a30608057db506f1ea7fc02b14edcfc822937b4403a57fb59",
+          "sha256": "77aebbcbaa5a3c0a6a6bb4ff8dfc26c9fd2a3e0e44c056119bc652752980fbfe",
           "lines": {
             "start": 101,
             "end": 105
@@ -2720,7 +2746,7 @@
         {
           "repository": "store6",
           "path": "sqldelight/README.md",
-          "sha256": "114605eea09ad69a30608057db506f1ea7fc02b14edcfc822937b4403a57fb59",
+          "sha256": "77aebbcbaa5a3c0a6a6bb4ff8dfc26c9fd2a3e0e44c056119bc652752980fbfe",
           "lines": {
             "start": 111,
             "end": 120
@@ -2737,7 +2763,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-store6-source-lock.json",
-          "sha256": "d5f6a0d10e247b9c75ba404cbd43bbb40ccd4d795ec4e551b80e0853b3c36b77",
+          "sha256": "44b90a49dce59a7c0db62e6e59ebc010a677e30716c9128cabb9995b6443c615",
           "lines": {
             "start": 50,
             "end": 54
@@ -2754,7 +2780,7 @@
         {
           "repository": "store6",
           "path": "compose/README.md",
-          "sha256": "959579d56c8d4fabf31ed3fb96412c073cd471083337d595287dbc0554afa75c",
+          "sha256": "49e39e76727fbf24ddbe9ab273eb7869faeca6a4e6f04c7d7292e37201be33b7",
           "lines": {
             "start": 8,
             "end": 10
@@ -2771,7 +2797,7 @@
         {
           "repository": "store6",
           "path": "compose/README.md",
-          "sha256": "959579d56c8d4fabf31ed3fb96412c073cd471083337d595287dbc0554afa75c",
+          "sha256": "49e39e76727fbf24ddbe9ab273eb7869faeca6a4e6f04c7d7292e37201be33b7",
           "lines": {
             "start": 68,
             "end": 72
@@ -2805,7 +2831,7 @@
         {
           "repository": "store6",
           "path": "compose/README.md",
-          "sha256": "959579d56c8d4fabf31ed3fb96412c073cd471083337d595287dbc0554afa75c",
+          "sha256": "49e39e76727fbf24ddbe9ab273eb7869faeca6a4e6f04c7d7292e37201be33b7",
           "lines": {
             "start": 93,
             "end": 95
@@ -2822,7 +2848,7 @@
         {
           "repository": "store6",
           "path": "compose/README.md",
-          "sha256": "959579d56c8d4fabf31ed3fb96412c073cd471083337d595287dbc0554afa75c",
+          "sha256": "49e39e76727fbf24ddbe9ab273eb7869faeca6a4e6f04c7d7292e37201be33b7",
           "lines": {
             "start": 97,
             "end": 100
@@ -2839,7 +2865,7 @@
         {
           "repository": "store6",
           "path": "compose/README.md",
-          "sha256": "959579d56c8d4fabf31ed3fb96412c073cd471083337d595287dbc0554afa75c",
+          "sha256": "49e39e76727fbf24ddbe9ab273eb7869faeca6a4e6f04c7d7292e37201be33b7",
           "lines": {
             "start": 13,
             "end": 64
@@ -2856,10 +2882,10 @@
         {
           "repository": "store6",
           "path": "paging-androidx/src/commonMain/kotlin/org/mobilenativefoundation/store6/paging/PagingSourceFactory.kt",
-          "sha256": "2916e046973b609dfa989a6a69d424dbae54600c7c45d7a2b61f427f60bf932e",
+          "sha256": "3a1091d577102b5179fe0e1114c1384554af76b9141550b04620fb693ff4546a",
           "lines": {
             "start": 8,
-            "end": 18
+            "end": 19
           }
         },
         {
@@ -2902,25 +2928,25 @@
     {
       "id": "docs/store6/paging/003",
       "page": "/docs/store6/paging",
-      "claim": "Each pagingSourceFactory load consumes at most one terminal Store.stream outcome; later Data frames (including equal or stale, but not a repeat of the unchanged optimistic baseline) and absent-value Loading transitions invalidate the generation, while Revalidated and Error frames do not, and loads never call Store.get so overlay-projected values remain visible.",
+      "claim": "Each pagingSourceFactory load consumes at most one terminal Store.stream outcome; later Data frames (including equal or stale, but not a repeat of the loaded page that is optimistic or follows a persistence error) and absent-value Loading transitions invalidate the generation, while Revalidated and Error frames do not, and loads never call Store.get so overlay-projected values remain visible.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "paging-androidx/src/commonMain/kotlin/org/mobilenativefoundation/store6/paging/PagingSourceFactory.kt",
-          "sha256": "2916e046973b609dfa989a6a69d424dbae54600c7c45d7a2b61f427f60bf932e",
+          "sha256": "3a1091d577102b5179fe0e1114c1384554af76b9141550b04620fb693ff4546a",
           "lines": {
             "start": 11,
-            "end": 18
+            "end": 19
           }
         },
         {
           "repository": "store6",
           "path": "paging-androidx/src/commonMain/kotlin/org/mobilenativefoundation/store6/paging/GenerationWatcher.kt",
-          "sha256": "e80fa0b652419d033c25404cbb5ae5d7b38b7323b63a34ef748b8ef39b900182",
+          "sha256": "ee6a4ed9551e9934650ea3baf5753bae2d55f4594d82833e0e3a3333711fb331",
           "lines": {
             "start": 109,
-            "end": 122
+            "end": 128
           }
         }
       ]
@@ -2934,10 +2960,10 @@
         {
           "repository": "store6",
           "path": "paging-androidx/src/commonMain/kotlin/org/mobilenativefoundation/store6/paging/PagingSourceFactory.kt",
-          "sha256": "2916e046973b609dfa989a6a69d424dbae54600c7c45d7a2b61f427f60bf932e",
+          "sha256": "3a1091d577102b5179fe0e1114c1384554af76b9141550b04620fb693ff4546a",
           "lines": {
-            "start": 15,
-            "end": 18
+            "start": 12,
+            "end": 19
           }
         }
       ]
@@ -2994,7 +3020,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 48,
             "end": 48
@@ -3011,7 +3037,7 @@
         {
           "repository": "store6",
           "path": "realtime/README.md",
-          "sha256": "eba1265925ea41067895f50506e34169f58db6b301146291e6f6fc5fb5c369b3",
+          "sha256": "bfdcee86f27fec70a7cf56c02fd4639eb7a3e04208a39b9b83bb665b6b86cd0d",
           "lines": {
             "start": 4,
             "end": 5
@@ -3046,7 +3072,7 @@
         {
           "repository": "store6",
           "path": "realtime/README.md",
-          "sha256": "eba1265925ea41067895f50506e34169f58db6b301146291e6f6fc5fb5c369b3",
+          "sha256": "bfdcee86f27fec70a7cf56c02fd4639eb7a3e04208a39b9b83bb665b6b86cd0d",
           "lines": {
             "start": 44,
             "end": 56
@@ -3063,7 +3089,7 @@
         {
           "repository": "store6",
           "path": "realtime/README.md",
-          "sha256": "eba1265925ea41067895f50506e34169f58db6b301146291e6f6fc5fb5c369b3",
+          "sha256": "bfdcee86f27fec70a7cf56c02fd4639eb7a3e04208a39b9b83bb665b6b86cd0d",
           "lines": {
             "start": 63,
             "end": 69
@@ -3072,7 +3098,7 @@
         {
           "repository": "store6",
           "path": "realtime/src/commonMain/kotlin/org/mobilenativefoundation/store6/realtime/RealtimeBinding.kt",
-          "sha256": "25c16e4bb16e731778eafd6acd663988caac8a5045bdbd237605f03fe5abbd27",
+          "sha256": "45497abeadd3ad422b01dbccffa4a91f4038ecb44b1b19e4dd9a39030c4b0778",
           "lines": {
             "start": 45,
             "end": 55
@@ -3089,7 +3115,7 @@
         {
           "repository": "store6",
           "path": "realtime/README.md",
-          "sha256": "eba1265925ea41067895f50506e34169f58db6b301146291e6f6fc5fb5c369b3",
+          "sha256": "bfdcee86f27fec70a7cf56c02fd4639eb7a3e04208a39b9b83bb665b6b86cd0d",
           "lines": {
             "start": 39,
             "end": 40
@@ -3106,10 +3132,10 @@
         {
           "repository": "store6",
           "path": "realtime/README.md",
-          "sha256": "eba1265925ea41067895f50506e34169f58db6b301146291e6f6fc5fb5c369b3",
+          "sha256": "bfdcee86f27fec70a7cf56c02fd4639eb7a3e04208a39b9b83bb665b6b86cd0d",
           "lines": {
-            "start": 109,
-            "end": 114
+            "start": 111,
+            "end": 116
           }
         }
       ]
@@ -3117,22 +3143,22 @@
     {
       "id": "docs/store6/realtime/006",
       "page": "/docs/store6/realtime",
-      "claim": "An adopting Upsert commits its value and resident ETag under one engine commit fence, with freshness depending on evidence captured beforehand; a later invalidation still leaves the key stale, and a fetch already in flight is not cancelled and becomes the later source-of-truth authority if it commits afterward.",
+      "claim": "An adopting Upsert commits its value and resident ETag under one engine commit fence, with freshness depending on evidence captured beforehand; a later invalidation still leaves the key stale, and a fetch already in flight is not cancelled but Store drops its answer, so a read or stream that still needs a fetched value fetches again.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "realtime/README.md",
-          "sha256": "eba1265925ea41067895f50506e34169f58db6b301146291e6f6fc5fb5c369b3",
+          "sha256": "bfdcee86f27fec70a7cf56c02fd4639eb7a3e04208a39b9b83bb665b6b86cd0d",
           "lines": {
             "start": 99,
-            "end": 103
+            "end": 105
           }
         },
         {
           "repository": "store6",
           "path": "realtime/src/commonMain/kotlin/org/mobilenativefoundation/store6/realtime/RealtimeBinding.kt",
-          "sha256": "25c16e4bb16e731778eafd6acd663988caac8a5045bdbd237605f03fe5abbd27",
+          "sha256": "45497abeadd3ad422b01dbccffa4a91f4038ecb44b1b19e4dd9a39030c4b0778",
           "lines": {
             "start": 20,
             "end": 23
@@ -3149,7 +3175,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-store6-source-lock.json",
-          "sha256": "d5f6a0d10e247b9c75ba404cbd43bbb40ccd4d795ec4e551b80e0853b3c36b77",
+          "sha256": "44b90a49dce59a7c0db62e6e59ebc010a677e30716c9128cabb9995b6443c615",
           "lines": {
             "start": 60,
             "end": 64
@@ -3166,7 +3192,7 @@
         {
           "repository": "store6",
           "path": "graphql/README.md",
-          "sha256": "f02edcf1189ea653b7691ecca0b410bf44d850cbd2a23f53c44ee03dc34da199",
+          "sha256": "579b9e9744ab60ac8b7226d200228512594fae0a8e8e8881ecaefac4773694c1",
           "lines": {
             "start": 3,
             "end": 6
@@ -3192,7 +3218,7 @@
         {
           "repository": "store6",
           "path": "graphql/README.md",
-          "sha256": "f02edcf1189ea653b7691ecca0b410bf44d850cbd2a23f53c44ee03dc34da199",
+          "sha256": "579b9e9744ab60ac8b7226d200228512594fae0a8e8e8881ecaefac4773694c1",
           "lines": {
             "start": 8,
             "end": 12
@@ -3218,7 +3244,7 @@
         {
           "repository": "store6",
           "path": "graphql/README.md",
-          "sha256": "f02edcf1189ea653b7691ecca0b410bf44d850cbd2a23f53c44ee03dc34da199",
+          "sha256": "579b9e9744ab60ac8b7226d200228512594fae0a8e8e8881ecaefac4773694c1",
           "lines": {
             "start": 77,
             "end": 85
@@ -3244,7 +3270,7 @@
         {
           "repository": "store6",
           "path": "graphql/README.md",
-          "sha256": "f02edcf1189ea653b7691ecca0b410bf44d850cbd2a23f53c44ee03dc34da199",
+          "sha256": "579b9e9744ab60ac8b7226d200228512594fae0a8e8e8881ecaefac4773694c1",
           "lines": {
             "start": 104,
             "end": 106
@@ -3261,7 +3287,7 @@
         {
           "repository": "store6",
           "path": "graphql/README.md",
-          "sha256": "f02edcf1189ea653b7691ecca0b410bf44d850cbd2a23f53c44ee03dc34da199",
+          "sha256": "579b9e9744ab60ac8b7226d200228512594fae0a8e8e8881ecaefac4773694c1",
           "lines": {
             "start": 8,
             "end": 9
@@ -3287,7 +3313,7 @@
         {
           "repository": "store6",
           "path": "graphql/README.md",
-          "sha256": "f02edcf1189ea653b7691ecca0b410bf44d850cbd2a23f53c44ee03dc34da199",
+          "sha256": "579b9e9744ab60ac8b7226d200228512594fae0a8e8e8881ecaefac4773694c1",
           "lines": {
             "start": 102,
             "end": 102
@@ -3304,7 +3330,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-store6-source-lock.json",
-          "sha256": "d5f6a0d10e247b9c75ba404cbd43bbb40ccd4d795ec4e551b80e0853b3c36b77",
+          "sha256": "44b90a49dce59a7c0db62e6e59ebc010a677e30716c9128cabb9995b6443c615",
           "lines": {
             "start": 65,
             "end": 69
@@ -3457,7 +3483,7 @@
         {
           "repository": "store6",
           "path": "devtools/README.md",
-          "sha256": "813e7d2e95ec67bad753fec285168eef2ff6a0081508622607a613cffba987ea",
+          "sha256": "7c59d3579a93af94bf3f828a18995dd16bff78dc3586e92948b44471b094a43e",
           "lines": {
             "start": 32,
             "end": 54
@@ -3508,7 +3534,7 @@
         {
           "repository": "store6",
           "path": "devtools/README.md",
-          "sha256": "813e7d2e95ec67bad753fec285168eef2ff6a0081508622607a613cffba987ea",
+          "sha256": "7c59d3579a93af94bf3f828a18995dd16bff78dc3586e92948b44471b094a43e",
           "lines": {
             "start": 77,
             "end": 82
@@ -3542,7 +3568,7 @@
         {
           "repository": "store6",
           "path": "devtools-inspector/README.md",
-          "sha256": "6359424abdab19d32c32c79a229003fb7e2fb6674f6d8ccc540d0de74d26202d",
+          "sha256": "52a4eee13b702294abc6a3dcfb26d3da3fe3f3a619e9c0b5ebeca3a158028e79",
           "lines": {
             "start": 63,
             "end": 82
@@ -3559,7 +3585,7 @@
         {
           "repository": "store6",
           "path": "devtools/README.md",
-          "sha256": "813e7d2e95ec67bad753fec285168eef2ff6a0081508622607a613cffba987ea",
+          "sha256": "7c59d3579a93af94bf3f828a18995dd16bff78dc3586e92948b44471b094a43e",
           "lines": {
             "start": 83,
             "end": 89
@@ -3619,7 +3645,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/KeyEvents.kt",
-          "sha256": "7145dad4bf38b02f19fbcac37c03dfd80ceb6263a99c2ddb44c62e6954384c79",
+          "sha256": "f62bbf3cc0f721f29db950803032f6b1dccd583b29591d1718a7088003857afe",
           "lines": {
             "start": 10,
             "end": 12
@@ -3636,7 +3662,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/KeyEvents.kt",
-          "sha256": "7145dad4bf38b02f19fbcac37c03dfd80ceb6263a99c2ddb44c62e6954384c79",
+          "sha256": "f62bbf3cc0f721f29db950803032f6b1dccd583b29591d1718a7088003857afe",
           "lines": {
             "start": 14,
             "end": 17
@@ -3653,10 +3679,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/StoreWriteHandle.kt",
-          "sha256": "992a72dc2764f43ab0ed096dfe6821222a7e2d4293cd27464ae77db974b84336",
+          "sha256": "a499b33f562d42f860b1cd8ab1f264370fb2e1d0a2ced05a71d79458903d92ac",
           "lines": {
-            "start": 18,
-            "end": 29
+            "start": 30,
+            "end": 45
           }
         }
       ]
@@ -3670,10 +3696,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/StoreWriteHandle.kt",
-          "sha256": "992a72dc2764f43ab0ed096dfe6821222a7e2d4293cd27464ae77db974b84336",
+          "sha256": "a499b33f562d42f860b1cd8ab1f264370fb2e1d0a2ced05a71d79458903d92ac",
           "lines": {
-            "start": 107,
-            "end": 122
+            "start": 119,
+            "end": 134
           }
         }
       ]
@@ -3704,10 +3730,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/StoreWriteHandle.kt",
-          "sha256": "992a72dc2764f43ab0ed096dfe6821222a7e2d4293cd27464ae77db974b84336",
+          "sha256": "a499b33f562d42f860b1cd8ab1f264370fb2e1d0a2ced05a71d79458903d92ac",
           "lines": {
-            "start": 70,
-            "end": 103
+            "start": 82,
+            "end": 115
           }
         },
         {
@@ -3747,10 +3773,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/StoreWriteHandle.kt",
-          "sha256": "992a72dc2764f43ab0ed096dfe6821222a7e2d4293cd27464ae77db974b84336",
+          "sha256": "a499b33f562d42f860b1cd8ab1f264370fb2e1d0a2ced05a71d79458903d92ac",
           "lines": {
-            "start": 36,
-            "end": 66
+            "start": 48,
+            "end": 78
           }
         }
       ]
@@ -3764,25 +3790,25 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/SourceAdoption.kt",
-          "sha256": "f2b9e8031220a259fbb7d4c59996d4b827659a12a4c798b2e8192dbabf788a5d",
+          "sha256": "3febf03e6dcdc8f72e407c9f634db3203be54469151d95d9cea20e644c1297b0",
           "lines": {
             "start": 6,
-            "end": 14
+            "end": 15
           }
         },
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/Overlay.kt",
-          "sha256": "a76679f81904c77cedc71ac5ae76ec97f6668da1b2c8fc6a7ebd6cf376867af5",
+          "sha256": "7e104fb99b403a63bbd1d0746bbed2ee4e376f79b0cb140979de1b0ee940a210",
           "lines": {
-            "start": 60,
-            "end": 71
+            "start": 62,
+            "end": 73
           }
         },
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 72,
             "end": 78
@@ -3799,7 +3825,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/Overlay.kt",
-          "sha256": "a76679f81904c77cedc71ac5ae76ec97f6668da1b2c8fc6a7ebd6cf376867af5",
+          "sha256": "7e104fb99b403a63bbd1d0746bbed2ee4e376f79b0cb140979de1b0ee940a210",
           "lines": {
             "start": 27,
             "end": 34
@@ -3986,7 +4012,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 127,
             "end": 128
@@ -3995,10 +4021,10 @@
         {
           "repository": "store6",
           "path": "build.gradle.kts",
-          "sha256": "ecd9cd5cf75368cd58b7a8caacb069441a66792ec87c938d801188132843a6aa",
+          "sha256": "d239528abcb32c8a178f4e3592b4d1aa2e94507c9803e13be297b91663a63808",
           "lines": {
-            "start": 115,
-            "end": 123
+            "start": 114,
+            "end": 121
           }
         }
       ]
@@ -4012,10 +4038,54 @@
         {
           "repository": "store6",
           "path": "room/README.md",
-          "sha256": "cb397a07591d173e66cc386fb16099f8f7f7674b843003c0115433daa07f1610",
+          "sha256": "fa560539a5a00a807b63bb7ec63768b94f39c2a0b26650998dbb36463bb56e65",
           "lines": {
             "start": 165,
             "end": 178
+          }
+        }
+      ]
+    },
+    {
+      "id": "docs/store6/guides/swift/008",
+      "page": "/docs/store6/guides/swift",
+      "claim": "The Swift package Store6 supports iOS 15 and macOS 12 or later, needs Apple silicon on a Mac, is experimental, and is first published with 6.0.0-alpha04, on GitHub and not on Maven Central.",
+      "verdict": "CONFIRMED",
+      "anchors": [
+        {
+          "repository": "store6",
+          "path": "store6-swift/README.md",
+          "sha256": "c245e363579af8fd21bf3f3ee5fc3dbc49419244405705673671e79e04a50f9d",
+          "lines": {
+            "start": 3,
+            "end": 3
+          }
+        },
+        {
+          "repository": "store6",
+          "path": "store6-swift/README.md",
+          "sha256": "c245e363579af8fd21bf3f3ee5fc3dbc49419244405705673671e79e04a50f9d",
+          "lines": {
+            "start": 29,
+            "end": 29
+          }
+        },
+        {
+          "repository": "store6",
+          "path": "store6-swift/README.md",
+          "sha256": "c245e363579af8fd21bf3f3ee5fc3dbc49419244405705673671e79e04a50f9d",
+          "lines": {
+            "start": 217,
+            "end": 221
+          }
+        },
+        {
+          "repository": "store6",
+          "path": "STABILITY.md",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
+          "lines": {
+            "start": 58,
+            "end": 58
           }
         }
       ]
@@ -4029,7 +4099,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 49,
             "end": 49
@@ -4046,10 +4116,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 45,
-            "end": 45
+            "end": 47
           }
         }
       ]
@@ -4057,16 +4127,16 @@
     {
       "id": "docs/store6/mutations/003",
       "page": "/docs/store6/mutations",
-      "claim": "Graduation to stable is gated, not scheduled: first review at 6.1, target roughly 6.3, requiring the API unchanged across two consecutive minors, the crash matrix and soak tests passing in production-representative apps, and at least three external production adopters.",
+      "claim": "Graduation to stable is planned for 6.0.0, whose date is a target and not a schedule; it requires the core and mutations API unchanged for two weeks from beta01 to 6.0.0, the crash matrix and soak tests passing on real devices in one Android and one iOS app, and two apps that send offline writes on real devices during those two weeks.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 145,
-            "end": 152
+            "end": 156
           }
         }
       ]
@@ -4080,19 +4150,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 2392,
-            "end": 2568
+            "start": 2409,
+            "end": 2590
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3726,
-            "end": 4035
+            "start": 3785,
+            "end": 4254
           }
         },
         {
@@ -4115,7 +4185,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 266,
             "end": 266
@@ -4132,10 +4202,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 308,
-            "end": 308
+            "start": 314,
+            "end": 314
           }
         }
       ]
@@ -4149,7 +4219,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 220,
             "end": 220
@@ -4166,10 +4236,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 646,
-            "end": 646
+            "start": 648,
+            "end": 648
           }
         }
       ]
@@ -4183,10 +4253,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 654,
-            "end": 654
+            "start": 656,
+            "end": 656
           }
         }
       ]
@@ -4200,10 +4270,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 310,
-            "end": 310
+            "start": 334,
+            "end": 334
           }
         }
       ]
@@ -4217,10 +4287,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 31,
-            "end": 31
+            "start": 32,
+            "end": 32
           }
         }
       ]
@@ -4234,7 +4304,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/quickstart.md",
-          "sha256": "2a3677dfdaa7d96ae144acaf1bacdfe23a3795019de603df1da616e69ff2a549",
+          "sha256": "d1c066a708ade557bd63f98dd6dd9d81d188edde397e4f269e22ec9cfa4f8cde",
           "lines": {
             "start": 251,
             "end": 253
@@ -4251,10 +4321,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 314,
-            "end": 314
+            "start": 338,
+            "end": 338
           }
         }
       ]
@@ -4268,7 +4338,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/quickstart.md",
-          "sha256": "2a3677dfdaa7d96ae144acaf1bacdfe23a3795019de603df1da616e69ff2a549",
+          "sha256": "d1c066a708ade557bd63f98dd6dd9d81d188edde397e4f269e22ec9cfa4f8cde",
           "lines": {
             "start": 267,
             "end": 279
@@ -4370,10 +4440,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 711,
-            "end": 711
+            "start": 728,
+            "end": 728
           }
         }
       ]
@@ -4387,7 +4457,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
             "start": 86,
             "end": 86
@@ -4421,10 +4491,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 285,
-            "end": 285
+            "start": 322,
+            "end": 322
           }
         }
       ]
@@ -4438,10 +4508,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 288,
-            "end": 288
+            "start": 325,
+            "end": 325
           }
         }
       ]
@@ -4455,10 +4525,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 296,
-            "end": 296
+            "start": 333,
+            "end": 333
           }
         }
       ]
@@ -4472,7 +4542,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/Overlay.kt",
-          "sha256": "a76679f81904c77cedc71ac5ae76ec97f6668da1b2c8fc6a7ebd6cf376867af5",
+          "sha256": "7e104fb99b403a63bbd1d0746bbed2ee4e376f79b0cb140979de1b0ee940a210",
           "lines": {
             "start": 19,
             "end": 19
@@ -4489,10 +4559,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 351,
-            "end": 351
+            "start": 353,
+            "end": 353
           }
         }
       ]
@@ -4506,10 +4576,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 438,
-            "end": 438
+            "start": 440,
+            "end": 440
           }
         }
       ]
@@ -4523,10 +4593,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 275,
-            "end": 275
+            "start": 298,
+            "end": 298
           }
         }
       ]
@@ -4540,10 +4610,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 261,
-            "end": 261
+            "start": 282,
+            "end": 282
           }
         }
       ]
@@ -4557,7 +4627,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
             "start": 196,
             "end": 196
@@ -4574,10 +4644,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 317,
-            "end": 317
+            "start": 341,
+            "end": 341
           }
         }
       ]
@@ -4591,10 +4661,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 337,
-            "end": 337
+            "start": 361,
+            "end": 361
           }
         }
       ]
@@ -4608,10 +4678,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 292,
-            "end": 292
+            "start": 316,
+            "end": 316
           }
         }
       ]
@@ -4625,19 +4695,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 2392,
-            "end": 2568
+            "start": 2409,
+            "end": 2590
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3726,
-            "end": 4035
+            "start": 3785,
+            "end": 4254
           }
         },
         {
@@ -4660,10 +4730,36 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
             "start": 203,
             "end": 203
+          }
+        }
+      ]
+    },
+    {
+      "id": "docs/store6/mutations/server/009",
+      "page": "/docs/store6/mutations/server",
+      "claim": "A push that throws MutationRejectedException moves the write to deadLetters() with the kind REJECTED and acceptance NOT_ACCEPTED, and the write no longer blocks later writes in its namespace; any other exception that is not a conflict or a cancellation keeps the write queued.",
+      "verdict": "CONFIRMED",
+      "anchors": [
+        {
+          "repository": "store6",
+          "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
+          "lines": {
+            "start": 257,
+            "end": 273
+          }
+        },
+        {
+          "repository": "store6",
+          "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationInspection.kt",
+          "sha256": "7622c7aa10735759110b2562f6bc3e44ae9f9ae0bf47e06b3313dcf57f58b7af",
+          "lines": {
+            "start": 73,
+            "end": 74
           }
         }
       ]
@@ -4677,10 +4773,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 214,
-            "end": 214
+            "start": 238,
+            "end": 238
           }
         }
       ]
@@ -4694,10 +4790,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 367,
-            "end": 367
+            "start": 391,
+            "end": 391
           }
         }
       ]
@@ -4711,10 +4807,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 363,
-            "end": 363
+            "start": 387,
+            "end": 387
           }
         }
       ]
@@ -4728,10 +4824,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 433,
-            "end": 433
+            "start": 457,
+            "end": 457
           }
         }
       ]
@@ -4745,10 +4841,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 362,
-            "end": 362
+            "start": 386,
+            "end": 386
           }
         }
       ]
@@ -4762,10 +4858,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 373,
-            "end": 373
+            "start": 397,
+            "end": 397
           }
         }
       ]
@@ -4779,10 +4875,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEvents.kt",
-          "sha256": "55edb4e5e4a164be4757315f0f88de4f32fd7c41aac4de114d1f48c92d428bcd",
+          "sha256": "8b186be1428f3d105e6522f24e86d7cba4ffed52c6d24c67cca86c790561c6b1",
           "lines": {
-            "start": 164,
-            "end": 164
+            "start": 169,
+            "end": 169
           }
         }
       ]
@@ -4796,10 +4892,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 304,
-            "end": 351
+            "start": 328,
+            "end": 375
           }
         },
         {
@@ -4848,19 +4944,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 318,
-            "end": 337
+            "start": 342,
+            "end": 361
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3571,
-            "end": 3687
+            "start": 3610,
+            "end": 3746
           }
         }
       ]
@@ -4874,19 +4970,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3686,
-            "end": 3765
+            "start": 3745,
+            "end": 3824
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 4452,
-            "end": 4584
+            "start": 4671,
+            "end": 4804
           }
         }
       ]
@@ -4900,19 +4996,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 2392,
-            "end": 2568
+            "start": 2409,
+            "end": 2590
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3726,
-            "end": 4035
+            "start": 3785,
+            "end": 4254
           }
         },
         {
@@ -4935,7 +5031,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
             "start": 42,
             "end": 79
@@ -4944,10 +5040,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage.kt",
-          "sha256": "600428adf7ebe10337e8b17b7f3411a590fc0ddae897529f7350c1475bfffdfa",
+          "sha256": "896b646347a26291f7886ce4be8227eeda02d48199d6c464b677092323a59ceb",
           "lines": {
-            "start": 186,
-            "end": 198
+            "start": 188,
+            "end": 200
           }
         }
       ]
@@ -4961,7 +5057,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 45,
             "end": 60
@@ -4970,7 +5066,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 218,
             "end": 273
@@ -4987,7 +5083,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 45,
             "end": 60
@@ -4996,10 +5092,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 275,
-            "end": 355
+            "end": 357
           }
         }
       ]
@@ -5013,7 +5109,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 80,
             "end": 216
@@ -5022,10 +5118,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 469,
-            "end": 485
+            "start": 471,
+            "end": 487
           }
         }
       ]
@@ -5039,7 +5135,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 45,
             "end": 60
@@ -5048,10 +5144,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEvents.kt",
-          "sha256": "55edb4e5e4a164be4757315f0f88de4f32fd7c41aac4de114d1f48c92d428bcd",
+          "sha256": "8b186be1428f3d105e6522f24e86d7cba4ffed52c6d24c67cca86c790561c6b1",
           "lines": {
             "start": 12,
-            "end": 332
+            "end": 337
           }
         },
         {
@@ -5092,28 +5188,28 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 1694,
-            "end": 1710
+            "start": 1711,
+            "end": 1727
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3686,
-            "end": 3765
+            "start": 3745,
+            "end": 3824
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 4492,
-            "end": 4584
+            "start": 4712,
+            "end": 4804
           }
         }
       ]
@@ -5127,28 +5223,28 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage.kt",
-          "sha256": "600428adf7ebe10337e8b17b7f3411a590fc0ddae897529f7350c1475bfffdfa",
+          "sha256": "896b646347a26291f7886ce4be8227eeda02d48199d6c464b677092323a59ceb",
           "lines": {
-            "start": 186,
-            "end": 198
+            "start": 188,
+            "end": 200
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 271,
-            "end": 287
+            "start": 294,
+            "end": 311
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 339,
-            "end": 351
+            "start": 363,
+            "end": 375
           }
         }
       ]
@@ -5162,7 +5258,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 276,
             "end": 281
@@ -5179,10 +5275,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 303,
-            "end": 303
+            "start": 304,
+            "end": 304
           }
         }
       ]
@@ -5196,10 +5292,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 279,
-            "end": 294
+            "end": 295
           }
         }
       ]
@@ -5213,7 +5309,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
             "start": 45,
             "end": 45
@@ -5230,10 +5326,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 413,
-            "end": 413
+            "start": 437,
+            "end": 437
           }
         }
       ]
@@ -5247,7 +5343,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
             "start": 62,
             "end": 62
@@ -5264,10 +5360,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 342,
-            "end": 342
+            "start": 348,
+            "end": 348
           }
         }
       ]
@@ -5281,10 +5377,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 228,
-            "end": 228
+            "start": 252,
+            "end": 252
           }
         }
       ]
@@ -5298,7 +5394,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/storage/InMemoryMutationJournalStorage.kt",
-          "sha256": "108e090521204385846cd89f7d85c08e66c926f6beab8b3b055784191bde976b",
+          "sha256": "48c3d74cc8c2fa0fe825671b879eae5d64793c13d3f1ceb3fad0495bda8a304c",
           "lines": {
             "start": 17,
             "end": 17
@@ -5315,7 +5411,7 @@
         {
           "repository": "store6",
           "path": "mutations-sqldelight/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/sqldelight/SqlDelightMutationJournalStorage.kt",
-          "sha256": "670dbfd74ef9401a1d0e180c7c125af2c7cbf6c708b46f682c4edba7e68adb24",
+          "sha256": "71ac26093c46c52201e9cf7f2530e710b143f6bf2dca856f8b08e3d4f0600c72",
           "lines": {
             "start": 46,
             "end": 58
@@ -5349,7 +5445,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage.kt",
-          "sha256": "600428adf7ebe10337e8b17b7f3411a590fc0ddae897529f7350c1475bfffdfa",
+          "sha256": "896b646347a26291f7886ce4be8227eeda02d48199d6c464b677092323a59ceb",
           "lines": {
             "start": 26,
             "end": 26
@@ -5366,7 +5462,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage.kt",
-          "sha256": "600428adf7ebe10337e8b17b7f3411a590fc0ddae897529f7350c1475bfffdfa",
+          "sha256": "896b646347a26291f7886ce4be8227eeda02d48199d6c464b677092323a59ceb",
           "lines": {
             "start": 15,
             "end": 15
@@ -5383,7 +5479,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage.kt",
-          "sha256": "600428adf7ebe10337e8b17b7f3411a590fc0ddae897529f7350c1475bfffdfa",
+          "sha256": "896b646347a26291f7886ce4be8227eeda02d48199d6c464b677092323a59ceb",
           "lines": {
             "start": 10,
             "end": 10
@@ -5400,10 +5496,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage.kt",
-          "sha256": "600428adf7ebe10337e8b17b7f3411a590fc0ddae897529f7350c1475bfffdfa",
+          "sha256": "896b646347a26291f7886ce4be8227eeda02d48199d6c464b677092323a59ceb",
           "lines": {
-            "start": 187,
-            "end": 187
+            "start": 189,
+            "end": 189
           }
         }
       ]
@@ -5417,19 +5513,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 284,
-            "end": 297
+            "start": 308,
+            "end": 321
           }
         },
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 175,
-            "end": 189
+            "start": 179,
+            "end": 221
           }
         }
       ]
@@ -5443,10 +5539,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 232,
-            "end": 249
+            "start": 256,
+            "end": 273
           }
         }
       ]
@@ -5460,7 +5556,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage.kt",
-          "sha256": "600428adf7ebe10337e8b17b7f3411a590fc0ddae897529f7350c1475bfffdfa",
+          "sha256": "896b646347a26291f7886ce4be8227eeda02d48199d6c464b677092323a59ceb",
           "lines": {
             "start": 124,
             "end": 133
@@ -5477,10 +5573,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 346,
-            "end": 346
+            "start": 348,
+            "end": 348
           }
         }
       ]
@@ -5494,10 +5590,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationInspection.kt",
-          "sha256": "ff8e2f4ef040455c8b48d4e249bb3e68434bbdad1ab5cfa342bfec3d651015e9",
+          "sha256": "7622c7aa10735759110b2562f6bc3e44ae9f9ae0bf47e06b3313dcf57f58b7af",
           "lines": {
-            "start": 210,
-            "end": 210
+            "start": 217,
+            "end": 217
           }
         }
       ]
@@ -5511,7 +5607,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationInspection.kt",
-          "sha256": "ff8e2f4ef040455c8b48d4e249bb3e68434bbdad1ab5cfa342bfec3d651015e9",
+          "sha256": "7622c7aa10735759110b2562f6bc3e44ae9f9ae0bf47e06b3313dcf57f58b7af",
           "lines": {
             "start": 17,
             "end": 17
@@ -5522,16 +5618,16 @@
     {
       "id": "docs/store6/mutations/inspection/004",
       "page": "/docs/store6/mutations/inspection",
-      "claim": "MutationFailureKind is a broad, append-only classification with exactly nine classes: IDENTITY, CODEC, PROJECTION, PROTOCOL, CONFLICT, TRANSPORT, ADOPTION, EFFECT, PERSISTENCE.",
+      "claim": "MutationFailureKind is a broad, append-only classification with exactly ten classes: IDENTITY, CODEC, PROJECTION, PROTOCOL, CONFLICT, TRANSPORT, ADOPTION, EFFECT, PERSISTENCE, REJECTED.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationInspection.kt",
-          "sha256": "ff8e2f4ef040455c8b48d4e249bb3e68434bbdad1ab5cfa342bfec3d651015e9",
+          "sha256": "7622c7aa10735759110b2562f6bc3e44ae9f9ae0bf47e06b3313dcf57f58b7af",
           "lines": {
             "start": 32,
-            "end": 32
+            "end": 75
           }
         }
       ]
@@ -5545,10 +5641,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationInspection.kt",
-          "sha256": "ff8e2f4ef040455c8b48d4e249bb3e68434bbdad1ab5cfa342bfec3d651015e9",
+          "sha256": "7622c7aa10735759110b2562f6bc3e44ae9f9ae0bf47e06b3313dcf57f58b7af",
           "lines": {
-            "start": 76,
-            "end": 76
+            "start": 80,
+            "end": 80
           }
         }
       ]
@@ -5562,7 +5658,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEvents.kt",
-          "sha256": "55edb4e5e4a164be4757315f0f88de4f32fd7c41aac4de114d1f48c92d428bcd",
+          "sha256": "8b186be1428f3d105e6522f24e86d7cba4ffed52c6d24c67cca86c790561c6b1",
           "lines": {
             "start": 15,
             "end": 15
@@ -5579,10 +5675,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 206,
-            "end": 206
+            "start": 209,
+            "end": 209
           }
         }
       ]
@@ -5596,19 +5692,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 380,
-            "end": 429
+            "start": 382,
+            "end": 431
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationInspection.kt",
-          "sha256": "ff8e2f4ef040455c8b48d4e249bb3e68434bbdad1ab5cfa342bfec3d651015e9",
+          "sha256": "7622c7aa10735759110b2562f6bc3e44ae9f9ae0bf47e06b3313dcf57f58b7af",
           "lines": {
-            "start": 195,
-            "end": 197
+            "start": 199,
+            "end": 204
           }
         }
       ]
@@ -5622,7 +5718,7 @@
         {
           "repository": "store6",
           "path": "mutations-testing/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/testing/MutationJournalStorageContractKit.kt",
-          "sha256": "e916f248565572868f61fb06e48eed1dc65604285ace27060cc291634f3401ef",
+          "sha256": "bce7165bcbfdc50b86aeb5ce473bd7d6c092d30a526400502112584295df573c",
           "lines": {
             "start": 41,
             "end": 41
@@ -5639,7 +5735,7 @@
         {
           "repository": "store6",
           "path": "mutations-testing/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/testing/MutationJournalStorageContractKit.kt",
-          "sha256": "e916f248565572868f61fb06e48eed1dc65604285ace27060cc291634f3401ef",
+          "sha256": "bce7165bcbfdc50b86aeb5ce473bd7d6c092d30a526400502112584295df573c",
           "lines": {
             "start": 45,
             "end": 45
@@ -5656,7 +5752,7 @@
         {
           "repository": "store6",
           "path": "mutations-testing/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/testing/MutationJournalStorageContractKit.kt",
-          "sha256": "e916f248565572868f61fb06e48eed1dc65604285ace27060cc291634f3401ef",
+          "sha256": "bce7165bcbfdc50b86aeb5ce473bd7d6c092d30a526400502112584295df573c",
           "lines": {
             "start": 56,
             "end": 56
@@ -5741,7 +5837,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 109,
             "end": 111
@@ -5758,10 +5854,10 @@
         {
           "repository": "store6",
           "path": "ROADMAP.md",
-          "sha256": "2afd6f24da9e721cc25c27c5b8aaf712d420df01eef6dac889ac88a1087cca23",
+          "sha256": "40e674b0caa2b9e74f36c32a37029d4a786e29ee1c97bd72359ecfe2e554ca12",
           "lines": {
-            "start": 84,
-            "end": 84
+            "start": 113,
+            "end": 113
           }
         }
       ]
@@ -5775,7 +5871,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
             "start": 21,
             "end": 24
@@ -5809,10 +5905,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Freshness.kt",
-          "sha256": "cd06a07285f0d774db29416ad2206ac12113bbf8c66f2f8ccd72a1161c0c9e16",
+          "sha256": "ced47d16351f886c26abbcf6ec6bb22fd619dc9ffe89de58acc388d7e8b4859c",
           "lines": {
-            "start": 12,
-            "end": 53
+            "start": 18,
+            "end": 62
           }
         }
       ]
@@ -5826,7 +5922,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 46,
             "end": 55
@@ -5843,7 +5939,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 45,
             "end": 73
@@ -5860,10 +5956,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 285,
-            "end": 298
+            "start": 322,
+            "end": 335
           }
         }
       ]
@@ -5877,19 +5973,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 2392,
-            "end": 2568
+            "start": 2409,
+            "end": 2590
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3726,
-            "end": 4035
+            "start": 3785,
+            "end": 4254
           }
         },
         {
@@ -5912,7 +6008,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 62,
             "end": 63
@@ -5921,10 +6017,10 @@
         {
           "repository": "store6",
           "path": ".github/workflows/store6.yml",
-          "sha256": "171fe205c36705114bca29ff5d557a31127dd5db62b0952cac34ebebda1aac22",
+          "sha256": "df79b75abe9135b303c3668a2fc73e927ad4285ef718afa8474f87073c714d80",
           "lines": {
-            "start": 354,
-            "end": 380
+            "start": 357,
+            "end": 383
           }
         }
       ]
@@ -5990,10 +6086,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam/FreshnessValidator.kt",
-          "sha256": "d39dcc16dd2ec3ed2da8720a80a90fae6977e848204c249b0508dda30db7befc",
+          "sha256": "16d530b03b8e8d7c4259aa06bb0fb5c5802a9674c660ff350f3dc4de05ea66dd",
           "lines": {
-            "start": 42,
-            "end": 69
+            "start": 48,
+            "end": 75
           }
         }
       ]
@@ -6007,10 +6103,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 271,
-            "end": 299
+            "start": 294,
+            "end": 323
           }
         }
       ]
@@ -6058,19 +6154,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 2392,
-            "end": 2568
+            "start": 2409,
+            "end": 2590
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3726,
-            "end": 4035
+            "start": 3785,
+            "end": 4254
           }
         },
         {
@@ -6093,7 +6189,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 113,
             "end": 114
@@ -6110,10 +6206,10 @@
         {
           "repository": "store6",
           "path": "ROADMAP.md",
-          "sha256": "2afd6f24da9e721cc25c27c5b8aaf712d420df01eef6dac889ac88a1087cca23",
+          "sha256": "40e674b0caa2b9e74f36c32a37029d4a786e29ee1c97bd72359ecfe2e554ca12",
           "lines": {
-            "start": 83,
-            "end": 83
+            "start": 112,
+            "end": 112
           }
         }
       ]
@@ -6127,10 +6223,10 @@
         {
           "repository": "store6",
           "path": "CHANGELOG.md",
-          "sha256": "77200107a0b231272d527759351f576a95ff30b912fed708b5be0e8234cfd566",
+          "sha256": "5e3a8da0351b77a1ca155f184f90fbf3df5a562de34a018ce0811d46fa45d99b",
           "lines": {
-            "start": 712,
-            "end": 719
+            "start": 847,
+            "end": 854
           }
         }
       ]
@@ -6144,10 +6240,10 @@
         {
           "repository": "store6",
           "path": "CHANGELOG.md",
-          "sha256": "77200107a0b231272d527759351f576a95ff30b912fed708b5be0e8234cfd566",
+          "sha256": "5e3a8da0351b77a1ca155f184f90fbf3df5a562de34a018ce0811d46fa45d99b",
           "lines": {
-            "start": 759,
-            "end": 760
+            "start": 894,
+            "end": 895
           }
         }
       ]
@@ -6179,10 +6275,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Freshness.kt",
-          "sha256": "cd06a07285f0d774db29416ad2206ac12113bbf8c66f2f8ccd72a1161c0c9e16",
+          "sha256": "ced47d16351f886c26abbcf6ec6bb22fd619dc9ffe89de58acc388d7e8b4859c",
           "lines": {
-            "start": 32,
-            "end": 36
+            "start": 39,
+            "end": 44
           }
         }
       ]
@@ -6190,13 +6286,13 @@
     {
       "id": "docs/store6/migration/from-store4/007",
       "page": "/docs/store6/migration/from-store4",
-      "claim": "The only interop artifact the stability policy names is store5-interop, which targets 6.0.0 and is not in alpha03; no Store 4 interop artifact is named.",
+      "claim": "The only interop artifact the stability policy names is store5-interop, which targets 6.0.0-alpha05 and is not in alpha04; no Store 4 interop artifact is named.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 60,
             "end": 60
@@ -6213,7 +6309,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 24,
             "end": 24
@@ -6224,13 +6320,13 @@
     {
       "id": "docs/store6/stability/002",
       "page": "/docs/store6/stability",
-      "claim": "store6-core is stable-track but its API is not frozen until the beta01 freeze candidate; the seam package (17 files, CI-enforced list on every PR) is a freeze candidate, not frozen, and Overlay/StoreWriteHandle freeze only after the acknowledgement-path atomicity work is complete.",
+      "claim": "store6-core is stable-track but its API is not frozen until the beta01 freeze candidate; the seam package (17 files, CI-enforced list on every PR) is a freeze candidate, not frozen, and Overlay/StoreWriteHandle can freeze with the rest of core at beta01, with final shapes planned for 6.0.0-alpha05.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 38,
             "end": 70
@@ -6239,10 +6335,10 @@
         {
           "repository": "store6",
           "path": ".github/workflows/store6.yml",
-          "sha256": "171fe205c36705114bca29ff5d557a31127dd5db62b0952cac34ebebda1aac22",
+          "sha256": "df79b75abe9135b303c3668a2fc73e927ad4285ef718afa8474f87073c714d80",
           "lines": {
-            "start": 354,
-            "end": 380
+            "start": 357,
+            "end": 383
           }
         }
       ]
@@ -6256,7 +6352,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 88,
             "end": 88
@@ -6273,7 +6369,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 109,
             "end": 109
@@ -6290,19 +6386,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 2392,
-            "end": 2568
+            "start": 2409,
+            "end": 2590
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3726,
-            "end": 4035
+            "start": 3785,
+            "end": 4254
           }
         },
         {
@@ -6325,10 +6421,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 288,
-            "end": 288
+            "start": 325,
+            "end": 325
           }
         }
       ]
@@ -6342,10 +6438,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 296,
-            "end": 296
+            "start": 333,
+            "end": 333
           }
         }
       ]
@@ -6359,10 +6455,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 302,
-            "end": 305
+            "start": 339,
+            "end": 342
           }
         }
       ]
@@ -6370,16 +6466,16 @@
     {
       "id": "docs/store6/roadmap/001",
       "page": "/docs/store6/roadmap",
-      "claim": "6.0.0-alpha01 ships store6-core, store6-testing, store6-mutations, store6-mutations-sqldelight, store6-mutations-testing, store6-mutations-conflicts, store6-sqldelight, store6-room, store6-compose, store6-graphql, store6-realtime, store6-paging-androidx, store6-opentelemetry, store6-ktor, store6-file, and store6-bom. The devtools artifacts, the drain scheduler artifacts, and the Swift facade are not in alpha01.",
+      "claim": "6.0.0-alpha01 ships store6-core, store6-testing, store6-mutations, store6-mutations-sqldelight, store6-mutations-testing, store6-mutations-conflicts, store6-sqldelight, store6-room, store6-compose, store6-graphql, store6-realtime, store6-paging-androidx, store6-opentelemetry, store6-ktor, store6-file, and store6-bom. The devtools artifacts, the drain scheduler artifacts, and the Swift package are not in alpha01.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "ROADMAP.md",
-          "sha256": "2afd6f24da9e721cc25c27c5b8aaf712d420df01eef6dac889ac88a1087cca23",
+          "sha256": "40e674b0caa2b9e74f36c32a37029d4a786e29ee1c97bd72359ecfe2e554ca12",
           "lines": {
             "start": 20,
-            "end": 39
+            "end": 40
           }
         }
       ]
@@ -6387,16 +6483,16 @@
     {
       "id": "docs/store6/roadmap/002",
       "page": "/docs/store6/roadmap",
-      "claim": "beta01 is the core API freeze candidate: from beta01 forward, no source-breaking core change ships without an RC reset.",
+      "claim": "beta01 is the API freeze candidate for core and mutations: from beta01 forward, no change to those APIs breaks source compatibility without an RC reset.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "ROADMAP.md",
-          "sha256": "2afd6f24da9e721cc25c27c5b8aaf712d420df01eef6dac889ac88a1087cca23",
+          "sha256": "40e674b0caa2b9e74f36c32a37029d4a786e29ee1c97bd72359ecfe2e554ca12",
           "lines": {
-            "start": 73,
-            "end": 74
+            "start": 96,
+            "end": 98
           }
         }
       ]
@@ -6404,16 +6500,16 @@
     {
       "id": "docs/store6/roadmap/003",
       "page": "/docs/store6/roadmap",
-      "claim": "6.0.0 targets Q3 2027; the migration guides from Store 5 and from Store 4 ship with 6.0.0, and Store 5 moves to fixes-only maintenance with its end-of-life date published with 6.0.0.",
+      "claim": "6.0.0 targets February 2027; the migration guides from Store 5 and from Store 4 ship with 6.0.0, and Store 5 moves to fixes-only maintenance with its end-of-life date published with 6.0.0.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "ROADMAP.md",
-          "sha256": "2afd6f24da9e721cc25c27c5b8aaf712d420df01eef6dac889ac88a1087cca23",
+          "sha256": "40e674b0caa2b9e74f36c32a37029d4a786e29ee1c97bd72359ecfe2e554ca12",
           "lines": {
-            "start": 79,
-            "end": 84
+            "start": 104,
+            "end": 113
           }
         }
       ]
@@ -6421,16 +6517,16 @@
     {
       "id": "docs/store6/roadmap/004",
       "page": "/docs/store6/roadmap",
-      "claim": "Mutations stay experimental past 6.0.0: the first graduation review is at 6.1, the target is roughly 6.3, and no date triggers graduation.",
+      "claim": "Mutations are planned to be stable in 6.0.0, but no date makes them stable: if the conditions for mutations are not met, 6.0.0 waits.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "ROADMAP.md",
-          "sha256": "2afd6f24da9e721cc25c27c5b8aaf712d420df01eef6dac889ac88a1087cca23",
+          "sha256": "40e674b0caa2b9e74f36c32a37029d4a786e29ee1c97bd72359ecfe2e554ca12",
           "lines": {
-            "start": 88,
-            "end": 90
+            "start": 106,
+            "end": 108
           }
         }
       ]
@@ -6444,10 +6540,10 @@
         {
           "repository": "store6",
           "path": "ROADMAP.md",
-          "sha256": "2afd6f24da9e721cc25c27c5b8aaf712d420df01eef6dac889ac88a1087cca23",
+          "sha256": "40e674b0caa2b9e74f36c32a37029d4a786e29ee1c97bd72359ecfe2e554ca12",
           "lines": {
-            "start": 94,
-            "end": 95
+            "start": 117,
+            "end": 118
           }
         }
       ]
@@ -6461,10 +6557,10 @@
         {
           "repository": "store6",
           "path": "ROADMAP.md",
-          "sha256": "2afd6f24da9e721cc25c27c5b8aaf712d420df01eef6dac889ac88a1087cca23",
+          "sha256": "40e674b0caa2b9e74f36c32a37029d4a786e29ee1c97bd72359ecfe2e554ca12",
           "lines": {
-            "start": 99,
-            "end": 101
+            "start": 122,
+            "end": 124
           }
         }
       ]
@@ -6546,7 +6642,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-store6-source-lock.json",
-          "sha256": "d5f6a0d10e247b9c75ba404cbd43bbb40ccd4d795ec4e551b80e0853b3c36b77",
+          "sha256": "44b90a49dce59a7c0db62e6e59ebc010a677e30716c9128cabb9995b6443c615",
           "lines": {
             "start": 3,
             "end": 3
@@ -6555,7 +6651,7 @@
         {
           "repository": "store-docs",
           "path": "evidence/T4-store6-source-lock.json",
-          "sha256": "d5f6a0d10e247b9c75ba404cbd43bbb40ccd4d795ec4e551b80e0853b3c36b77",
+          "sha256": "44b90a49dce59a7c0db62e6e59ebc010a677e30716c9128cabb9995b6443c615",
           "lines": {
             "start": 41,
             "end": 43
@@ -6585,7 +6681,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 62,
             "end": 66
@@ -6594,10 +6690,10 @@
         {
           "repository": "store6",
           "path": ".github/workflows/store6.yml",
-          "sha256": "171fe205c36705114bca29ff5d557a31127dd5db62b0952cac34ebebda1aac22",
+          "sha256": "df79b75abe9135b303c3668a2fc73e927ad4285ef718afa8474f87073c714d80",
           "lines": {
-            "start": 354,
-            "end": 380
+            "start": 357,
+            "end": 383
           }
         }
       ]
@@ -6628,10 +6724,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
-            "start": 59,
-            "end": 59
+            "start": 60,
+            "end": 60
           }
         }
       ]
@@ -6662,7 +6758,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
             "start": 16,
             "end": 16
@@ -6696,7 +6792,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 123,
             "end": 126
@@ -6713,10 +6809,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 45,
-            "end": 45
+            "end": 47
           }
         }
       ]
@@ -6730,7 +6826,7 @@
         {
           "repository": "store6",
           "path": "mutations/api/mutations.klib.api",
-          "sha256": "7fd5356064c9bda3650bbb8779fb56cbb920224b9099743a8abaa8dcc0b25ffb"
+          "sha256": "5859990af5a5f661befc1216f72c32fb8308867a2ba630f20b4ae6ad8a736c21"
         }
       ]
     },
@@ -6743,10 +6839,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 646,
-            "end": 646
+            "start": 648,
+            "end": 648
           }
         }
       ]
@@ -6760,7 +6856,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 49,
             "end": 49
@@ -6777,7 +6873,7 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/storage/MutationJournalStorage.kt",
-          "sha256": "600428adf7ebe10337e8b17b7f3411a590fc0ddae897529f7350c1475bfffdfa",
+          "sha256": "896b646347a26291f7886ce4be8227eeda02d48199d6c464b677092323a59ceb",
           "lines": {
             "start": 26,
             "end": 26
@@ -6794,19 +6890,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 2392,
-            "end": 2568
+            "start": 2409,
+            "end": 2590
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3726,
-            "end": 4035
+            "start": 3785,
+            "end": 4254
           }
         },
         {
@@ -6823,16 +6919,16 @@
     {
       "id": "reference/store6-mutations/index/007",
       "page": "/reference/store6-mutations/index.html",
-      "claim": "Mutations graduation is criteria-gated, never date-driven: first review at 6.1, target roughly 6.3, requiring the API unchanged across two consecutive minors, the crash matrix and soak tests passing in production-representative apps, and at least three external production adopters.",
+      "claim": "Mutations graduation is criteria-gated, never date-driven: it is planned for 6.0.0 and requires the core and mutations API unchanged for two weeks from beta01 to 6.0.0, the crash matrix and soak tests passing on real devices in one Android and one iOS app, and two apps that send offline writes on real devices during those two weeks.",
       "verdict": "UNSAMPLED",
       "anchors": [
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 145,
-            "end": 152
+            "end": 156
           }
         }
       ]
@@ -6897,7 +6993,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 109,
             "end": 109
@@ -7277,19 +7373,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 2392,
-            "end": 2568
+            "start": 2409,
+            "end": 2590
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3726,
-            "end": 4035
+            "start": 3785,
+            "end": 4254
           }
         },
         {
@@ -7381,10 +7477,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 646,
-            "end": 646
+            "start": 648,
+            "end": 648
           }
         }
       ]
@@ -7450,10 +7546,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Freshness.kt",
-          "sha256": "cd06a07285f0d774db29416ad2206ac12113bbf8c66f2f8ccd72a1161c0c9e16",
+          "sha256": "ced47d16351f886c26abbcf6ec6bb22fd619dc9ffe89de58acc388d7e8b4859c",
           "lines": {
-            "start": 12,
-            "end": 12
+            "start": 18,
+            "end": 18
           }
         }
       ]
@@ -7776,10 +7872,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 646,
-            "end": 646
+            "start": 648,
+            "end": 648
           }
         }
       ]
@@ -7827,7 +7923,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 148,
             "end": 150
@@ -7912,19 +8008,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 2392,
-            "end": 2568
+            "start": 2409,
+            "end": 2590
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 3726,
-            "end": 4035
+            "start": 3785,
+            "end": 4254
           }
         },
         {
@@ -7947,10 +8043,10 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 288,
-            "end": 288
+            "start": 325,
+            "end": 325
           }
         }
       ]
@@ -7981,10 +8077,10 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Freshness.kt",
-          "sha256": "cd06a07285f0d774db29416ad2206ac12113bbf8c66f2f8ccd72a1161c0c9e16",
+          "sha256": "ced47d16351f886c26abbcf6ec6bb22fd619dc9ffe89de58acc388d7e8b4859c",
           "lines": {
-            "start": 12,
-            "end": 12
+            "start": 18,
+            "end": 18
           }
         }
       ]
@@ -7998,7 +8094,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/invalidate-vs-clear.md",
-          "sha256": "921fb6a2f4fe025d3ac348f9d4e0eba6981d53a1b9e69b6de092adcfe203c146",
+          "sha256": "c890232a0f1755dea347b0bf2d8cfdcabe9c61a5261f360808cbe0b9b2f4d495",
           "lines": {
             "start": 3,
             "end": 12
@@ -8049,7 +8145,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 46,
             "end": 55
@@ -8186,7 +8282,7 @@
         {
           "repository": "store6",
           "path": "core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/Store.kt",
-          "sha256": "3c962caa55c941d2513213c82ec3aee6b01f9b0a6d8392247d4e7d36261a3c23",
+          "sha256": "b8ef69f93d0dff78b118d40e31d00e13a03bd20ef56f8bdbcdeec6e93789bab1",
           "lines": {
             "start": 17,
             "end": 17
@@ -8288,7 +8384,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 109,
             "end": 109
@@ -8305,7 +8401,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 113,
             "end": 114
@@ -8339,7 +8435,7 @@
         {
           "repository": "store6",
           "path": "sqldelight/README.md",
-          "sha256": "114605eea09ad69a30608057db506f1ea7fc02b14edcfc822937b4403a57fb59",
+          "sha256": "77aebbcbaa5a3c0a6a6bb4ff8dfc26c9fd2a3e0e44c056119bc652752980fbfe",
           "lines": {
             "start": 7,
             "end": 7
@@ -8356,10 +8452,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 646,
-            "end": 646
+            "start": 648,
+            "end": 648
           }
         }
       ]
@@ -8390,7 +8486,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 48,
             "end": 48
@@ -8544,7 +8640,7 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 39,
             "end": 39
@@ -8784,7 +8880,7 @@
         {
           "repository": "store6",
           "path": "plugins/store/skills/migrating-to-store6/SKILL.md",
-          "sha256": "826f4caacbacf3f6d78678c193b11f96e6f34e9a57e830aa36967cea69c4868f",
+          "sha256": "22b5b02c4da8fb246b3be8f6cdfd8e20cb57dba744e896994dfe298045dbc938",
           "lines": {
             "start": 64,
             "end": 64
@@ -8793,7 +8889,7 @@
         {
           "repository": "store6",
           "path": "plugins/store/skills/syncing-offline-writes-with-store6/SKILL.md",
-          "sha256": "f9490a1abfbc2a4bf49f631a31be666257a417e7bde07fa2d471688ac4cd16f4",
+          "sha256": "6f338151e64997ff74377782c3ce6071c6d5e206c59e4d0d997be6abc6bfd8b4",
           "lines": {
             "start": 196,
             "end": 196
@@ -8879,16 +8975,16 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
             "start": 56,
-            "end": 57
+            "end": 58
           }
         },
         {
           "repository": "store6",
           "path": "mutations-drain/README.md",
-          "sha256": "a8cf2dbebd5a645a43d8d39ca00047be733e39bdca02ed8d5651209d42816e6b",
+          "sha256": "57b8ff0b9d47338be3d65a9a2a8d331ff5acdd37e8b90192ce3ad964536f636a",
           "lines": {
             "start": 11,
             "end": 11
@@ -8905,16 +9001,16 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
             "start": 275,
-            "end": 323
+            "end": 325
           }
         },
         {
           "repository": "store6",
           "path": "mutations-drain/README.md",
-          "sha256": "a8cf2dbebd5a645a43d8d39ca00047be733e39bdca02ed8d5651209d42816e6b",
+          "sha256": "57b8ff0b9d47338be3d65a9a2a8d331ff5acdd37e8b90192ce3ad964536f636a",
           "lines": {
             "start": 3,
             "end": 7
@@ -8931,16 +9027,16 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 226,
-            "end": 255
+            "start": 250,
+            "end": 279
           }
         },
         {
           "repository": "store6",
           "path": "mutations-drain/README.md",
-          "sha256": "a8cf2dbebd5a645a43d8d39ca00047be733e39bdca02ed8d5651209d42816e6b",
+          "sha256": "57b8ff0b9d47338be3d65a9a2a8d331ff5acdd37e8b90192ce3ad964536f636a",
           "lines": {
             "start": 159,
             "end": 163
@@ -8966,7 +9062,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain/README.md",
-          "sha256": "a8cf2dbebd5a645a43d8d39ca00047be733e39bdca02ed8d5651209d42816e6b",
+          "sha256": "57b8ff0b9d47338be3d65a9a2a8d331ff5acdd37e8b90192ce3ad964536f636a",
           "lines": {
             "start": 149,
             "end": 156
@@ -9069,7 +9165,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain/README.md",
-          "sha256": "a8cf2dbebd5a645a43d8d39ca00047be733e39bdca02ed8d5651209d42816e6b",
+          "sha256": "57b8ff0b9d47338be3d65a9a2a8d331ff5acdd37e8b90192ce3ad964536f636a",
           "lines": {
             "start": 59,
             "end": 61
@@ -9112,19 +9208,19 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationEngine.kt",
-          "sha256": "71e6ecee879b8faef937241a1f5793c549fdfe2e582ea96128f499fff92ffca2",
+          "sha256": "7d59291e15fa4d724bc7394d1dc463413a84c50ed2ab424e567eb1254bc65aed",
           "lines": {
-            "start": 4661,
-            "end": 4718
+            "start": 4881,
+            "end": 4938
           }
         },
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationProtocol.kt",
-          "sha256": "74290297c2f93fb20aaa8882d5d2f6ba54081e52cdc74402168094a42df5ea89",
+          "sha256": "1f1edbb46da8641a726be021d38be1405d6a9ec49cf80d24f99c1a5a765454c8",
           "lines": {
-            "start": 272,
-            "end": 287
+            "start": 295,
+            "end": 311
           }
         }
       ]
@@ -9138,10 +9234,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 357,
-            "end": 444
+            "start": 359,
+            "end": 446
           }
         },
         {
@@ -9216,7 +9312,7 @@
         {
           "repository": "store6",
           "path": "docs/store6/important-defaults.md",
-          "sha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+          "sha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
           "lines": {
             "start": 13,
             "end": 55
@@ -9233,7 +9329,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain/README.md",
-          "sha256": "a8cf2dbebd5a645a43d8d39ca00047be733e39bdca02ed8d5651209d42816e6b",
+          "sha256": "57b8ff0b9d47338be3d65a9a2a8d331ff5acdd37e8b90192ce3ad964536f636a",
           "lines": {
             "start": 88,
             "end": 147
@@ -9250,7 +9346,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain/README.md",
-          "sha256": "a8cf2dbebd5a645a43d8d39ca00047be733e39bdca02ed8d5651209d42816e6b",
+          "sha256": "57b8ff0b9d47338be3d65a9a2a8d331ff5acdd37e8b90192ce3ad964536f636a",
           "lines": {
             "start": 51,
             "end": 55
@@ -9259,10 +9355,10 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStore.kt",
-          "sha256": "38a97012f20bef7f638853749c07f8a45144607a32cf965b6e645b3bf2235a23",
+          "sha256": "21df7a0bd8a093ce71cb86fbeada2369344e401fb10faac95c36b6e776aeec67",
           "lines": {
-            "start": 327,
-            "end": 339
+            "start": 329,
+            "end": 341
           }
         }
       ]
@@ -9276,7 +9372,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain/README.md",
-          "sha256": "a8cf2dbebd5a645a43d8d39ca00047be733e39bdca02ed8d5651209d42816e6b",
+          "sha256": "57b8ff0b9d47338be3d65a9a2a8d331ff5acdd37e8b90192ce3ad964536f636a",
           "lines": {
             "start": 67,
             "end": 69
@@ -9293,16 +9389,16 @@
         {
           "repository": "store6",
           "path": "STABILITY.md",
-          "sha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+          "sha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
           "lines": {
-            "start": 57,
-            "end": 57
+            "start": 56,
+            "end": 58
           }
         },
         {
           "repository": "store6",
           "path": "mutations-drain-meeseeks/README.md",
-          "sha256": "5c1c88d2b27a6e657964275b30a7a7058ff323a72eb9887458083b1b3d45f2d3",
+          "sha256": "cfa917eeebf02c18098800663886b97a80cf5888e98c5edaa9bff59e35c5e28b",
           "lines": {
             "start": 3,
             "end": 6
@@ -9311,7 +9407,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain-meeseeks/README.md",
-          "sha256": "5c1c88d2b27a6e657964275b30a7a7058ff323a72eb9887458083b1b3d45f2d3",
+          "sha256": "cfa917eeebf02c18098800663886b97a80cf5888e98c5edaa9bff59e35c5e28b",
           "lines": {
             "start": 16,
             "end": 16
@@ -9337,7 +9433,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain-meeseeks/README.md",
-          "sha256": "5c1c88d2b27a6e657964275b30a7a7058ff323a72eb9887458083b1b3d45f2d3",
+          "sha256": "cfa917eeebf02c18098800663886b97a80cf5888e98c5edaa9bff59e35c5e28b",
           "lines": {
             "start": 14,
             "end": 41
@@ -9423,7 +9519,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain-meeseeks/README.md",
-          "sha256": "5c1c88d2b27a6e657964275b30a7a7058ff323a72eb9887458083b1b3d45f2d3",
+          "sha256": "cfa917eeebf02c18098800663886b97a80cf5888e98c5edaa9bff59e35c5e28b",
           "lines": {
             "start": 48,
             "end": 72
@@ -9432,7 +9528,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain-meeseeks/README.md",
-          "sha256": "5c1c88d2b27a6e657964275b30a7a7058ff323a72eb9887458083b1b3d45f2d3",
+          "sha256": "cfa917eeebf02c18098800663886b97a80cf5888e98c5edaa9bff59e35c5e28b",
           "lines": {
             "start": 119,
             "end": 180
@@ -9441,7 +9537,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain-meeseeks/README.md",
-          "sha256": "5c1c88d2b27a6e657964275b30a7a7058ff323a72eb9887458083b1b3d45f2d3",
+          "sha256": "cfa917eeebf02c18098800663886b97a80cf5888e98c5edaa9bff59e35c5e28b",
           "lines": {
             "start": 230,
             "end": 230
@@ -9458,7 +9554,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain-meeseeks/README.md",
-          "sha256": "5c1c88d2b27a6e657964275b30a7a7058ff323a72eb9887458083b1b3d45f2d3",
+          "sha256": "cfa917eeebf02c18098800663886b97a80cf5888e98c5edaa9bff59e35c5e28b",
           "lines": {
             "start": 183,
             "end": 224
@@ -9467,7 +9563,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain-meeseeks/README.md",
-          "sha256": "5c1c88d2b27a6e657964275b30a7a7058ff323a72eb9887458083b1b3d45f2d3",
+          "sha256": "cfa917eeebf02c18098800663886b97a80cf5888e98c5edaa9bff59e35c5e28b",
           "lines": {
             "start": 231,
             "end": 231
@@ -9484,7 +9580,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain-meeseeks/README.md",
-          "sha256": "5c1c88d2b27a6e657964275b30a7a7058ff323a72eb9887458083b1b3d45f2d3",
+          "sha256": "cfa917eeebf02c18098800663886b97a80cf5888e98c5edaa9bff59e35c5e28b",
           "lines": {
             "start": 232,
             "end": 233
@@ -9544,7 +9640,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain-meeseeks/README.md",
-          "sha256": "5c1c88d2b27a6e657964275b30a7a7058ff323a72eb9887458083b1b3d45f2d3",
+          "sha256": "cfa917eeebf02c18098800663886b97a80cf5888e98c5edaa9bff59e35c5e28b",
           "lines": {
             "start": 244,
             "end": 259
@@ -9561,7 +9657,7 @@
         {
           "repository": "store6",
           "path": "mutations-drain-meeseeks/README.md",
-          "sha256": "5c1c88d2b27a6e657964275b30a7a7058ff323a72eb9887458083b1b3d45f2d3",
+          "sha256": "cfa917eeebf02c18098800663886b97a80cf5888e98c5edaa9bff59e35c5e28b",
           "lines": {
             "start": 261,
             "end": 264
@@ -9578,16 +9674,16 @@
         {
           "repository": "store6",
           "path": "mutations/src/commonMain/kotlin/org/mobilenativefoundation/store6/mutations/MutationStoreBuilder.kt",
-          "sha256": "97529d1e8ff43913a6e83046a01e066a75e605ea812952dae4d1501b03f000f8",
+          "sha256": "240e22bc7ccf07c6f0e1db91c4a57a0f3b9e597441a39345208a5c06122b4256",
           "lines": {
-            "start": 226,
-            "end": 255
+            "start": 250,
+            "end": 279
           }
         },
         {
           "repository": "store6",
           "path": "mutations-drain/README.md",
-          "sha256": "a8cf2dbebd5a645a43d8d39ca00047be733e39bdca02ed8d5651209d42816e6b",
+          "sha256": "57b8ff0b9d47338be3d65a9a2a8d331ff5acdd37e8b90192ce3ad964536f636a",
           "lines": {
             "start": 161,
             "end": 163

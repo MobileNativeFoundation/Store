@@ -13,7 +13,7 @@ store routes operations on the provisional key to that canonical target.
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read the [stability
 > policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 ## Why an identity changes
@@ -207,11 +207,14 @@ the retry subscription.
 
 ### A redirect can stop sending in its namespace
 
-If the server redirects a write while an earlier write in the same namespace is still queued or is
-in `deadLetters()`, the store can get stuck and send no more writes in that namespace. If the
-earlier write is in `deadLetters()`, [requeue or discard
-it](https://store.mattramotar.dev/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter). This is a known limitation,
-tracked in [issue 848](https://github.com/MobileNativeFoundation/Store/issues/848).
+If the app stops after the store prepared a write and before it sent the write, and the server then
+redirects the key of that write, the write can block its namespace permanently. Each `drain()` then
+throws and doesn't reach the other namespaces. This is a known limitation, tracked in [issue
+919](https://github.com/MobileNativeFoundation/Store/issues/919).
+
+6.0.0-alpha04 fixes another case, in which a redirect to a deleted key blocked the namespace while an
+earlier write was queued or in `deadLetters()`. A journal that is already blocked that way recovers at
+the next `drain()`.
 
 ### Keep one collection across the rekey
 

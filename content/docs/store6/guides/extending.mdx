@@ -101,7 +101,8 @@ Durable facts stay in Store state and bookkeeping.
 
 The flow never completes, even after `Store.close()`. Scope collection to the extension's own
 lifecycle and cancel it there. Purge sweeps, watermarks that cover keys that aren't resident,
-external source of truth changes, and superseded fetches emit no key event.
+external source of truth changes, superseded fetches, and fetches whose answer Store dropped because
+of a later write emit no key event.
 
 ## Write through StoreRuntime and StoreWriteHandle
 
@@ -117,9 +118,15 @@ instead of assuming that every `Store` implementation has an engine runtime.
 
 `StoreWriteHandle.apply(key, value)` writes through the configured source of truth under the
 engine write lock. Streams observe the committed value as `Data(origin = SOT)`. It doesn't fetch,
-call the network, or record bookkeeping success. A persistence failure other than cancellation
-throws a `StoreException` with `StoreError.Persistence`, keeps the cause, and leaves engine state
-unchanged.
+call the network, or record bookkeeping success. If a fetch is already running for the key, Store
+drops its answer, because the answer can be older than the write. A read or stream that still needs a
+fetched value then fetches again. A persistence failure other than cancellation
+throws a `StoreException` with `StoreError.Persistence`, keeps the cause, and leaves the resident
+value and its metadata unchanged. If the write can have been saved, Store still drops the answer of
+the running fetch.
+
+A fetcher that calls the write handle for its own key is a special case. The KDoc of
+`StoreWriteHandle` describes when Store keeps the answer of that fetcher.
 
 `markStale(key)` behaves like `Store.invalidate(key)`, including the key event and the
 invalidation telemetry callback. `confirmFresh(key, etag)` records bookkeeping success when a
@@ -194,7 +201,7 @@ affects the stream like this:
 | `null` | value, not null | Emit overlay data, which is an optimistic create |
 | `null` | `null` | Preserve confirmed absence |
 
-For an overlay value, `refreshing` reflects the live fetch slot. Overlays never project
+For an overlay value, Store computes `refreshing` as for a confirmed value. Overlays never project
 `Store.get`. They affect only `stream`.
 
 The three argument overload adds `adoption`, a `SourceAdoption` identity. The engine passes an

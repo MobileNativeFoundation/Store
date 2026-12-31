@@ -4,15 +4,15 @@
     "build-agent-docs": [
       {
         "path": "public/llms-full.txt",
-        "sha256": "6288ddad7868ae630ead08172a9325664b2a53f6612a2624299a57dc0139416a"
+        "sha256": "061ae49e67dd272e140444f2020d2f9629311b661d3d044b01eb48f4cde74750"
       },
       {
         "path": "public/llms/store6-manifest.json",
-        "sha256": "5bfcb46b998a94065aae3a9274c47a0717e012dd436128d0e2d753e719ba0063"
+        "sha256": "e7a66f5dc8fbcfbb1c13757a86d0c5123d536cf327a407992621c435337db494"
       },
       {
         "path": "public/llms/store6/agents/agent-skills.md",
-        "sha256": "45abd533e78ec98ead47662c8748a802a21c2adc78d151efae87052bec56a120"
+        "sha256": "bb536945c6a18ebf465be4c7fd1284051b10c91c88a97ee2cff7e0733b56fa80"
       },
       {
         "path": "public/llms/store6/agents/llm-context.md",
@@ -24,19 +24,19 @@
       },
       {
         "path": "public/llms/store6/compose.md",
-        "sha256": "26403ffdb4035bf8a83132b9dfa907490da03c1a9903b67b68fd9657ddf1756c"
+        "sha256": "1618f65e082b0967f46f7f9239e6b4de670c67d7e09e88e39548170c710fb6fe"
       },
       {
         "path": "public/llms/store6/concepts/api-tiers.md",
-        "sha256": "268b76a3f433594c470e7673e2bedcfc99c12b817844a6bde7693766d6c11c74"
+        "sha256": "c740bef0fe9d54e432fc900634cfb03b17cd578fd337fb44c67c7dc62fb59bcd"
       },
       {
         "path": "public/llms/store6/concepts/errors.md",
-        "sha256": "de147902c605da9da496c0966b13e925a66fc236fea7ad7ad51d78685bd8db7a"
+        "sha256": "c08f58259623935332d599a122de440bbc3b28f69fe23dac21ef826926eae658"
       },
       {
         "path": "public/llms/store6/concepts/freshness.md",
-        "sha256": "78dd732e303fc36f27e1e85f4caa21a82a35cdf279d8f1dd16ffadfc1e549af0"
+        "sha256": "9a39f42ab4f5b9f7918c2d602e4464235bfce2d93a15c9998b505128c6acee85"
       },
       {
         "path": "public/llms/store6/concepts/memory-and-lifecycle.md",
@@ -44,27 +44,27 @@
       },
       {
         "path": "public/llms/store6/concepts/read-contract.md",
-        "sha256": "a60d964bbd869cc2bb6194e40e4e8f254354d8a3d421ff4319e453bb145bdf27"
+        "sha256": "5d16498fb1570db40151388fdeea854ee6ede65a153ec4b1e972ef701385e29f"
       },
       {
         "path": "public/llms/store6/contributing.md",
-        "sha256": "de3841a2b65027a9b8e1f84a1f92f2bf3be12b182c1117ca8af6bc26981e3aae"
+        "sha256": "1554fc901b1e241ffb28a5952b292f23d8b0553dfb74ec6c5f902ce4e12432fb"
       },
       {
         "path": "public/llms/store6/graphql.md",
-        "sha256": "1b7f5d6cf92eab3a25076e210bdc17c0a54ed562a44d4321cc818e9e5ffac4b6"
+        "sha256": "1ad753ea182acf34a4252f4b0df752c6796fb56ef7b00ce84ef68d8da8ac74b5"
       },
       {
         "path": "public/llms/store6/guides/devtools.md",
-        "sha256": "f898b9981253a4f63fc0e78b4ce232f60b6282f121ba7438c2efd0ae7b73ff00"
+        "sha256": "8626a98c27d7fe1f2ace5b34c96d74451d3447a102eabb32f6e62f734c85f14c"
       },
       {
         "path": "public/llms/store6/guides/extending.md",
-        "sha256": "f7f3924708f6a4b99011707058c6163f383adce5d24e8c1520bdaee3b2d800ff"
+        "sha256": "b353923cfe42d529270bd0579d36194b1fdc251cac69f115aafb261037b5881e"
       },
       {
         "path": "public/llms/store6/guides/fetchers.md",
-        "sha256": "50a8cdadfb681d710e44af75b8f35decc458dab0fb2f12ee6017cb85715438f1"
+        "sha256": "15215406f18b112d3c69dfece5de58caeed8b289a528c9479a3ad16674b36f7e"
       },
       {
         "path": "public/llms/store6/guides/performance.md",
@@ -76,7 +76,7 @@
       },
       {
         "path": "public/llms/store6/guides/swift.md",
-        "sha256": "e5187a83fad07c3d1c20ae9c3bdddef886d73ef55fa9beba0b086a6d8abefaa7"
+        "sha256": "f3636a5366079ef6a62f984d62591758cb1225cb597c09ff953fb1dc2c3c5ad3"
       },
       {
         "path": "public/llms/store6/guides/testing.md",
@@ -84,19 +84,19 @@
       },
       {
         "path": "public/llms/store6/important-defaults.md",
-        "sha256": "631dfd8f6e4b222c9b413d4a43cfe92d39ea818f7ead40e73cba5e3ae163b349"
+        "sha256": "7656badde9758c911a7433ba065c49a615d8231808e517b1063e5a660cd4e5ca"
       },
       {
         "path": "public/llms/store6/invalidate-vs-clear.md",
-        "sha256": "70f5ce3cdf517e5bbe7f5e7827d73da4984869c2599b008f5c969bd14d352932"
+        "sha256": "007c9cb59573aecbbcfcb492edb572946526d00f7feb5d73dff7596cabff94c7"
       },
       {
         "path": "public/llms/store6/key-design.md",
-        "sha256": "98f3ea6aaf51eb08a1efa24d291e4363722fe1696f2f1345f98b8dcc1227e876"
+        "sha256": "a36a657dda6178b9aff70f63b7fb7e1843ae81d783984e44d999d3a9698c9e5c"
       },
       {
         "path": "public/llms/store6/meeseeks.md",
-        "sha256": "7e2dbfa389cb5a9ec88a8a5580b2092b65a95584443eff173b2eadcdaa16c43e"
+        "sha256": "806daf22f67c1602a985137a42014dfada1ea499df6b359f0479ccd87ae3196a"
       },
       {
         "path": "public/llms/store6/migration/component-map.md",
@@ -104,95 +104,95 @@
       },
       {
         "path": "public/llms/store6/migration/from-store4.md",
-        "sha256": "9c6228be419ae0bf7a9e218501cd5c7da0ea8f412ea73569e3c85ba1d9a99488"
+        "sha256": "a65f10ec0d11ed52fa1725b05f58b45972ca6e0161cdf2ade2fe629d91a18b6b"
       },
       {
         "path": "public/llms/store6/migration/from-store5.md",
-        "sha256": "1f115b3ffa47d2f876b9761eb37f90cbb8069c21ea523f21966c7fe89ed743ad"
+        "sha256": "9eaff7198b705c4729b6592ecc80bbf2e2e0170e645672f2316a325afca694bf"
       },
       {
         "path": "public/llms/store6/mutations.md",
-        "sha256": "29d0e54f3e7f5fa3ba366a7dc2c87a2be1a5b1253f38bfb32bc7c4556e95eedd"
+        "sha256": "092e6f0bb5aac9198b44871ba2cfbaf81d05cc0e537d24d8ff2026f75cfa107f"
       },
       {
         "path": "public/llms/store6/mutations/aliases.md",
-        "sha256": "cd5fcd0f36b8a5d69d19163bb050bc12c6092921330d90d831c4c9d8f053fff5"
+        "sha256": "d5a8109377fded8bcaa513bdc25c584ee44aa7c8ac01883b24ed7e68b14c331e"
       },
       {
         "path": "public/llms/store6/mutations/background-work.md",
-        "sha256": "a901abb4ea202f4017ddc333e51d37ede485f8d3a930be2c469b9f876563f81e"
+        "sha256": "625ed9cb713486202b1bf307c3882a58e91a6f9cd957f6b1f711f16ab0f4640a"
       },
       {
         "path": "public/llms/store6/mutations/conflicts.md",
-        "sha256": "3f2abc15e1c567274899f64618d7b286585a6237acc96c1f74a4ab2c866c0aa1"
+        "sha256": "97e0af9d26f4b1f24fa2b12e27b00b59d240648866496aa860d6834b9d07b671"
       },
       {
         "path": "public/llms/store6/mutations/drain-and-restart.md",
-        "sha256": "40fcc9d081508fc951fca942cbba135c71b5d92bfb748b607eec9254147b6cba"
+        "sha256": "705fb0c070d6644b8111824fc115897a30792dea35c60c10000d51ec85fa72e2"
       },
       {
         "path": "public/llms/store6/mutations/inspection.md",
-        "sha256": "98fc44d36cf60c7144fd6b0ecbd383c4891d5d043c1e8d2e3fc5635c1a4246c6"
+        "sha256": "3ed725302ad9ad405f11017d776da0595529bafb6889c905840966a9b9f16181"
       },
       {
         "path": "public/llms/store6/mutations/journal-storage.md",
-        "sha256": "a8670eed3add599985f7527d22f2e1af67e440ee06ac047d8a2bd2cc06d535e8"
+        "sha256": "fdd726d4b4b4b96b68c1ac64cb64d52e9bacfb0ab1b764278e6c10fbcaca9d70"
       },
       {
         "path": "public/llms/store6/mutations/mutators.md",
-        "sha256": "4d811e92537f6759eb592a0b71886b679f1f7f6b1b61cdc021949570af23808a"
+        "sha256": "3a206c7c7391086d06019d3d1ea1cf3be0b7e5019fcbc839b256bdc719a85a92"
       },
       {
         "path": "public/llms/store6/mutations/pending-write-ui.md",
-        "sha256": "ee58c9466b257d8f07882d890224c8f49a6085c33c831c57929c80dd6c5bde8c"
+        "sha256": "9ac32dfd899e241fc741530e351cd98c43fad742fcb2d1e005ac09ee99ce86f6"
       },
       {
         "path": "public/llms/store6/mutations/quickstart.md",
-        "sha256": "447cf7261ebaaf20a38c2f73aac7ee6c5e932ff939ae96d7017fd034c49741e7"
+        "sha256": "f6c9e7a33769ed4786ff2f91aca6febf46e95393103fee99712601b1acbbd3fd"
       },
       {
         "path": "public/llms/store6/mutations/server.md",
-        "sha256": "12b5c95b2815e12a47db855a920f6cf321f0b2fcddbf06811dc24f5cfdd1ff7a"
+        "sha256": "9f91540abd6913a367b3ef307ff4bd1dfd1e1a1c34044d5c56f737a893d56cd5"
       },
       {
         "path": "public/llms/store6/mutations/testing.md",
-        "sha256": "b2e5b3578155658759aea3b7cccbb9c749f452ad469256f82b11b92f26d79efa"
+        "sha256": "9d6afe782f44cb35bda1414549d93d43e873b591464d295a5d7835fc70621f62"
       },
       {
         "path": "public/llms/store6/overview.md",
-        "sha256": "17234af0d49e007dddf5af557ba01225c43c92efd1b4086551c21b62043cd4dc"
+        "sha256": "8126fb745490655517cd8950e2d22a7047b5d55982d289aa45ccc190888f7e70"
       },
       {
         "path": "public/llms/store6/paging.md",
-        "sha256": "b1ea86f72a4686351f817360c29c495eb3e3a355a0d21ec15f9a766863086361"
+        "sha256": "c1226ad88f81dd0c545e9588f2214c308ceeef61737222824afd6b1520730327"
       },
       {
         "path": "public/llms/store6/platforms.md",
-        "sha256": "0a1e58dc26d9c52d3cc6bcd6f1a964ff9e8eaec18f901166ea2aff0d58bc3d1e"
+        "sha256": "cb537989353de7890b7b337583b7be71ec22caa56ea7976a197c8ee3546a648e"
       },
       {
         "path": "public/llms/store6/quickstart.md",
-        "sha256": "74feb02b7af0b329aba33ce54791ec45cc1860e40dc104624b57aa63a9d8a3ec"
+        "sha256": "e24486a0f7fd3958027a7b22207c0379673d2f5824eba768bdcfd43029842d63"
       },
       {
         "path": "public/llms/store6/realtime.md",
-        "sha256": "0a51ba27babf00acfa69df1b35d1181b19dfb6cd6553962ee8a28e02d98eaf02"
+        "sha256": "74f662ebfdac7c930b96fb3712106fb4794f9a2ba8148eb0c3325d8c97d0a7dd"
       },
       {
         "path": "public/llms/store6/roadmap.md",
-        "sha256": "153635302ad1bf3973c300cb7f410ac575b164dc165385b90dcd43c4602c4580"
+        "sha256": "b1d0336fa431f64ca3594cd42dfef151cf10bd2f743e4b84950cd23a0836e3f3"
       },
       {
         "path": "public/llms/store6/room.md",
-        "sha256": "699399f21d163f60105d388dbc154e8fd231a20434000f6043b9ce0b1e2275dc"
+        "sha256": "906f0c738bca4f035d80ebca55b6ff6429dc3dc03a7b4105e8daf3902b89cf91"
       },
       {
         "path": "public/llms/store6/sqldelight.md",
-        "sha256": "e8e7775af93adc263684484e304416ea63b57e18794c64291d14290a5d7cb78a"
+        "sha256": "5173171a5c98c1ea31172a7ca807fa837abc8f64aad34514736fd42dc52d9edb"
       },
       {
         "path": "public/llms/store6/stability.md",
-        "sha256": "d6fdabb518fe8de07939f9498f8ef9d4ff90ca13a917b77284d2d62650fb5c52"
+        "sha256": "af308337b77f5e11cd4c80dc420800e8c0e8532f10ebb14420ebe01c1f94dac8"
       }
     ],
     "port-page:acquire": [
@@ -358,7 +358,7 @@
     "sync-store6-docs": [
       {
         "path": "content/docs/store6/compose.mdx",
-        "sha256": "9abae151f85965ebfe71f27646475059431d39c30bc8db7c87abb20f656da6bb"
+        "sha256": "2110c34783e54a7b0b6d0c1e3196fa0cb52dbe5cfa6ccb40383cc1b158115596"
       },
       {
         "path": "content/docs/store6/contributing.mdx",
@@ -366,15 +366,15 @@
       },
       {
         "path": "content/docs/store6/graphql.mdx",
-        "sha256": "895a25b274b32d16ff89d59c1405882d554eb07f332c5168f0cd31c1c28f1ec0"
+        "sha256": "cd7fb0c045423551536d99934b4e6415bf623e0f8e4a43587428a4c1b617a08b"
       },
       {
         "path": "content/docs/store6/important-defaults.mdx",
-        "sha256": "bd926106b0988fd3104e496ef3e65ef47d5471e7e8b6a4468e509d5582fb7308"
+        "sha256": "f96a66f05eb7b1b93ce1e20525be28a12d5ef6d21f643ab2924d4fc48dd5c150"
       },
       {
         "path": "content/docs/store6/invalidate-vs-clear.mdx",
-        "sha256": "e7486c0e4e8436a03532320c30bec830fd4975fcd7dd520795792a8cf1f101f3"
+        "sha256": "7b288b4eebc50764d16892ee611c33933532d28138130567a1593a56d2182cde"
       },
       {
         "path": "content/docs/store6/key-design.mdx",
@@ -382,35 +382,35 @@
       },
       {
         "path": "content/docs/store6/platforms.mdx",
-        "sha256": "02ba5795113bf4f9d4bd7af603303072f374da331b5725ab7d136c0e2487484a"
+        "sha256": "db18f82e093780e5f3ec6ea8b4187b6764488755f725257ddb7c770860d3b4ff"
       },
       {
         "path": "content/docs/store6/quickstart.mdx",
-        "sha256": "b3eeb536e0dafe8621a5d7c4cf2acb6d3a551019c778e9eee898bfb9e1bfa512"
+        "sha256": "bd950c31c91851b091a610d661098617ee8db34178ce01ce40c1e78228918cee"
       },
       {
         "path": "content/docs/store6/realtime.mdx",
-        "sha256": "131a4e27993155f8ab735748115f5da7f423b85488fdf516e57ee004efd026a5"
+        "sha256": "5a559565b4b8a9961f8c2fb3294ef17ce135175828f7c196c5a756ea4a121411"
       },
       {
         "path": "content/docs/store6/roadmap.mdx",
-        "sha256": "962cd7d83cab91be6f84ef81dbdf7101d77417a40d591132fdab87749869994d"
+        "sha256": "b9c3da0e7e1c7de2b5be6125dbfd3b5e9ec83018498e86133dddefbe9d7c3eeb"
       },
       {
         "path": "content/docs/store6/room.mdx",
-        "sha256": "59ca8dab05f491347c66dc4cd3c4e30fc26c10dd1bba90290e92a57a3a31cb6c"
+        "sha256": "1e29c030d4d8449b065a57586a35ec6cc807b61dac5c4138abf8343f654f0b54"
       },
       {
         "path": "content/docs/store6/sqldelight.mdx",
-        "sha256": "fbe31a5bc991d84d035ac414bd446be0e2768d338449cb5a38402def95973e93"
+        "sha256": "cab91f0b4d82a179f05ea035ffcc49b94e32b492a538df334527b12a2895570c"
       },
       {
         "path": "content/docs/store6/stability.mdx",
-        "sha256": "6b23d0e0088fed0b80256b1d2dd14c07d635e5f1e2f569690b2f6fa7a95456cd"
+        "sha256": "52b5891931e9c715db30571cb1dd1122de15e83dedcb4cb8b50a3511fc03bbf7"
       },
       {
         "path": "public/llms.txt",
-        "sha256": "7e7779a4dfd597e2213e42e21d1f83ffc1b7ee597f3f24d6ec769b6373f2bb6e"
+        "sha256": "ee0860a7dc7089bc353773aa38573e700a0b811ac8db16d686cc9ae956b66c56"
       }
     ]
   }

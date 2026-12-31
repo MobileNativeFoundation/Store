@@ -100,16 +100,18 @@ The artifact sets the scope of the compatibility promise. **SemVer applies to th
 breaking change to an `@ExperimentalStoreApi` surface in a minor release doesn't violate SemVer,
 because that surface never had the guarantee.
 
-In 6.0.0-alpha03, the split is:
+In 6.0.0-alpha04, the split is:
 
 - **`store6-core`** is on the stable track. The API is **not frozen** until the beta01 freeze
   candidate.
 - **Every other artifact with an API surface** is experimental (`@ExperimentalStoreApi`). This
   includes `store6-testing`, the `store6-sqldelight`, `store6-room`, and `store6-compose` adapters,
   `store6-mutations`, and the devtools and drain artifacts. Every public symbol in
-  `store6-mutations` carries the marker. See the [graduation criteria in the stability
-  policy](/docs/store6/stability#mutations), and the [mutations overview](/docs/store6/mutations)
-  for its journaled write model.
+  `store6-mutations` carries the marker. Its graduation to stable is planned for 6.0.0. See the
+  [conditions in the stability policy](/docs/store6/stability#mutations), and the [mutations
+  overview](/docs/store6/mutations) for its journaled write model.
+- **The [Swift package](/docs/store6/guides/swift#use-the-swift-package)** is experimental. It is
+  published on GitHub and not on Maven Central.
 
 The [stability policy](/docs/store6/stability) has the full artifact table, release targets, and
 the deprecation cycle.
@@ -123,10 +125,9 @@ you opt in explicitly to implement one. `TransactionParticipant` is `@InternalSt
 the adapters that ship with Store may implement it. The seam is the exception to the separate
 artifacts rule above, which is why it sits inside an artifact on the stable track.
 
-The `Overlay` and `StoreWriteHandle` surfaces freeze only after the atomicity work on the
-acknowledgement path is complete. If that work isn't complete at beta01, those two ship as
-`@ExperimentalStoreApi` outside the frozen tier, and the rest of core freezes. See the
-[roadmap](/docs/store6/roadmap) for the freeze timeline.
+The atomicity work on the acknowledgement path shipped in 6.0.0-alpha03, so `Overlay` and
+`StoreWriteHandle` can freeze with the rest of core at beta01. Their final shapes are planned for
+6.0.0-alpha05. See the [roadmap](/docs/store6/roadmap) for the freeze timeline.
 
 `FetcherResult` is also in the seam package and carries the same marker. Any code that names it needs
 the opt in, including a `fetcherOfResult` lambda.

@@ -6,7 +6,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md
 
 Source kind: source-synced; source path: docs/store6/invalidate-vs-clear.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 * **`invalidate` marks a value stale.** Store keeps the value and refetches it for active streams,
   or on the next read.
@@ -30,9 +30,15 @@ Three properties matter here:
 * **The stale mark lasts until a later successful fetch or revalidation clears it.** The bookkeeper
   holds the mark. With a durable bookkeeper, the mark also survives a process restart. The default
   bookkeeper is held in memory.
-* **A fetch in flight satisfies an invalidation.** If that fetch succeeds, its result clears the
-  stale mark and Store does not fetch again, even if the server read the data before your change. If
-  that fetch fails, the value stays stale, and active streams fetch again.
+* **A fetch in flight does not satisfy an invalidation.** The server can have read the data before
+  your change, so Store saves the answer of that fetch but keeps the stale mark. Active streams then
+  fetch once more, and without an active stream the next read does. More `invalidate` calls during the
+  same fetch still lead to one more fetch in total. The value also stays stale if that fetch fails, or
+  if Store drops its answer because of a later write. Don't call
+  `invalidate`, `invalidateNamespace`, or `invalidateAll` in a fetcher. If the fetch succeeds, it still
+  clears the stale mark that its own fetcher set for its own key. But active streams can fetch without
+  a pause if the fetch fails, if the call runs in another coroutine scope, such as an application scope
+  or `runBlocking`, or if the fetchers of two or more keys make each other's keys stale.
 * **A live collector observes the refetch**, not a gap. A burst of 10,000 invalidations converges
   without losing the final staleness.
 

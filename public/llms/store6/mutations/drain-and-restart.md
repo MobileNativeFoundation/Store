@@ -9,7 +9,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/drain-and
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read the [stability
 > policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 > **Note**
@@ -128,11 +128,21 @@ resolve its key or doesn't have its mutator.
 After a restart, a drain replays an `INFLIGHT` generation and resumes the local steps of an `ACKED`
 one, as the note at the top of this page describes.
 
-If the app stops after the server accepts a write and before Store finishes adopting it, the next
-drain adopts the accepted value again. That can replace a newer value that was fetched in between.
-Read the key with `Freshness.MustBeFresh` after that drain to get the server's value. [One shared
-SQLDelight driver](https://store.mattramotar.dev/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction)
-makes this window smaller.
+The app can stop after the server accepted a write and before Store finished adopting it. The next
+drain then does one of the following:
+
+* **If the journal holds the server's answer**, the drain resumes the adoption. It keeps a newer value
+  that the reopened store has fetched. It can still replace a value that was fetched before the app
+  stopped.
+* **If the journal doesn't hold the answer**, the drain sends the write again. The value that the
+  server accepts can replace any value that was fetched in the meantime.
+
+If a value was replaced this way, Store marks the key stale, and the next read with the default
+freshness policy fetches it again. [Stability](https://store.mattramotar.dev/docs/store6/stability#mutations) lists the cases in
+which Store records the accepted value as fresh instead. To get the server's value for certain, read
+the key with `Freshness.MustBeFresh` after that drain. [One shared SQLDelight
+driver](https://store.mattramotar.dev/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction) makes the
+time in which this can happen shorter.
 
 ## Backoff is internal
 

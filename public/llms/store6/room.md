@@ -6,7 +6,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/room.md
 
 Source kind: source-synced; source path: room/README.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 `room` connects Store 6 to an existing Room database. Your DAO remains the
 source of truth for application values. The adapter adds two sidecar tables for
@@ -40,7 +40,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-core")
     implementation("org.mobilenativefoundation.store:store6-room")
     implementation("androidx.room3:room3-runtime:3.0.0")

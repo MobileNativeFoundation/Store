@@ -6,7 +6,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/sqldelight.md
 
 Source kind: source-synced; source path: sqldelight/README.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 `sqldelight` persists Store 6 values and durable freshness metadata in one SQLDelight database. The adapter leaves your generated schema unchanged and creates its own four `store6_meta*` sidecar tables when it is constructed.
 
@@ -30,14 +30,14 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-sqldelight")
     implementation("app.cash.sqldelight:sqlite-driver:2.1.0") // JVM sample
 }
 ```
 
 Without the BOM, write the version on the adapter instead:
-`org.mobilenativefoundation.store:store6-sqldelight:6.0.0-alpha03`. For `6.0.0-SNAPSHOT`
+`org.mobilenativefoundation.store:store6-sqldelight:6.0.0-alpha04`. For `6.0.0-SNAPSHOT`
 builds, see [Use snapshot builds](https://store.mattramotar.dev/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
 
 ### 2. Keep your existing schema
