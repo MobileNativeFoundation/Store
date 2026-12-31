@@ -5907,6 +5907,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         deliverAbsenceLocked(snapshot.revision) { emitLoadingLocked() }
                     } else {
                         emitLoadingLocked()
+                        if (collectorPlan.currentIsForeignOwner) watchEndedFetchLocked(snapshot.envelope)
                     }
 
                 overlay != null &&
@@ -5921,6 +5922,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             }
 
             ticket?.let(::watchTicketLocked)
+        }
+
+        /**
+         * Reports the outcome of another caller's fetch that confirmed the value in [envelope] and
+         * ended before this stream could join it. Without this, no result follows `Loading`, because
+         * the confirmed value starts no other fetch. Ignores a cancelled fetch, because waiting for
+         * one cancels the stream.
+         */
+        private fun watchEndedFetchLocked(envelope: ValueEnvelope<V>?) {
+            val fetch = envelope?.directRevalidationOwner ?: return
+            if (watchedTicket == null && !fetch.outcome.isCancelled) watchTicketLocked(fetch)
         }
 
         private fun watchTicketLocked(ticket: FetchTicket) {
