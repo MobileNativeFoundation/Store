@@ -3585,7 +3585,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private var serverDeletionObserved = false
         private var lastDataFingerprint: DataFingerprint<V>? = null
 
-        /** The last result, if it is a value that reported a fetch in flight. */
+        /**
+         * The last value, if it reported a fetch in flight and no later result told the collector
+         * that the fetch has ended. A `Revalidated` or an `Error` does not tell that while a fetch runs.
+         */
         private var lastRefreshingResult: RefreshingResult<V>? = null
 
         /** The last fetch for whose end this stream started to wait in [awaitFetchEndLocked]. */
@@ -3624,6 +3627,23 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             if (fetch != null) awaitFetchEndLocked(data, fetch)
         }
 
+        /**
+         * Sends [result], a `Revalidated` or an `Error`. It carries no value, so a collector can
+         * still show the last value with `refreshing`. If a fetch that can change [envelope] still
+         * runs, this keeps waiting for its end.
+         */
+        private suspend fun sendWithoutValueLocked(
+            result: StoreResult<V>,
+            envelope: ValueEnvelope<V>?,
+        ) {
+            val last = lastRefreshingResult
+            sendLocked(result)
+            if (last == null) return
+            val runningFetch =
+                last.fetch.takeUnless { it.outcome.isCompleted } ?: fetchReplacing(envelope)
+            if (runningFetch != null) awaitFetchEndLocked(last.data, runningFetch)
+        }
+
         private fun awaitFetchEndLocked(
             data: StoreResult.Data<V>,
             fetch: FetchTicket,
@@ -3638,7 +3658,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         }
 
         /**
-         * Sends the visible value again without `refreshing` if the last result reported a fetch
+         * Sends the visible value again without `refreshing` if the last value reported a fetch
          * that has ended since then, and no other fetch runs. This stream learns nothing else about
          * the end of a fetch that it doesn't wait for, or whose value an overlay hides. If the
          * policy withholds the value by now, first requests a fetch, and sends the value only if
@@ -3689,6 +3709,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
             sendLocked(data)
             telemetry?.onServe(key, data.origin)
+            publicHasValue = true
+            loadingVisible = false
         }
 
         /** Returns whether the overlay still gives the [visible] value. */
@@ -4771,7 +4793,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         authority = DataDeliveryAuthority.OwnerOutcome,
                     )
                 }
-                sendLocked(StoreResult.Revalidated(outcome.age))
+                sendWithoutValueLocked(StoreResult.Revalidated(outcome.age), envelope)
                 telemetry?.onServe(key, envelope.origin)
                 lastDataFingerprint = DataFingerprint(envelope)
                 lastConfirmedRevision = outcome.residenceRevision
@@ -4851,7 +4873,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
             revalidatedOrigin?.let { telemetry?.onServe(key, it) }
             demandSatisfiedAt(outcome.residenceRevision)
-            sendLocked(StoreResult.Revalidated(outcome.age))
+            sendWithoutValueLocked(StoreResult.Revalidated(outcome.age), envelope)
             return true
         }
 
@@ -5075,7 +5097,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
          * Shows the saved value if it satisfies this stream without another fetch after the answer
          * of [dropped] was dropped. Returns `false` if the stream needs one.
          *
-         * If the last result reported a fetch in flight and none runs any more, sends the value
+         * If the last value reported a fetch in flight and none runs any more, sends the value
          * again, because the dropped answer of the fetch sends no result.
          */
         private suspend fun showSatisfyingValueLocked(dropped: FetchTicket): Boolean {
@@ -6612,12 +6634,16 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             endsStream: Boolean = false,
             fromReader: Boolean = false,
         ) {
-            sendLocked(
+            val result =
                 StoreResult.Error(
                     error = exception.error,
                     servedStale = servedStaleOverride ?: publicServedStale,
-                ),
-            )
+                )
+            if (endsStream || fromReader) {
+                sendLocked(result)
+            } else {
+                sendWithoutValueLocked(result, lastDataFingerprint?.envelope)
+            }
             readerErrorVisible = fromReader
             if (endsStream || !publicHasValue) return
             val visible = lastDataFingerprint ?: return
