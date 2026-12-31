@@ -72,6 +72,39 @@ internal class MetaSidecarTest {
         }
 
     @Test
+    fun openingACompleteSchemaWritesNothing() {
+        withHarness { harness ->
+            MetaSidecar(harness.driver, harness.transacter)
+            val readOnlyDriver = ReadOnlyDriver(harness.driver)
+
+            MetaSidecar(readOnlyDriver, TestTransacter(readOnlyDriver))
+        }
+    }
+
+    @Test
+    fun openingAnIncompleteSchemaRestoresWhatIsMissing() {
+        listOf(
+            "DROP TABLE store6_meta",
+            "DROP TABLE store6_meta_schema",
+            "DROP TABLE store6_meta_sequence",
+            "DROP TABLE store6_meta_watermark",
+            "DELETE FROM store6_meta_schema",
+            "DELETE FROM store6_meta_sequence",
+        ).forEach { damage ->
+            withHarness { harness ->
+                MetaSidecar(harness.driver, harness.transacter)
+                harness.executeRaw(damage)
+
+                MetaSidecar(harness.driver, harness.transacter)
+
+                assertEquals(4, harness.store6TableNames().size, damage)
+                assertEquals(1L, harness.metaSchemaVersion(), damage)
+                assertEquals(0L, harness.metaSequence(), damage)
+            }
+        }
+    }
+
+    @Test
     fun newerStoredSchemaVersionFailsFastWithUpgradeOrRestoreDiagnostic() =
         withHarness { harness ->
             MetaSidecar(harness.driver, harness.transacter)
@@ -375,6 +408,17 @@ private class RejectingPost39SyntaxDriver(
         }
         return delegate.execute(identifier, sql, parameters, binders)
     }
+}
+
+private class ReadOnlyDriver(
+    private val delegate: SqlDriver,
+) : SqlDriver by delegate {
+    override fun execute(
+        identifier: Int?,
+        sql: String,
+        parameters: Int,
+        binders: (SqlPreparedStatement.() -> Unit)?,
+    ): QueryResult<Long> = error("Unexpected write: $sql")
 }
 
 private class TestTransacter(driver: SqlDriver) : TransacterImpl(driver)
