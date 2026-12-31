@@ -28,6 +28,10 @@ the interface yourself.
 **SemVer is scoped to the stable tier.** A breaking change to an `@ExperimentalStoreApi` surface in
 a minor release is not a SemVer violation.
 
+**A function or property added to a stable interface has a default body.** Classes that implement the
+interface then do not need to add it. On the JVM and Android, classes that are already compiled keep
+running.
+
 ## 3. Artifacts and tiers
 
 The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every artifact ID starts with
@@ -47,6 +51,7 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-mutations-testing` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic storage for crash tests. Stays experimental in 6.0.0. | alpha01 |
 | `store6-paging-androidx` | Experimental (`@ExperimentalStoreApi`). Paging 3 interop. | alpha01 |
 | `store6-opentelemetry` | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only. | alpha01 |
+| `store6-store5-interop` | Experimental (`@ExperimentalStoreApi`). Lets Store 5 code read from a Store 6 store, and Store 6 reuse a Store 5 fetcher and source of truth. | alpha05 |
 | `store6-ktor` | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit. | alpha01 |
 | `store6-file` | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper. | alpha01 |
 | `store6-mutations-conflicts` | Experimental (`@ExperimentalStoreApi`). Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`. Same graduation as `store6-mutations`. | alpha01 |
@@ -69,12 +74,18 @@ The atomicity work on the acknowledgement path shipped in 6.0.0-alpha03, so `Ove
 `StoreWriteHandle` can freeze with the rest of core at beta01. Their final shapes are planned for
 6.0.0-alpha05.
 
-Recompile custom `StoreWriteHandle` and `Overlay` implementations against this version. The new
-acknowledgement methods and the projection methods that take adoption into account have Kotlin
-source defaults, but the JVM build emits abstract interface methods with `DefaultImpls`. Previously
-compiled implementations do not gain binary compatibility from those defaults. The default
-`StoreWriteHandle.applyAcknowledgement` marks stale and applies without confirming freshness or
-supplying adoption proof. The default `StoreWriteHandle.commitAcknowledgement` throws
+From 6.0.0-alpha05, a function with a default body in a public Store interface compiles to a JVM
+default method. If a later release adds such a function, a class that was compiled earlier runs the
+default body on the JVM and Android. Store keeps the `DefaultImpls` classes, because code compiled
+against an earlier version calls them.
+
+In earlier versions, a call to the added function throws `AbstractMethodError` on that class.
+6.0.0-alpha03 added `StoreWriteHandle.commitAcknowledgement`. Recompile a custom `StoreWriteHandle`
+that was compiled against 6.0.0-alpha01 or 6.0.0-alpha02 before you use it with 6.0.0-alpha03 or
+6.0.0-alpha04.
+
+The default `StoreWriteHandle.applyAcknowledgement` marks stale and applies without confirming
+freshness or supplying adoption proof. The default `StoreWriteHandle.commitAcknowledgement` throws
 `UnsupportedOperationException`.
 
 For the supported targets, see the [platform matrix](docs/store6/platforms.md).
@@ -286,8 +297,8 @@ Stores with different `MutationStoreBuilder.clientId` values can share a journal
 use the same key, even after one of them closes. Two keys are the same when they have the same
 namespace and canonical ID. This includes the keys that the server redirects writes to. The journal
 keeps one record of deleted and redirected keys for all of its stores. If the server redirects a key
-that two stores use, the second store can send its write to the first store's target key, or stop
-sending every write in that namespace.
+that two stores use, the second store can send its write to the first store's target key, move its
+write to dead letters, or stop sending every write in that namespace.
 
 Store does not detect a second process. It also does not detect two storage objects over one
 database when both stores set the same `clientId`, or when the journal has the ID `client-0`. Pass

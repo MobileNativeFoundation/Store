@@ -30,7 +30,12 @@ public enum class MutationPendingState {
 /** The broad, append-only classification of a normalized mutation failure. */
 @ExperimentalStoreApi
 public enum class MutationFailureKind {
-    /** The registered [MutationKeyResolver] returned null, threw, or returned a mismatched pair. */
+    /**
+     * The registered [MutationKeyResolver] returned null, threw, or returned a mismatched pair.
+     * If [MutationFailure.detail] is `attempt-key-redirected`, the server redirected the key after
+     * the store prepared the write. This happens only in a journal that an earlier version of the
+     * library wrote, or that stores with different client IDs share.
+     */
     IDENTITY,
 
     /**

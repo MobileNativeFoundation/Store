@@ -73,7 +73,7 @@ where Key: Codable & Hashable & Sendable, Value: Codable & Equatable & Sendable 
 
     /// Returns the value of a key, including changes that the server doesn't have yet.
     ///
-    /// With ``Freshness/cachedOrFetch``, a saved value is returned at once. If it was invalidated, the
+    /// With ``Freshness/cachedOrFetch``, a saved value is returned at once. If it is out of date, the
     /// store also starts a fetch.
     ///
     /// Cancelling the calling task doesn't cancel the fetch. The store still saves its result.
@@ -189,14 +189,18 @@ public struct StoreStorage: Sendable {
 }
 
 /// How current a value must be for one read.
+///
+/// A value is out of date after `invalidate`. It is also out of date if the store saved the answer of a
+/// push and can't tell whether an earlier fetch was newer.
 public enum Freshness: Hashable, Sendable {
-    /// Uses the value on the device. Fetches if there is none or it was invalidated. An invalidated
+    /// Uses the value on the device. Fetches if there is none or it is out of date. An outdated
     /// value is shown until the fetch succeeds.
     case cachedOrFetch
 
     /// Uses the value on the device only if the server returned or confirmed it at most this many
-    /// seconds ago and it wasn't invalidated. Otherwise hides it until a fetch succeeds. An open
-    /// stream also does this when its value reaches the limit.
+    /// seconds ago and it isn't out of date. Otherwise hides it until a fetch succeeds. An open
+    /// stream also does this when its value reaches the limit. It keeps showing the answer of a push if
+    /// only an earlier fetch can be newer.
     case maxAge(TimeInterval)
 
     /// Always waits for a fetch, and hides the value on the device until the fetch succeeds. A fetch that
@@ -204,7 +208,7 @@ public enum Freshness: Hashable, Sendable {
     /// older than the call.
     case mustBeFresh
 
-    /// Like ``cachedOrFetch``, but `get` waits for the fetch of an invalidated value, and returns the
+    /// Like ``cachedOrFetch``, but `get` waits for the fetch of an outdated value, and returns the
     /// old value only if that fetch fails.
     case staleIfError
 

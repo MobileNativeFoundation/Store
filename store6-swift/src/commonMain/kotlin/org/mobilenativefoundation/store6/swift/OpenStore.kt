@@ -77,9 +77,12 @@ internal class OpenStore private constructor(
     private var fetches = emptyMap<String, Fetch>()
     private val fetchErrors = mutableMapOf<String, FetchError>()
 
-    /** The change that the app sends, until its answer is saved. The Kotlin store does that on other threads. */
+    /**
+     * The changes that the app has sent, by the id of the write, until their answers are saved. The Kotlin
+     * store does that on other threads.
+     */
     @Volatile
-    private var runningPush: Push? = null
+    private var pushes = emptyMap<String, Push>()
     private var storageFailure: EngineFailure? = null
     private val projections = mutableMapOf<String, Projection>()
 
@@ -108,6 +111,10 @@ internal class OpenStore private constructor(
     private suspend fun start(pauses: ClosedRange<Duration>?) {
         database.parkUnreadableWrites()
         load()
+        for (write in content.pending) {
+            if (write.phase == MutationExecutionPhase.UNPREPARED) continue
+            pushes += write.id to Push(write.key, isFromEarlierLaunch = true)
+        }
         settleAcceptedWrites()
         scope.launch {
             database.commits.collect { commit ->
@@ -185,7 +192,7 @@ internal class OpenStore private constructor(
     /** [fetchId] is the fetch whose app function made this call, or 0. */
     suspend fun invalidateAll(fetchId: Long) {
         fetches.values.forEach { it.markOutdated(fetchId) }
-        runningPush?.markOutdated(key = null)
+        pushes.values.forEach { it.markOutdated(key = null) }
         database.invalidate(key = null)
         load()
         missing = emptySet()
@@ -222,7 +229,7 @@ internal class OpenStore private constructor(
     ) {
         // The answers that the app is waiting for must not remove the mark that the database gets now.
         fetches[key]?.markOutdated(fetchId)
-        runningPush?.markOutdated(key)
+        pushes.values.forEach { it.markOutdated(key) }
         database.invalidate(key)
         missing -= key
         load()
@@ -231,10 +238,16 @@ internal class OpenStore private constructor(
         if (newest == key) refreshOpenStreams(key) else markOutdated(newest, fetchId)
     }
 
-    /** Fetches the value again if a stream that isn't idle shows it. */
-    private fun refreshOpenStreams(key: String) {
+    /**
+     * Fetches the value again if a stream that isn't idle shows it. If [hidesValue] is false, the streams
+     * keep showing the value until the fetch returns, whatever their policy is.
+     */
+    private fun refreshOpenStreams(
+        key: String,
+        hidesValue: Boolean = true,
+    ) {
         val open = streams.values.filter { it.key == key && !it.isIdle && it.policy != ReadPolicy.LocalOnly }
-        for (stream in open) stream.waitsForFetch = withholds(key, stream.policy)
+        if (hidesValue) for (stream in open) stream.waitsForFetch = withholds(key, stream.policy)
         if (open.isNotEmpty()) startFetch(key)
         publish(key)
     }
@@ -332,15 +345,15 @@ internal class OpenStore private constructor(
         val unfinished = (next.pending + next.failed).map { it.id }.toSet()
         val finished = content.pending.filterNot { it.id in unfinished }
         content = next
-        val push = runningPush
+        val pushes = pushes
         for (write in finished) {
             val key = next.newest(write.key)
             fetchErrors -= key
             // An answer that is out of date doesn't tell whether the value exists now.
-            val isCurrent = push?.id == write.id && !push.isOutdated
+            val isCurrent = pushes[write.id]?.isOutdated == false
             if (deletions.remove(write.id) && isCurrent) missing += key
         }
-        if (push != null && next.pending.none { it.id == push.id }) runningPush = null
+        this.pushes = pushes.filterKeys { id -> next.pending.any { it.id == id } }
         missing = missing.filterTo(mutableSetOf()) { next.values[it] == null }
         projections.keys.retainAll(next.values.keys)
         for (stream in streams.values) {
@@ -350,8 +363,10 @@ internal class OpenStore private constructor(
         }
         for (write in finished) {
             val key = next.newest(write.key)
-            // The saved answer can be older than the last `invalidate`.
-            if (next.values[key]?.isInvalidated == true) refreshOpenStreams(key)
+            // The saved answer can be older than the last `invalidate` or the last fetch.
+            if (next.values[key]?.isInvalidated == true) {
+                refreshOpenStreams(key, hidesValue = pushes[write.id]?.isInvalidated == true)
+            }
         }
         publish()
         streams.pendingWrites.forEach { it.show(pendingWrites) }
@@ -489,6 +504,13 @@ internal class OpenStore private constructor(
                 val confirmed = request?.value?.takeIf { fetch.answer == FetchAnswer.NotModified }
                 if (fetchFailure == null && confirmed != null) database.confirm(key, confirmed)
                 load(key)
+                val newest = content.newest(key)
+                if (newest != key && fetchFailure == null && fetch.answer is FetchAnswer.Value) {
+                    // The server replaced the key meanwhile, so nothing reads the value that this fetch saved.
+                    database.invalidate(newest)
+                    load(newest)
+                    refreshOpenStreams(newest, hidesValue = false)
+                }
                 fetchFailure ?: decodingFailure(key)
             } catch (failure: Throwable) {
                 currentCoroutineContext().ensureActive()
@@ -552,6 +574,9 @@ internal class OpenStore private constructor(
                 val value = if (result is FetchAnswer.Value) SwiftValue.ofSwift(result.value, delegate) else saved
                 fetch?.answer = result
                 request.value = value
+                if (result !is FetchAnswer.Failed) {
+                    pushes.values.forEach { it.noteFetch(key.json, hasFound = result != FetchAnswer.Missing) }
+                }
                 result to value
             }
         return when (answer) {
@@ -568,10 +593,10 @@ internal class OpenStore private constructor(
         value: SwiftValue,
     ): Boolean {
         val request = fetches[key]?.request
-        val push = runningPush
+        val push = pushes.values.firstOrNull { it.acceptedKey == key }
         return when {
             request?.value === value -> request.isOutdated
-            push?.acceptedKey == key -> push.isOutdated
+            push != null -> push.isOutdated
             // Nobody knows how old this answer is. The store noted it before the app ended, or the server
             // replaced the key just before the app was asked, or the queue has asked the app again.
             else -> true
@@ -797,12 +822,16 @@ internal class OpenStore private constructor(
                         idempotencyKey = request.idempotencyKey,
                         attempt = write.failedAttempts + 1,
                     )
-                val push = Push(write.id, request.key.json).also { runningPush = it }
+                // If the app sends a change again after an error, the server can have accepted it before.
+                val push = pushes[write.id] ?: Push(request.key.json).also { pushes += write.id to it }
                 callApp<PushAnswer> { delegate.push(engineRequest, it) }.also { answer ->
                     if (answer is PushAnswer.Failed) pushFailures++ else pushAnswers++
                     if (answer is PushAnswer.Saved) push.acceptedKey = content.newest(answer.key?.json ?: push.key)
                     if (answer == PushAnswer.Deleted) deletions += write.id
-                    if (answer == PushAnswer.Conflict) conflicts[write.id] = (conflicts[write.id] ?: 0) + 1
+                    if (answer == PushAnswer.Conflict) {
+                        conflicts[write.id] = (conflicts[write.id] ?: 0) + 1
+                        pushes -= write.id
+                    }
                 }
             }
         return when (answer) {
@@ -958,26 +987,47 @@ private class FetchRequest(
     var isOutdated = false
 }
 
-/** A change that the app sends. */
+/** A change that the app has sent. */
 private class Push(
-    val id: String,
     val key: String,
+    /** Whether the app can have sent it before the store was opened. Nobody knows what happened since then. */
+    private val isFromEarlierLaunch: Boolean = false,
 ) {
     /** The keys that were invalidated after the app was asked. Null stands for all keys. */
     @Volatile
     private var invalidatedKeys: Set<String>? = emptySet()
+
+    /** The keys that were fetched after the app was asked, and whether the server had a value. */
+    @Volatile
+    private var fetchedKeys = emptyMap<String, Boolean>()
 
     /** The key of the value that the server answered with. The store saves this value next. */
     @Volatile
     var acceptedKey: String? = null
 
     /** Whether the server's answer can be older than the last `invalidate`. */
-    val isOutdated: Boolean
+    val isInvalidated: Boolean
         get() = invalidatedKeys.let { it == null || key in it || acceptedKey in it }
+
+    /** Whether the server's answer can be older than the last `invalidate` or the last fetch. */
+    val isOutdated: Boolean
+        get() = isFromEarlierLaunch || isInvalidated || isOvertaken
+
+    /** If the server had no value under a key that it has replaced, that says nothing about the new key. */
+    private val isOvertaken: Boolean
+        get() = fetchedKeys.let { it[key] == true || (acceptedKey ?: key) in it }
 
     /** Call this when a value was invalidated, or all values if [key] is null. */
     fun markOutdated(key: String?) {
         invalidatedKeys = key?.let { invalidatedKeys?.plus(it) }
+    }
+
+    /** Call this when the app has fetched a value, before the Kotlin store saves it. */
+    fun noteFetch(
+        key: String,
+        hasFound: Boolean,
+    ) {
+        fetchedKeys += key to (hasFound || fetchedKeys[key] == true)
     }
 }
 

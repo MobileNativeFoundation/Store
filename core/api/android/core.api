@@ -59,10 +59,12 @@ public abstract interface class org/mobilenativefoundation/store6/core/Store {
 	public abstract fun clearNamespace (Lorg/mobilenativefoundation/store6/core/StoreNamespace;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun close ()V
 	public abstract fun get (Lorg/mobilenativefoundation/store6/core/StoreKey;Lorg/mobilenativefoundation/store6/core/Freshness;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun get$default (Lorg/mobilenativefoundation/store6/core/Store;Lorg/mobilenativefoundation/store6/core/StoreKey;Lorg/mobilenativefoundation/store6/core/Freshness;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun invalidate (Lorg/mobilenativefoundation/store6/core/StoreKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun invalidateAll (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun invalidateNamespace (Lorg/mobilenativefoundation/store6/core/StoreNamespace;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stream (Lorg/mobilenativefoundation/store6/core/StoreKey;Lorg/mobilenativefoundation/store6/core/Freshness;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun stream$default (Lorg/mobilenativefoundation/store6/core/Store;Lorg/mobilenativefoundation/store6/core/StoreKey;Lorg/mobilenativefoundation/store6/core/Freshness;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class org/mobilenativefoundation/store6/core/Store$DefaultImpls {
@@ -280,7 +282,7 @@ public final class org/mobilenativefoundation/store6/core/seam/KeyStatus {
 
 public abstract interface class org/mobilenativefoundation/store6/core/seam/Overlay {
 	public abstract fun apply (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;)Ljava/lang/Object;
-	public abstract fun apply (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;)Ljava/lang/Object;
+	public fun apply (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;)Ljava/lang/Object;
 	public abstract fun getChanges ()Lkotlinx/coroutines/flow/Flow;
 }
 
@@ -330,12 +332,12 @@ public final class org/mobilenativefoundation/store6/core/seam/StoreRuntimeKt {
 }
 
 public abstract interface class org/mobilenativefoundation/store6/core/seam/StoreTelemetry {
-	public abstract fun onCleared (Lorg/mobilenativefoundation/store6/core/StoreKey;)V
-	public abstract fun onFetchFailed-SxA4cEA (Lorg/mobilenativefoundation/store6/core/StoreKey;Lorg/mobilenativefoundation/store6/core/StoreError;J)V
-	public abstract fun onFetchStarted (Lorg/mobilenativefoundation/store6/core/StoreKey;)V
-	public abstract fun onFetchSucceeded-HG0u8IE (Lorg/mobilenativefoundation/store6/core/StoreKey;J)V
-	public abstract fun onInvalidated (Lorg/mobilenativefoundation/store6/core/StoreKey;)V
-	public abstract fun onServe (Lorg/mobilenativefoundation/store6/core/StoreKey;Lorg/mobilenativefoundation/store6/core/Origin;)V
+	public fun onCleared (Lorg/mobilenativefoundation/store6/core/StoreKey;)V
+	public fun onFetchFailed-SxA4cEA (Lorg/mobilenativefoundation/store6/core/StoreKey;Lorg/mobilenativefoundation/store6/core/StoreError;J)V
+	public fun onFetchStarted (Lorg/mobilenativefoundation/store6/core/StoreKey;)V
+	public fun onFetchSucceeded-HG0u8IE (Lorg/mobilenativefoundation/store6/core/StoreKey;J)V
+	public fun onInvalidated (Lorg/mobilenativefoundation/store6/core/StoreKey;)V
+	public fun onServe (Lorg/mobilenativefoundation/store6/core/StoreKey;Lorg/mobilenativefoundation/store6/core/Origin;)V
 }
 
 public final class org/mobilenativefoundation/store6/core/seam/StoreTelemetry$DefaultImpls {
@@ -349,9 +351,10 @@ public final class org/mobilenativefoundation/store6/core/seam/StoreTelemetry$De
 
 public abstract interface class org/mobilenativefoundation/store6/core/seam/StoreWriteHandle {
 	public abstract fun apply (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun applyAcknowledgement (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Ljava/lang/String;Lorg/mobilenativefoundation/store6/core/seam/FreshnessEvidence;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun captureFreshness (Lorg/mobilenativefoundation/store6/core/StoreKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun commitAcknowledgement (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Ljava/lang/String;Lorg/mobilenativefoundation/store6/core/seam/FreshnessEvidence;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;Lorg/mobilenativefoundation/store6/core/seam/AcknowledgementTransaction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun applyAcknowledgement (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Ljava/lang/String;Lorg/mobilenativefoundation/store6/core/seam/FreshnessEvidence;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun applyAcknowledgement$default (Lorg/mobilenativefoundation/store6/core/seam/StoreWriteHandle;Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Ljava/lang/String;Lorg/mobilenativefoundation/store6/core/seam/FreshnessEvidence;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun captureFreshness (Lorg/mobilenativefoundation/store6/core/StoreKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun commitAcknowledgement (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/Object;Ljava/lang/String;Lorg/mobilenativefoundation/store6/core/seam/FreshnessEvidence;Lorg/mobilenativefoundation/store6/core/seam/SourceAdoption;Lorg/mobilenativefoundation/store6/core/seam/AcknowledgementTransaction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun confirmFresh (Lorg/mobilenativefoundation/store6/core/StoreKey;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun markStale (Lorg/mobilenativefoundation/store6/core/StoreKey;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

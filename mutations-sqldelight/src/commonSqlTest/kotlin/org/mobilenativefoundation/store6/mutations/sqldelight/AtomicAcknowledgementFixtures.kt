@@ -48,8 +48,9 @@ internal expect fun deleteDatabaseFile(name: String)
 
 internal data class AckKey(
     private val id: String,
+    private val namespaceName: String = "items",
 ) : StoreKey {
-    override val namespace: StoreNamespace = StoreNamespace("items")
+    override val namespace: StoreNamespace = StoreNamespace(namespaceName)
 
     override fun canonicalId(): String = id
 }

@@ -94,7 +94,10 @@ internal interface AppFunctions :
 
     fun resolveConflict(serverValue: SwiftValue?): MutationConflictResolution<SwiftValue>
 
-    /** Returns whether the server's [value], which is being saved, can be older than the last `invalidate`. */
+    /**
+     * Returns whether the server's [value], which is being saved, can be older than the last `invalidate`
+     * or, if it is the answer of a push, than the last fetch.
+     */
     fun isOutdated(
         key: String,
         value: SwiftValue,
