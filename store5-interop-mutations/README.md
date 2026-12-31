@@ -78,6 +78,10 @@ val users = mutationStore(
 val oldUsers: MutableStore<Int, User> = users.asStore5MutableStore(replace = replaceUser, toStoreKey = ::UserKey)
 ```
 
+Create one such view of each store and share it. The writes of one view take turns, but those of two
+views do not. With several views, `write` can in rare cases return an error that says that the write is
+still queued although nothing failed.
+
 `journal` is the storage for unsent writes. Without it, unsent writes are lost when the app stops.
 The `store6-mutations-sqldelight` artifact has one that saves them. The journal replaces the Store 5
 `Bookkeeper`.

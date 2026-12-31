@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import org.mobilenativefoundation.store.store5.Clear
 import org.mobilenativefoundation.store.store5.MutableStore
 import org.mobilenativefoundation.store.store5.StoreReadRequest
@@ -74,7 +76,9 @@ import org.mobilenativefoundation.store.core5.ExperimentalStoreApi as Experiment
  *   through this store show the value. Store 5 saves it first.
  * - After the store starts to send a write, it sends no write of another key in the same namespace until
  *   the first one is accepted or refused. A blocked `write` therefore first tries to send all queued
- *   writes of this store.
+ *   writes of this store. If the other write did not fail, `write` then tries again for up to 255
+ *   milliseconds, plus the time that sending takes. After that, its response is an error, and the write
+ *   stays in the queue.
  * - Each write is sent. Store 5 sends only the newest value if several writes of a key wait.
  * - If [MutationServer.push][org.mobilenativefoundation.store6.mutations.MutationServer.push] throws, the
  *   response is a [StoreWriteResponse.Error.Message], because the queue keeps only the first line of the
@@ -88,6 +92,10 @@ import org.mobilenativefoundation.store.core5.ExperimentalStoreApi as Experiment
  *   works only for a `push` that this view started. In a `push` that other code started with
  *   [MutationStore.drain], a write to this view never returns, and a read of the key that is sent may
  *   never return.
+ *
+ * Create one view of each store and share it. The writes of one view take turns in each namespace. With
+ * several views, the response of a `write` can in rare cases say that the write is still queued although
+ * nothing failed.
  *
  * The view owns nothing, so close this store when neither side needs it.
  *
@@ -199,8 +207,9 @@ private class Store5MutableView<Key : Any, K : StoreKey, V : Any>(
         key: K,
         id: String,
     ) {
-        var sentOthers = false
-        repeat(MAX_PASSES) {
+        var passes = 0
+        var blockedPasses = 0
+        while (passes < MAX_PASSES) {
             val before = store.pending(key)
             if (before.none { it.mutationId == id }) return
             store.drain(key)
@@ -208,12 +217,20 @@ private class Store5MutableView<Key : Any, K : StoreKey, V : Any>(
             val inConflict = before.first().state == MutationPendingState.REFRESHING
             if (!inConflict && isUnchanged(key, before.first())) {
                 // A write of another key blocks this one.
-                if (sentOthers && hasFailedWriteOfOtherKey(key)) return
-                store.drain(overrideBackoff = true)
-                sentOthers = true
-                // That pass can leave the writes that waited for the other one to the next pass.
-                if (isUnchanged(key, before.first())) return@repeat
+                val tried = triedWritesOfOtherKeys(key)
+                if (blockedPasses > 0 && tried.any { !it.isAccepted() }) return
+                // If the store cannot save an accepted write, each further pass would try that again.
+                if (blockedPasses == 0 || tried.isEmpty()) store.drain(overrideBackoff = blockedPasses == 0)
+                blockedPasses += 1
+                // That pass can leave the writes that waited for the other one to the next pass. Other
+                // code can also still hold the namespace for a moment after its write left the queue.
+                if (isUnchanged(key, before.first())) {
+                    if (blockedPasses > MAX_PAUSES) return
+                    pauseAfterBlockedPass(blockedPasses)
+                    continue
+                }
             }
+            passes += 1
             val pending = store.pending(key)
             if (pending.none { it.mutationId == id }) return
             when (pending.first().state) {
@@ -221,9 +238,17 @@ private class Store5MutableView<Key : Any, K : StoreKey, V : Any>(
                 MutationPendingState.REFRESHING -> Unit
                 // Another caller sends the write. The next pass waits for that.
                 MutationPendingState.INFLIGHT -> Unit
+                // An earlier write of this key was sent. The next pass sends the one after it.
+                MutationPendingState.PENDING -> if (pending.first().attempt > 0) return
                 else -> return
             }
         }
+    }
+
+    /** Nothing tells when the namespace is free. That is mostly as soon as other coroutines ran. */
+    private suspend fun pauseAfterBlockedPass(blockedPasses: Int) {
+        val delays = blockedPasses - YIELDS
+        if (delays <= 0) yield() else delay(1L shl (delays - 1))
     }
 
     private suspend fun isUnchanged(
@@ -231,13 +256,20 @@ private class Store5MutableView<Key : Any, K : StoreKey, V : Any>(
         oldest: PendingIntent,
     ): Boolean = store.pending(key).firstOrNull()?.isUnchangedSince(oldest) == true
 
-    /** If the server redirected [key], its writes are queued under another id than that of [key]. */
-    private suspend fun hasFailedWriteOfOtherKey(key: K): Boolean {
-        val own = store.pending(key).firstOrNull() ?: return false
-        return store.pendingWrites().any {
+    /**
+     * Returns the queued writes of other keys in the namespace of [key] that the store tried to send. If the
+     * server redirected [key], its writes are queued under another id than that of [key].
+     */
+    private suspend fun triedWritesOfOtherKeys(key: K): List<PendingIntent> {
+        val own = store.pending(key).firstOrNull() ?: return emptyList()
+        return store.pendingWrites().filter {
             it.attempt > 0 && it.namespace == own.namespace && it.canonicalId != own.canonicalId
         }
     }
+
+    /** Returns whether the server accepted this write. It stays queued until the store saved it. */
+    private fun PendingIntent.isAccepted(): Boolean =
+        state == MutationPendingState.ADOPTING || state == MutationPendingState.APPLYING_EFFECTS
 
     private fun PendingIntent.isUnchangedSince(before: PendingIntent): Boolean =
         mutationId == before.mutationId && attempt == before.attempt && state == before.state
@@ -291,8 +323,14 @@ private class Store5MutableView<Key : Any, K : StoreKey, V : Any>(
         }
 }
 
-/** Enough for one blocked pass, three conflicts, and one pass of another caller. */
+/** Enough for four conflicts, or for three and one pass of another caller. */
 private const val MAX_PASSES = 5
+
+/** The number of pauses after a blocked pass that only let other coroutines run. */
+private const val YIELDS = 5
+
+/** The pauses after the first [YIELDS] double from 1 to 128 milliseconds. Together they are 255 ms long. */
+private const val MAX_PAUSES = YIELDS + 8
 
 private const val CONFLICT = "The write conflicted with the value on the server"
 

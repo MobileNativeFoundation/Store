@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -495,6 +496,104 @@ class Store5MutableStoreTest {
                 assertEquals(List(4) { "success a" }, responses.map { it.describe() }, "round $round")
                 assertEquals(listOf("1=a", "2=a", "3=a", "4=a"), backend.posts.sorted(), "round $round")
             }
+        }
+
+    @Test
+    fun writeWaitsWhileOtherCodeStillHoldsTheNamespaceAfterItsWrite() =
+        runTest {
+            val backend = Backend()
+            backend.retireMillis = 11
+            val mutations = mutations(this, backend)
+            val store = mutations.asStore5MutableStore(backend.replace, ::UserKey)
+
+            // This write ends at 21 ms, 11 of them for the retirement.
+            launch { store.write(2, "a") }
+            // Other code sends the same key from 11 to 21 ms.
+            launch {
+                delay(11)
+                mutations.mutate(UserKey(2), backend.replace, "b")
+                mutations.drain(UserKey(2))
+            }
+            // This write waits for the first one.
+            delay(1)
+
+            assertEquals("success c", store.write(1, "c").describe())
+        }
+
+    /** Each round has 12 writes to 4 keys within 3 ms, while other code sends single keys in a loop. */
+    @Test
+    fun writesSucceedWhileOtherCodeSendsSingleKeys() =
+        runTest {
+            val random = Random(SEED)
+            repeat(8) { round ->
+                val backend = Backend()
+                backend.latencyMillis = 0
+                backend.failure = {
+                    if (random.nextInt(3) == 0) delay(1)
+                    null
+                }
+                val mutations = mutations(this, backend)
+                val store = mutations.asStore5MutableStore(backend.replace, ::UserKey)
+                val worker =
+                    launch {
+                        while (true) {
+                            mutations.drain(UserKey(random.nextInt(1, 5)))
+                            delay(1)
+                        }
+                    }
+
+                val responses =
+                    (0 until 12)
+                        .map { write ->
+                            async {
+                                delay(random.nextLong(3))
+                                store.write(write % 4 + 1, "a")
+                            }
+                        }.awaitAll()
+                worker.cancel()
+                mutations.close()
+
+                assertEquals(List(12) { "success a" }, responses.map { it.describe() }, "round $round")
+            }
+        }
+
+    @Test
+    fun writeBehindAnAcceptedWriteThatCannotBeSavedIsAnError() =
+        runTest {
+            val backend = Backend()
+            val store = view(this, backend)
+            var saves = 0
+            backend.beforeSave = {
+                saves += 1
+                error("disk full")
+            }
+            store.write(1, "a")
+
+            assertEquals(
+                "error The write is queued behind another write that is not sent yet.",
+                store.write(2, "b").describe(),
+            )
+
+            assertEquals(2, saves)
+            assertTrue(currentTime < 1_000, "$currentTime ms")
+        }
+
+    @Test
+    fun writeWaitsWhileOtherCodeSavesAnAcceptedWrite() =
+        runTest {
+            val backend = Backend()
+            backend.latencyMillis = 0
+            val mutations = mutations(this, backend)
+            val store = mutations.asStore5MutableStore(backend.replace, ::UserKey)
+            backend.beforeSave = { error("disk full") }
+            store.write(1, "a")
+            launch {
+                delay(200)
+                backend.beforeSave = {}
+                mutations.drain(UserKey(1))
+            }
+
+            assertEquals("success b", store.write(2, "b").describe())
         }
 
     @Test
