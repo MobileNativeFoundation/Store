@@ -6,7 +6,6 @@ import dev.mattramotar.meeseeks.runtime.TaskId
 import dev.mattramotar.meeseeks.runtime.TaskRequest
 import dev.mattramotar.meeseeks.runtime.TaskStatus
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.mutations.drain.DrainConstraints
 import org.mobilenativefoundation.store6.mutations.drain.DrainPassOutcome
 import org.mobilenativefoundation.store6.mutations.drain.DrainRequest
@@ -21,7 +20,6 @@ import org.mobilenativefoundation.store6.mutations.drain.meeseeks.internal.unsup
  * `Meeseeks.initialize`, worker registrations, and platform setup. [manager] must return the same
  * manager instance for this scheduler's lifetime.
  */
-@ExperimentalStoreApi
 public class MeeseeksDrainScheduler(
     private val manager: () -> BGTaskManager,
 ) : DrainScheduler {
@@ -31,14 +29,12 @@ public class MeeseeksDrainScheduler(
     internal val trackedTaskIds: Map<String, TaskId>
         get() = tracked.value
 
-    @ExperimentalStoreApi
     override fun attach(coordinator: MutationDrainCoordinator) {
         check(attached.compareAndSet(expect = null, update = coordinator)) {
             "MeeseeksDrainScheduler is already attached."
         }
     }
 
-    @ExperimentalStoreApi
     override fun validate(constraints: DrainConstraints) {
         val unsupported = unsupportedConstraintKeys(constraints)
         require(unsupported.isEmpty()) {
@@ -49,7 +45,6 @@ public class MeeseeksDrainScheduler(
         }
     }
 
-    @ExperimentalStoreApi
     override fun schedule(request: DrainRequest) {
         requireAttached()
         val taskManager = manager()
@@ -82,7 +77,6 @@ public class MeeseeksDrainScheduler(
         )
     }
 
-    @ExperimentalStoreApi
     override fun cancel(storeName: String) {
         requireAttached()
         val trackedId = tracked.value[storeName] ?: return

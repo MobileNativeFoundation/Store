@@ -1,5 +1,4 @@
 @file:OptIn(
-    org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
     org.mobilenativefoundation.store6.core.DelicateStoreApi::class,
     kotlinx.coroutines.ExperimentalCoroutinesApi::class,
 )

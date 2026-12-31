@@ -1,5 +1,3 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations.drain.meeseeks.docs
 
 import dev.mattramotar.meeseeks.runtime.AppContext
@@ -7,7 +5,6 @@ import dev.mattramotar.meeseeks.runtime.BGTaskManager
 import dev.mattramotar.meeseeks.runtime.Meeseeks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.mutations.MutationStore
 import org.mobilenativefoundation.store6.mutations.drain.DrainConstraints
@@ -26,7 +23,6 @@ internal fun <K : StoreKey, V : Any> wireJvmHost(
     scope: CoroutineScope,
 ) {
     // docs:snippet:mutations-drain-meeseeks-jvm-wiring
-    @OptIn(ExperimentalStoreApi::class)   // required: the whole module is experimental
     lateinit var bgTaskManager: BGTaskManager
     val drainScheduler = MeeseeksDrainScheduler(manager = { bgTaskManager })
     bgTaskManager =

@@ -16,8 +16,6 @@ final class org.mobilenativefoundation.store6.mutations.drain.meeseeks/MeeseeksD
 }
 
 final class org.mobilenativefoundation.store6.mutations.drain.meeseeks/StoreDrainPayload : dev.mattramotar.meeseeks.runtime/TaskPayload { // org.mobilenativefoundation.store6.mutations.drain.meeseeks/StoreDrainPayload|null[0]
-    constructor <init>(kotlin/String) // org.mobilenativefoundation.store6.mutations.drain.meeseeks/StoreDrainPayload.<init>|<init>(kotlin.String){}[0]
-
     final val storeName // org.mobilenativefoundation.store6.mutations.drain.meeseeks/StoreDrainPayload.storeName|{}storeName[0]
         final fun <get-storeName>(): kotlin/String // org.mobilenativefoundation.store6.mutations.drain.meeseeks/StoreDrainPayload.storeName.<get-storeName>|<get-storeName>(){}[0]
 
