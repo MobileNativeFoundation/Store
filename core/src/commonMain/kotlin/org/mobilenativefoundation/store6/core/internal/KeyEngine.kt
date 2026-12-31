@@ -3618,6 +3618,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
         /** The value that the collector received last. */
         private var lastSentValue: V? = null
+
+        /** Whether the collector still sees a value as stale. An `Error` does not change that. */
+        private var showsStaleValue = false
         private var lastConfirmedRevision: Long? = null
         private var projectionAuthorization: ProjectionAuthorization<V>? = null
         private var projectionObserverStarted = false
@@ -3632,6 +3635,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             readerErrorVisible = false
             repeatResultAfterReaderError = false
             if (result is StoreResult.Data) lastSentValue = result.value
+            when (result) {
+                is StoreResult.Data -> showsStaleValue = result.isStale
+                is StoreResult.Loading, is StoreResult.Revalidated -> showsStaleValue = false
+                is StoreResult.Error -> Unit
+            }
         }
 
         /** Sends [data], which reports that [fetch] is in flight unless [fetch] is `null`. */
@@ -5519,7 +5527,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             val row = notification as? ReaderRecord.Row<V> ?: return
             val confirmed = current?.record as? ReaderRecord.Row<V> ?: return
             if (watchedTicket != null || confirmed.envelope.directRevalidationOwner == null) return
-            if (lastDataFingerprint?.envelope?.value == confirmed.envelope.value) return
+            if (lastDataFingerprint?.envelope?.value == confirmed.envelope.value) {
+                replaceStaleValueLocked(confirmed.envelope)
+                return
+            }
             deliverRowLocked(
                 notification =
                     ReaderRecord.Row(
@@ -5960,17 +5971,25 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             }
 
             ticket?.let(::watchTicketLocked)
+            if (collectorPlan.currentIsForeignOwner) replaceStaleValueLocked(snapshot.envelope)
         }
 
         /**
          * Reports the outcome of another caller's fetch that confirmed the value in [envelope] and
-         * ended before this stream could join it. Without this, no result follows `Loading`, because
-         * the confirmed value starts no other fetch. Ignores a cancelled fetch, because waiting for
-         * one cancels the stream.
+         * ended before this stream could join it. Without this, no result follows `Loading` or a stale
+         * value, because the confirmed value starts no other fetch. Ignores a cancelled fetch,
+         * because waiting for one cancels the stream.
          */
         private fun watchEndedFetchLocked(envelope: ValueEnvelope<V>?) {
             val fetch = envelope?.directRevalidationOwner ?: return
             if (watchedTicket == null && !fetch.outcome.isCancelled) watchTicketLocked(fetch)
+        }
+
+        /** Reports that [confirmed] is up to date if this stream still shows it as stale. */
+        private fun replaceStaleValueLocked(confirmed: ValueEnvelope<V>?) {
+            if (!showsStaleValue || confirmed == null) return
+            if (confirmed.staleEpochAtCommit < state.value.staleEpoch) return
+            watchEndedFetchLocked(confirmed)
         }
 
         private fun watchTicketLocked(ticket: FetchTicket) {
