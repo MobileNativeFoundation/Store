@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -46,13 +47,22 @@ internal class FakeApp(
     var onPush: suspend (EngineRequest) -> PushAnswer = { PushAnswer.Failed(appFailure("offline")) },
 ) : StoreDelegate {
     var unreadable: String = "unreadable"
+
+    /** The id of the last fetch. */
+    @Volatile
+    var fetchId = 0L
+        private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun fetch(
         key: String,
         etag: String?,
+        fetchId: Long,
         completion: (FetchAnswer) -> Unit,
-    ): Cancellation = answer(completion, FetchAnswer::Failed) { onFetch(key, etag) }
+    ): Cancellation {
+        this.fetchId = fetchId
+        return answer(completion, FetchAnswer::Failed) { onFetch(key, etag) }
+    }
 
     override fun push(
         request: EngineRequest,

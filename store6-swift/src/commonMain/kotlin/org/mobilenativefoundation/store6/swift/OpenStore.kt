@@ -42,6 +42,7 @@ import org.mobilenativefoundation.store6.mutations.MutationRetirement
 import org.mobilenativefoundation.store6.mutations.MutationRetirementAck
 import org.mobilenativefoundation.store6.mutations.storage.MutationExecutionPhase
 import kotlin.concurrent.Volatile
+import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -70,8 +71,15 @@ internal class OpenStore private constructor(
     /** The keys that have no value on the server, as far as the store knows. */
     @Volatile
     private var missing = emptySet<String>()
-    private val fetches = mutableMapOf<String, Fetch>()
+
+    /** The fetches that run. The Kotlin store saves their answers on other threads. */
+    @Volatile
+    private var fetches = emptyMap<String, Fetch>()
     private val fetchErrors = mutableMapOf<String, FetchError>()
+
+    /** The change that the app sends, until its answer is saved. The Kotlin store does that on other threads. */
+    @Volatile
+    private var runningPush: Push? = null
     private var storageFailure: EngineFailure? = null
     private val projections = mutableMapOf<String, Projection>()
 
@@ -164,13 +172,20 @@ internal class OpenStore private constructor(
         return value.orMissing()
     }
 
-    suspend fun invalidate(key: String) {
+    /** [fetchId] is the fetch whose app function made this call, or 0. */
+    suspend fun invalidate(
+        key: String,
+        fetchId: Long,
+    ) {
         load(key)
-        markOutdated(content.newest(key))
+        markOutdated(content.newest(key), fetchId)
         resume(key)
     }
 
-    suspend fun invalidateAll() {
+    /** [fetchId] is the fetch whose app function made this call, or 0. */
+    suspend fun invalidateAll(fetchId: Long) {
+        fetches.values.forEach { it.markOutdated(fetchId) }
+        runningPush?.markOutdated(key = null)
         database.invalidate(key = null)
         load()
         missing = emptySet()
@@ -181,18 +196,19 @@ internal class OpenStore private constructor(
     suspend fun clear(key: String) {
         load(key)
         val current = content.newest(key)
-        val fetch = fetches.remove(current)
+        val fetch = fetches[current]
+        fetches -= current
         try {
             clearing.withLock { database.clear(current) }
             // The Kotlin store ignores the answer from now on, but doesn't cancel the app's function.
             fetch?.call?.cancel()
-            fetch?.result?.complete(null)
+            fetch?.end(null)
             missing -= current
             load(key)
             // The queue can have waited for this value.
             signalNewWrites(current)
         } catch (failure: Throwable) {
-            fetch?.result?.complete(failureOf(failure))
+            fetch?.end(failureOf(failure))
             throw failure
         } finally {
             refreshOpenStreams(current)
@@ -200,11 +216,19 @@ internal class OpenStore private constructor(
         resume(key)
     }
 
-    private suspend fun markOutdated(key: String) {
+    private suspend fun markOutdated(
+        key: String,
+        fetchId: Long = 0,
+    ) {
+        // The answers that the app is waiting for must not remove the mark that the database gets now.
+        fetches[key]?.markOutdated(fetchId)
+        runningPush?.markOutdated(key)
         database.invalidate(key)
         missing -= key
         load()
-        refreshOpenStreams(key)
+        // The server's answer to a change can have replaced the key meanwhile.
+        val newest = content.newest(key)
+        if (newest == key) refreshOpenStreams(key) else markOutdated(newest, fetchId)
     }
 
     /** Fetches the value again if a stream that isn't idle shows it. */
@@ -308,17 +332,26 @@ internal class OpenStore private constructor(
         val unfinished = (next.pending + next.failed).map { it.id }.toSet()
         val finished = content.pending.filterNot { it.id in unfinished }
         content = next
+        val push = runningPush
         for (write in finished) {
             val key = next.newest(write.key)
             fetchErrors -= key
-            if (deletions.remove(write.id)) missing += key
+            // An answer that is out of date doesn't tell whether the value exists now.
+            val isCurrent = push?.id == write.id && !push.isOutdated
+            if (deletions.remove(write.id) && isCurrent) missing += key
         }
+        if (push != null && next.pending.none { it.id == push.id }) runningPush = null
         missing = missing.filterTo(mutableSetOf()) { next.values[it] == null }
         projections.keys.retainAll(next.values.keys)
         for (stream in streams.values) {
             stream.key = next.newest(stream.key)
             // An accepted write can renew a value that was too old.
             if (stream.waitsForFetch) stream.waitsForFetch = withholds(stream.key, stream.policy)
+        }
+        for (write in finished) {
+            val key = next.newest(write.key)
+            // The saved answer can be older than the last `invalidate`.
+            if (next.values[key]?.isInvalidated == true) refreshOpenStreams(key)
         }
         publish()
         streams.pendingWrites.forEach { it.show(pendingWrites) }
@@ -384,16 +417,28 @@ internal class OpenStore private constructor(
 
     // Fetches
 
-    /** Starts a fetch if none is running. */
+    /**
+     * Starts a fetch if none is running. If the value was invalidated after the running one began, another
+     * one starts when that one has ended.
+     */
     private fun startFetch(key: String): Fetch {
-        fetches[key]?.let { return it }
-        val fetch = Fetch(job)
-        fetches[key] = fetch
+        val running = fetches[key] ?: return Fetch(job).also { run(key, it) }
+        if (!running.isOutdated) return running
+        return running.next ?: Fetch(job).also { running.next = it }
+    }
+
+    private fun run(
+        key: String,
+        fetch: Fetch,
+    ) {
+        fetches += key to fetch
         publish(key)
         scope.launch {
             // A clear that is running would end the fetch.
             clearing.withLock {}
             if (fetches[key] !== fetch) return@launch
+            // The server can have replaced the key meanwhile.
+            if (content.newest(key) != key) return@launch startOver(key, fetch)
             val failure =
                 try {
                     database.fetch(key)
@@ -404,7 +449,16 @@ internal class OpenStore private constructor(
                 }
             finish(key, fetch, failure)
         }
-        return fetch
+    }
+
+    /** Gets the value with another fetch, under its newest key. [fetch] ends when that one ends. */
+    private fun startOver(
+        key: String,
+        fetch: Fetch,
+    ) {
+        fetches -= key
+        val other = startFetch(content.newest(key))
+        scope.launch { fetch.end(other.result.await()) }
     }
 
     /** Follows a fetch that the queue started after a conflict. Returns null for any other fetch. */
@@ -414,21 +468,26 @@ internal class OpenStore private constructor(
     ): Fetch? {
         if (content.pending.none { it.key == key && it.phase == MutationExecutionPhase.REFRESH_REQUIRED }) return null
         val fetch = Fetch(job).apply { isForQueue = true }
-        fetches[key] = fetch
+        fetches += key to fetch
         publish(key)
-        fetchJob.invokeOnCompletion { scope.launch { finish(key, fetch, fetch.failure) } }
+        fetchJob.invokeOnCompletion { scope.launch { finish(key, fetch) } }
         return fetch
     }
 
     private suspend fun finish(
         key: String,
         fetch: Fetch,
-        fetchFailure: EngineFailure?,
+        readFailure: EngineFailure? = null,
     ) {
+        // The queue can ask the app again while this fetch comes to its end.
+        val request = fetch.request
+        request?.job?.join()
         if (fetches[key] !== fetch) return
+        val fetchFailure = readFailure ?: fetch.failure
         val failure =
             try {
-                if (fetchFailure == null && fetch.answer == FetchAnswer.NotModified) database.confirm(key)
+                val confirmed = request?.value?.takeIf { fetch.answer == FetchAnswer.NotModified }
+                if (fetchFailure == null && confirmed != null) database.confirm(key, confirmed)
                 load(key)
                 fetchFailure ?: decodingFailure(key)
             } catch (failure: Throwable) {
@@ -436,18 +495,34 @@ internal class OpenStore private constructor(
                 failureOf(failure)
             }
         if (fetches[key] !== fetch) return
+        if (fetch.request !== request) return finish(key, fetch)
+        if (failure == null && isOverwritten(key, fetch)) return startOver(key, fetch)
         fetches -= key
         if (failure == null) {
             fetchErrors -= key
-            if (fetch.answer == FetchAnswer.Missing && content.values[key] == null) missing += key
-            for (stream in streams.values) if (stream.key == key) stream.waitsForFetch = false
+            val isMissing = fetch.answer == FetchAnswer.Missing && content.values[key] == null
+            if (isMissing && !fetch.isOutdated) missing += key
+            for (stream in streams.values) {
+                if (stream.key == key) stream.waitsForFetch = fetch.isOutdated && withholds(key, stream.policy)
+            }
             // The queue can have given up on this value before.
             if (!fetch.isForQueue) signalNewWrites(key)
         } else {
             fetchErrors[key] = FetchError(failure, now())
         }
-        publish(key)
+        val next = fetch.next
+        if (next == null) publish(key) else run(key, next)
         fetch.result.complete(failure)
+    }
+
+    /** Whether the store has saved an answer to a change that is out of date after the fetched value. */
+    private fun isOverwritten(
+        key: String,
+        fetch: Fetch,
+    ): Boolean {
+        val newest = content.newest(key)
+        val saved = content.values[newest] ?: return fetch.answer is FetchAnswer.Value && newest !in missing
+        return saved.isInvalidated && !fetch.isOutdated
     }
 
     /** Returns a failure if the app can't decode the JSON that it encoded for the server's value. */
@@ -463,23 +538,43 @@ internal class OpenStore private constructor(
         etag: String?,
     ): FetcherResult<SwiftValue> {
         val fetchJob = currentCoroutineContext().job
-        val answer =
+        val (answer, value) =
             withContext(state) {
+                load(key.json)
+                // Nothing may suspend between these two calls. Otherwise the fetch can end first.
                 val fetch = fetches[key.json] ?: follow(key.json, fetchJob)
-                fetch?.answer = null
-                val answer = callApp<FetchAnswer>({ fetch?.call = it }) { delegate.fetch(key.json, etag, it) }
+                val request = FetchRequest(fetchJob).also { fetch?.start(it) }
+                val saved = content.values[key.json]?.value
+                val answer =
+                    callApp<FetchAnswer>({ fetch?.call = it }) { delegate.fetch(key.json, etag, request.id, it) }
                 // Without an ETag, the store has no value that the server could have confirmed.
                 val result = if (answer == FetchAnswer.NotModified && etag == null) FetchAnswer.Missing else answer
+                val value = if (result is FetchAnswer.Value) SwiftValue.ofSwift(result.value, delegate) else saved
                 fetch?.answer = result
-                result
+                request.value = value
+                result to value
             }
         return when (answer) {
             // Encoding fails here, and not in the transaction that saves the value.
-            is FetchAnswer.Value ->
-                FetcherResult.Success(SwiftValue.ofSwift(answer.value, delegate).also { it.json }, answer.etag)
+            is FetchAnswer.Value -> FetcherResult.Success(checkNotNull(value).also { it.json }, answer.etag)
             FetchAnswer.NotModified -> FetcherResult.NotModified(null)
             FetchAnswer.Missing -> FetcherResult.Deleted
             is FetchAnswer.Failed -> throw StoreFailure(answer.failure)
+        }
+    }
+
+    override fun isOutdated(
+        key: String,
+        value: SwiftValue,
+    ): Boolean {
+        val request = fetches[key]?.request
+        val push = runningPush
+        return when {
+            request?.value === value -> request.isOutdated
+            push?.acceptedKey == key -> push.isOutdated
+            // Nobody knows how old this answer is. The store noted it before the app ended, or the server
+            // replaced the key just before the app was asked, or the queue has asked the app again.
+            else -> true
         }
     }
 
@@ -702,8 +797,10 @@ internal class OpenStore private constructor(
                         idempotencyKey = request.idempotencyKey,
                         attempt = write.failedAttempts + 1,
                     )
+                val push = Push(write.id, request.key.json).also { runningPush = it }
                 callApp<PushAnswer> { delegate.push(engineRequest, it) }.also { answer ->
                     if (answer is PushAnswer.Failed) pushFailures++ else pushAnswers++
+                    if (answer is PushAnswer.Saved) push.acceptedKey = content.newest(answer.key?.json ?: push.key)
                     if (answer == PushAnswer.Deleted) deletions += write.id
                     if (answer == PushAnswer.Conflict) conflicts[write.id] = (conflicts[write.id] ?: 0) + 1
                 }
@@ -796,8 +893,20 @@ private class Fetch(
     /** The app's function. */
     var call: Cancellation? = null
 
+    /** The last request to the app. */
+    @Volatile
+    var request: FetchRequest? = null
+        private set
+
     /** What the app answered. The store saves it before the fetch ends. */
     var answer: FetchAnswer? = null
+
+    /** Whether the value was invalidated after the app was asked for it, so that the answer can be older. */
+    val isOutdated: Boolean
+        get() = request?.isOutdated == true
+
+    /** The fetch that starts when this one has ended. */
+    var next: Fetch? = null
 
     /** Why the store couldn't fetch or save the value. */
     var failure: EngineFailure? = null
@@ -807,6 +916,69 @@ private class Fetch(
 
     /** Completes with the failure, or with null. */
     val result = CompletableDeferred<EngineFailure?>(parent)
+
+    /** Call this when the Kotlin store asks the app for the value. */
+    fun start(request: FetchRequest) {
+        // The answer will be newer than each `invalidate` until now.
+        this.request = request
+        answer = null
+        failure = null
+    }
+
+    /**
+     * Call this when the value was invalidated. [fetchId] is the fetch whose app function did that, or 0.
+     * Does nothing if that is this fetch and it has no answer yet, because then each fetch would start
+     * the next one.
+     */
+    fun markOutdated(fetchId: Long) {
+        request?.let { if (it.id != fetchId || answer != null) it.isOutdated = true }
+    }
+
+    /** Ends this fetch, and with it the one that would follow. */
+    fun end(failure: EngineFailure?) {
+        result.complete(failure)
+        next?.result?.complete(failure)
+    }
+}
+
+/** One call of the app's function that fetches a value. The Kotlin store saves the answer on other threads. */
+private class FetchRequest(
+    /** The job of the Kotlin store that asked the app. It ends when the answer is saved. */
+    val job: Job,
+) {
+    /** Differs from the ids in the other stores of the app too. */
+    val id = Random.nextLong()
+
+    /** The value to save or confirm. After any other answer, the value from before the fetch. */
+    @Volatile
+    var value: SwiftValue? = null
+
+    /** Whether the value was invalidated after the app was asked for it. */
+    @Volatile
+    var isOutdated = false
+}
+
+/** A change that the app sends. */
+private class Push(
+    val id: String,
+    val key: String,
+) {
+    /** The keys that were invalidated after the app was asked. Null stands for all keys. */
+    @Volatile
+    private var invalidatedKeys: Set<String>? = emptySet()
+
+    /** The key of the value that the server answered with. The store saves this value next. */
+    @Volatile
+    var acceptedKey: String? = null
+
+    /** Whether the server's answer can be older than the last `invalidate`. */
+    val isOutdated: Boolean
+        get() = invalidatedKeys.let { it == null || key in it || acceptedKey in it }
+
+    /** Call this when a value was invalidated, or all values if [key] is null. */
+    fun markOutdated(key: String?) {
+        invalidatedKeys = key?.let { invalidatedKeys?.plus(it) }
+    }
 }
 
 private class FetchError(
