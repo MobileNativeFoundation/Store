@@ -2,6 +2,10 @@
 
 ### Thank you to all our wonderful contributors and users
 
+## [6.0.0-alpha05] (unreleased)
+
+This release targets January 2027.
+
 ## [6.0.0-alpha04] (2026-12-31)
 
 This release adds a Swift package for iOS and macOS apps, lets a server refuse a write for good, and
