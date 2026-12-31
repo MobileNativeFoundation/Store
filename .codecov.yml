@@ -51,7 +51,7 @@ flag_management:
 # dependencies in coverage/build.gradle.kts exactly — if a module is added there,
 # add it here too, or its coverage silently lands in no component.
 #
-# Components carry no statuses: 19 extra required checks per PR would drown the
+# Components carry no statuses: 20 extra required checks per PR would drown the
 # signal. They exist to break the single `store6` number down per artifact in the
 # PR comment and to filter the Codecov UI. `ignore` below still wins over these
 # paths, so tests, samples, and demos stay out regardless of the globs.
@@ -135,6 +135,10 @@ component_management:
     - component_id: devtools_inspector
       name: devtools-inspector
       paths: [ "devtools-inspector/**" ]
+
+    - component_id: store5_interop
+      name: store5-interop
+      paths: [ "store5-interop/**" ]
 
 comment:
   # `components` is the point of this block: one row per artifact touched by the

@@ -1693,7 +1693,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         etag: String?,
     ) {
         val fetchJob =
-            engineScope.launch(RunningFetch(ticket), CoroutineStart.UNDISPATCHED) {
+            engineScope.launch(RunningFetch(ticket, keyId.namespace), CoroutineStart.UNDISPATCHED) {
                 var fetchRefHeld = false
                 try {
                     val mark = if (telemetry == null) null else TimeSource.Monotonic.markNow()
@@ -1793,7 +1793,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     }
 
     private fun freshnessChangedSince(ticket: FetchTicket): Boolean =
-        ticket.freshnessVersionsAtLaunch?.let { it != currentFreshnessVersions() } == true
+        ticket.coveredFreshnessVersions?.let { it != currentFreshnessVersions() } == true
 
     /** Returns whether the caller runs inside the fetcher for this key's in-flight fetch. */
     private suspend fun inRunningFetcher(): Boolean {
@@ -2738,7 +2738,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     throw maintenancePersistenceException("invalidate", failure)
                 }
                 // Durable staleness and its evidence revocation share the protected write tail.
-                // A fetcher invalidating its own key cannot cause an endless refetch loop.
+                // A fetcher invalidating its own key cannot cause an endless refetch loop if the
+                // fetch succeeds.
                 withContext(NonCancellable) {
                     applyEvent(
                         if (inRunningFetcher()) {
@@ -2772,12 +2773,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     status != null &&
                         stateLock.withLock { successVisibility }
                             ?.let { visibility -> visibility != currentFreshnessVersions() } == true
-                // A fetch launched after the freshness advance already covers this watermark;
-                // mark resident values stale without invalidating that in-flight fetch.
+                // The answer of a fetch covers this watermark if the fetch launched after the freshness
+                // advance, or if its own fetcher made the advance. Then mark resident values stale
+                // without invalidating that in-flight fetch.
                 val coveredByFreshFetch =
                     stateLock.withLock {
                         (mutableState.value.fetch as? FetchSlot.InFlight)?.ticket
-                            ?.freshnessVersionsAtLaunch == currentFreshnessVersions()
+                            ?.coveredFreshnessVersions == currentFreshnessVersions()
                     }
                 if (status?.durablyStale == true) {
                     applyEvent(
