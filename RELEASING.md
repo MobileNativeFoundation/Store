@@ -307,5 +307,6 @@ version resolves from Maven Central, run this command with the released version:
 ```
 
 Commit the new file in `mutations-sqldelight/src/jvmTest/resources/released-journals`.
-`ReleasedJournalUpgradeTest` reads every file in that folder. Don't change or remove the file of an earlier
+`ReleasedJournalUpgradeTest` reads every file in that folder. In the same commit, add the version to the list
+in that test, so that the test fails if the file goes missing. Don't change or remove the file of an earlier
 version.
