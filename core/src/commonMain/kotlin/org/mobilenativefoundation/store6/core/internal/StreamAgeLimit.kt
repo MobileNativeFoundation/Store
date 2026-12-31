@@ -16,8 +16,8 @@ internal class ValueSave(val number: Long) {
     val endedAtEpochMillis = MutableStateFlow<Long?>(null)
 
     /**
-     * Set after the bookkeeper was asked to record this save as a success. It stays `null` for a
-     * save that does not prove its value fresh.
+     * Set after the bookkeeper was asked to record this save as a success, or after a fetched value
+     * could not be saved. It stays `null` for a save that does not prove its value fresh.
      */
     val success = MutableStateFlow<SaveSuccess?>(null)
 }

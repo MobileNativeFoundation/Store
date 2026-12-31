@@ -239,6 +239,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /** Latest durable resolution of raw observations ordered before a successful write return. */
     private var rawCommitResolution: RawCommitResolution<V>? = null
 
+    /**
+     * The value of the last fetch if saving it threw. The source can hold it anyway, for example if
+     * code that runs after the commit threw. A row with this value then keeps the metadata of the
+     * fetch. Without that, a stream would find the row stale and fetch again, and if every save
+     * throws, it would do so without end. Guarded by [stateLock].
+     */
+    private var fetchedValueOfFailedSave: AttributionTag? = null
+
     /** Completion fence for a destructive persistence mutation; guarded by [stateLock]. */
     private var destructiveMutationBarrier: CompletableDeferred<Unit>? = null
 
@@ -262,6 +270,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
      */
     private var valueLeftToReader: ValueEnvelope<V>? = null
 
+    /** Counts the requests of [queryAgainLocked]. Written only while [stateLock] is held. */
+    private val queryRequests = MutableStateFlow(0L)
+
     /**
      * One retrying adapter pipeline shared by every active collector for this key.
      *
@@ -270,9 +281,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
      * persistence outage.
      */
     private val readerRecords: SharedFlow<ReaderRecord<V>> =
-        state
-            .map { it.readerGen }
-            .distinctUntilChanged()
+        combine(state.map { it.readerGen }.distinctUntilChanged(), queryRequests) { readerGen, _ -> readerGen }
             .flatMapLatest { readerGen ->
                 var failureReportedForEpisode = false
                 flow {
@@ -402,7 +411,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /**
      * Drops a resident value that the source of truth may no longer hold, so the next read loads
      * the current row. With an open reader the value stays until the reader delivers that row or
-     * stops, and [FetchDisposition.JointWriteFailed] makes the reader query the source again.
+     * stops, and a row that matches the failed write makes the reader query the source again.
      */
     private fun forgetUnwatchedResidenceLocked() {
         if (readerRestarting.value || writeObservationBoundary.value.readerSessionActive) {
@@ -512,6 +521,13 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private fun restartRawReaderSession(): Nothing {
         readerRestarting.value = true
         throw RestartRawReaderSession()
+    }
+
+    /** Replaces the active reader session, so the source reports its current row again. */
+    private fun queryAgainLocked() {
+        if (!writeObservationBoundary.value.readerSessionActive) return
+        readerRestarting.value = true
+        queryRequests.value += 1L
     }
 
     /** Opens one upstream reader session and retires any fence from a cancelled predecessor. */
@@ -677,6 +693,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val generationChanged = writeObservationBoundary.value.readerGen != state.readerGen
         if (generationChanged) {
             rawCommitResolution = null
+            fetchedValueOfFailedSave = null
         }
         updateWriteObservationBoundary { current ->
             if (current.readerGen == state.readerGen) {
@@ -880,8 +897,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             null
                         }
 
-                        // The row may predate a newer commit, so query the source again.
-                        FetchDisposition.JointWriteFailed -> restartRawReaderSession()
+                        // The write can have saved the row before it failed, or another writer can
+                        // have saved the same value. The row can also be older than a newer save, so
+                        // query the source again.
+                        FetchDisposition.Failed,
+                        FetchDisposition.Cancelled,
+                        -> restartRawReaderSession()
 
                         else -> {
                             decided = true
@@ -907,10 +928,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
                 else -> current
             }
-        val matchingAttribution =
-            provisionalRow.matchingAttribution.takeUnless {
-                disposition === FetchDisposition.JointWriteFailed
-            }
+        val writeFailed =
+            disposition === FetchDisposition.Failed ||
+                disposition === FetchDisposition.Cancelled
+        val matchingAttribution = provisionalRow.matchingAttribution.takeUnless { writeFailed }
         val committed = disposition as? FetchDisposition.Committed
         if (committed != null && committed.attribution !== ownerAttribution) {
             return null
@@ -919,15 +940,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             committed != null &&
                 provisionalRow.dropNonmatchingOnCommit &&
                 matchingAttribution == null
-        val writeDidNotCommit =
-            disposition === FetchDisposition.Failed ||
-                disposition === FetchDisposition.JointWriteFailed ||
-                disposition === FetchDisposition.Cancelled
-        if (committed == null && (!writeDidNotCommit || matchingAttribution != null)) return null
+        if (committed == null && !writeFailed) return null
         // A terminal failed owner cannot lend its consumed tag to the resumed row. With no tag,
         // an equal live predecessor envelope stays unchanged while different content remains SOT.
         val retainedConsumedAttribution =
-            provisionalRow.consumedAttribution.takeUnless { writeDidNotCommit }
+            provisionalRow.consumedAttribution.takeUnless { writeFailed }
 
         return stateLock.withLock {
             if (mutableState.value.readerGen != readerGen) return@withLock null
@@ -956,12 +973,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         null
                     }
                 }
-            if (
-                disposition === FetchDisposition.JointWriteFailed &&
-                provisionalRow.matchingAttribution != null
-            ) {
-                restartRawReaderSession()
-            }
+            if (writeFailed && provisionalRow.matchingAttribution != null) restartRawReaderSession()
             if (restartFencedMismatch) {
                 if (pendingFenceStillActiveLocked(event, ownerAttribution)) {
                     restartRawReaderSession()
@@ -1175,6 +1187,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             )
         } else {
             val current = residence.value
+            val fetched = fetchedValueOfFailedSave?.takeIf { it.value == value }
+            if (fetched != null) fetchedValueOfFailedSave = null
             val envelope =
                 when {
                     matchingAttribution != null ->
@@ -1186,6 +1200,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             sourceAdoption = matchingAttribution.sourceAdoption,
                         )
 
+                    fetched != null && (current?.meta == null || current.value != value) ->
+                        ValueEnvelope(
+                            value = value,
+                            origin = fetched.origin,
+                            meta = fetched.meta,
+                            staleEpochAtCommit = fetched.staleEpochAtCommit,
+                        )
+
+                    current != null && current.value == value ->
+                        if (current.sourceAdoption == null) current else current.copy(sourceAdoption = null)
+
                     tag != null ->
                         ValueEnvelope(
                             value = value,
@@ -1193,9 +1218,6 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             meta = null,
                             staleEpochAtCommit = mutableState.value.staleEpoch,
                         )
-
-                    current != null && current.value == value ->
-                        if (current.sourceAdoption == null) current else current.copy(sourceAdoption = null)
 
                     else ->
                         ValueEnvelope(
@@ -1875,8 +1897,16 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 } catch (failure: Throwable) {
                     val exception = writeException(failure)
                     val atEpochMillis = wallClock.nowEpochMillis()
+                    save.success.value =
+                        SaveSuccess(
+                            freshnessVersions = successVisibility,
+                            lastSuccessSequenceAtLaunch = ticket.statusAtLaunch?.lastSuccessSequence,
+                            durablyStaleAtLaunch = ticket.statusAtLaunch?.durablyStale == true,
+                            bookkeeperThrew = true,
+                        )
                     withContext(NonCancellable) {
                         stateLock.withLock {
+                            fetchedValueOfFailedSave = stamped
                             terminalizeFailedWriteLocked(
                                 stamped = stamped,
                                 ticket = ticket,
@@ -2040,12 +2070,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             terminalizeFailedWriteLocked(
                                 stamped = stamped,
                                 ticket = ticket,
-                                disposition =
-                                    if (joint != null) {
-                                        FetchDisposition.JointWriteFailed
-                                    } else {
-                                        FetchDisposition.Cancelled
-                                    },
+                                disposition = FetchDisposition.Cancelled,
                             )
                             if (joint?.outcomeUnknown == true) forgetUnwatchedResidenceLocked()
                             if (joint == null || joint.outcomeUnknown) overtakeFetchLocked(olderFetch)
@@ -2058,12 +2083,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             terminalizeFailedWriteLocked(
                                 stamped = stamped,
                                 ticket = ticket,
-                                disposition =
-                                    if (joint != null) {
-                                        FetchDisposition.JointWriteFailed
-                                    } else {
-                                        FetchDisposition.Failed
-                                    },
+                                disposition = FetchDisposition.Failed,
                             )
                             if (joint?.outcomeUnknown == true) forgetUnwatchedResidenceLocked()
                             if (joint == null || joint.outcomeUnknown) overtakeFetchLocked(olderFetch)
@@ -2264,6 +2284,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val authoritativeRawSequence =
             matchingObservation?.rawSequence
 
+        fetchedValueOfFailedSave = null
         // RYW makes the successful writer the winner over every pre-close intermediate. Only the
         // exact captured matching token may later reuse this installed FETCHER envelope.
         installWriterEnvelopeLocked(value, stamped)
@@ -2297,6 +2318,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 envelope = residence.value,
                 consumedAttribution = consumedAttribution,
             )
+        // Another writer can have saved the last reported row after this write, and the source then
+        // reports nothing else. The row can also be older than this write, so query the source.
+        if (closed.phase.endedWithOtherRow()) queryAgainLocked()
         return DurableWriteResolution(
             successfulWriteSequence = closed.successfulWriteSequence,
             readerGen = closed.readerGen,
@@ -2363,9 +2387,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         disposition: FetchDisposition,
     ) {
         require(
-            disposition === FetchDisposition.Failed ||
-                disposition === FetchDisposition.JointWriteFailed ||
-                disposition === FetchDisposition.Cancelled,
+            disposition === FetchDisposition.Failed || disposition === FetchDisposition.Cancelled,
         )
         if (committingFetch === ticket) clearCommittingFetchLocked()
         val revoked = transition(mutableState.value, KeyEvent.RevokeAttribution)
@@ -6881,7 +6903,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
     /**
      * Restarts the sole reader after it discarded a row that may not be current: an unresolved
-     * committed-fence mismatch, or a row that matches a failed joint write.
+     * committed-fence mismatch, or a row that matches a failed write.
      */
     private class RestartRawReaderSession : RuntimeException()
 
@@ -6939,6 +6961,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             is ActiveRawPhase.Matching -> observation
             is ActiveRawPhase.OtherAfterMatching -> matchingObservation
         }
+
+    private fun ActiveRawPhase.endedWithOtherRow(): Boolean =
+        this is ActiveRawPhase.OtherBeforeMatching || this is ActiveRawPhase.OtherAfterMatching
 
     private data class WriteObservationBoundary(
         val readerGen: Long,
