@@ -260,8 +260,9 @@ class CommitAcknowledgementTest {
     fun retryThatRollsBack_doesNotBringBackAnOlderRow() = withHandle { store, handle ->
         suspend fun save(value: String) =
             handle.applyAcknowledgement(key, value, null, handle.captureFreshness(key))
-        save("before")
         store.stream(key, Freshness.LocalOnly).test {
+            // The store has seen that this source saves equal rows, so it doesn't read each one back.
+            save("before")
             awaitValue("before")
             source.readerStarted.first { started -> started }
             source.gates["accepted"] = CompletableDeferred()

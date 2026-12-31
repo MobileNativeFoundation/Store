@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import org.mobilenativefoundation.store6.core.seam.FetcherResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 
 /** Every save throws, although the source saved the value as a row that is not equal to it. */
@@ -31,7 +32,8 @@ class ChangedRowOfFailedSaveTest {
                 advanceTimeBy(SETTLE)
 
                 assertEquals(1, fetches, "$freshness, $case")
-                streams.forEach { assertEquals(listOf(before, "Error", "v1 changed"), it, "$freshness, $case") }
+                val results = setOf(listOf(before, "Error", "v1 changed"), listOf(before, "v1 changed", "Error"))
+                streams.forEach { assertTrue(it in results, "$freshness, $case: $it") }
                 store.close()
             }
         }
@@ -69,7 +71,7 @@ class ChangedRowOfFailedSaveTest {
                 advanceTimeBy(SETTLE)
 
                 assertEquals(2, fetches, "Change $index, $case")
-                assertEquals("v2 changed", results.last(), "Change $index, $case")
+                assertEquals("v2 changed", results.last { it != "Error" }, "Change $index, $case")
                 store.close()
             }
         }
@@ -100,8 +102,13 @@ class ChangedRowOfFailedSaveTest {
     private suspend fun forEachSource(check: suspend (ChangingSource, String) -> Unit) {
         for (row in listOf(null, "old")) {
             for (reportMillis in listOf(0L, 10L)) {
-                fetches = 0
-                check(ChangingSource(row, reportMillis), "first row $row, reported after $reportMillis ms")
+                for (throwMillis in listOf(0L, 1L, 20L)) {
+                    fetches = 0
+                    check(
+                        ChangingSource(row, reportMillis, throwMillis),
+                        "first row $row, reported after $reportMillis ms, throws after $throwMillis ms",
+                    )
+                }
             }
         }
     }
@@ -135,6 +142,7 @@ class ChangedRowOfFailedSaveTest {
     private class ChangingSource(
         firstRow: String?,
         private val reportMillis: Long,
+        private val throwMillis: Long,
     ) : SingleRowTestSourceOfTruth<String> {
         val row = MutableStateFlow(firstRow)
         private var deletions = 0
@@ -146,12 +154,14 @@ class ChangedRowOfFailedSaveTest {
             value: String,
         ) {
             row.value = "$value changed"
+            delay(throwMillis)
             error("The write failed.")
         }
 
         override suspend fun delete(key: TestKey) {
             deletions += 1
             row.value = "deleted $deletions"
+            delay(throwMillis)
             error("The deletion failed.")
         }
     }
