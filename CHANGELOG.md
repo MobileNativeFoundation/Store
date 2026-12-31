@@ -2,9 +2,140 @@
 
 ### Thank you to all our wonderful contributors and users
 
-## [6.0.0-alpha04] (unreleased)
+## [6.0.0-alpha04] (2026-12-31)
 
-This release targets January 2027.
+This release adds a Swift package for iOS and macOS apps, lets a server refuse a write for good, and
+fetches again if an app calls `invalidate` while a fetch runs. It also fixes bugs in `store6-core`,
+`store6-mutations`, and `store6-mutations-sqldelight`. It adds no Maven artifacts. To upgrade, change
+the version of `store6-bom`, or of each Store 6 artifact, to `6.0.0-alpha04`. If you have an
+exhaustive `when` over `MutationFailureKind`, a custom `MutationJournalStorage`, or a fetcher that
+calls `invalidate`, read **Behavior** first.
+
+The next alpha, `6.0.0-alpha05`, targets January 2027. [STABILITY.md](STABILITY.md#cadence)
+describes the release cadence.
+
+**New features**
+
+* The [Swift package](store6-swift/README.md) `Store6` is for iOS 15 and macOS 12 or later, and for
+  apps without Kotlin code. `Store` keeps a server's values on the device. `MutationStore` also
+  accepts changes while the device is offline and sends them later. `StoreReader` shows a value in
+  SwiftUI. An app adds the package with Swift Package Manager, by the URL of this repository and the
+  exact version `6.0.0-alpha04`. Mac apps need Apple silicon. ([#835](https://github.com/MobileNativeFoundation/Store/issues/835))
+* `MutationServer.push` can throw `MutationRejectedException` for a write that the server refuses for
+  good, for example with HTTP 422. The store moves the write to `deadLetters()` with the new failure
+  kind `MutationFailureKind.REJECTED`, and the write no longer blocks later writes in its namespace.
+  Before, the store sent such a write again without a limit.
+
+**Behavior**
+
+* If you call `invalidate`, `invalidateNamespace`, or `invalidateAll` while a fetch of the key runs,
+  the answer of that fetch no longer clears the stale mark. Open streams fetch once more after it, and
+  without an open stream the next read does. More calls during one fetch still lead to one more fetch
+  in total. Before, the store could keep a value that is older than the call.
+  Don't call these functions in a fetcher. If the fetch succeeds, it still clears the stale mark that
+  its own fetcher set for its own key. But open streams can fetch without a pause if the fetch fails,
+  if the call runs in another coroutine scope, such as an application scope or `runBlocking`, or if the
+  fetchers of two or more keys make each other's keys stale.
+  Thanks to [arminazimi](https://github.com/arminazimi) for this fix.
+  ([#900](https://github.com/MobileNativeFoundation/Store/issues/900))
+* A stream that emitted a value with `refreshing = true` now always reports when that fetch ends. If
+  the stream's own fetch fails or is answered "not modified", the stream emits `Error` or
+  `Revalidated`, as before. If the server answered that the value no longer exists, a stream without
+  a pending write emits `Loading`, as before. In the other cases without a new value, it emits the same
+  value with `refreshing = false`. Before, it could emit nothing in these cases, for example if a fetch
+  of another caller failed, was cancelled, or returned "not modified". A `MaxAge` or `MustBeFresh`
+  stream whose value was invalidated or got too old in the meantime emits `Loading` and fetches again.
+  ([#911](https://github.com/MobileNativeFoundation/Store/issues/911))
+* Breaking: `MutationFailureKind` has a new value, `REJECTED`, so an exhaustive `when` over it needs a
+  branch. An earlier version of Store can't use a journal that holds a write with this failure. Before
+  an app goes back to an earlier version, it must discard those writes with `discardDeadLetter`.
+* `MutationJournalStorageContractKit` has a new test,
+  `causalLowerSuccessor_retiresWhileAnEarlierWriteHoldsThePrefix`. If your custom
+  `MutationJournalStorage` requires the retirement prefix to advance when a write with a lower sequence
+  replaces a tombstone, allow the prefix to stay the same.
+
+**Bug fixes**
+
+* A fetch that is running when the store saves an accepted write no longer replaces the written value.
+  The store drops the answer of that fetch, and fetches again if a read or stream still needs a fetched
+  value. This applies to offline writes that the server accepted, to `RealtimeMessage.Upsert`, and to
+  direct calls of `StoreWriteHandle`.
+  ([#893](https://github.com/MobileNativeFoundation/Store/issues/893))
+* When a drain resumes a write that the server already accepted, it no longer replaces or deletes a
+  newer value from a fetch that started after the server's answer arrived. After an app restart, this
+  applies to values that the reopened store fetched. If the store can't tell whether a fetched value is
+  newer, it saves the accepted value and marks the key stale.
+  ([#839](https://github.com/MobileNativeFoundation/Store/issues/839))
+* A write that the server redirects to a deleted key no longer blocks its namespace while an earlier
+  write in any namespace is queued or is in `deadLetters()`. A journal that is already blocked recovers
+  at the next `drain()`. ([#848](https://github.com/MobileNativeFoundation/Store/issues/848))
+* If the server answers "not modified" to two or more callers of the same key at almost the same time,
+  the callers no longer keep each other fetching without a pause.
+  ([#918](https://github.com/MobileNativeFoundation/Store/issues/918))
+* A stream no longer stays on `Loading` after another caller's fetch is answered "not modified". If a
+  `CachedOrFetch` or `StaleIfError` stream shows no value when such an answer arrives, it emits `Data`
+  before `Revalidated`. ([#929](https://github.com/MobileNativeFoundation/Store/issues/929))
+* An open stream shows a saved value that the source of truth reports only after a fetch was answered
+  "not modified". ([#884](https://github.com/MobileNativeFoundation/Store/issues/884))
+* An open stream emits its value again when the reader of the source of truth works again after a
+  failure, even if the value did not change. Before, `Error` stayed the last result.
+  ([#874](https://github.com/MobileNativeFoundation/Store/issues/874))
+* If a custom `Bookkeeper` throws in `recordSuccess`, an open stream no longer stops for good, and it
+  shows the saved value in addition to the error.
+  ([#871](https://github.com/MobileNativeFoundation/Store/issues/871),
+  [#873](https://github.com/MobileNativeFoundation/Store/issues/873))
+* If the bookkeeper can't record a successful fetch, an open stream no longer fetches without a pause
+  after `invalidate`. The bookkeepers for SQLDelight and Room were affected too, for example when the
+  database was busy. ([#872](https://github.com/MobileNativeFoundation/Store/issues/872))
+* An open stream no longer misses queued writes after two saves of the same value that run close
+  together, for example a fetch and an accepted write.
+  ([#903](https://github.com/MobileNativeFoundation/Store/issues/903))
+* A stream of a mutation store that is starting no longer misses a write that is queued for its key
+  when a write for another key is queued right after it.
+  ([#887](https://github.com/MobileNativeFoundation/Store/issues/887))
+
+**Not in this release**
+
+* Store 5 interop targets 6.0.0-alpha05.
+
+**Known limitations**
+
+* The known limitations in the release notes of
+  [6.0.0-alpha01](https://github.com/MobileNativeFoundation/Store/releases/tag/v6.0.0-alpha01),
+  [6.0.0-alpha02](https://github.com/MobileNativeFoundation/Store/releases/tag/v6.0.0-alpha02), and
+  [6.0.0-alpha03](https://github.com/MobileNativeFoundation/Store/releases/tag/v6.0.0-alpha03) still
+  apply, except those that the alpha03 notes list as fixed and these, which this release fixes: #848,
+  #871, #872, #874, #884, and #893. The limitation about an accepted write that a drain saves again
+  (#839) is fixed for a fetch that starts after the server's answer. The cases that remain are in
+  [STABILITY.md](STABILITY.md#mutations).
+* A `MaxAge` or `MustBeFresh` stream that gets a "not modified" answer before it has emitted a value can
+  emit `Revalidated` without the value.
+  ([#920](https://github.com/MobileNativeFoundation/Store/issues/920))
+* In rare timings, a stream can still miss a saved value after a "not modified" answer.
+  ([#921](https://github.com/MobileNativeFoundation/Store/issues/921))
+* If an app calls `invalidate` on one key every few milliseconds while other callers keep fetching that
+  key, a new stream can stay on `Loading` until the calls pause. The fix for #918 makes this more
+  frequent for `CachedOrFetch` and `StaleIfError` streams.
+* If the app stops after the store prepared a write and before it sent the write, and the server then
+  redirects the key of that write, the write can block its namespace for good.
+  Each `drain()` then throws and does not reach the other namespaces.
+  ([#919](https://github.com/MobileNativeFoundation/Store/issues/919))
+* If a row reads back from the source of truth different from the value that the store wrote, an open
+  stream fetches without a pause.
+  ([#948](https://github.com/MobileNativeFoundation/Store/issues/948))
+* The Meeseeks drain scheduler does not work on JS. Use `InProcessDrainScheduler` from
+  `store6-mutations-drain` there.
+  ([#942](https://github.com/MobileNativeFoundation/Store/issues/942))
+
+**Community issues**
+
+* Closes [#541](https://github.com/MobileNativeFoundation/Store/issues/541). In Store 6, an open stream
+  emits a value that the app writes through `StoreWriteHandle`, and a fetch that was already running
+  does not replace it. The tests are `writeHandle_apply_emitsSotData_withoutFetch` in
+  [StoreRuntimeTest](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/StoreRuntimeTest.kt)
+  and `olderAnswer_neverReplacesTheWrite` in
+  [WriteDuringFetchConformanceTest](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/WriteDuringFetchConformanceTest.kt). Store 5 is
+  unchanged.
 
 ## [6.0.0-alpha03] (2026-12-26)
 

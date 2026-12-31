@@ -44,7 +44,7 @@ final class ReadTests: XCTestCase {
         check(await server.fetchCount == 2)
     }
 
-    func testARunningFetchCountsForAnInvalidation() async throws {
+    func testAnInvalidationDuringAFetchLeadsToAnotherFetch() async throws {
         let server = FakeServer(note)
         let store = NoteStore(server)
         let key = note.key
@@ -56,7 +56,26 @@ final class ReadTests: XCTestCase {
         await server.set { $0.isSlow = false }
         _ = try await fresh
         _ = try await store.get(key)
-        check(await server.fetchCount == 2)
+        try await waitUntil { await server.fetchCount == 3 }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        _ = try await store.get(key)
+        check(await server.fetchCount == 3)
+    }
+
+    func testAFetchThatInvalidatesItsOwnValueIsNotRepeated() async throws {
+        let server = FakeServer(note)
+        let holder = StoreHolder()
+        let store = Store<NoteKey, Note>(storage: .memory) { key, etag in
+            let store = await holder.store
+            try await store?.invalidate(key)
+            try await store?.invalidateAll()
+            return try await server.fetch(key, etag: etag)
+        }
+        await holder.set(store)
+        _ = await first(store.stream(note.key)) { $0.value != nil && !$0.isFetching }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        check(await server.fetchCount == 1)
+        await holder.set(nil)
     }
 
     func testShowsARunningFetch() async throws {
@@ -359,4 +378,11 @@ private final class MainQueueRecorder: @unchecked Sendable {
         guard isMainQueue else { return }
         lock.withLock { _ = names.insert(name) }
     }
+}
+
+/// Lets a `fetch` closure use the store that calls it.
+private actor StoreHolder {
+    private(set) var store: Store<NoteKey, Note>?
+
+    func set(_ store: Store<NoteKey, Note>?) { self.store = store }
 }

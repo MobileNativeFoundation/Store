@@ -1,7 +1,7 @@
 # Platform targets
 
 This page lists the Kotlin targets of each Store 6 library and the platform limitations that affect
-how you use them. For the 6.0.0-alpha03 coordinates, see the [quickstart](./quickstart.md#install).
+how you use them. For the 6.0.0-alpha04 coordinates, see the [quickstart](./quickstart.md#install).
 For API tiers, see the [stability policy](../../STABILITY.md).
 
 ## Library targets
