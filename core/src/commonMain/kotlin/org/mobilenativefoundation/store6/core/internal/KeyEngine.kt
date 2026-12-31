@@ -5016,6 +5016,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         ) {
             if (initialTicket != null) {
                 watchedTicket = initialTicket
+                requestedEpoch = maxOf(requestedEpoch, initialTicket.staleEpochAtLaunch)
                 if (initialPlan !is FetchPlan.Skip) {
                     lastRevalidationRequestedRevision = initialTicket.requestRevision
                 }
