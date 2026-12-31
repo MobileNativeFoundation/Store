@@ -28,6 +28,8 @@ internal class SwiftValue private constructor(
     private val delegate: StoreDelegate,
     lazySwift: Lazy<Any?>,
     private val lazyJson: Lazy<String>,
+    /** Whether the value is the answer of a fetch. */
+    val isFetched: Boolean = false,
 ) {
     /** The Swift object, or null if this version of the app can't decode the JSON. */
     val swift: Any? by lazySwift
@@ -51,8 +53,9 @@ internal class SwiftValue private constructor(
         fun ofSwift(
             value: Any,
             delegate: StoreDelegate,
+            isFetched: Boolean = false,
         ): SwiftValue =
-            SwiftValue(delegate, lazyOf(value), lazy { delegate.encodeValue(value).orThrow() })
+            SwiftValue(delegate, lazyOf(value), lazy { delegate.encodeValue(value).orThrow() }, isFetched)
 
         fun ofJson(
             json: String,

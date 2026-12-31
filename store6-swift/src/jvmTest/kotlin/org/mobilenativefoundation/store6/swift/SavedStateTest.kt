@@ -281,6 +281,65 @@ class SavedStateTest {
         }
 
     @Test
+    fun theAnswerOfAPushFromBeforeARestartIsOutOfDate() =
+        runBlocking {
+            for (newKey in listOf(null, "server-a")) {
+                var fetches = 0
+                val isPushing = CompletableDeferred<Unit>()
+                val app = FakeApp()
+                app.onFetch = { _, _ ->
+                    fetches++
+                    FetchAnswer.Value("milk, tea", etag = null)
+                }
+                app.onPush = {
+                    isPushing.complete(Unit)
+                    awaitCancellation()
+                }
+                val engine = open(app)
+                engine.mutate("a", Edit.Append("milk"))
+                val push = async(Dispatchers.Default) { runCatching { engine.pushPendingWrites() } }
+                isPushing.await()
+                engine.close()
+                push.await()
+
+                app.onPush = { PushAnswer.Saved("milk", etag = null, key = newKey?.let { EncodingAnswer(it, null) }) }
+                val next = StoreEngine(app, directory, pushesAutomatically = false)
+                assertEquals(true, next.pushPendingWrites())
+                assertEquals("milk", next.get("a", ReadPolicy.LocalOnly))
+                assertEquals(0, fetches)
+                assertEquals("milk, tea", next.get("a", ReadPolicy.StaleIfError))
+                next.close()
+                folder.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun theServerConfirmsOnlyTheValueThatItCompared() =
+        runBlocking {
+            var fetches = 0
+            val app =
+                FakeApp(
+                    onFetch = { _, etag ->
+                        fetches++
+                        if (etag == null) {
+                            FetchAnswer.Value("milk, tea", etag = "1")
+                        } else {
+                            // The store does this if it saves the answer of a push now.
+                            sql("UPDATE store6_swift_value SET payload = 'milk', is_invalidated = 1")
+                            FetchAnswer.NotModified
+                        }
+                    },
+                )
+            val engine = open(app)
+            engine.get("a")
+            engine.get("a", ReadPolicy.MustBeFresh)
+            assertEquals(2, fetches)
+            engine.get("a", ReadPolicy.StaleIfError)
+            assertEquals(3, fetches)
+            engine.close()
+        }
+
+    @Test
     fun fetchesAgainIfThePushIsAnsweredWhileAFetchEnds() =
         runBlocking {
             val fetches = MutableStateFlow(emptyList<String>())

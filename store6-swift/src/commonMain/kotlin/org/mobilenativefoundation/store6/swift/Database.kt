@@ -16,12 +16,8 @@ import kotlinx.coroutines.flow.update
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
-import org.mobilenativefoundation.store6.core.InternalStoreApi
-import org.mobilenativefoundation.store6.core.StoreKey
-import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.Fetcher
 import org.mobilenativefoundation.store6.core.seam.StoreTelemetry
-import org.mobilenativefoundation.store6.core.seam.TransactionParticipant
 import org.mobilenativefoundation.store6.mutations.MutationAcceptance
 import org.mobilenativefoundation.store6.mutations.MutationConflictResolution
 import org.mobilenativefoundation.store6.mutations.MutationFailureKind
@@ -115,11 +111,8 @@ internal class Database(
     private var knownAliases = emptyMap<String, String>()
     private var settledWrites = -1L
 
-    /** The keys whose next saved value is out of date from the start. */
-    private val staleKeys = MutableStateFlow(emptySet<String>())
-
-    /** The keys that came with the answer of a push and are not saved yet. */
-    private val newKeys = MutableStateFlow(emptySet<String>())
+    /** Tells which answers of pushes are out of date. */
+    val pushes = PushLog()
 
     init {
         this.driver.run(
@@ -138,18 +131,13 @@ internal class Database(
             readQuery = { key -> ValueQuery(this.driver, key.json, delegate) },
             writeRow = { key, value ->
                 noteChange(key.json)
-                val isStale = if (key.json in staleKeys.getAndUpdate { it - key.json }) 1L else 0L
-                // The Kotlin store marks each new key as stale. Without a row, nothing has fetched it before.
-                val isKnownKey = if (key.json in newKeys.getAndUpdate { it - key.json }) 0L else 1L
+                val isInvalidated = !value.isFetched && pushes.isAnswerOutdated(key.json) { hasRow(key.json) }
                 this.driver.run(
-                    "INSERT OR REPLACE INTO $VALUES " +
-                        "VALUES (?, ?, ?, ? AND (? OR EXISTS (SELECT 1 FROM $VALUES WHERE id = ?)))",
+                    "INSERT OR REPLACE INTO $VALUES VALUES (?, ?, ?, ?)",
                     key.json,
                     value.json,
                     now(),
-                    isStale,
-                    isKnownKey,
-                    key.json,
+                    if (isInvalidated) 1L else 0L,
                 )
             },
             deleteRow = { key ->
@@ -182,11 +170,7 @@ internal class Database(
             fetcher(app)
             telemetry(app)
             persistence(source)
-            bookkeeper(
-                ObservedBookkeeper(SqlDelightBookkeeper(this@Database.driver, transacter)) { key ->
-                    staleKeys.update { it + key.canonicalId() }
-                },
-            )
+            bookkeeper(SqlDelightBookkeeper(this@Database.driver, transacter))
             journalStorage(journal)
             requireAtomicAcknowledgement()
             conflicts { merge { _, _, theirs -> app.resolveConflict(theirs.orNull()) } }
@@ -328,26 +312,36 @@ internal class Database(
         }
     }
 
-    /** Call this before the Kotlin store saves a value under a key that the server has just assigned. */
-    fun noteNewKey(key: String) {
-        newKeys.update { it + key }
-    }
-
     /** Fetches the value, or waits for a fetch that is already running. */
     suspend fun fetch(key: String) {
         store.get(SwiftKey(key), Freshness.MustBeFresh)
     }
 
-    /** Notes that the server confirmed the value, which the Kotlin store saves only in its own table. */
-    suspend fun confirm(key: String) {
+    /**
+     * Notes that the server confirmed this value, which the Kotlin store saves only in its own table. Does
+     * nothing if the answer of a push has replaced the value.
+     */
+    suspend fun confirm(
+        key: String,
+        value: SwiftValue,
+    ) {
         source.withTransaction {
             noteChange(key)
-            driver.run("UPDATE $VALUES SET fetched_at = ?, is_invalidated = 0 WHERE id = ?", now(), key)
+            driver.run(
+                "UPDATE $VALUES SET fetched_at = ?, is_invalidated = 0 WHERE id = ? AND payload = ?",
+                now(),
+                key,
+                value.json,
+            )
         }
     }
 
-    /** Marks one value as out of date, or all values if [key] is null. */
+    /**
+     * Marks one value as out of date, or all values if [key] is null. If a push waits for its answer, that
+     * answer is out of date too.
+     */
     suspend fun invalidate(key: String?) {
+        pushes.noteInvalidation(key)
         source.withTransaction {
             noteChange(key)
             if (key == null) {
@@ -383,6 +377,7 @@ internal class Database(
 
     suspend fun discard(id: String) {
         store.discardDeadLetter(id)
+        pushes.end(id)
     }
 
     suspend fun requeue(id: String) {
@@ -397,6 +392,16 @@ internal class Database(
     fun closeDriver() {
         driver.close()
     }
+
+    private fun hasRow(key: String): Boolean =
+        driver
+            .executeQuery(
+                identifier = null,
+                sql = "SELECT 1 FROM $VALUES WHERE id = ?",
+                mapper = { cursor -> cursor.next() },
+                parameters = 1,
+            ) { bindString(0, key) }
+            .value
 
     private fun deleteValues() {
         noteChange(null)
@@ -460,19 +465,107 @@ internal fun presence(value: SwiftValue?): MutationPresence<SwiftValue> =
     if (value == null) MutationPresence.Absent else MutationPresence.Present(value.also { it.json })
 
 /**
- * Reports each key that the Kotlin store marks as stale. The Kotlin store does this just before it saves
- * the answer of a push, if a fetch can have saved a newer value. If that save is cancelled, the mark
- * stays for the next saved value, which costs one more fetch.
+ * Knows for each push whether something newer than its answer can have arrived since it began: the answer
+ * of a fetch, or a call of `invalidate`. The answer of the push is then out of date.
  */
-@OptIn(InternalStoreApi::class)
-private class ObservedBookkeeper(
-    private val bookkeeper: SqlDelightBookkeeper,
-    private val onStale: (StoreKey) -> Unit,
-) : Bookkeeper by bookkeeper,
-    TransactionParticipant by bookkeeper {
-    override suspend fun markStale(key: StoreKey) {
-        bookkeeper.markStale(key)
-        onStale(key)
+internal class PushLog {
+    private enum class State {
+        CURRENT,
+
+        /** The server has just given the value this key. */
+        NEW_KEY,
+
+        /** A fetch found no value. */
+        NOT_FOUND,
+        OUTDATED,
+    }
+
+    private class Push(
+        val writeId: String,
+        val state: State,
+    )
+
+    /** The newest push of each key. */
+    private val pushes = MutableStateFlow(emptyMap<String, Push>())
+
+    /**
+     * Call this before each push. If the store pushes a write again after an error, this keeps what is
+     * known since the first try, because the server can have applied the write then.
+     */
+    fun begin(
+        writeId: String,
+        key: String,
+    ) {
+        pushes.update { if (it[key]?.writeId == writeId) it else it + (key to Push(writeId, State.CURRENT)) }
+    }
+
+    /** Call this for a push that can have begun before the store was opened. */
+    fun continueFromEarlierLaunch(
+        writeId: String,
+        key: String,
+    ) {
+        pushes.update { it + (key to Push(writeId, State.OUTDATED)) }
+    }
+
+    /** Call this when a fetch has returned an answer, before the Kotlin store saves it. */
+    fun noteFetch(
+        key: String,
+        hasFound: Boolean,
+    ) {
+        if (hasFound) return noteNewerValue(key)
+        pushes.update { pushes ->
+            val push = pushes[key]
+            if (push == null || push.state == State.OUTDATED) return@update pushes
+            pushes + (key to Push(push.writeId, State.NOT_FOUND))
+        }
+    }
+
+    /** Call this if the app marks a value as out of date, or all values if [key] is null. */
+    fun noteInvalidation(key: String?) = noteNewerValue(key)
+
+    private fun noteNewerValue(key: String?) {
+        pushes.update { pushes ->
+            // This includes the new key if the server has just given the value one.
+            val writeId = key?.let(pushes::get)?.writeId
+            pushes.mapValues { (_, push) ->
+                if (key == null || push.writeId == writeId) Push(push.writeId, State.OUTDATED) else push
+            }
+        }
+    }
+
+    /** Call this if the server gives a value a new key, before the Kotlin store saves the value. */
+    fun noteNewKey(
+        writeId: String,
+        key: String,
+    ) {
+        pushes.update { pushes ->
+            // The server can have a value with the new key even if a fetch with the old key found none.
+            val isOutdated = pushes.values.any { it.writeId == writeId && it.state == State.OUTDATED }
+            pushes + (key to Push(writeId, if (isOutdated) State.OUTDATED else State.NEW_KEY))
+        }
+    }
+
+    /** Whether the answer of the newest push of this key is out of date. That of an unknown push can be. */
+    fun isAnswerOutdated(
+        key: String,
+        hasRow: () -> Boolean,
+    ): Boolean =
+        when (pushes.value[key]?.state) {
+            State.CURRENT -> false
+            // Without a row, nothing has saved a newer value with this key yet.
+            State.NEW_KEY -> hasRow()
+            State.NOT_FOUND, State.OUTDATED, null -> true
+        }
+
+    /** Whether the answer of this deletion is out of date. That of an unknown push can be. */
+    fun isDeletionOutdated(writeId: String): Boolean =
+        pushes.value.values
+            .firstOrNull { it.writeId == writeId }
+            ?.state != State.CURRENT
+
+    /** Call this when the store saved the answer or discarded the write, or if the server changed nothing. */
+    fun end(writeId: String) {
+        pushes.update { pushes -> pushes.filterValues { it.writeId != writeId } }
     }
 }
 
