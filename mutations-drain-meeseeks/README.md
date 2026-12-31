@@ -27,14 +27,14 @@ repositories {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
             implementation("org.mobilenativefoundation.store:store6-mutations-drain-meeseeks")
         }
     }
 }
 ```
 
-Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-mutations-drain-meeseeks:6.0.0-alpha03`.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-mutations-drain-meeseeks:6.0.0-alpha04`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
 This artifact publishes Android, JVM, `iosArm64`, `iosSimulatorArm64`, `iosX64`, and JS.
