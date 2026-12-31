@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.mobilenativefoundation.store.store5.Clear
 import org.mobilenativefoundation.store.store5.MutableStore
 import org.mobilenativefoundation.store.store5.StoreReadRequest
 import org.mobilenativefoundation.store.store5.StoreReadResponse
@@ -81,7 +82,8 @@ import org.mobilenativefoundation.store.core5.ExperimentalStoreApi as Experiment
  * - The success callbacks of a request run only if its own `write` succeeds. Store 5 also runs them
  *   when a later call sends the write. An exception that a callback throws reaches the caller of
  *   `write`. Store 5 only logs it.
- * - `clear` removes the saved value but keeps unsent writes of the key.
+ * - `clear` removes the saved value but keeps unsent writes of the key, which Store 5 loses. As in
+ *   Store 5, a cast to [Clear.All] gives a `clear` for all keys. In this view, it keeps unsent writes too.
  * - If `push` itself writes to this view, that write is only queued, and its response is an error. This
  *   works only for a `push` that this view started. In a `push` that other code started with
  *   [MutationStore.drain], a write to this view never returns, and a read of the key that is sent may
@@ -107,7 +109,8 @@ private class Store5MutableView<Key : Any, K : StoreKey, V : Any>(
     private val store: MutationStore<K, V>,
     private val replace: MutatorRef<K, V, V>,
     private val toStoreKey: (Key) -> K,
-) : MutableStore<Key, V> {
+) : MutableStore<Key, V>,
+    Clear.All {
     private val reads = store.asStore5Store(toStoreKey)
     private val turns = MutableStateFlow(emptyMap<String, Mutex>())
 
@@ -137,6 +140,11 @@ private class Store5MutableView<Key : Any, K : StoreKey, V : Any>(
 
     override suspend fun clear(key: Key) {
         store.clear(toStoreKey(key))
+    }
+
+    /** [MutableStore] does not declare this, but code can cast a store of Store 5 to [Clear.All]. */
+    override suspend fun clear() {
+        store.clearAll()
     }
 
     private suspend fun send(
@@ -223,10 +231,13 @@ private class Store5MutableView<Key : Any, K : StoreKey, V : Any>(
         oldest: PendingIntent,
     ): Boolean = store.pending(key).firstOrNull()?.isUnchangedSince(oldest) == true
 
-    private suspend fun hasFailedWriteOfOtherKey(key: K): Boolean =
-        store.pendingWrites().any {
-            it.attempt > 0 && it.namespace == key.namespace.value && it.canonicalId != key.canonicalId()
+    /** If the server redirected [key], its writes are queued under another id than that of [key]. */
+    private suspend fun hasFailedWriteOfOtherKey(key: K): Boolean {
+        val own = store.pending(key).firstOrNull() ?: return false
+        return store.pendingWrites().any {
+            it.attempt > 0 && it.namespace == own.namespace && it.canonicalId != own.canonicalId
         }
+    }
 
     private fun PendingIntent.isUnchangedSince(before: PendingIntent): Boolean =
         mutationId == before.mutationId && attempt == before.attempt && state == before.state

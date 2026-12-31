@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import org.mobilenativefoundation.store.store5.Clear
 import org.mobilenativefoundation.store.store5.MutableStore
 import org.mobilenativefoundation.store.store5.StoreReadRequest
 import org.mobilenativefoundation.store.store5.StoreReadResponse
@@ -438,6 +439,29 @@ class Store5MutableStoreTest {
             assertEquals(mapOf(1 to "a", 2 to "c"), backend.server)
         }
 
+    @Test
+    fun writeOfARedirectedKeyIsBlockedOnlyByOtherKeys() =
+        runTest {
+            val backend = Backend()
+            val store = view(this, backend)
+            backend.answer = { MutationPresentAck(it, null, UserKey(101)) }
+            assertEquals("success a", store.write(1, "a").describe())
+            backend.answer = { MutationPresentAck(it, null, null) }
+
+            backend.failure = { IllegalArgumentException("down") }
+            assertEquals("error down", store.write(1, "b").describe())
+            backend.failure = { null }
+            assertEquals("success c", store.write(1, "c").describe())
+            assertEquals("c", backend.server[101])
+
+            backend.failure = { key -> if (key == 2) IllegalArgumentException("down") else null }
+            store.write(2, "d")
+            assertEquals(
+                "error The write is queued behind another write that is not sent yet.",
+                store.write(1, "e").describe(),
+            )
+        }
+
     /** Writes of several keys at random times, partly while other code drains the store as a worker does. */
     @Test
     fun overlappingWritesOfOtherKeysAreEachSentOnceAndSucceed() =
@@ -577,6 +601,37 @@ class Store5MutableStoreTest {
             runCurrent()
 
             assertEquals(null, backend.rows.value[1])
+        }
+
+    @Test
+    fun clearOfAllKeysRemovesEverySavedValue() =
+        onBoth { store, backend ->
+            store.write(1, "a")
+            store.write(2, "b")
+
+            assertIs<Clear.All>(store).clear()
+            runCurrent()
+
+            assertEquals(emptyMap(), backend.rows.value)
+        }
+
+    @Test
+    fun clearOfAllKeysKeepsAnUnsentWrite() =
+        runTest {
+            val backend = Backend()
+            val store = view(this, backend)
+            store.write(1, "a")
+            backend.failure = { IllegalArgumentException("down") }
+            store.write(1, "b")
+
+            assertIs<Clear.All>(store).clear()
+
+            assertEquals(null, backend.rows.value[1])
+            assertEquals(listOf("b"), shown(store, StoreReadRequest.localOnly(1)))
+            backend.failure = { null }
+            backend.posts.clear()
+            assertEquals("success c", store.write(1, "c").describe())
+            assertEquals(listOf("1=b", "1=c"), backend.posts)
         }
 
     @Test
