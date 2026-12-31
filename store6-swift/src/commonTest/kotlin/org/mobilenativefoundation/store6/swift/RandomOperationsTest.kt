@@ -185,7 +185,7 @@ class RandomOperationsTest {
                     5 -> engine.pushPendingWrites { _, _ -> finish() }
                     6 -> engine.clear(key) { finish() }
                     7 -> engine.reset { finish() }
-                    8 -> engine.invalidateAll { finish() }
+                    8 -> engine.invalidateAll({ finish() })
                 }
                 delay(random.nextInt(500).microseconds)
             }

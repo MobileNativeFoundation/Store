@@ -8,6 +8,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -141,7 +142,7 @@ internal class RealStore<K : StoreKey, V : Any>(
             durably("invalidateNamespace", "namespace '${namespace.value}'") {
                 bookkeeper.advanceStaleWatermark(namespace)
             }
-            acknowledgementCoordinator.advanceNamespaceFreshness(namespace.value)
+            advanceFreshness { acknowledgementCoordinator.advanceNamespaceFreshness(namespace.value) }
         }
         registry.forEachResident(namespace.value) { engine -> engine.invalidateResident() }
     }
@@ -152,9 +153,26 @@ internal class RealStore<K : StoreKey, V : Any>(
             durably("invalidateAll", "all namespaces") {
                 bookkeeper.advanceGlobalStaleWatermark()
             }
-            acknowledgementCoordinator.advanceGlobalFreshness()
+            advanceFreshness { acknowledgementCoordinator.advanceGlobalFreshness() }
         }
         registry.forEachResident(namespace = null) { engine -> engine.invalidateResident() }
+    }
+
+    /**
+     * Runs [advance] while its maintenance fence is held. If a running fetcher is the caller, its
+     * own answer covers the invalidation, so that the fetch does not lead to another fetch of the
+     * same key. The running fetches of other keys do not cover it.
+     */
+    private suspend fun advanceFreshness(advance: () -> Unit) {
+        val running = currentCoroutineContext()[RunningFetch]
+        val before = running?.let { acknowledgementCoordinator.freshnessVersions(it.namespace) }
+        advance()
+        if (running != null && before != null) {
+            running.ticket.coverOwnInvalidation(
+                before = before,
+                after = acknowledgementCoordinator.freshnessVersions(running.namespace),
+            )
+        }
     }
 
     override suspend fun clear(key: K) {

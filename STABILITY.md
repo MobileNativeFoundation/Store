@@ -55,9 +55,9 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
 | `store6-mutations-drain` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. Same graduation as `store6-mutations`. | alpha02 |
 | `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, and JVM only. Graduates to stable at 6.0.0 if [#831](https://github.com/MobileNativeFoundation/Store/issues/831) and [#891](https://github.com/MobileNativeFoundation/Store/issues/891) are fixed. Otherwise it stays experimental, and 6.0.0 does not wait for it. | alpha02 |
-| `store6-swift` | Experimental. Swift package for iOS and macOS apps, published on GitHub and not on Maven Central. | alpha04 (target) |
+| `store6-swift` | Experimental. Swift package for iOS and macOS apps, published on GitHub and not on Maven Central. | alpha04 |
 
-`store5-interop` targets 6.0.0-alpha05 and is not in alpha03.
+`store5-interop` targets 6.0.0-alpha05 and is not in alpha04.
 
 Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points
 for fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
@@ -131,11 +131,11 @@ You can check the public API of any release from its tag.
   [`core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/`](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/)
   (`*ConformanceTest.kt`).
 
-## 8. Mutations at 6.0.0-alpha03
+## 8. Mutations at 6.0.0-alpha04
 
 <a id="mutations"></a>
 
-The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha03.
+The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha04.
 
 ### (a) The tier
 

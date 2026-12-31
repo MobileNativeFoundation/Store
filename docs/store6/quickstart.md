@@ -1,6 +1,6 @@
 # Quickstart
 
-> Store 6 is in alpha. The latest release is **6.0.0-alpha03**, on Maven Central. APIs can change
+> Store 6 is in alpha. The latest release is **6.0.0-alpha04**, on Maven Central. APIs can change
 > before the beta01 freeze candidate.
 
 Store needs two things from you: a key that identifies what you want, and a fetcher that knows how
@@ -20,7 +20,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha03")
+    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha04")
 }
 ```
 
@@ -30,7 +30,7 @@ In a Kotlin Multiplatform module, declare it in `commonMain`:
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha03")
+            implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha04")
         }
     }
 }
@@ -43,7 +43,7 @@ BOM pins every Store 6 library of a release to the same version:
 
 ```kotlin
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-core")
     implementation("org.mobilenativefoundation.store:store6-sqldelight")
     testImplementation("org.mobilenativefoundation.store:store6-testing")
@@ -56,7 +56,7 @@ In a Kotlin Multiplatform module, import the BOM through `project.dependencies.p
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
             implementation("org.mobilenativefoundation.store:store6-core")
         }
         commonTest.dependencies {
@@ -66,7 +66,7 @@ kotlin {
 }
 ```
 
-The 6.0.0-alpha03 BOM covers these 19 libraries. The artifact table in
+The 6.0.0-alpha04 BOM covers these 19 libraries. The artifact table in
 [STABILITY.md](../../STABILITY.md) gives the tier of each one.
 
 | Artifact | What it is |

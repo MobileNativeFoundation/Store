@@ -88,15 +88,21 @@ public class StoreEngine internal constructor(
             inStore({ throw StoreFailure(EngineFailureKind.MISSING, "The store was reset.") }) { get(key, policy) }
         }
 
+    /** [fetchId] is the id from [StoreDelegate.fetch] if the app's function for that fetch calls this. */
     public fun invalidate(
         key: String,
         completion: (EngineFailure?) -> Unit,
+        fetchId: Long = 0,
     ) {
-        run(completion) { invalidate(key) }
+        run(completion) { invalidate(key, fetchId) }
     }
 
-    public fun invalidateAll(completion: (EngineFailure?) -> Unit) {
-        run(completion) { invalidateAll() }
+    /** See [invalidate]. */
+    public fun invalidateAll(
+        completion: (EngineFailure?) -> Unit,
+        fetchId: Long = 0,
+    ) {
+        run(completion) { invalidateAll(fetchId) }
     }
 
     public fun clear(
