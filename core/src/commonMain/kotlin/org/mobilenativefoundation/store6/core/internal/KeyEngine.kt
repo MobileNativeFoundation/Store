@@ -6286,7 +6286,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
 
                 // The overlay can stop hiding a value that a `MaxAge` stream accepts.
-                (publicHasValue || ageLimit != null) &&
+                (publicHasValue || ageLimit != null || authorization.base.envelope == null) &&
                     ready.base.projectsFor(authorization.base) ->
                     renderProjectionLocked(authorization, ready.projection)
             }
@@ -7105,9 +7105,13 @@ private class ProjectionBase<V : Any>(
     fun matches(other: ProjectionBase<V>): Boolean =
         envelope === other.envelope && revision == other.revision
 
-    /** True for [other] itself, and for a 304 refresh of the value that [other] carries. */
+    /**
+     * True for [other] itself, for a 304 refresh of the value that [other] carries, and if neither
+     * has a value. A reader raises the revision each time it reports that the row is absent.
+     */
     fun projectsFor(other: ProjectionBase<V>): Boolean =
         matches(other) ||
+            (envelope == null && other.envelope == null) ||
             (envelope?.directRevalidationOwner != null &&
                 other.envelope != null &&
                 envelope.value === other.envelope.value)
