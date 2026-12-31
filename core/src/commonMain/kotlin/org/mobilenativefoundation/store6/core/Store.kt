@@ -100,8 +100,7 @@ public interface Store<K : StoreKey, out V : Any> {
      * fetch succeeds, it clears the stale mark that its own fetcher set for its own key. In these
      * cases a key can stay stale, and active streams can fetch again without end:
      * - The fetch fails.
-     * - The fetcher makes the call in another coroutine scope, such as an application scope or
-     *   `runBlocking`.
+     * - The fetcher makes the call in another coroutine scope, such as an application scope.
      * - The fetchers of two or more keys make each other's keys stale.
      *
      * @param key the key to invalidate
