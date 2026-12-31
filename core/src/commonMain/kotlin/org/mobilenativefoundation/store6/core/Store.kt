@@ -221,6 +221,14 @@ public interface Store<K : StoreKey, out V : Any> {
      *
      * `close()` does not wait for the cancelled work. A save to the source of truth that has
      * already started can still finish after `close()` returns.
+     *
+     * Before you close a database that this store uses, wait until nothing uses it anymore. On native
+     * targets, using a closed database can crash the process. Two kinds of work can still use it:
+     * - Background work, such as saving a fetched value. To wait for it, pass a scope with its own
+     *   [kotlinx.coroutines.Job] to [StoreBuilder.parentScope], and call `cancelAndJoin` on that job.
+     * - Your own calls, such as [get], [invalidate] and [clear], and your collections of [stream]. They
+     *   use the database in the coroutine that makes them, and that job doesn't wait for them. Wait
+     *   for those coroutines too.
      */
     public fun close()
 }

@@ -8,10 +8,13 @@ package org.mobilenativefoundation.store6.room
 import app.cash.turbine.test
 import app.cash.turbine.withTurbineTimeout
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -91,7 +94,7 @@ internal class RoomStoreSubstitutionConformanceTest {
         val sharedClock = TestWallClock()
         val rigA = Rig(database, sharedClock)
         val storeA = rigA.store()
-        var storeB: Store<RoomKitKey, String>? = null
+        var storeB: RigStore? = null
         try {
             rigA.fetcher.enqueue(keyA, FetcherResult.Success("v1", etag = "e1"))
             assertEquals("v1", storeA.get(keyA))
@@ -116,7 +119,7 @@ internal class RoomStoreSubstitutionConformanceTest {
         val rigA = Rig(database, sharedClock)
         val storeA = rigA.store()
         val conditionalGate = FetchGate(blockFromInvocation = 2)
-        var storeB: Store<RoomKitKey, String>? = null
+        var storeB: RigStore? = null
         try {
             rigA.fetcher.enqueue(keyA, FetcherResult.Success("v1", etag = "e1"))
             assertEquals("v1", storeA.get(keyA))
@@ -194,7 +197,7 @@ internal class RoomStoreSubstitutionConformanceTest {
         val rigA = Rig(database, sharedClock)
         val storeA = rigA.store()
         val refetchGate = FetchGate()
-        var storeB: Store<RoomKitKey, String>? = null
+        var storeB: RigStore? = null
         try {
             rigA.fetcher.enqueue(keyA, FetcherResult.Success("v1"))
             assertEquals("v1", storeA.get(keyA))
@@ -470,7 +473,7 @@ internal class RoomStoreSubstitutionConformanceTest {
         val sharedClock = TestWallClock(startEpochMillis = 0L)
         val rigA = Rig(database, sharedClock)
         val storeA = rigA.store()
-        var storeB: Store<RoomKitKey, String>? = null
+        var storeB: RigStore? = null
         try {
             rigA.fetcher.enqueue(keyA, FetcherResult.Success("v1"))
             assertEquals("v1", storeA.get(keyA))
@@ -538,7 +541,7 @@ private class Rig(
     fun store(
         fetchGate: FetchGate? = null,
         planningValidator: FreshnessValidator? = null,
-    ): Store<RoomKitKey, String> {
+    ): RigStore {
         val installedFetcher =
             if (fetchGate == null) {
                 fetcher
@@ -553,15 +556,33 @@ private class Rig(
                     }
                 }
             }
-        return org.mobilenativefoundation.store6.core.store {
-            fetcher(installedFetcher)
-            persistence(this@Rig.sourceOfTruth())
-            bookkeeper(this@Rig.bookkeeper())
-            wallClock(this@Rig.wallClock)
-            if (planningValidator != null) {
-                freshnessValidator(planningValidator)
+        val storeParent = Job()
+        val store =
+            org.mobilenativefoundation.store6.core.store<RoomKitKey, String> {
+                parentScope(CoroutineScope(storeParent))
+                fetcher(installedFetcher)
+                persistence(this@Rig.sourceOfTruth())
+                bookkeeper(this@Rig.bookkeeper())
+                wallClock(this@Rig.wallClock)
+                if (planningValidator != null) {
+                    freshnessValidator(planningValidator)
+                }
             }
-        }
+        return RigStore(store, storeParent)
+    }
+}
+
+private class RigStore(
+    private val store: Store<RoomKitKey, String>,
+    private val storeParent: Job,
+) : Store<RoomKitKey, String> by store {
+    /**
+     * Closes the store and waits until its cancelled work ends. `Store.close` doesn't wait. On
+     * native targets the process crashes if that work still uses the database when it is closed.
+     */
+    suspend fun closeAndSettleForTest() {
+        store.close()
+        storeParent.cancelAndJoin()
     }
 }
 
@@ -610,10 +631,6 @@ private class FetchGate(
             release.await()
         }
     }
-}
-
-private suspend fun Store<*, *>.closeAndSettleForTest() {
-    close()
 }
 
 // Turbine's 3s default would nest inside the 25s shadow. Raising the Turbine deadline above
