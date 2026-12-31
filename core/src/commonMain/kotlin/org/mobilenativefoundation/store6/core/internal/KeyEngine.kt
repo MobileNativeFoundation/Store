@@ -3179,19 +3179,20 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /** Coherent state/residence snapshot used at public delivery boundaries. */
     private suspend fun residenceSnapshot(): ResidenceSnapshot<V> {
         val status = readStatus()
-        return stateLock.withLock {
-            ResidenceSnapshot(
-                state = mutableState.value,
-                envelope = residence.value,
-                confirmedWriterEnvelope = rawCommitResolution?.envelope,
-                revision = residenceRevision,
-                status = status,
-                nowEpochMillis = wallClock.nowEpochMillis(),
-                projectionBase = projectionBaseLocked(residence.value, residenceRevision),
-                needsReread = residenceNeedsRereadLocked(),
-            )
-        }
+        return stateLock.withLock { residenceSnapshotLocked(status) }
     }
+
+    private fun residenceSnapshotLocked(status: KeyStatus?): ResidenceSnapshot<V> =
+        ResidenceSnapshot(
+            state = mutableState.value,
+            envelope = residence.value,
+            confirmedWriterEnvelope = rawCommitResolution?.envelope,
+            revision = residenceRevision,
+            status = status,
+            nowEpochMillis = wallClock.nowEpochMillis(),
+            projectionBase = projectionBaseLocked(residence.value, residenceRevision),
+            needsReread = residenceNeedsRereadLocked(),
+        )
 
     /** Distinguishes a newer semantic residence from a same-envelope reader replay. */
     @Suppress("UNCHECKED_CAST")
@@ -4247,10 +4248,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 replacementClassification@ while (!initialPublicDeliveryCompleted) {
                     val candidate = effectiveTicket ?: break
                     if (candidate === ticket && observedOuterOutcome != null) break
-                    snapshot = residenceSnapshot()
+                    val status = readStatus()
+                    // Under one lock, so that no commit can land between the two reads.
+                    val disposition =
+                        stateLock.withLock {
+                            snapshot = residenceSnapshotLocked(status)
+                            candidate.disposition.value
+                        }
                     collectorPlan = collectorPlanFor(snapshot, memoryEnvelope, memoryRevision)
                     plan = collectorPlan.plan
-                    val disposition = candidate.disposition.value
                     if (disposition is FetchDisposition.InFlight) break
                     val originalServableBaseline =
                         candidate === ticket &&
