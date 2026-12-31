@@ -83,10 +83,10 @@ If the versions differ, ask the agent to check each API against the Store 6 sour
 for your version. The skills say where to find the API list for each release.
 
 To install the same skills every time, put a full commit hash in place of `store6` in the address.
-This one is the commit of 6.0.0-alpha03:
+This one is the commit of 6.0.0-alpha04:
 
 ```sh
-npx skills add https://github.com/MobileNativeFoundation/Store/tree/d12bafa9f39d40e4af966a316dc1bd6ca444d4c1/plugins/store
+npx skills add https://github.com/MobileNativeFoundation/Store/tree/00b2c7f419ccb727f54e40e07f46426c699a2376/plugins/store
 ```
 
 The CLI records the commit that it installed in `skills-lock.json`.
@@ -222,7 +222,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/compose.md
 
 Source kind: source-synced; source path: compose/README.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 This module integrates Store 6 with Compose Multiplatform. Everything here is `@ExperimentalStoreApi`.
 The seam it consumes is a freeze candidate and is not frozen. See [STABILITY.md](https://store.mattramotar.dev/llms/store6/stability.md).
@@ -349,14 +349,14 @@ repositories {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
             implementation("org.mobilenativefoundation.store:store6-compose")
         }
     }
 }
 ```
 
-Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-compose:6.0.0-alpha03`.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-compose:6.0.0-alpha04`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mattramotar.dev/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
 
 ---
@@ -468,16 +468,18 @@ The artifact sets the scope of the compatibility promise. **SemVer applies to th
 breaking change to an `@ExperimentalStoreApi` surface in a minor release doesn't violate SemVer,
 because that surface never had the guarantee.
 
-In 6.0.0-alpha03, the split is:
+In 6.0.0-alpha04, the split is:
 
 * **`store6-core`** is on the stable track. The API is **not frozen** until the beta01 freeze
   candidate.
 * **Every other artifact with an API surface** is experimental (`@ExperimentalStoreApi`). This
   includes `store6-testing`, the `store6-sqldelight`, `store6-room`, and `store6-compose` adapters,
   `store6-mutations`, and the devtools and drain artifacts. Every public symbol in
-  `store6-mutations` carries the marker. See the [graduation criteria in the stability
-  policy](https://store.mattramotar.dev/docs/store6/stability#mutations), and the [mutations overview](https://store.mattramotar.dev/llms/store6/mutations.md)
-  for its journaled write model.
+  `store6-mutations` carries the marker. Its graduation to stable is planned for 6.0.0. See the
+  [conditions in the stability policy](https://store.mattramotar.dev/docs/store6/stability#mutations), and the [mutations
+  overview](https://store.mattramotar.dev/llms/store6/mutations.md) for its journaled write model.
+* **The [Swift package](https://store.mattramotar.dev/docs/store6/guides/swift#use-the-swift-package)** is experimental. It is
+  published on GitHub and not on Maven Central.
 
 The [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) has the full artifact table, release targets, and
 the deprecation cycle.
@@ -491,10 +493,9 @@ you opt in explicitly to implement one. `TransactionParticipant` is `@InternalSt
 the adapters that ship with Store may implement it. The seam is the exception to the separate
 artifacts rule above, which is why it sits inside an artifact on the stable track.
 
-The `Overlay` and `StoreWriteHandle` surfaces freeze only after the atomicity work on the
-acknowledgement path is complete. If that work isn't complete at beta01, those two ship as
-`@ExperimentalStoreApi` outside the frozen tier, and the rest of core freezes. See the
-[roadmap](https://store.mattramotar.dev/llms/store6/roadmap.md) for the freeze timeline.
+The atomicity work on the acknowledgement path shipped in 6.0.0-alpha03, so `Overlay` and
+`StoreWriteHandle` can freeze with the rest of core at beta01. Their final shapes are planned for
+6.0.0-alpha05. See the [roadmap](https://store.mattramotar.dev/llms/store6/roadmap.md) for the freeze timeline.
 
 `FetcherResult` is also in the seam package and carries the same marker. Any code that names it needs
 the opt in, including a `fetcherOfResult` lambda.
@@ -629,7 +630,7 @@ failure. See [Memory, eviction, and store lifecycle](https://store.mattramotar.d
    `Missing`. A `get` that starts later, or a `stream`, fetches again.
 3. **A fetcher that returns `FetcherResult.Deleted`.** The remote value was deleted. Store clears
    the resident value and forgets its freshness, and streams and waiters receive `Missing`. The
-   deletion doesn't trigger a refetch.
+   deletion doesn't trigger a refetch, unless the app invalidated the key while the fetch ran.
 4. **A fetcher that returns `FetcherResult.NotModified` with no resident value.** There is no value
    to revalidate, so the read fails with `Missing`.
 5. **A custom validator that returns `Skip` with no resident value.** If you install a custom
@@ -838,6 +839,18 @@ Concurrent readers of one key share one fetch, and all of them observe its outco
 arrives while a fetch is in flight joins it instead of starting a second one. This holds even when
 the callers pass different `Freshness` policies. Cancelling one waiter doesn't cancel the shared
 fetch. The work commits, and the next caller reuses it.
+
+Two events during a fetch change what its answer counts for:
+
+* **An invalidation.** Store saves the answer but keeps the stale mark, because the server can have
+  read the data before your change. An open stream then fetches once more. If no stream is open, the next
+  read fetches.
+* **A write that the server accepted**, such as an offline write. Store drops the answer, because it
+  can be older than the write. A read or stream that still needs a fetched value fetches again. If the
+  server accepts another write during that second fetch, `MustBeFresh` and `MaxAge` serve the written
+  value.
+
+[Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md) lists both rules.
 
 ## Read typed metadata with StoreMeta
 
@@ -1129,12 +1142,14 @@ vocabulary behind `StoreResult.Error` and `StoreException`.
   resident value, the stream emits `Loading`.
 * **`Data(value, origin, age, isStale, refreshing)`**: a value, with its source, the time since it
   was committed, whether it is stale, and whether a fetch was in flight for the key when Store
-  emitted the result. A value is stale when it is invalidated, past the age bound of the policy, or
+  emitted the result. If Store will drop the answer of that fetch because of a later write,
+  `refreshing` is `true` only if the stream then fetches again. A value is stale when it is invalidated, past the age bound of the policy, or
   missing freshness metadata.
 * **`Revalidated(age)`**: the not modified result of a conditional fetch. The server confirmed that
   the current value is still fresh, and Store refreshed its metadata. `age` is the time since the
   last commit, measured at revalidation. Store emits no new `Data` frame, because there is no new
-  value.
+  value. If the last value that the stream emitted differs from the confirmed one, or if a
+  `CachedOrFetch` or `StaleIfError` stream shows no value, the stream emits `Data` first.
 * **`Error(error, servedStale)`**: a retrieval failure, with a structured `StoreError` and whether
   Store served a stale value with it.
 
@@ -1152,6 +1167,12 @@ users.stream(UserKey("1")).take(2).collect { result ->
     }
 }
 ```
+
+After a `Data` frame with `refreshing = true`, the stream always reports the end of that fetch. If
+the stream's own fetch brings no new value, it emits `Error` or `Revalidated`. If a fetch of another
+caller brings no new value, the stream emits the same value again with `refreshing = false`. So you
+can use `refreshing` for a loading indicator. [Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md)
+describes the cases in which the stream emits `Loading` instead.
 
 ## Read the origin
 
@@ -1248,7 +1269,8 @@ closed, or a fetch that it waits for throws a `CancellationException`. It keeps 
 values:
 
 * **Refetches after invalidation.** After `invalidate(key)`, an active stream observes the
-  refetched data.
+  refetched data. If a fetch was already running, Store saves its answer, the value stays stale, and
+  one more fetch follows.
 * **The missing value after a clear.** After `clear(key)`, an active stream observes `Loading`,
   because the value is gone, and then the refetched data.
 * **Refetches of an old value.** With `Freshness.MaxAge`, an active stream fetches again each time
@@ -1311,7 +1333,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/contributing.md
 
 Source kind: source-synced; source path: CONTRIBUTING.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 This document explains how to contribute to Store.
 
@@ -1360,7 +1382,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/graphql.md
 
 Source kind: source-synced; source path: graphql/README.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 A fetcher kit for GraphQL operations on Store 6. A store built with this module is a document
 cache: each execution of one GraphQL operation, identified by operation name plus canonical
@@ -1385,12 +1407,12 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-graphql")
 }
 ```
 
-Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-graphql:6.0.0-alpha03`.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-graphql:6.0.0-alpha04`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mattramotar.dev/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
 
 ## First result
@@ -1528,7 +1550,7 @@ BOM to keep them on the same version as `store6-core`:
 
 ```kotlin
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-devtools")
     implementation("org.mobilenativefoundation.store:store6-devtools-inspector")
 }
@@ -1583,14 +1605,14 @@ keep the order `origin`, `fetch_ms`, then `error`, and each event writes only th
 
 There are six event kinds:
 
-| `evt`             | Additional fields   | Meaning                                        |
-| ----------------- | ------------------- | ---------------------------------------------- |
-| `fetch_started`   | none                | A fetch attempt started.                       |
-| `fetch_succeeded` | `fetch_ms`          | A fetch committed or revalidated successfully. |
-| `fetch_failed`    | `fetch_ms`, `error` | A fetch ended with an error.                   |
-| `serve`           | `origin`            | A public read served a visible value.          |
-| `invalidate`      | none                | Invalidation completed.                        |
-| `clear`           | none                | Clearing completed.                            |
+| `evt`             | Additional fields   | Meaning                                                                                              |
+| ----------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `fetch_started`   | none                | A fetch attempt started.                                                                             |
+| `fetch_succeeded` | `fetch_ms`          | A fetch committed or revalidated successfully, or Store dropped its answer because of a later write. |
+| `fetch_failed`    | `fetch_ms`, `error` | A fetch ended with an error.                                                                         |
+| `serve`           | `origin`            | A public read served a visible value.                                                                |
+| `invalidate`      | none                | Invalidation completed.                                                                              |
+| `clear`           | none                | Clearing completed.                                                                                  |
 
 `error` is one of `Fetch`, `Persistence`, `Conversion`, `FreshnessUnsatisfiable`, `Conflict`, or
 `Missing`. The logger formats the line and calls its emitter synchronously on the handler's thread.
@@ -1869,7 +1891,8 @@ Durable facts stay in Store state and bookkeeping.
 
 The flow never completes, even after `Store.close()`. Scope collection to the extension's own
 lifecycle and cancel it there. Purge sweeps, watermarks that cover keys that aren't resident,
-external source of truth changes, and superseded fetches emit no key event.
+external source of truth changes, superseded fetches, and fetches whose answer Store dropped because
+of a later write emit no key event.
 
 ## Write through StoreRuntime and StoreWriteHandle
 
@@ -1885,9 +1908,15 @@ instead of assuming that every `Store` implementation has an engine runtime.
 
 `StoreWriteHandle.apply(key, value)` writes through the configured source of truth under the
 engine write lock. Streams observe the committed value as `Data(origin = SOT)`. It doesn't fetch,
-call the network, or record bookkeeping success. A persistence failure other than cancellation
-throws a `StoreException` with `StoreError.Persistence`, keeps the cause, and leaves engine state
-unchanged.
+call the network, or record bookkeeping success. If a fetch is already running for the key, Store
+drops its answer, because the answer can be older than the write. A read or stream that still needs a
+fetched value then fetches again. A persistence failure other than cancellation
+throws a `StoreException` with `StoreError.Persistence`, keeps the cause, and leaves the resident
+value and its metadata unchanged. If the write can have been saved, Store still drops the answer of
+the running fetch.
+
+A fetcher that calls the write handle for its own key is a special case. The KDoc of
+`StoreWriteHandle` describes when Store keeps the answer of that fetcher.
 
 `markStale(key)` behaves like `Store.invalidate(key)`, including the key event and the
 invalidation telemetry callback. `confirmFresh(key, etag)` records bookkeeping success when a
@@ -1959,7 +1988,7 @@ affects the stream like this:
 | `null`         | value, not null           | Emit overlay data, which is an optimistic create                                 |
 | `null`         | `null`                    | Preserve confirmed absence                                                       |
 
-For an overlay value, `refreshing` reflects the live fetch slot. Overlays never project
+For an overlay value, Store computes `refreshing` as for a confirmed value. Overlays never project
 `Store.get`. They affect only `stream`.
 
 The three argument overload adds `adoption`, a `SourceAdoption` identity. The engine passes an
@@ -2178,8 +2207,10 @@ resident value is still current. Store refreshes its metadata and uses the retur
 the recorded tag when `NotModified.etag` is `null`.
 
 A not modified response emits one `StoreResult.Revalidated(age)` frame and clears durable
-staleness. It doesn't emit a redundant `Data` frame, because no new value was fetched. If there is
-no resident value to revalidate, `NotModified` produces `StoreError.Missing`. The
+staleness. It doesn't emit a redundant `Data` frame, because no new value was fetched. A stream that
+doesn't show the confirmed value yet emits `Data` first. If an invalidation arrived during the fetch,
+the value stays stale and one more fetch follows. If there is no resident value to revalidate,
+`NotModified` produces `StoreError.Missing`. The
 [read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md) explains why you handle `Revalidated` with
 `Loading`, `Data`, and `Error`.
 
@@ -2191,7 +2222,8 @@ the ETag.
 
 Return `FetcherResult.Deleted` when the server says the value no longer exists. Store clears the
 resident value, forgets its freshness metadata, and reports `StoreError.Missing` to streams and
-waiters. The deletion doesn't schedule a refetch.
+waiters. The deletion doesn't schedule a refetch, unless the app invalidated the key while the fetch
+ran. An open stream then fetches once more.
 
 `Deleted` reports what the backend says. To remove a value from the caller, use `clear`. See
 [Invalidate or clear](https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md) for its behavior.
@@ -2233,6 +2265,14 @@ retry, how long to wait, and when a fallback is safe.
 A fetcher must cooperate with coroutine cancellation. It must not write Store residence,
 persistence, or bookkeeping directly. Return one `FetcherResult` from the suspend call, and let the
 engine apply it.
+
+Don't call `invalidate`, `invalidateNamespace`, or `invalidateAll` in a fetcher. If the fetch
+succeeds, it still clears the stale mark that its own fetcher set for its own key. But with such a
+call, open streams can fetch without a pause in these cases:
+
+* The fetch fails.
+* The call runs in another coroutine scope, such as an application scope or `runBlocking`.
+* The fetchers of two or more keys make each other's keys stale.
 
 A fetcher returns one result. If a push or streaming source produces later values, write them
 through the configured source of truth instance. Its active readers observe changes made through
@@ -2561,17 +2601,41 @@ Markdown: https\://store.mattramotar.dev/llms/store6/guides/swift.md
 
 Source kind: site-authored; source path: content/docs/store6/guides/swift.mdx
 
-This page describes the names, sealed type bridges, coroutine wrappers, and flattened value types
-that Swift code sees through the Objective-C export and SKIE. The repository commits generated
-dumps of both bridges.
+A Swift app can use Store 6 in two ways. An app without Kotlin code adds the Swift package. An app
+that has its own Kotlin framework calls Store's Kotlin API through that framework.
+
+## Use the Swift package
+
+The Swift package `Store6` is for iOS 15 and macOS 12 or later. It has its own Swift API: `Store`
+keeps a server's values on the device, `MutationStore` also accepts changes while the device is
+offline and sends them later, and `StoreReader` shows a value in SwiftUI. The first version with this
+package is 6.0.0-alpha04.
+
+Add it with Swift Package Manager:
+
+```swift
+.package(url: "https://github.com/MobileNativeFoundation/Store", exact: "6.0.0-alpha04")
+```
+
+Pin the exact version, because the API can change in each alpha. Mac apps need Apple silicon. The
+[package's README](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/store6-swift/README.md)
+has the setup in Xcode, examples, and the limits.
+
+If your app has its own Kotlin framework, the package can't use a store from it. Use the Kotlin API
+instead. The rest of this page is about that API.
+
+## Call the Kotlin API
+
+The following sections describe the names, sealed type bridges, coroutine wrappers, and flattened
+value types that Swift code sees through the Objective-C export and SKIE. The repository commits
+generated dumps of both bridges.
 
 > **Note**
 >
 > `store6-core` is on the stable track, but its API is not frozen until the beta01 freeze candidate.
 > The seam package is a freeze candidate and is not frozen. Every public `store6-mutations` symbol is
-> `@ExperimentalStoreApi`, including symbols visible through generated Swift. `store6-swift`, a
-> separate Swift package that wraps the core, is not in 6.0.0-alpha03. See [Stability and
-> compatibility](https://store.mattramotar.dev/llms/store6/stability.md) for the tiers.
+> `@ExperimentalStoreApi`, including symbols visible through generated Swift. The Swift package is
+> experimental too. See [Stability and compatibility](https://store.mattramotar.dev/llms/store6/stability.md) for the tiers.
 
 ## Switch on sealed hierarchies
 
@@ -2932,7 +2996,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/important-defaults.md
 
 Source kind: source-synced; source path: docs/store6/important-defaults.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 This page lists how a `store { fetcher { … } }` with no other configuration behaves (see the
 [Quickstart](https://store.mattramotar.dev/llms/store6/quickstart.md)). Where an item names a test in parentheses, that conformance test
@@ -3089,6 +3153,14 @@ the store lifecycle.
 * **Cancelling a waiter does not cancel the shared fetch.** The work commits and the next caller
   reuses it (`cancelledWaiterDoesNotCancelSharedFetch`,
   `getAfterStreamCommitted_servesResidentValueWithoutRefetch`).
+* **A fetch does not replace a later write.** If Store saves a write that the server accepted, such
+  as an offline write, while an older fetch runs, it drops the answer of that fetch, because the
+  answer can be older than the write (`olderAnswer_neverReplacesTheWrite`). A read or stream that
+  still needs a fetched value then fetches again (`mustBeFreshGet_fetchesAgain`,
+  `stream_fetchesAgain_whenTheKeyIsInvalidatedAfterTheWrite`). If a write overtakes that fetch too,
+  `MustBeFresh` and `MaxAge` serve the written value, even if it is stale
+  (`mustBeFreshGet_writesDuringTwoFetches_returnsTheLastWrite`,
+  `streamThatWithholdsStaleValues_showsTheWritesAfterTwoDroppedAnswers`).
 
 ## Emission
 
@@ -3109,6 +3181,24 @@ kinds and origins.
   Every collector eventually observes the latest row (`everyCollector_eventuallyObservesLatestRow`).
 * **A `NotModified` response surfaces as exactly one `Revalidated(age)`** and clears staleness. It does not
   surface as a redundant `Data` frame (`conditionalRefetch_notModified_emitsOwnerRevalidatedAndClearsStaleness`).
+  If the last value that the stream emitted differs from the confirmed one, for example because the source of
+  truth reports the row of a save late, the stream emits `Data` with the confirmed value first
+  (`ownNotModifiedAnswer_showsTheSavedValueFirst`). A `CachedOrFetch` or `StaleIfError` stream that shows
+  no value also emits `Data` first. After a clear, it shows the value again
+  (`streamsShowTheSameValueAgainAfterAClear`).
+* **A stream reports the end of a fetch.** If the stream emitted `Data` with `refreshing = true` and
+  another caller's fetch ends without a new value, for example because it failed, the stream emits the
+  value again with `refreshing = false` (`otherCallersFetchWithoutANewValue_endsRefreshing`). If the
+  stream's own fetch ends that way, it emits only `Error` or `Revalidated` (`ownFetch_isReportedOnce`).
+  If the server answered that the value no longer exists, a stream without a pending write emits
+  `Loading` instead of the value, also after its own fetch.
+  A `MaxAge` or `MustBeFresh` stream that may no longer show the value emits `Loading` and fetches
+  again.
+* **A stream emits its value again after a reader error.** If the reader of the source of truth fails, an
+  open stream emits `Error`. When the reader works again, the stream emits its current value, even if
+  that value did not change (`unchangedValue_isEmittedAgain`). It does not do so if another result,
+  such as a fetch error, came after the reader error
+  (`fetchThatFailsDuringTheOutage_staysTheLastResult`).
 * **A stream that starts after a clear starts absent or loading and never replays data from before the clear**
   (`clear_thenNewStreamEmitsLoadingNeverStaleReplay`,
   `clearNamespace_thenNewStreamEmitsLoadingNeverPreClearData`). A clear that races a fetch in flight
@@ -3116,6 +3206,9 @@ kinds and origins.
 * **Invalidation reaches live streams**, and survives a burst of 10,000 invalidations without losing the
   final staleness (`invalidate_activeStream_observesRefetchedData`,
   `invalidate_burstOf10k_convergesWithoutLosingFinalStaleness`).
+* **A fetch that runs during an invalidation does not clear the stale mark.** One more fetch follows
+  (`invalidateDuringInFlightFetch_isNotClearedByFetchSuccess`). See
+  [Invalidate or clear](https://store.mattramotar.dev/docs/store6/invalidate-vs-clear#what-invalidate-does).
 
 ## Reader grace
 
@@ -3146,7 +3239,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md
 
 Source kind: source-synced; source path: docs/store6/invalidate-vs-clear.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 * **`invalidate` marks a value stale.** Store keeps the value and refetches it for active streams,
   or on the next read.
@@ -3170,9 +3263,15 @@ Three properties matter here:
 * **The stale mark lasts until a later successful fetch or revalidation clears it.** The bookkeeper
   holds the mark. With a durable bookkeeper, the mark also survives a process restart. The default
   bookkeeper is held in memory.
-* **A fetch in flight satisfies an invalidation.** If that fetch succeeds, its result clears the
-  stale mark and Store does not fetch again, even if the server read the data before your change. If
-  that fetch fails, the value stays stale, and active streams fetch again.
+* **A fetch in flight does not satisfy an invalidation.** The server can have read the data before
+  your change, so Store saves the answer of that fetch but keeps the stale mark. Active streams then
+  fetch once more, and without an active stream the next read does. More `invalidate` calls during the
+  same fetch still lead to one more fetch in total. The value also stays stale if that fetch fails, or
+  if Store drops its answer because of a later write. Don't call
+  `invalidate`, `invalidateNamespace`, or `invalidateAll` in a fetcher. If the fetch succeeds, it still
+  clears the stale mark that its own fetcher set for its own key. But active streams can fetch without
+  a pause if the fetch fails, if the call runs in another coroutine scope, such as an application scope
+  or `runBlocking`, or if the fetchers of two or more keys make each other's keys stale.
 * **A live collector observes the refetch**, not a gap. A burst of 10,000 invalidations converges
   without losing the final staleness.
 
@@ -3315,7 +3414,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/key-design.md
 
 Source kind: source-synced; source path: docs/store6/key-design.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 You design the key for each store, because only you know how your data is shaped.
 
@@ -3531,7 +3630,7 @@ already has a manager and other workers, add this registration to the existing b
 
 This JVM wiring expects `appContext`, the built `users` store, and `scope` from the host. The
 [source
-file](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain-meeseeks/src/jvmTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/meeseeks/docs/MeeseeksWiringDocsSnippet.kt)
+file](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/mutations-drain-meeseeks/src/jvmTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/meeseeks/docs/MeeseeksWiringDocsSnippet.kt)
 has the full imports. Add `@OptIn(ExperimentalStoreApi::class)` to the enclosing function, or
 `@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)` to the file. The
 annotation inside the snippet applies only to the declaration after it.
@@ -3597,7 +3696,7 @@ coordinator watch. Two mistakes break this setup:
   Read the manager only when WorkManager creates a worker.
 
 For the code and the manifest entry, see the [Android host
-example](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain-meeseeks/README.md#android)
+example](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/mutations-drain-meeseeks/README.md#android)
 and the [Meeseeks 1.1.2 Android
 guide](https://github.com/matt-ramotar/meeseeks/blob/v1.1.2/docs/platforms/android.md). Android
 supports the `requiresNetwork` and `requiresCharging` constraints. WorkManager can still defer an
@@ -3607,7 +3706,7 @@ journal lets a later run resume from the same pending intent.
 ## Set up iOS
 
 Initialize one manager at application scope and register `StoreDrainPayload`, as in the [iOS host
-example](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain-meeseeks/README.md#ios).
+example](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/mutations-drain-meeseeks/README.md#ios).
 Complete the host configuration in the [Meeseeks 1.1.2 iOS
 guide](https://github.com/matt-ramotar/meeseeks/blob/v1.1.2/docs/platforms/ios.md), including the
 app refresh and processing background modes. Add both Meeseeks identifiers to
@@ -3632,12 +3731,12 @@ rebuild the durable store, register the same name, and then start the watch or r
 
 ## Compare platform behavior
 
-| Platform | Scheduler         | Constraint handling                                    | What to expect                                                                                                                                     |
-| -------- | ----------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Android  | WorkManager       | Supports `requiresNetwork` and `requiresCharging`.     | WorkManager defers work until constraints and the system's background policy allow it. Doze and app restrictions can extend the delay.             |
-| iOS      | `BGTaskScheduler` | Supports `requiresNetwork` and `requiresCharging`.     | The OS grants runs on a best effort basis. A reconnect in the foreground and recovery after a force quit need a host trigger or the next app open. |
-| JVM      | Quartz            | Network and charging constraints fail at registration. | Scheduled drains run while the process is alive. Pending tasks run after the next start from the same working directory.                           |
-| JS       | Meeseeks runner   | Network and charging constraints fail at registration. | Nothing runs beyond the live page or process. Use `InProcessDrainScheduler`.                                                                       |
+| Platform | Scheduler         | Constraint handling                                    | What to expect                                                                                                                                                                       |
+| -------- | ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Android  | WorkManager       | Supports `requiresNetwork` and `requiresCharging`.     | WorkManager defers work until constraints and the system's background policy allow it. Doze and app restrictions can extend the delay.                                               |
+| iOS      | `BGTaskScheduler` | Supports `requiresNetwork` and `requiresCharging`.     | The OS grants runs on a best effort basis. A reconnect in the foreground and recovery after a force quit need a host trigger or the next app open.                                   |
+| JVM      | Quartz            | Network and charging constraints fail at registration. | Scheduled drains run while the process is alive. Pending tasks run after the next start from the same working directory.                                                             |
+| JS       | None              | Network and charging constraints fail at registration. | The scheduler doesn't work on JS, although the artifact has a JS target. Use `InProcessDrainScheduler`. See [issue 942](https://github.com/MobileNativeFoundation/Store/issues/942). |
 
 The adapter forwards the two properties of `DrainConstraints`. It doesn't expose every Meeseeks
 precondition or scheduling option. The same activation can be delivered more than once. Passes are
@@ -3675,8 +3774,8 @@ If the pass runs but sends nothing, the write's retry backoff can still be open.
 ### Registration rejects the default constraints
 
 `DrainConstraints` defaults `requiresNetwork` to `true`. The JVM and JS reject that constraint in
-`coordinator.register` instead of dropping it. Set both flags to `false` only when that is correct
-for your host, or use `InProcessDrainScheduler`.
+`coordinator.register` instead of dropping it. On the JVM, set both flags to `false` if that is
+correct for your host, or use `InProcessDrainScheduler`. On JS, use `InProcessDrainScheduler`.
 
 ### Pending work disappears after a restart
 
@@ -3993,15 +4092,15 @@ when (result) {
 ## Add Store 6 next to Store 4
 
 Store 6 artifacts use the group `org.mobilenativefoundation.store` and packages under
-`org.mobilenativefoundation.store6.*`. 6.0.0-alpha03 is on Maven Central. See
+`org.mobilenativefoundation.store6.*`. 6.0.0-alpha04 is on Maven Central. See
 [Install](https://store.mattramotar.dev/docs/store6/quickstart#install) in the quickstart.
 
 Store 6 makes no coexistence promise for Store 4. If your Store 4 dependency still resolves, keep
 it while you add the `store6-*` artifacts, and move one complete screen at a time.
 
 The coexistence promise starts with Store 5. Store 5 and Store 6 artifacts can sit side by side
-for the whole 6.x major. The only interop artifact is `store5-interop`, which targets 6.0.0 and is
-not in alpha03. There is no Store 4 interop artifact.
+for the whole 6.x major. The only interop artifact is `store5-interop`, which targets 6.0.0-alpha05
+and is not in alpha04. There is no Store 4 interop artifact.
 
 ## Next steps
 
@@ -4031,7 +4130,7 @@ in one build and migrate one screen at a time.
 Store 5 stays available throughout 6.x. At 6.0.0, Store 5 moves to maintenance that ships only
 fixes, and its end of life date is published then.
 
-`store5-interop` is supported for all of 6.x. It targets 6.0.0 and is not in alpha03. Until it
+`store5-interop` is supported for all of 6.x. It targets 6.0.0-alpha05 and is not in alpha04. Until it
 ships, treat the two stores as separate caches of the same backend data. Move a complete screen
 instead of splitting one screen's fetch, persistence, and read sites across the two versions.
 
@@ -4201,9 +4300,9 @@ If the value is wrong to show, clear it. If it is only old, invalidate it.
 > **Note**
 >
 > `store6-mutations` is a separate experimental artifact. Every public symbol is
-> `@ExperimentalStoreApi`, so its shapes can change in any release. The first graduation review is at
-> 6.1, and the target for graduation is roughly 6.3. See [Stability](https://store.mattramotar.dev/llms/store6/stability.md) for the
-> criteria before you adopt it.
+> `@ExperimentalStoreApi`, so its shapes can change in any release before beta01. Graduation to stable is
+> planned for 6.0.0. See [Stability](https://store.mattramotar.dev/docs/store6/stability#mutations) for the conditions before you
+> adopt it.
 
 `mutationStore(...)` returns a `MutationStore`, which implements `Store`. Its read, freshness,
 invalidation, clear, and close behavior follows the Store 6 read contract.
@@ -4306,15 +4405,16 @@ Source kind: site-authored; source path: content/docs/store6/mutations/index.mdx
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release.
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01.
 > `store6-mutations-sqldelight` and `store6-mutations-testing` are experimental too, with
 > `@ExperimentalStoreApi` on their public declarations. The SQLDelight adapter also opts in to
 > `@DelicateStoreApi`, because it implements the mutation journal storage seam.
 >
-> The first graduation review is at 6.1, and the target for graduation is roughly 6.3. Graduation
-> requires an unchanged API across two consecutive minors, passing crash matrix and soak tests in apps
-> that represent production use, and reports from at least three external production adopters. See
-> [Stability](https://store.mattramotar.dev/llms/store6/stability.md) and the [roadmap](https://store.mattramotar.dev/llms/store6/roadmap.md).
+> Graduation to stable is planned for 6.0.0. It requires two weeks without API changes in core and
+> mutations, passing crash matrix and soak tests on real devices, and one Android app and one iOS app
+> that send offline writes on real devices during those two weeks. If these conditions are not met,
+> 6.0.0 waits. `store6-mutations-testing` stays experimental in 6.0.0. See [Stability](https://store.mattramotar.dev/docs/store6/stability#mutations) and the
+> [roadmap](https://store.mattramotar.dev/llms/store6/roadmap.md).
 
 ## Learn the terms
 
@@ -4419,7 +4519,7 @@ The mutations section has eleven pages, in the order you adopt them:
 | [Mutations quickstart](https://store.mattramotar.dev/llms/store6/mutations/quickstart.md)                  | Configure the five required factory inputs, enqueue the first intent, and drain it.                                                         |
 | [Authoring mutators](https://store.mattramotar.dev/llms/store6/mutations/mutators.md)                      | Register the generic mutator and the typed update, create, delete, and upsert operations. Define presence, purity, and codec version rules. |
 | [Pending write UI](https://store.mattramotar.dev/llms/store6/mutations/pending-write-ui.md)                | Render `Origin.OVERLAY` state, and know the difference between `stream` and `get`.                                                          |
-| [Implementing a MutationServer](https://store.mattramotar.dev/llms/store6/mutations/server.md)             | Implement push and retirement transport, idempotency, conflicts, and acknowledgements of presence or absence.                               |
+| [Implementing a MutationServer](https://store.mattramotar.dev/llms/store6/mutations/server.md)             | Implement push and retirement transport, idempotency, conflicts, refused writes, and acknowledgements of presence or absence.               |
 | [Conflict resolution](https://store.mattramotar.dev/llms/store6/mutations/conflicts.md)                    | Select preconditions, retry merged generations, and understand the final server value step.                                                 |
 | [Aliases and canonical rekeying](https://store.mattramotar.dev/llms/store6/mutations/aliases.md)           | Follow a provisional identity through its durable alias edge to the server's canonical identity.                                            |
 | [Draining, offline, and restart](https://store.mattramotar.dev/llms/store6/mutations/drain-and-restart.md) | Choose keyed or global drains, and rebuild durable identities after a restart.                                                              |
@@ -4471,7 +4571,7 @@ store routes operations on the provisional key to that canonical target.
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read the [stability
 > policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 ## Why an identity changes
@@ -4665,11 +4765,14 @@ the retry subscription.
 
 ### A redirect can stop sending in its namespace
 
-If the server redirects a write while an earlier write in the same namespace is still queued or is
-in `deadLetters()`, the store can get stuck and send no more writes in that namespace. If the
-earlier write is in `deadLetters()`, [requeue or discard
-it](https://store.mattramotar.dev/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter). This is a known limitation,
-tracked in [issue 848](https://github.com/MobileNativeFoundation/Store/issues/848).
+If the app stops after the store prepared a write and before it sent the write, and the server then
+redirects the key of that write, the write can block its namespace permanently. Each `drain()` then
+throws and doesn't reach the other namespaces. This is a known limitation, tracked in [issue
+919](https://github.com/MobileNativeFoundation/Store/issues/919).
+
+6.0.0-alpha04 fixes another case, in which a redirect to a deleted key blocked the namespace while an
+earlier write was queued or in `deadLetters()`. A journal that is already blocked that way recovers at
+the next `drain()`.
 
 ### Keep one collection across the rekey
 
@@ -4764,7 +4867,7 @@ opportunity after the network or application state changes.
 >
 > **Experimental integration.** `store6-mutations-drain` is on Maven Central starting with
 > 6.0.0-alpha02. Every public symbol carries `@ExperimentalStoreApi`. Source:
-> [`mutations-drain`](https://github.com/MobileNativeFoundation/Store/tree/v6.0.0-alpha03/mutations-drain).
+> [`mutations-drain`](https://github.com/MobileNativeFoundation/Store/tree/v6.0.0-alpha04/mutations-drain).
 
 ## What background work means here
 
@@ -4811,12 +4914,12 @@ mutation engine's drain and replay behavior.
 Choose triggers for the lifetimes in which work must progress. More than one trigger can point to
 the same registered store, but each has a different source of execution:
 
-| Trigger                                     | Use it for                                                                                     | Boundary                                                                                                                                                                                                                                                 |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Explicit foreground or reconnect activation | Application launch, return to the foreground, or a reachability change that the host observes. | The host supplies the signal and calls `runActivation(storeName)`. On iOS, `watchForegroundReconnects()` can supply it. On other platforms, connectivity monitoring is outside `mutations-drain`.                                                        |
-| Launch and enqueue watching                 | Recovery when a store is registered and immediate handling of later journal enqueues.          | Launch `watch(name)` in an app owned scope. It performs an unconditional launch pass, then observes enqueues only while that coroutine and process remain alive.                                                                                         |
-| `InProcessDrainScheduler`                   | Tests and hosts whose delayed activations need only the current process.                       | Timers run in the supplied `CoroutineScope`. Cancellation or process death ends them. The scheduler accepts but does not evaluate `DrainConstraints`.                                                                                                    |
-| Meeseeks activation                         | A supported Android or iOS scheduling grant that can arrive after the original process ends.   | The host initializes the platform scheduler and reconstructs the registered store before work can run. On the JVM, scheduled tasks run only while the process is alive. On JS, nothing runs after the page or process ends. Platform limits still apply. |
+| Trigger                                     | Use it for                                                                                     | Boundary                                                                                                                                                                                                                                                                    |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Explicit foreground or reconnect activation | Application launch, return to the foreground, or a reachability change that the host observes. | The host supplies the signal and calls `runActivation(storeName)`. On iOS, `watchForegroundReconnects()` can supply it. On other platforms, connectivity monitoring is outside `mutations-drain`.                                                                           |
+| Launch and enqueue watching                 | Recovery when a store is registered and immediate handling of later journal enqueues.          | Launch `watch(name)` in an app owned scope. It performs an unconditional launch pass, then observes enqueues only while that coroutine and process remain alive.                                                                                                            |
+| `InProcessDrainScheduler`                   | Tests and hosts whose delayed activations need only the current process.                       | Timers run in the supplied `CoroutineScope`. Cancellation or process death ends them. The scheduler accepts but does not evaluate `DrainConstraints`.                                                                                                                       |
+| Meeseeks activation                         | A supported Android or iOS scheduling grant that can arrive after the original process ends.   | The host initializes the platform scheduler and reconstructs the registered store before work can run. On the JVM, scheduled tasks run only while the process is alive. The scheduler doesn't work on JS. Use `InProcessDrainScheduler` there. Platform limits still apply. |
 
 Except for the [iOS helpers](https://store.mattramotar.dev/docs/store6/mutations/background-work#use-the-ios-helpers), the host owns the app active and reachability
 signals. Meeseeks is optional. Use the [Meeseeks integration](https://store.mattramotar.dev/llms/store6/meeseeks.md) when the host
@@ -4967,9 +5070,9 @@ Exercise each trigger and lifetime that the application depends on:
    and inspect `deadLetters()` rather than inferring completion from a worker result or event.
 
 For runnable examples, see the [quickstart
-fixture](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/docs/DrainQuickstartDocsSnippet.kt)
+fixture](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/docs/DrainQuickstartDocsSnippet.kt)
 and the [restart replay
-test](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/RestartReplayTest.kt).
+test](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/RestartReplayTest.kt).
 The restart test closes and reopens a store over the same `InMemoryMutationJournalStorage` object in
 one process, so it doesn't cover disk storage or real process death.
 
@@ -4989,7 +5092,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/conflicts
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read the [stability
 > policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 ## Know the default: the server wins
@@ -5162,7 +5265,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/drain-and
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read the [stability
 > policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 > **Note**
@@ -5281,11 +5384,21 @@ resolve its key or doesn't have its mutator.
 After a restart, a drain replays an `INFLIGHT` generation and resumes the local steps of an `ACKED`
 one, as the note at the top of this page describes.
 
-If the app stops after the server accepts a write and before Store finishes adopting it, the next
-drain adopts the accepted value again. That can replace a newer value that was fetched in between.
-Read the key with `Freshness.MustBeFresh` after that drain to get the server's value. [One shared
-SQLDelight driver](https://store.mattramotar.dev/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction)
-makes this window smaller.
+The app can stop after the server accepted a write and before Store finished adopting it. The next
+drain then does one of the following:
+
+* **If the journal holds the server's answer**, the drain resumes the adoption. It keeps a newer value
+  that the reopened store has fetched. It can still replace a value that was fetched before the app
+  stopped.
+* **If the journal doesn't hold the answer**, the drain sends the write again. The value that the
+  server accepts can replace any value that was fetched in the meantime.
+
+If a value was replaced this way, Store marks the key stale, and the next read with the default
+freshness policy fetches it again. [Stability](https://store.mattramotar.dev/docs/store6/stability#mutations) lists the cases in
+which Store records the accepted value as fresh instead. To get the server's value for certain, read
+the key with `Freshness.MustBeFresh` after that drain. [One shared SQLDelight
+driver](https://store.mattramotar.dev/docs/store6/mutations/journal-storage#save-an-accepted-write-in-one-transaction) makes the
+time in which this can happen shorter.
 
 ## Backoff is internal
 
@@ -5327,7 +5440,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/inspectio
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read the [stability
 > policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 > **Note**
@@ -5384,7 +5497,7 @@ executable FIFO. Retired history and work after acknowledgement don't appear her
 
 | Acceptance     | Meaning                                                                                                              |
 | -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `NOT_ACCEPTED` | The intent was never sent, or the server answered its last generation with a conflict.                               |
+| `NOT_ACCEPTED` | The intent was never sent, or the server answered its last generation with a conflict or refused it.                 |
 | `UNKNOWN`      | The last generation was prepared for sending, and the journal has no answer for it. The server can have accepted it. |
 | `ACCEPTED`     | The server acknowledged the intent, but Store could not use the acknowledgement and did not record it as successful. |
 
@@ -5442,7 +5555,7 @@ pending inspection nor dead letters.
 
 ## The failure taxonomy
 
-`MutationFailureKind` is an append only classification with nine broad kinds:
+`MutationFailureKind` is an append only classification with ten broad kinds:
 
 | Kind          | Meaning                                                                                                                                                                                                                         |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -5451,10 +5564,15 @@ pending inspection nor dead letters.
 | `PROJECTION`  | A registered projector or `stales` function threw before transport.                                                                                                                                                             |
 | `PROTOCOL`    | The backend violated the acknowledgement, alias, or retirement checkpoint protocol.                                                                                                                                             |
 | `CONFLICT`    | A precondition conflict ended the intent because policy threw or the repeat bound was reached.                                                                                                                                  |
-| `TRANSPORT`   | `MutationServer.push` or `MutationServer.retire` threw a non cancellation failure, or the refresh that a conflicted intent needs failed.                                                                                        |
+| `REJECTED`    | The server refused the write for good. `MutationServer.push` threw `MutationRejectedException`.                                                                                                                                 |
+| `TRANSPORT`   | `MutationServer.push` threw an exception that is not a conflict, a refusal, or a cancellation, `MutationServer.retire` threw a non cancellation failure, or the refresh that a conflicted intent needs failed.                  |
 | `ADOPTION`    | Writing a durable acknowledgement into Store failed.                                                                                                                                                                            |
 | `EFFECT`      | Applying a durable invalidation effect to its target failed.                                                                                                                                                                    |
 | `PERSISTENCE` | A journal storage operation failed, or Store could not read the confirmed value before the first push of an intent.                                                                                                             |
+
+6.0.0-alpha04 adds `REJECTED`. An earlier version of Store can't use a journal that holds a write with
+this failure. Before an app goes back to an earlier version, discard those writes with
+`discardDeadLetter`.
 
 `MutationFailure` is normalized and restart safe. A raw `StoreError` or `Throwable` is never
 persisted or carried by it. Store removes stack trace lines and remaining ISO control characters,
@@ -5557,7 +5675,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/journal-s
 >
 > **Experimental tier.** `store6-mutations` and `store6-mutations-sqldelight` are separate
 > experimental artifacts. Their public declarations carry `@ExperimentalStoreApi` and can change or be
-> removed in any release. The SQLDelight artifact has one public type:
+> removed in any release before beta01. The SQLDelight artifact has one public type:
 > `SqlDelightMutationJournalStorage`. Read the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before
 > adopting either artifact.
 
@@ -5650,7 +5768,8 @@ val store =
 
 After the server accepts a write, Store saves the accepted value, its freshness metadata, and the
 journal's progress. By default these are separate steps. If the app stops between them, the next
-drain saves the accepted value again, which can replace a newer value that was fetched in between.
+drain can save the accepted value again. It keeps a value that the store fetched after the restart.
+It can replace a value that was fetched before the app stopped, and then marks the key stale.
 
 Store saves all three in one transaction when `persistence`, `bookkeeper`, and `journalStorage` are
 the SQLDelight adapters and all three were constructed with the same `SqlDriver` object. The
@@ -5662,7 +5781,9 @@ With any other configuration, Store uses separate steps and doesn't report it. C
 `IllegalArgumentException` instead.
 
 One transaction doesn't remove every repeat. If the app stops, the drain is cancelled, or the
-transaction fails before the commit, the next drain still saves the accepted value again.
+transaction fails before the commit, the next drain still saves the accepted value, unless the store
+has fetched a newer one in the meantime. [Stability](https://store.mattramotar.dev/docs/store6/stability#mutations) has the exact
+rules.
 
 The transaction runs in the coroutine context that called `drain`, not on `transactionDispatcher`.
 Don't call `drain` on a thread that must not do disk I/O.
@@ -5781,7 +5902,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/mutators.
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read
 > the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 ## Register named operations
@@ -6035,7 +6156,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/pending-w
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read the [stability
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read the [stability
 > policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 ## Distinguish pending writes from freshness
@@ -6186,7 +6307,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/quickstar
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read
 > the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it.
 
 > **Note**
@@ -6462,7 +6583,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/server.md
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read
 > the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it. The transport contract is part
 > of that experimental surface, so expect backend integrations to need changes.
 
@@ -6489,7 +6610,8 @@ public interface MutationServer<K : StoreKey, V : Any> {
      * Retries of one [MutationPush.idempotencyKey] must be idempotent: a duplicate success must
      * return the same authoritative presence, value, etag, and canonical target. A thrown
      * `CancellationException` is rethrown by the library and leaves the in-flight generation
-     * intact for exact replay.
+     * intact for exact replay. A thrown [MutationRejectedException] parks the intent. After any
+     * other exception that is not a conflict, a later drain pushes the same generation again.
      *
      * Backend coherence obligation for confirmed deletion, certified by returning
      * [MutationAbsentAck]: Every fetch begun after an Absent acknowledgement returns
@@ -6719,9 +6841,36 @@ from starting transport. Keys in other namespaces can still push.
 > ```
 
 For an HTTP integration, translate only the backend response that means “the frozen precondition
-didn't hold” into that exception. Any other throw from `push`, except cancellation, is a
-`TRANSPORT` failure, not a conflict. See [Conflict resolution](https://store.mattramotar.dev/llms/store6/mutations/conflicts.md) for
+didn't hold” into that exception. Any other throw from `push`, except cancellation and
+[`MutationRejectedException`](https://store.mattramotar.dev/docs/store6/mutations/server#refuse-a-write-for-good), is a `TRANSPORT` failure, not a conflict. The
+write stays queued, and a later drain sends it again. See [Conflict resolution](https://store.mattramotar.dev/llms/store6/mutations/conflicts.md) for
 conflict policy, merged generations, and the final server value step.
+
+## Refuse a write for good
+
+If the server would refuse the same write again, for example with HTTP 422, throw
+`MutationRejectedException` from `push`:
+
+```kotlin
+throw MutationRejectedException("The name is too long.")
+```
+
+Store moves the write to `deadLetters()` with the failure kind `REJECTED` and doesn't send it again.
+The write no longer blocks later writes in its namespace. If you throw another exception for a write
+that the server always refuses, Store sends it again in later drains without a limit, and the
+write blocks the namespace.
+
+Don't throw `MutationRejectedException` in these cases:
+
+* **The failure is temporary**, such as an expired sign in or HTTP 429. Throw any other exception
+  that isn't a conflict.
+* **The server already applied the write**, in this attempt or in an earlier one with the same
+  `idempotencyKey`. Return the stored acknowledgement. Otherwise an app that requeues the dead letter
+  can apply the write twice.
+
+After the write moves to `deadLetters()`, streams no longer show its optimistic value. Tell the user
+that the edit wasn't saved. The app can then [discard or requeue
+it](https://store.mattramotar.dev/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter).
 
 ## Acknowledge Present or Absent
 
@@ -7014,7 +7163,7 @@ certify an application's complete enqueue, drain, acknowledgement, or backend be
 
 Store's own suites exercise the full engine protocol. In application tests, put your own
 deterministic server fake behind the public `MutationServer` interface and cover the backend
-outcomes your app handles, including repeated idempotency keys, conflicts, canonical rekeys,
+outcomes your app handles, including repeated idempotency keys, conflicts, refused writes, canonical rekeys,
 deletions, retirement checkpoints, and transport failures. Keep read policy tests in the
 [general testing artifact](https://store.mattramotar.dev/llms/store6/guides/testing.md).
 
@@ -7063,6 +7212,8 @@ Store 6 has these primary areas:
   [journaled write path](https://store.mattramotar.dev/llms/store6/mutations.md) with optimistic overlays and acknowledgements.
 * **Integrations**: [Room](https://store.mattramotar.dev/llms/store6/room.md) and [SQLDelight](https://store.mattramotar.dev/llms/store6/sqldelight.md)
   persistence adapters, and the [Compose](https://store.mattramotar.dev/llms/store6/compose.md) extensions.
+* **Swift package** (`Store6`, experimental): [reads and offline
+  writes](https://store.mattramotar.dev/docs/store6/guides/swift#use-the-swift-package) for iOS and macOS apps without Kotlin code.
 * **Migration**: [move from Store 5 one screen at a time](https://store.mattramotar.dev/llms/store6/migration/from-store5.md)
   while both versions coexist.
 
@@ -7171,7 +7322,7 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-paging-androidx")
 }
 ```
@@ -7255,8 +7406,9 @@ append of `pageSize`.
 Each load uses the first result from `Store.stream` that isn't `Loading`. After a page is ready,
 that generation keeps the same stream collection active. Any later `Data` frame, including an equal
 or stale rewrite, and any `Loading` for a missing value invalidates the paging source. `Revalidated`
-and `Error` frames don't. Neither does a repeat of the optimistic page that the load returned, which
-the stream emits after an error when the page has no confirmed value.
+and `Error` frames don't. Neither does a repeat of the page that the load returned, if the page is
+optimistic or if the stream repeats it after a persistence error. The stream does this when the
+reader of the source of truth works again.
 
 Calling `invalidate()` on the returned factory invalidates every paging source previously
 created by that factory. When the pager is no longer used, call `invalidate()` on the factory or
@@ -7346,10 +7498,10 @@ Markdown: https\://store.mattramotar.dev/llms/store6/platforms.md
 
 Source kind: source-synced; source path: docs/store6/platforms.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 This page lists the Kotlin targets of each Store 6 library and the platform limitations that affect
-how you use them. For the 6.0.0-alpha03 coordinates, see the [quickstart](https://store.mattramotar.dev/docs/store6/quickstart#install).
+how you use them. For the 6.0.0-alpha04 coordinates, see the [quickstart](https://store.mattramotar.dev/docs/store6/quickstart#install).
 For API tiers, see the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md).
 
 ## Library targets
@@ -7402,15 +7554,15 @@ or later, and core library desugaring. See its
 
 ## Swift
 
-6.0.0-alpha03 does not include the [Swift facade](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/README.md). Its local
-XCFramework declares `iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`. The
-[Swift package](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/Package.swift) supports iOS 15 and macOS 12 or later. It declares no watchOS
-or tvOS product.
+The [Swift package](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/README.md) is for iOS and macOS apps without Kotlin code.
+Releases include it from 6.0.0-alpha04 on. It supports iOS 15 and macOS 12 or later. Its XCFramework
+contains `iosArm64`, `iosSimulatorArm64`, `iosX64`, and `macosArm64`. It has no watchOS or tvOS
+product. See its [limits](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/README.md#limits).
 
-Some raw Kotlin maintenance failures, acknowledgement and status failures, and failures on a closed
-Store lack declared Swift error conversion and can terminate the process. Swift `async throws` alone
-does not make them catchable. See the facade's
-[boundaries](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/README.md#boundaries).
+An app can also call Store's Kotlin API from Swift, through its own Kotlin framework. Store's
+functions declare no `@Throws`, so an exception such as `StoreException` can then terminate the
+process, and Swift `async throws` alone does not make it catchable. Call them through Kotlin
+functions of the app that declare `@Throws`. The Swift package reports such failures as Swift errors.
 
 ---
 
@@ -7422,9 +7574,9 @@ Markdown: https\://store.mattramotar.dev/llms/store6/quickstart.md
 
 Source kind: source-synced; source path: docs/store6/quickstart.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
-> Store 6 is in alpha. The latest release is **6.0.0-alpha03**, on Maven Central. APIs can change
+> Store 6 is in alpha. The latest release is **6.0.0-alpha04**, on Maven Central. APIs can change
 > before the beta01 freeze candidate.
 
 Store needs two things from you: a key that identifies what you want, and a fetcher that knows how
@@ -7444,7 +7596,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha03")
+    implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha04")
 }
 ```
 
@@ -7454,7 +7606,7 @@ In a Kotlin Multiplatform module, declare it in `commonMain`:
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha03")
+            implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha04")
         }
     }
 }
@@ -7467,7 +7619,7 @@ BOM pins every Store 6 library of a release to the same version:
 
 ```kotlin
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-core")
     implementation("org.mobilenativefoundation.store:store6-sqldelight")
     testImplementation("org.mobilenativefoundation.store:store6-testing")
@@ -7480,7 +7632,7 @@ In a Kotlin Multiplatform module, import the BOM through `project.dependencies.p
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
             implementation("org.mobilenativefoundation.store:store6-core")
         }
         commonTest.dependencies {
@@ -7490,7 +7642,7 @@ kotlin {
 }
 ```
 
-The 6.0.0-alpha03 BOM covers these 19 libraries. The artifact table in
+The 6.0.0-alpha04 BOM covers these 19 libraries. The artifact table in
 [STABILITY.md](https://store.mattramotar.dev/llms/store6/stability.md) gives the tier of each one.
 
 | Artifact                          | What it is                                                                         |
@@ -7726,7 +7878,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/realtime.md
 
 Source kind: source-synced; source path: realtime/README.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 This artifact maps realtime frames that the application owns onto Store operations. The
 application supplies a `Flow<RealtimeMessage<K, V>>` or calls `apply` for each frame. This artifact
@@ -7753,7 +7905,7 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+                implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
                 implementation("org.mobilenativefoundation.store:store6-realtime")
             }
         }
@@ -7761,7 +7913,7 @@ kotlin {
 }
 ```
 
-Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-realtime:6.0.0-alpha03`.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-realtime:6.0.0-alpha04`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mattramotar.dev/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
 
 The module supports the same 12 targets as `core`: Android, JVM, `iosArm64`, `iosSimulatorArm64`,
@@ -7827,8 +7979,10 @@ already applied stay applied.
 An adopting `Upsert` commits the value and resident ETag under one engine writer lock. Freshness
 depends on evidence captured before that operation. A key, namespace, or global invalidation that
 arrives after that capture leaves the value stale. The binding does not cancel a fetch that is
-already in flight. If that fetch commits afterward, its value replaces the adopted value in the
-source of truth, and its metadata replaces the adopted metadata in the bookkeeper.
+already in flight, but Store drops the answer of that fetch, because it can be older than the
+adopted value. If a read or stream still needs a fetched value, Store fetches again. A dropped
+answer can also contain a change that the server made after the one in the `Upsert`. Store shows that
+change after its message arrives or after the next fetch.
 
 A custom write handle that inherits the default `applyAcknowledgement` marks the key stale and
 applies the value without claiming freshness. Implementations need their own writer and freshness
@@ -7860,7 +8014,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/roadmap.md
 
 Source kind: source-synced; source path: ROADMAP.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 This page lists what each Store 6 release contains and when it is planned. Dates are targets, except
 for a release marked as released. For API tiers, the deprecation cycle, and the release cadence, see
@@ -7873,10 +8027,11 @@ for a release marked as released. For API tiers, the deprecation cycle, and the 
 | 6.0.0-alpha01 | Released 2026-12-21 | The read core, mutations, and the first adapters and integrations.                                                                                  |
 | 6.0.0-alpha02 | Released 2026-12-24 | The devtools and the drain scheduler.                                                                                                               |
 | 6.0.0-alpha03 | Released 2026-12-26 | Ways to discard or requeue a write that the store no longer sends, one transaction for an accepted write, and refetching for open `MaxAge` streams. |
-| 6.0.0-beta01  | Q1 to Q2 2027       | Core API freeze candidate, the Swift facade, and Store 5 interop.                                                                                   |
-| 6.0.0         | Q3 2027             | Stable core, testing, adapters, Store 5 interop, and BOM.                                                                                           |
-| 6.1           | After 6.0.0         | First review of mutations for graduation to stable.                                                                                                 |
-| 6.3           | After 6.0.0         | Target for mutations graduation to stable.                                                                                                          |
+| 6.0.0-alpha04 | Released 2026-12-31 | The Swift package for iOS and macOS apps, a way for a server to refuse a write, and fixes for streams and invalidation.                             |
+| 6.0.0-alpha05 | January 2027        | The last planned API changes, Store 5 interop, and bug fixes.                                                                                       |
+| 6.0.0-beta01  | January 2027        | API freeze candidate for core and mutations.                                                                                                        |
+| 6.0.0-rc01    | January 2027        | Fixes only.                                                                                                                                         |
+| 6.0.0         | February 2027       | Stable core, mutations, testing, adapters, Store 5 interop, and BOM.                                                                                |
 
 ### 6.0.0-alpha01: released 2026-12-21
 
@@ -7898,7 +8053,7 @@ Every artifact except `store6-core` and `store6-bom` is experimental. The
 [stability table](https://store.mattramotar.dev/llms/store6/stability.md) lists the tier of each artifact.
 
 Not in alpha01: the devtools artifacts (`store6-devtools`, `store6-devtools-inspector`), the drain
-scheduler (`store6-mutations-drain`, `store6-mutations-drain-meeseeks`), and the Swift facade.
+scheduler (`store6-mutations-drain`, `store6-mutations-drain-meeseeks`), and the Swift package.
 
 ### 6.0.0-alpha02: released 2026-12-24
 
@@ -7914,7 +8069,7 @@ This release adds four experimental artifacts to the alpha01 artifacts:
 `store6-bom` aligns the versions of all nineteen libraries. For the full list of changes, see the
 [changelog](https://github.com/MobileNativeFoundation/Store/blob/store6/CHANGELOG.md).
 
-Not in alpha02: the Swift facade and Store 5 interop.
+Not in alpha02: the Swift package and Store 5 interop.
 
 ### 6.0.0-alpha03: released 2026-12-26
 
@@ -7928,28 +8083,50 @@ This release adds no artifacts. It changes the alpha02 artifacts:
 
 For the full list of changes, see the [changelog](https://github.com/MobileNativeFoundation/Store/blob/store6/CHANGELOG.md).
 
-Not in alpha03: the Swift facade and Store 5 interop.
+Not in alpha03: the Swift package and Store 5 interop.
 
-### 6.0.0-beta01: target Q1 to Q2 2027
+### 6.0.0-alpha04: released 2026-12-31
 
-* beta01 is the core API freeze candidate. From beta01 forward, no core change breaks source
-  compatibility without an RC reset.
-* Atomicity on the mutation acknowledgement path.
-* The Swift Package Manager facade.
-* Store 5 interop with migration lint.
+This release adds the [Swift package](https://github.com/MobileNativeFoundation/Store/blob/store6/store6-swift/README.md) for iOS and macOS apps, with reads and
+offline writes. An app adds it with Swift Package Manager, by the URL of this repository. The release
+adds no Maven artifact. It changes the alpha03 artifacts:
 
-### 6.0.0: target Q3 2027
+* A server can refuse a write for good. The write then no longer blocks later writes.
+* If an app calls `invalidate` while a fetch runs, one more fetch follows.
+* A fetch no longer replaces a write that the server accepted while the fetch was running.
+* Streams no longer miss saved values or fetch without a pause in the cases that the changelog lists.
 
-* Core, testing, the adapters, Store 5 interop, and the BOM are in the stable tier.
-* Paging stays a supported experimental artifact.
+For the full list of changes, see the [changelog](https://github.com/MobileNativeFoundation/Store/blob/store6/CHANGELOG.md).
+
+Not in alpha04: Store 5 interop.
+
+### 6.0.0-alpha05: target January 2027
+
+* The last planned changes to the core and mutations APIs.
+* Store 5 interop with migration lint
+  ([#834](https://github.com/MobileNativeFoundation/Store/issues/834)).
+* Fixes for known bugs in core, mutations, and the drain scheduler.
+
+### 6.0.0-beta01: target January 2027
+
+beta01 is the API freeze candidate for core and mutations, and it adds no features. From beta01
+forward, no change to those APIs breaks source compatibility without an RC reset. 6.0.0 requires two
+weeks without API changes, and an RC reset starts them again.
+
+### 6.0.0-rc01: target January 2027
+
+This release contains only fixes.
+
+### 6.0.0: target February 2027
+
+* Core, mutations, testing, the adapters, Store 5 interop, and the BOM are in the stable tier.
+* No date makes mutations stable. If the
+  [conditions for mutations](https://store.mattramotar.dev/docs/store6/stability#mutations) are not met, 6.0.0 waits.
+* Paging stays a supported experimental artifact, and `store6-mutations-testing` stays experimental.
+* `store6-mutations-drain-meeseeks` becomes stable only if it meets its own conditions in the
+  [stability table](https://store.mattramotar.dev/docs/store6/stability#3-artifacts-and-tiers).
 * The migration guides from Store 5 and from Store 4 ship with 6.0.0.
 * Store 5 moves to maintenance that ships only fixes. Its end of life date is published with 6.0.0.
-
-### After 6.0.0
-
-Mutations stay experimental past 6.0.0. The first graduation review is at 6.1, and the target for
-graduation to stable is roughly 6.3. No date triggers graduation. For the criteria, see
-[STABILITY.md](https://store.mattramotar.dev/docs/store6/stability#mutations).
 
 ## Cadence
 
@@ -7974,7 +8151,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/room.md
 
 Source kind: source-synced; source path: room/README.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 `room` connects Store 6 to an existing Room database. Your DAO remains the
 source of truth for application values. The adapter adds two sidecar tables for
@@ -8008,7 +8185,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-core")
     implementation("org.mobilenativefoundation.store:store6-room")
     implementation("androidx.room3:room3-runtime:3.0.0")
@@ -8184,7 +8361,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/sqldelight.md
 
 Source kind: source-synced; source path: sqldelight/README.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 `sqldelight` persists Store 6 values and durable freshness metadata in one SQLDelight database. The adapter leaves your generated schema unchanged and creates its own four `store6_meta*` sidecar tables when it is constructed.
 
@@ -8208,14 +8385,14 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-sqldelight")
     implementation("app.cash.sqldelight:sqlite-driver:2.1.0") // JVM sample
 }
 ```
 
 Without the BOM, write the version on the adapter instead:
-`org.mobilenativefoundation.store:store6-sqldelight:6.0.0-alpha03`. For `6.0.0-SNAPSHOT`
+`org.mobilenativefoundation.store:store6-sqldelight:6.0.0-alpha04`. For `6.0.0-SNAPSHOT`
 builds, see [Use snapshot builds](https://store.mattramotar.dev/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
 
 ### 2. Keep your existing schema
@@ -8315,7 +8492,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/stability.md
 
 Source kind: source-synced; source path: STABILITY.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 ## 1. What this document is
 
@@ -8350,31 +8527,31 @@ a minor release is not a SemVer violation.
 The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every artifact ID starts with
 `store6-`. Gradle project paths such as `:core` do not. Packages are `org.mobilenativefoundation.store6.*`.
 
-| Artifact                          | Tier                                                                                                                                                                       | First release                                         |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `store6-core`                     | Stable track. The API is **not frozen** until the beta01 freeze candidate.                                                                                                 | alpha01                                               |
-| `store6-testing`                  | Experimental (`@ExperimentalStoreApi`). Every public declaration in the artifact carries the marker.                                                                       | alpha01                                               |
-| `store6-sqldelight`               | Experimental adapter (`@ExperimentalStoreApi`). Graduates to stable at 6.0.0.                                                                                              | alpha01                                               |
-| `store6-room`                     | Experimental adapter, same graduation.                                                                                                                                     | alpha01                                               |
-| `store6-compose`                  | Experimental adapter, same graduation.                                                                                                                                     | alpha01                                               |
-| `store6-graphql`                  | Experimental (`@ExperimentalStoreApi`). Fetcher integration for GraphQL operations.                                                                                        | alpha01                                               |
-| `store6-realtime`                 | Experimental (`@ExperimentalStoreApi`). Bindings from server messages onto stores.                                                                                         | alpha01                                               |
-| `store6-mutations`                | Experimental, separate artifact. Every public symbol is `@ExperimentalStoreApi`. See [section 8](https://store.mattramotar.dev/docs/store6/stability#mutations).           | alpha01                                               |
-| `store6-mutations-sqldelight`     | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Durable journal storage backed by SQLDelight.                                                     | alpha01                                               |
-| `store6-mutations-testing`        | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic storage for crash tests. | alpha01                                               |
-| `store6-paging-androidx`          | Experimental (`@ExperimentalStoreApi`). Paging 3 interop.                                                                                                                  | alpha01                                               |
-| `store6-opentelemetry`            | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only.                                                                   | alpha01                                               |
-| `store6-ktor`                     | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit.                                                                                                                  | alpha01                                               |
-| `store6-file`                     | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper.                                                                                         | alpha01                                               |
-| `store6-mutations-conflicts`      | Experimental (`@ExperimentalStoreApi`). Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`.                                               | alpha01                                               |
-| `store6-bom`                      | Version alignment only. No API surface of its own.                                                                                                                         | alpha01                                               |
-| `store6-devtools`                 | Experimental (`@ExperimentalStoreApi`). Telemetry logger, and a monitor that keeps its state in memory.                                                                    | alpha02                                               |
-| `store6-devtools-inspector`       | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor.                                                                                   | alpha02                                               |
-| `store6-mutations-drain`          | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. | alpha02                                               |
-| `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only.                                | alpha02                                               |
-| `store6-swift`                    | Prerelease Swift facade. You build the XCFramework locally.                                                                                                                | Distribution deferred. Not an alpha03 Maven artifact. |
+| Artifact                          | Tier                                                                                                                                                                                                                                                                                                                                                                                                                                                  | First release |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `store6-core`                     | Stable track. The API is **not frozen** until the beta01 freeze candidate.                                                                                                                                                                                                                                                                                                                                                                            | alpha01       |
+| `store6-testing`                  | Experimental (`@ExperimentalStoreApi`). Every public declaration in the artifact carries the marker. Graduates to stable at 6.0.0.                                                                                                                                                                                                                                                                                                                    | alpha01       |
+| `store6-sqldelight`               | Experimental adapter (`@ExperimentalStoreApi`). Graduates to stable at 6.0.0.                                                                                                                                                                                                                                                                                                                                                                         | alpha01       |
+| `store6-room`                     | Experimental adapter, same graduation.                                                                                                                                                                                                                                                                                                                                                                                                                | alpha01       |
+| `store6-compose`                  | Experimental adapter, same graduation.                                                                                                                                                                                                                                                                                                                                                                                                                | alpha01       |
+| `store6-graphql`                  | Experimental (`@ExperimentalStoreApi`). Fetcher integration for GraphQL operations.                                                                                                                                                                                                                                                                                                                                                                   | alpha01       |
+| `store6-realtime`                 | Experimental (`@ExperimentalStoreApi`). Bindings from server messages onto stores.                                                                                                                                                                                                                                                                                                                                                                    | alpha01       |
+| `store6-mutations`                | Experimental, separate artifact. Every public symbol is `@ExperimentalStoreApi`. Graduates to stable at 6.0.0 under the conditions in [section 8](https://store.mattramotar.dev/docs/store6/stability#mutations).                                                                                                                                                                                                                                     | alpha01       |
+| `store6-mutations-sqldelight`     | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Durable journal storage backed by SQLDelight. Same graduation as `store6-mutations`.                                                                                                                                                                                                                                                                                         | alpha01       |
+| `store6-mutations-testing`        | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic storage for crash tests. Stays experimental in 6.0.0.                                                                                                                                                                                                                                               | alpha01       |
+| `store6-paging-androidx`          | Experimental (`@ExperimentalStoreApi`). Paging 3 interop.                                                                                                                                                                                                                                                                                                                                                                                             | alpha01       |
+| `store6-opentelemetry`            | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only.                                                                                                                                                                                                                                                                                                                                              | alpha01       |
+| `store6-ktor`                     | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit.                                                                                                                                                                                                                                                                                                                                                                                             | alpha01       |
+| `store6-file`                     | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper.                                                                                                                                                                                                                                                                                                                                                                    | alpha01       |
+| `store6-mutations-conflicts`      | Experimental (`@ExperimentalStoreApi`). Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`. Same graduation as `store6-mutations`.                                                                                                                                                                                                                                                                                   | alpha01       |
+| `store6-bom`                      | Version alignment only. No API surface of its own.                                                                                                                                                                                                                                                                                                                                                                                                    | alpha01       |
+| `store6-devtools`                 | Experimental (`@ExperimentalStoreApi`). Telemetry logger, and a monitor that keeps its state in memory.                                                                                                                                                                                                                                                                                                                                               | alpha02       |
+| `store6-devtools-inspector`       | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor.                                                                                                                                                                                                                                                                                                                                                              | alpha02       |
+| `store6-mutations-drain`          | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. Same graduation as `store6-mutations`.                                                                                                                                                                                                                                     | alpha02       |
+| `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, JVM, and JS only. Graduates to stable at 6.0.0 if [#831](https://github.com/MobileNativeFoundation/Store/issues/831) and [#891](https://github.com/MobileNativeFoundation/Store/issues/891) are fixed and a test shows that it can schedule a drain on JS. Otherwise it stays experimental, and 6.0.0 does not wait for it. | alpha02       |
+| `store6-swift`                    | Experimental. Swift package for iOS and macOS apps, published on GitHub and not on Maven Central.                                                                                                                                                                                                                                                                                                                                                     | alpha04       |
 
-`store5-interop` targets 6.0.0 and is not in alpha03.
+`store5-interop` targets 6.0.0-alpha05 and is not in alpha04.
 
 Inside `core`, the `org.mobilenativefoundation.store6.core.seam` package holds the extension points
 for fetchers, persistence, bookkeeping, clocks, telemetry, overlays, and acknowledgement evidence.
@@ -8382,9 +8559,9 @@ These types are `@ExperimentalStoreApi`, so you must opt in explicitly to implem
 is a **freeze candidate and is not frozen.** One type in it is different: `TransactionParticipant`
 is `@InternalStoreApi`, and only the adapters that ship with Store may implement it.
 
-The `Overlay` and `StoreWriteHandle` surfaces become frozen only after the atomicity work on the
-acknowledgement path is complete. If that work is not complete at beta01, those two ship
-`@ExperimentalStoreApi` outside the frozen tier and the rest of core freezes.
+The atomicity work on the acknowledgement path shipped in 6.0.0-alpha03, so `Overlay` and
+`StoreWriteHandle` can freeze with the rest of core at beta01. Their final shapes are planned for
+6.0.0-alpha05.
 
 Recompile custom `StoreWriteHandle` and `Overlay` implementations against this version. The new
 acknowledgement methods and the projection methods that take adoption into account have Kotlin
@@ -8413,10 +8590,10 @@ A removed capability gets the same cycle and a migration note.
 
 <a id="cadence"></a>
 
-**Alphas ship at least monthly from 6.0.0-alpha01.** Unfinished work does not postpone a release. It
+**Alphas ship at least monthly from 6.0.0-alpha01.** Unfinished work does not postpone an alpha. It
 ships in a later alpha, and the release notes say so.
 
-Each release's notes state the next alpha's target month. Each alpha closes at least one community
+Each release's notes state the next release's target month. Each alpha closes at least one community
 issue, and its release notes link the conformance test that resolves it.
 
 The public roadmap is at [ROADMAP.md](https://store.mattramotar.dev/llms/store6/roadmap.md).
@@ -8448,25 +8625,29 @@ You can check the public API of any release from its tag.
   [`core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/`](https://github.com/MobileNativeFoundation/Store/tree/store6/core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core)
   (`*ConformanceTest.kt`).
 
-## 8. Mutations at 6.0.0-alpha03
+## 8. Mutations at 6.0.0-alpha04
 
 <a id="mutations"></a>
 
-The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha03.
+The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha04.
 
 ### (a) The tier
 
 The module is experimental and ships in its own artifact, and every public symbol is
-`@ExperimentalStoreApi`. Shapes can change in any release.
+`@ExperimentalStoreApi`. Shapes can change in any release before beta01.
 
-The first graduation review is at 6.1. The target for graduation to stable is roughly 6.3. That is
-a target and not a schedule. Graduation requires all of the following:
+Graduation to stable is planned for 6.0.0. The date of 6.0.0 is a target and not a schedule. Graduation
+requires all of the following:
 
-* The API is unchanged across two consecutive minors.
-* The crash matrix and soak tests pass in apps that represent production use.
-* At least three external production adopters report.
+* The API of `store6-core` and `store6-mutations` is unchanged for two weeks, from beta01 to 6.0.0. If
+  a change breaks source compatibility, the two weeks start again.
+* The crash matrix and soak tests pass on real devices, in one Android app and one iOS app that
+  represent production use.
+* Two apps, one on Android and one on iOS, send offline writes on real devices during those two weeks.
+  The two apps can belong to Store's maintainers.
 
-If those are not met, the module stays experimental and the review repeats.
+No outside app is required. Reports from outside apps are welcome. If the conditions are not met, 6.0.0
+waits.
 
 ### (b) The durable acknowledgement posture
 
@@ -8494,16 +8675,44 @@ From 6.0.0-alpha03, adoption is one transaction when `SqlDelightSourceOfTruth`,
 `SqlDriver` object. The transaction saves the accepted value, its metadata, and the journal's record
 that adoption is done. After a crash, either all three are saved or none of them is, and adoption
 does not repeat after its commit. Effects and retirement run after that commit and can still repeat.
-Every other configuration saves the three in separate steps. A crash between those steps makes the
-next drain save the accepted value again, which can replace a value that was fetched in the
-meantime. `requireAtomicAcknowledgement()` on the builder makes `mutationStore` throw
+Every other configuration saves the three in separate steps, and a crash can fall between them.
+`requireAtomicAcknowledgement()` on the builder makes `mutationStore` throw
 `IllegalArgumentException` if the configuration needs separate steps. If you move to a shared
 driver, the contents of the existing journal stay in the old database. Before you move, send its
 pending writes and handle its dead letters.
 
-The transaction does not cover the time between the receipt and adoption. If a crash or a failure
-ends adoption before its commit, the next drain saves the accepted value, and that can also replace
-a value that was fetched in the meantime.
+Adoption does not always follow the receipt. The save or the journal step can fail, the drain can be
+cancelled, or the app can stop. The next drain then resumes adoption. From 6.0.0-alpha04, it keeps a
+newer value that a fetch has saved in the meantime:
+
+* If a fetch started after the server's answer arrived, and Store saved the result of that fetch,
+  the drain does not save the accepted value or deletion. After a restart, this applies to fetches
+  that start once the reopened store has read its journal. Every read through the store does that
+  first.
+* Otherwise, if the store that received the answer already saved the accepted value or deletion, it
+  does not save it again.
+* Otherwise, if Store can't tell whether a saved value is newer, the drain saves the accepted value
+  and marks the key stale. An accepted deletion deletes the row. This happens after a restart. It
+  also happens if a fetch started after the answer arrived and then failed, or if a fetch that
+  started earlier saved its value between the push and adoption.
+
+These rules assume that a fetch returns the server's current value. An HTTP cache or a read replica
+can return an older one. The drain can also still replace or delete a newer value as follows:
+
+* The first answer to a write never reached the store. A fetch then saved a newer value, and the
+  store sent the write again. If the app did not restart in between, the accepted value is recorded
+  as fresh.
+* The app stopped after a fetch had saved the value and before the journal recorded the adoption.
+  The accepted value is then marked stale. A deletion removes the row and its metadata. In both
+  cases, the next read with the default freshness policy fetches the key.
+* A fetch saves its value after the drain has checked for one and before the drain saves the
+  accepted value or deletion. The accepted value can then be recorded as fresh.
+* A fetch that started after the answer found that the server had deleted the key, and Store had no
+  recorded success for the key. The accepted value comes back, marked stale.
+
+If a fetch that started after the answer failed and the app then cleared the key, the drain does not
+save the accepted value, and the next read fetches it. If Store had no recorded success for the key
+when that fetch started, the accepted value comes back, marked stale.
 
 Store saves a durable stale mark before the transaction when it can't prove that the accepted value
 is still current. Examples are an answer with a different canonical key, an invalidation after the
@@ -8523,6 +8732,11 @@ sends it again. Until you remove it, its client sequence can pin the retirement 
 later completed work does not make all older history eligible for confirmed pruning. Storage can
 continue growing behind that gap.
 
+From 6.0.0-alpha04, `MutationServer.push` can throw `MutationRejectedException` for a write that the
+server would refuse again. The intent is then `PARKED` with a `REJECTED` failure, and it no longer
+blocks the later intents in its namespace. After any other exception that is not a conflict, the
+intent stays queued and a later drain pushes it again.
+
 You can remove a parked intent in two ways:
 
 * `discardDeadLetter(mutationId)` deletes it from the journal.
@@ -8533,9 +8747,9 @@ You can remove a parked intent in two ways:
 `DeadLetter.acceptance` says whether the server accepted the parked intent:
 
 * `NOT_ACCEPTED`: the intent was never sent, or the server answered its last generation with a
-  conflict. You can requeue it.
-* `UNKNOWN`: the store prepared the intent's last generation for sending, and the journal has
-  neither an acknowledgement nor a conflict for it. The server can have accepted it.
+  conflict or refused it. You can requeue it.
+* `UNKNOWN`: the store prepared the intent's last generation for sending, and the journal has no
+  acknowledgement, conflict, or refusal for it. The server can have accepted it.
   `requeueDeadLetter` throws unless you pass `allowDuplicate = true`, and the server can then apply
   the write twice.
 * `ACCEPTED`: the server acknowledged the intent, and the store could not use the acknowledgement. An
@@ -8612,7 +8826,7 @@ remains, such as `FETCHER` or `SOT`.
 
 **`Store.get` is unprojected.** Overlays apply only to `stream`, so an optimistic mutation is
 invisible to `get`. `get` reads the committed value. To observe your own optimistic write, observe
-`stream`.
+`stream`. The Swift package differs: its `get` includes pending writes, like its `stream`.
 
 ## 10. Kotlin floor
 

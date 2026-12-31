@@ -6,7 +6,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/realtime.md
 
 Source kind: source-synced; source path: realtime/README.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 This artifact maps realtime frames that the application owns onto Store operations. The
 application supplies a `Flow<RealtimeMessage<K, V>>` or calls `apply` for each frame. This artifact
@@ -33,7 +33,7 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+                implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
                 implementation("org.mobilenativefoundation.store:store6-realtime")
             }
         }
@@ -41,7 +41,7 @@ kotlin {
 }
 ```
 
-Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-realtime:6.0.0-alpha03`.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-realtime:6.0.0-alpha04`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mattramotar.dev/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
 
 The module supports the same 12 targets as `core`: Android, JVM, `iosArm64`, `iosSimulatorArm64`,
@@ -107,8 +107,10 @@ already applied stay applied.
 An adopting `Upsert` commits the value and resident ETag under one engine writer lock. Freshness
 depends on evidence captured before that operation. A key, namespace, or global invalidation that
 arrives after that capture leaves the value stale. The binding does not cancel a fetch that is
-already in flight. If that fetch commits afterward, its value replaces the adopted value in the
-source of truth, and its metadata replaces the adopted metadata in the bookkeeper.
+already in flight, but Store drops the answer of that fetch, because it can be older than the
+adopted value. If a read or stream still needs a fetched value, Store fetches again. A dropped
+answer can also contain a change that the server made after the one in the `Upsert`. Store shows that
+change after its message arrives or after the next fetch.
 
 A custom write handle that inherits the default `applyAcknowledgement` marks the key stale and
 applies the value without claiming freshness. Implementations need their own writer and freshness

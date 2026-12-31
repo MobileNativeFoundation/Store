@@ -6,7 +6,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/compose.md
 
 Source kind: source-synced; source path: compose/README.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 This module integrates Store 6 with Compose Multiplatform. Everything here is `@ExperimentalStoreApi`.
 The seam it consumes is a freeze candidate and is not frozen. See [STABILITY.md](https://store.mattramotar.dev/llms/store6/stability.md).
@@ -133,12 +133,12 @@ repositories {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+            implementation(project.dependencies.platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
             implementation("org.mobilenativefoundation.store:store6-compose")
         }
     }
 }
 ```
 
-Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-compose:6.0.0-alpha03`.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-compose:6.0.0-alpha04`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mattramotar.dev/docs/store6/quickstart#use-snapshot-builds) in the quickstart.

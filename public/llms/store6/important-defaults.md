@@ -6,7 +6,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/important-defaults.md
 
 Source kind: source-synced; source path: docs/store6/important-defaults.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 This page lists how a `store { fetcher { … } }` with no other configuration behaves (see the
 [Quickstart](https://store.mattramotar.dev/llms/store6/quickstart.md)). Where an item names a test in parentheses, that conformance test
@@ -163,6 +163,14 @@ the store lifecycle.
 * **Cancelling a waiter does not cancel the shared fetch.** The work commits and the next caller
   reuses it (`cancelledWaiterDoesNotCancelSharedFetch`,
   `getAfterStreamCommitted_servesResidentValueWithoutRefetch`).
+* **A fetch does not replace a later write.** If Store saves a write that the server accepted, such
+  as an offline write, while an older fetch runs, it drops the answer of that fetch, because the
+  answer can be older than the write (`olderAnswer_neverReplacesTheWrite`). A read or stream that
+  still needs a fetched value then fetches again (`mustBeFreshGet_fetchesAgain`,
+  `stream_fetchesAgain_whenTheKeyIsInvalidatedAfterTheWrite`). If a write overtakes that fetch too,
+  `MustBeFresh` and `MaxAge` serve the written value, even if it is stale
+  (`mustBeFreshGet_writesDuringTwoFetches_returnsTheLastWrite`,
+  `streamThatWithholdsStaleValues_showsTheWritesAfterTwoDroppedAnswers`).
 
 ## Emission
 
@@ -183,6 +191,24 @@ kinds and origins.
   Every collector eventually observes the latest row (`everyCollector_eventuallyObservesLatestRow`).
 * **A `NotModified` response surfaces as exactly one `Revalidated(age)`** and clears staleness. It does not
   surface as a redundant `Data` frame (`conditionalRefetch_notModified_emitsOwnerRevalidatedAndClearsStaleness`).
+  If the last value that the stream emitted differs from the confirmed one, for example because the source of
+  truth reports the row of a save late, the stream emits `Data` with the confirmed value first
+  (`ownNotModifiedAnswer_showsTheSavedValueFirst`). A `CachedOrFetch` or `StaleIfError` stream that shows
+  no value also emits `Data` first. After a clear, it shows the value again
+  (`streamsShowTheSameValueAgainAfterAClear`).
+* **A stream reports the end of a fetch.** If the stream emitted `Data` with `refreshing = true` and
+  another caller's fetch ends without a new value, for example because it failed, the stream emits the
+  value again with `refreshing = false` (`otherCallersFetchWithoutANewValue_endsRefreshing`). If the
+  stream's own fetch ends that way, it emits only `Error` or `Revalidated` (`ownFetch_isReportedOnce`).
+  If the server answered that the value no longer exists, a stream without a pending write emits
+  `Loading` instead of the value, also after its own fetch.
+  A `MaxAge` or `MustBeFresh` stream that may no longer show the value emits `Loading` and fetches
+  again.
+* **A stream emits its value again after a reader error.** If the reader of the source of truth fails, an
+  open stream emits `Error`. When the reader works again, the stream emits its current value, even if
+  that value did not change (`unchangedValue_isEmittedAgain`). It does not do so if another result,
+  such as a fetch error, came after the reader error
+  (`fetchThatFailsDuringTheOutage_staysTheLastResult`).
 * **A stream that starts after a clear starts absent or loading and never replays data from before the clear**
   (`clear_thenNewStreamEmitsLoadingNeverStaleReplay`,
   `clearNamespace_thenNewStreamEmitsLoadingNeverPreClearData`). A clear that races a fetch in flight
@@ -190,6 +216,9 @@ kinds and origins.
 * **Invalidation reaches live streams**, and survives a burst of 10,000 invalidations without losing the
   final staleness (`invalidate_activeStream_observesRefetchedData`,
   `invalidate_burstOf10k_convergesWithoutLosingFinalStaleness`).
+* **A fetch that runs during an invalidation does not clear the stale mark.** One more fetch follows
+  (`invalidateDuringInFlightFetch_isNotClearedByFetchSuccess`). See
+  [Invalidate or clear](https://store.mattramotar.dev/docs/store6/invalidate-vs-clear#what-invalidate-does).
 
 ## Reader grace
 

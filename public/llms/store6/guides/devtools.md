@@ -24,7 +24,7 @@ BOM to keep them on the same version as `store6-core`:
 
 ```kotlin
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-devtools")
     implementation("org.mobilenativefoundation.store:store6-devtools-inspector")
 }
@@ -79,14 +79,14 @@ keep the order `origin`, `fetch_ms`, then `error`, and each event writes only th
 
 There are six event kinds:
 
-| `evt`             | Additional fields   | Meaning                                        |
-| ----------------- | ------------------- | ---------------------------------------------- |
-| `fetch_started`   | none                | A fetch attempt started.                       |
-| `fetch_succeeded` | `fetch_ms`          | A fetch committed or revalidated successfully. |
-| `fetch_failed`    | `fetch_ms`, `error` | A fetch ended with an error.                   |
-| `serve`           | `origin`            | A public read served a visible value.          |
-| `invalidate`      | none                | Invalidation completed.                        |
-| `clear`           | none                | Clearing completed.                            |
+| `evt`             | Additional fields   | Meaning                                                                                              |
+| ----------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `fetch_started`   | none                | A fetch attempt started.                                                                             |
+| `fetch_succeeded` | `fetch_ms`          | A fetch committed or revalidated successfully, or Store dropped its answer because of a later write. |
+| `fetch_failed`    | `fetch_ms`, `error` | A fetch ended with an error.                                                                         |
+| `serve`           | `origin`            | A public read served a visible value.                                                                |
+| `invalidate`      | none                | Invalidation completed.                                                                              |
+| `clear`           | none                | Clearing completed.                                                                                  |
 
 `error` is one of `Fetch`, `Persistence`, `Conversion`, `FreshnessUnsatisfiable`, `Conflict`, or
 `Missing`. The logger formats the line and calls its emitter synchronously on the handler's thread.

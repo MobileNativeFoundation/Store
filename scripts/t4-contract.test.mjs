@@ -106,7 +106,7 @@ test("B5 docs home is the two-track Store 6 and Store 5 router", () => {
   assert.equal([...document.body.matchAll(/<Callout\b/g)].length, 1);
   assert.match(
     document.body,
-    /<Callout type="(?:Info|Note|Tip)">\s*Store 6\.0\.0-alpha03 is on Maven Central\. The `store6-core` API is not frozen until the beta01 freeze candidate\.\s*<\/Callout>/,
+    /<Callout type="(?:Info|Note|Tip)">\s*Store 6\.0\.0-alpha04 is on Maven Central\. The `store6-core` API is not frozen until the beta01 freeze candidate\.\s*<\/Callout>/,
   );
   assert.deepEqual(markdownAndHtmlTargets(document.body), expectedLinks);
   for (const target of expectedLinks) assertLocalTargetExists(target, "content/docs/index.mdx");
@@ -234,6 +234,7 @@ test("B5 Store6 overview preserves the entry contract and exposes the complete a
     "/docs/store6/room",
     "/docs/store6/sqldelight",
     "/docs/store6/compose",
+    "/docs/store6/guides/swift#use-the-swift-package",
     "/docs/store6/migration/from-store5",
     "/docs/community/overview",
     "https://github.com/MobileNativeFoundation/Store",
@@ -244,7 +245,7 @@ test("B5 Store6 overview preserves the entry contract and exposes the complete a
     "/docs/store6/important-defaults",
   ]);
   assert.equal([...document.body.matchAll(/<Callout\b/g)].length, 0, "release notice is consolidated in the shell");
-  assert.match(readFileSync(resolve(ROOT, "components/shell/Store6Banner.tsx"), "utf8"), /6\.0\.0-alpha03 is on Maven Central/);
+  assert.match(readFileSync(resolve(ROOT, "components/shell/Store6Banner.tsx"), "utf8"), /6\.0\.0-alpha04 is on Maven Central/);
   assert.match(supportMatrixContent, /not frozen until the beta01 freeze candidate/);
   assert.match(document.body, /Build your first store/);
   assert.match(

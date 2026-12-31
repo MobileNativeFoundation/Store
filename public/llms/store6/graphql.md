@@ -6,7 +6,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/graphql.md
 
 Source kind: source-synced; source path: graphql/README.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 A fetcher kit for GraphQL operations on Store 6. A store built with this module is a document
 cache: each execution of one GraphQL operation, identified by operation name plus canonical
@@ -31,12 +31,12 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03"))
+    implementation(platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04"))
     implementation("org.mobilenativefoundation.store:store6-graphql")
 }
 ```
 
-Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-graphql:6.0.0-alpha03`.
+Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-graphql:6.0.0-alpha04`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](https://store.mattramotar.dev/docs/store6/quickstart#use-snapshot-builds) in the quickstart.
 
 ## First result

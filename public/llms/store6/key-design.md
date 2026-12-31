@@ -6,7 +6,7 @@ Markdown: https\://store.mattramotar.dev/llms/store6/key-design.md
 
 Source kind: source-synced; source path: docs/store6/key-design.md
 
-Source revision: d12bafa9f39d40e4af966a316dc1bd6ca444d4c1
+Source revision: 00b2c7f419ccb727f54e40e07f46426c699a2376
 
 You design the key for each store, because only you know how your data is shaped.
 

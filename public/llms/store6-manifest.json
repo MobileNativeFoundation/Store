@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "bundleId": "sha256:5aa5abb34d61e23d8690c887a0ed721ec5e5100a6d67ac50da8d7a578cf197cb",
+  "bundleId": "sha256:b75375cd2feab6ba0e07268c2b5b3d224d5e51a64edfa564858c9a72ec62e8af",
   "origin": "https://store.mattramotar.dev",
-  "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
+  "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
   "verifiedArtifacts": [],
   "pages": [
     {
@@ -10,12 +10,12 @@
       "title": "Agent skills",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/agents/agent-skills",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/agents/agent-skills.md",
-      "sha256": "45abd533e78ec98ead47662c8748a802a21c2adc78d151efae87052bec56a120",
+      "sha256": "bb536945c6a18ebf465be4c7fd1284051b10c91c88a97ee2cff7e0733b56fa80",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/agents/agent-skills.mdx",
         "sourceRevision": null,
-        "sourceSha256": "7e51bbe86bd53f8344e601d354291bb39c4d457b1dfadb46941abeb5729e4341",
+        "sourceSha256": "19737ba9e8f90082db78cbfb397291bda054c6c95142a8fbba02712af0356276",
         "recordedAttribution": null
       }
     },
@@ -52,12 +52,12 @@
       "title": "compose",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/compose",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/compose.md",
-      "sha256": "26403ffdb4035bf8a83132b9dfa907490da03c1a9903b67b68fd9657ddf1756c",
+      "sha256": "1618f65e082b0967f46f7f9239e6b4de670c67d7e09e88e39548170c710fb6fe",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "compose/README.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
-        "sourceSha256": "959579d56c8d4fabf31ed3fb96412c073cd471083337d595287dbc0554afa75c",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
+        "sourceSha256": "49e39e76727fbf24ddbe9ab273eb7869faeca6a4e6f04c7d7292e37201be33b7",
         "recordedAttribution": null
       }
     },
@@ -66,12 +66,12 @@
       "title": "API tiers and opt in annotations",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/concepts/api-tiers",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/concepts/api-tiers.md",
-      "sha256": "268b76a3f433594c470e7673e2bedcfc99c12b817844a6bde7693766d6c11c74",
+      "sha256": "c740bef0fe9d54e432fc900634cfb03b17cd578fd337fb44c67c7dc62fb59bcd",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/concepts/api-tiers.mdx",
         "sourceRevision": null,
-        "sourceSha256": "afed46b53825c720befd903a3268e17edb05ec52c33efd5b95b1bf3959a85c14",
+        "sourceSha256": "40df17318aa1c3ef2286eaca1fc184a6ee641f931f808f4f5742550aa4b88ea0",
         "recordedAttribution": null
       }
     },
@@ -80,12 +80,12 @@
       "title": "Errors and failure handling",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/concepts/errors",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/concepts/errors.md",
-      "sha256": "de147902c605da9da496c0966b13e925a66fc236fea7ad7ad51d78685bd8db7a",
+      "sha256": "c08f58259623935332d599a122de440bbc3b28f69fe23dac21ef826926eae658",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/concepts/errors.mdx",
         "sourceRevision": null,
-        "sourceSha256": "9898867e6a296604a35442d3f5ecacb17f8c9ff3795299d2592ebdf0d57e2e29",
+        "sourceSha256": "aac4ca352dcd4eee486212341a43d13f13d661a05fa4ce2b85b7c5ef1c873f19",
         "recordedAttribution": null
       }
     },
@@ -94,12 +94,12 @@
       "title": "Freshness policies",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/concepts/freshness",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/concepts/freshness.md",
-      "sha256": "78dd732e303fc36f27e1e85f4caa21a82a35cdf279d8f1dd16ffadfc1e549af0",
+      "sha256": "9a39f42ab4f5b9f7918c2d602e4464235bfce2d93a15c9998b505128c6acee85",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/concepts/freshness.mdx",
         "sourceRevision": null,
-        "sourceSha256": "836248630ba5b6f5e1c2ed306ae60f84cb75284da83fd6f3b74040726c063824",
+        "sourceSha256": "8b65f0f796715a9058226b9f8426b6853b48eea40997c946570970fd048d35b5",
         "recordedAttribution": null
       }
     },
@@ -122,12 +122,12 @@
       "title": "The read contract: stream, get, and origins",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/concepts/read-contract",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/concepts/read-contract.md",
-      "sha256": "a60d964bbd869cc2bb6194e40e4e8f254354d8a3d421ff4319e453bb145bdf27",
+      "sha256": "5d16498fb1570db40151388fdeea854ee6ede65a153ec4b1e972ef701385e29f",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/concepts/read-contract.mdx",
         "sourceRevision": null,
-        "sourceSha256": "5ac68cfb0821f22ad53f263db0f72f8f13b22707ef68316cd6248b37f340b8e1",
+        "sourceSha256": "72f9bdd6febef9ee59e6d2f05cd8e3625ac7fef3f20b1e472f6d68a16addf505",
         "recordedAttribution": null
       }
     },
@@ -136,11 +136,11 @@
       "title": "Contributing to Store",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/contributing",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/contributing.md",
-      "sha256": "de3841a2b65027a9b8e1f84a1f92f2bf3be12b182c1117ca8af6bc26981e3aae",
+      "sha256": "1554fc901b1e241ffb28a5952b292f23d8b0553dfb74ec6c5f902ce4e12432fb",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "CONTRIBUTING.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
         "sourceSha256": "f1896b8b20171d14a94f3fccf2109c58cbe3ccc53aa9b186adb3f3fb9c37ea01",
         "recordedAttribution": null
       }
@@ -150,12 +150,12 @@
       "title": "graphql",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/graphql",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/graphql.md",
-      "sha256": "1b7f5d6cf92eab3a25076e210bdc17c0a54ed562a44d4321cc818e9e5ffac4b6",
+      "sha256": "1ad753ea182acf34a4252f4b0df752c6796fb56ef7b00ce84ef68d8da8ac74b5",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "graphql/README.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
-        "sourceSha256": "f02edcf1189ea653b7691ecca0b410bf44d850cbd2a23f53c44ee03dc34da199",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
+        "sourceSha256": "579b9e9744ab60ac8b7226d200228512594fae0a8e8e8881ecaefac4773694c1",
         "recordedAttribution": null
       }
     },
@@ -164,12 +164,12 @@
       "title": "Devtools and the inspector",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/guides/devtools",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/guides/devtools.md",
-      "sha256": "f898b9981253a4f63fc0e78b4ce232f60b6282f121ba7438c2efd0ae7b73ff00",
+      "sha256": "8626a98c27d7fe1f2ace5b34c96d74451d3447a102eabb32f6e62f734c85f14c",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/guides/devtools.mdx",
         "sourceRevision": null,
-        "sourceSha256": "d383da60067d2ee740d5d88d8ed04f6c07202d104b70e04448698384efb8c3fe",
+        "sourceSha256": "4aa3ec21ccf2fec6f2ffc201a161bd1ae31ab4c79ec1214bc0f3deb311446ef7",
         "recordedAttribution": null
       }
     },
@@ -178,12 +178,12 @@
       "title": "Extending Store through the seam",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/guides/extending",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/guides/extending.md",
-      "sha256": "f7f3924708f6a4b99011707058c6163f383adce5d24e8c1520bdaee3b2d800ff",
+      "sha256": "b353923cfe42d529270bd0579d36194b1fdc251cac69f115aafb261037b5881e",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/guides/extending.mdx",
         "sourceRevision": null,
-        "sourceSha256": "8898831fbc63f4f3cf7d033371d2e31c4db182f3575aed8ddf22ee958ec6f2e5",
+        "sourceSha256": "6c6350fa953ebea8848bff6d40d9a4bafa205d23ee48d535e487d8c2ceadaeeb",
         "recordedAttribution": null
       }
     },
@@ -192,12 +192,12 @@
       "title": "Fetchers: results, errors, and conditional fetch",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/guides/fetchers",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/guides/fetchers.md",
-      "sha256": "50a8cdadfb681d710e44af75b8f35decc458dab0fb2f12ee6017cb85715438f1",
+      "sha256": "15215406f18b112d3c69dfece5de58caeed8b289a528c9479a3ad16674b36f7e",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/guides/fetchers.mdx",
         "sourceRevision": null,
-        "sourceSha256": "ab7f5b94bd9e464009a6242373fa3461b209e89701b3a1750c5157935a016615",
+        "sourceSha256": "d1a96744a1214cd38b1d4168caa5c4738bb538a2cb29c8089818ef42abeb4d65",
         "recordedAttribution": null
       }
     },
@@ -234,12 +234,12 @@
       "title": "Store 6 from Swift",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/guides/swift",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/guides/swift.md",
-      "sha256": "e5187a83fad07c3d1c20ae9c3bdddef886d73ef55fa9beba0b086a6d8abefaa7",
+      "sha256": "f3636a5366079ef6a62f984d62591758cb1225cb597c09ff953fb1dc2c3c5ad3",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/guides/swift.mdx",
         "sourceRevision": null,
-        "sourceSha256": "ecc2884513450fea8163b8522c87f2fae3fad3c17123c1b6328d20c066441f0b",
+        "sourceSha256": "e60e5b8454c7b866c3837c8335c30173db6042bcfe93f9423640642e7d41175e",
         "recordedAttribution": null
       }
     },
@@ -262,12 +262,12 @@
       "title": "Important defaults",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/important-defaults",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/important-defaults.md",
-      "sha256": "631dfd8f6e4b222c9b413d4a43cfe92d39ea818f7ead40e73cba5e3ae163b349",
+      "sha256": "7656badde9758c911a7433ba065c49a615d8231808e517b1063e5a660cd4e5ca",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "docs/store6/important-defaults.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
-        "sourceSha256": "2d2d98a9b8e7ee018d0eeeb15c13e11782f6bf83d0cac37747d271a5153d37f6",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
+        "sourceSha256": "b4029becf9f35c3e76407fc1b9fe8144e82aa03591b1f4f51f6e31109d6b6db9",
         "recordedAttribution": null
       }
     },
@@ -276,12 +276,12 @@
       "title": "Invalidate or clear",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/invalidate-vs-clear",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md",
-      "sha256": "70f5ce3cdf517e5bbe7f5e7827d73da4984869c2599b008f5c969bd14d352932",
+      "sha256": "007c9cb59573aecbbcfcb492edb572946526d00f7feb5d73dff7596cabff94c7",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "docs/store6/invalidate-vs-clear.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
-        "sourceSha256": "921fb6a2f4fe025d3ac348f9d4e0eba6981d53a1b9e69b6de092adcfe203c146",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
+        "sourceSha256": "c890232a0f1755dea347b0bf2d8cfdcabe9c61a5261f360808cbe0b9b2f4d495",
         "recordedAttribution": null
       }
     },
@@ -290,11 +290,11 @@
       "title": "Keys and namespaces",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/key-design",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/key-design.md",
-      "sha256": "98f3ea6aaf51eb08a1efa24d291e4363722fe1696f2f1345f98b8dcc1227e876",
+      "sha256": "a36a657dda6178b9aff70f63b7fb7e1843ae81d783984e44d999d3a9698c9e5c",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "docs/store6/key-design.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
         "sourceSha256": "d193f68f52022f31eed342764cff451894fe5726fee8f88c87bbebe034e3c00a",
         "recordedAttribution": null
       }
@@ -304,12 +304,12 @@
       "title": "Meeseeks",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/meeseeks",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/meeseeks.md",
-      "sha256": "7e2dbfa389cb5a9ec88a8a5580b2092b65a95584443eff173b2eadcdaa16c43e",
+      "sha256": "806daf22f67c1602a985137a42014dfada1ea499df6b359f0479ccd87ae3196a",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/meeseeks.mdx",
         "sourceRevision": null,
-        "sourceSha256": "9923798c27b77d23fafc342c90ff2e0f7e69f882f5afcbaf82ec62b2fe38663c",
+        "sourceSha256": "7b29c3bd8ba6ecddcf50e48df2229f66635a6eb89bb1240837fa912217cb8fa4",
         "recordedAttribution": null
       }
     },
@@ -332,12 +332,12 @@
       "title": "Migrating from Store 4",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/migration/from-store4",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/migration/from-store4.md",
-      "sha256": "9c6228be419ae0bf7a9e218501cd5c7da0ea8f412ea73569e3c85ba1d9a99488",
+      "sha256": "a65f10ec0d11ed52fa1725b05f58b45972ca6e0161cdf2ade2fe629d91a18b6b",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/migration/from-store4.mdx",
         "sourceRevision": null,
-        "sourceSha256": "5b2769b5f35508fb4cbfc088a426ad9c8334843fb0d1af371e01883a86d686b2",
+        "sourceSha256": "65e3f77e9e1e1ca6065bf9f4eb06d55e004bf5d97b125041c828c0a612cbc004",
         "recordedAttribution": null
       }
     },
@@ -346,12 +346,12 @@
       "title": "Migrating from Store 5",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/migration/from-store5",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/migration/from-store5.md",
-      "sha256": "1f115b3ffa47d2f876b9761eb37f90cbb8069c21ea523f21966c7fe89ed743ad",
+      "sha256": "9eaff7198b705c4729b6592ecc80bbf2e2e0170e645672f2316a325afca694bf",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/migration/from-store5.mdx",
         "sourceRevision": null,
-        "sourceSha256": "5191423b54ce76ff0fc7de6d776d7ccb6d3b92c1fc9dafc825664925c0979464",
+        "sourceSha256": "962e364631d63e4fead0d64e4093631abf28a77cec6e4a52ad4d3036b37936d6",
         "recordedAttribution": null
       }
     },
@@ -360,12 +360,12 @@
       "title": "Mutations: the journaled write path",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations.md",
-      "sha256": "29d0e54f3e7f5fa3ba366a7dc2c87a2be1a5b1253f38bfb32bc7c4556e95eedd",
+      "sha256": "092e6f0bb5aac9198b44871ba2cfbaf81d05cc0e537d24d8ff2026f75cfa107f",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/index.mdx",
         "sourceRevision": null,
-        "sourceSha256": "da08e5e447c18a88d8a7839e60e74e8fcd646a703b3f46cccf39ce6db70f4c6f",
+        "sourceSha256": "39e18269e030e4864f5cf67854bf5cb73e188fe5584be99d77e41ec17d748979",
         "recordedAttribution": null
       }
     },
@@ -374,12 +374,12 @@
       "title": "Aliases and canonical rekeying",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations/aliases",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations/aliases.md",
-      "sha256": "cd5fcd0f36b8a5d69d19163bb050bc12c6092921330d90d831c4c9d8f053fff5",
+      "sha256": "d5a8109377fded8bcaa513bdc25c584ee44aa7c8ac01883b24ed7e68b14c331e",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/aliases.mdx",
         "sourceRevision": null,
-        "sourceSha256": "2866a30baede791f1f95b9957c24c2a0f2ddc1b77b6c7ef0c7c31c9a76a4bb81",
+        "sourceSha256": "a34d872db16fb223cbd85eedb93fd4a59b04dd0c8394259c9eec3103f9134017",
         "recordedAttribution": null
       }
     },
@@ -388,12 +388,12 @@
       "title": "Background work",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations/background-work",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations/background-work.md",
-      "sha256": "a901abb4ea202f4017ddc333e51d37ede485f8d3a930be2c469b9f876563f81e",
+      "sha256": "625ed9cb713486202b1bf307c3882a58e91a6f9cd957f6b1f711f16ab0f4640a",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/background-work.mdx",
         "sourceRevision": null,
-        "sourceSha256": "451b4e6367a70c4936656136172499e069ba8c8e25f2c1515fda4b252e0432a0",
+        "sourceSha256": "f1e80807d1012a7e8c6da8c8e1197db06afff53e9537686daeb6cd4ee1b1a546",
         "recordedAttribution": null
       }
     },
@@ -402,12 +402,12 @@
       "title": "Conflict resolution",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations/conflicts",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations/conflicts.md",
-      "sha256": "3f2abc15e1c567274899f64618d7b286585a6237acc96c1f74a4ab2c866c0aa1",
+      "sha256": "97e0af9d26f4b1f24fa2b12e27b00b59d240648866496aa860d6834b9d07b671",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/conflicts.mdx",
         "sourceRevision": null,
-        "sourceSha256": "8ed14dfb90395993351f01187b3dd2041d4c60ce1c007ae03eea9692b3158bde",
+        "sourceSha256": "b12cc91eb4a6974b0ead0beab6b35c1cc9194ff923b7695b88d15acc6748e755",
         "recordedAttribution": null
       }
     },
@@ -416,12 +416,12 @@
       "title": "Draining, offline, and restart",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations/drain-and-restart",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations/drain-and-restart.md",
-      "sha256": "40fcc9d081508fc951fca942cbba135c71b5d92bfb748b607eec9254147b6cba",
+      "sha256": "705fb0c070d6644b8111824fc115897a30792dea35c60c10000d51ec85fa72e2",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/drain-and-restart.mdx",
         "sourceRevision": null,
-        "sourceSha256": "ed9ef7c6973e5958f83299e0da92a2f77ed9d22d0185d2b4d4495a2361a6f330",
+        "sourceSha256": "3716170559f4fd7d7180f86d86e7a23497bab945d41170398f312d15cd52d31b",
         "recordedAttribution": null
       }
     },
@@ -430,12 +430,12 @@
       "title": "Inspection and observability",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations/inspection",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations/inspection.md",
-      "sha256": "98fc44d36cf60c7144fd6b0ecbd383c4891d5d043c1e8d2e3fc5635c1a4246c6",
+      "sha256": "3ed725302ad9ad405f11017d776da0595529bafb6889c905840966a9b9f16181",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/inspection.mdx",
         "sourceRevision": null,
-        "sourceSha256": "b2287da365a3fa4d75fa38ce9e68335c46aa93f77b8086dfeec093ff01570d92",
+        "sourceSha256": "988f95c95c1906f94a7a53af16d141c6702088e3ba1d21cc0856bc3afb6cc1ac",
         "recordedAttribution": null
       }
     },
@@ -444,12 +444,12 @@
       "title": "Journal storage",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations/journal-storage",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations/journal-storage.md",
-      "sha256": "a8670eed3add599985f7527d22f2e1af67e440ee06ac047d8a2bd2cc06d535e8",
+      "sha256": "fdd726d4b4b4b96b68c1ac64cb64d52e9bacfb0ab1b764278e6c10fbcaca9d70",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/journal-storage.mdx",
         "sourceRevision": null,
-        "sourceSha256": "a4fd4c11f0e642a852ce53776339b6a855c131c56a9b4c95dcdeec09a412d80b",
+        "sourceSha256": "c2f00f25905330ffed5e952f16b356f38818f4668079102376efef1df74f065a",
         "recordedAttribution": null
       }
     },
@@ -458,12 +458,12 @@
       "title": "Authoring mutators",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations/mutators",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations/mutators.md",
-      "sha256": "4d811e92537f6759eb592a0b71886b679f1f7f6b1b61cdc021949570af23808a",
+      "sha256": "3a206c7c7391086d06019d3d1ea1cf3be0b7e5019fcbc839b256bdc719a85a92",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/mutators.mdx",
         "sourceRevision": null,
-        "sourceSha256": "1004b387d25d9de658e4f1c45e197d24ef5b1af8da81fbd4b873fa2c6b11655e",
+        "sourceSha256": "b1b65f8cfb9c5b29b2e583e868944dabab2cdabc67a9e2b2343e8e0040415680",
         "recordedAttribution": null
       }
     },
@@ -472,12 +472,12 @@
       "title": "Pending write UI",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations/pending-write-ui",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations/pending-write-ui.md",
-      "sha256": "ee58c9466b257d8f07882d890224c8f49a6085c33c831c57929c80dd6c5bde8c",
+      "sha256": "9ac32dfd899e241fc741530e351cd98c43fad742fcb2d1e005ac09ee99ce86f6",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/pending-write-ui.mdx",
         "sourceRevision": null,
-        "sourceSha256": "0d570817d5c2815bfc9ed4f3bce456b02c66b770b2e164609d9fd3b7a9ab53fa",
+        "sourceSha256": "7f981fd71340c2bf262dde29ccfade8ce1d3df791e1351ba1d4aafeffa40a58a",
         "recordedAttribution": null
       }
     },
@@ -486,12 +486,12 @@
       "title": "Mutations quickstart",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations/quickstart",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations/quickstart.md",
-      "sha256": "447cf7261ebaaf20a38c2f73aac7ee6c5e932ff939ae96d7017fd034c49741e7",
+      "sha256": "f6c9e7a33769ed4786ff2f91aca6febf46e95393103fee99712601b1acbbd3fd",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/quickstart.mdx",
         "sourceRevision": null,
-        "sourceSha256": "8e8723eaad93f5921897d65c69bf1ab560b15fd6c1bd7d5753e343ab669791da",
+        "sourceSha256": "41a789731e32c1ba2f93a3f84d30637b0d31cc2077916cff34e4a87ddbabf657",
         "recordedAttribution": null
       }
     },
@@ -500,12 +500,12 @@
       "title": "Implementing a MutationServer",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations/server",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations/server.md",
-      "sha256": "12b5c95b2815e12a47db855a920f6cf321f0b2fcddbf06811dc24f5cfdd1ff7a",
+      "sha256": "9f91540abd6913a367b3ef307ff4bd1dfd1e1a1c34044d5c56f737a893d56cd5",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/server.mdx",
         "sourceRevision": null,
-        "sourceSha256": "12dcb05575c5b595f0067e0ad004a54a5266ba7a3b98ccbd8e7c310d21052502",
+        "sourceSha256": "678322ee23d1157cc03734db8140407166225e7daef2c2fb87098ea5776e0554",
         "recordedAttribution": null
       }
     },
@@ -514,12 +514,12 @@
       "title": "Testing mutations",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/mutations/testing",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/mutations/testing.md",
-      "sha256": "b2e5b3578155658759aea3b7cccbb9c749f452ad469256f82b11b92f26d79efa",
+      "sha256": "9d6afe782f44cb35bda1414549d93d43e873b591464d295a5d7835fc70621f62",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/mutations/testing.mdx",
         "sourceRevision": null,
-        "sourceSha256": "f8a3069cf79c3a19104dd9aa910fe4afd3e789bc6c34890215a999fd85d13519",
+        "sourceSha256": "421cfb21cb2d75d464aee990095f08b72c0ae189fee2257c91f7d5d21f74ae80",
         "recordedAttribution": null
       }
     },
@@ -528,12 +528,12 @@
       "title": "Introduction",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/overview",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/overview.md",
-      "sha256": "17234af0d49e007dddf5af557ba01225c43c92efd1b4086551c21b62043cd4dc",
+      "sha256": "8126fb745490655517cd8950e2d22a7047b5d55982d289aa45ccc190888f7e70",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/overview.mdx",
         "sourceRevision": null,
-        "sourceSha256": "bd1b80e42df0ade98a501892b457b64ed0129e0add434c7ecd81072c0dfccb9f",
+        "sourceSha256": "ced28a87897b5c65a6085a3a4d6a355c2a4a9d9a834c17322f0c450eeceb9b82",
         "recordedAttribution": null
       }
     },
@@ -542,12 +542,12 @@
       "title": "Paging: androidx PagingSource and RemoteMediator",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/paging",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/paging.md",
-      "sha256": "b1ea86f72a4686351f817360c29c495eb3e3a355a0d21ec15f9a766863086361",
+      "sha256": "c1226ad88f81dd0c545e9588f2214c308ceeef61737222824afd6b1520730327",
       "provenance": {
         "kind": "site-authored",
         "sourcePath": "content/docs/store6/paging.mdx",
         "sourceRevision": null,
-        "sourceSha256": "2fa7eb5658ff2f4625c4493d963226ce4c5c5a9aa3fd548519d4f6bb7646dea8",
+        "sourceSha256": "8fc1ad4b078beca420e18b50e8ea0147024567c30eea4d295d8d8b4a4879034b",
         "recordedAttribution": null
       }
     },
@@ -556,12 +556,12 @@
       "title": "Platform targets",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/platforms",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/platforms.md",
-      "sha256": "0a1e58dc26d9c52d3cc6bcd6f1a964ff9e8eaec18f901166ea2aff0d58bc3d1e",
+      "sha256": "cb537989353de7890b7b337583b7be71ec22caa56ea7976a197c8ee3546a648e",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "docs/store6/platforms.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
-        "sourceSha256": "b20717de98b56778781aa10c51413c71c897c2a2f2ac975b8cea7e4e85b2d28d",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
+        "sourceSha256": "474414df3cb88b9244d95568b4aa9aa4b82e04bbc7892abdcb58e66913937a13",
         "recordedAttribution": null
       }
     },
@@ -570,12 +570,12 @@
       "title": "Quickstart",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/quickstart",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/quickstart.md",
-      "sha256": "74feb02b7af0b329aba33ce54791ec45cc1860e40dc104624b57aa63a9d8a3ec",
+      "sha256": "e24486a0f7fd3958027a7b22207c0379673d2f5824eba768bdcfd43029842d63",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "docs/store6/quickstart.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
-        "sourceSha256": "2a3677dfdaa7d96ae144acaf1bacdfe23a3795019de603df1da616e69ff2a549",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
+        "sourceSha256": "d1c066a708ade557bd63f98dd6dd9d81d188edde397e4f269e22ec9cfa4f8cde",
         "recordedAttribution": null
       }
     },
@@ -584,12 +584,12 @@
       "title": "realtime",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/realtime",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/realtime.md",
-      "sha256": "0a51ba27babf00acfa69df1b35d1181b19dfb6cd6553962ee8a28e02d98eaf02",
+      "sha256": "74f662ebfdac7c930b96fb3712106fb4794f9a2ba8148eb0c3325d8c97d0a7dd",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "realtime/README.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
-        "sourceSha256": "eba1265925ea41067895f50506e34169f58db6b301146291e6f6fc5fb5c369b3",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
+        "sourceSha256": "bfdcee86f27fec70a7cf56c02fd4639eb7a3e04208a39b9b83bb665b6b86cd0d",
         "recordedAttribution": null
       }
     },
@@ -598,12 +598,12 @@
       "title": "Store 6 roadmap",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/roadmap",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/roadmap.md",
-      "sha256": "153635302ad1bf3973c300cb7f410ac575b164dc165385b90dcd43c4602c4580",
+      "sha256": "b1d0336fa431f64ca3594cd42dfef151cf10bd2f743e4b84950cd23a0836e3f3",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "ROADMAP.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
-        "sourceSha256": "2afd6f24da9e721cc25c27c5b8aaf712d420df01eef6dac889ac88a1087cca23",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
+        "sourceSha256": "40e674b0caa2b9e74f36c32a37029d4a786e29ee1c97bd72359ecfe2e554ca12",
         "recordedAttribution": null
       }
     },
@@ -612,12 +612,12 @@
       "title": "Store 6 Room",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/room",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/room.md",
-      "sha256": "699399f21d163f60105d388dbc154e8fd231a20434000f6043b9ce0b1e2275dc",
+      "sha256": "906f0c738bca4f035d80ebca55b6ff6429dc3dc03a7b4105e8daf3902b89cf91",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "room/README.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
-        "sourceSha256": "cb397a07591d173e66cc386fb16099f8f7f7674b843003c0115433daa07f1610",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
+        "sourceSha256": "fa560539a5a00a807b63bb7ec63768b94f39c2a0b26650998dbb36463bb56e65",
         "recordedAttribution": null
       }
     },
@@ -626,12 +626,12 @@
       "title": "Store 6 SQLDelight adapter",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/sqldelight",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/sqldelight.md",
-      "sha256": "e8e7775af93adc263684484e304416ea63b57e18794c64291d14290a5d7cb78a",
+      "sha256": "5173171a5c98c1ea31172a7ca807fa837abc8f64aad34514736fd42dc52d9edb",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "sqldelight/README.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
-        "sourceSha256": "114605eea09ad69a30608057db506f1ea7fc02b14edcfc822937b4403a57fb59",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
+        "sourceSha256": "77aebbcbaa5a3c0a6a6bb4ff8dfc26c9fd2a3e0e44c056119bc652752980fbfe",
         "recordedAttribution": null
       }
     },
@@ -640,12 +640,12 @@
       "title": "Store 6 stability policy",
       "canonicalUrl": "https://store.mattramotar.dev/docs/store6/stability",
       "markdownUrl": "https://store.mattramotar.dev/llms/store6/stability.md",
-      "sha256": "d6fdabb518fe8de07939f9498f8ef9d4ff90ca13a917b77284d2d62650fb5c52",
+      "sha256": "af308337b77f5e11cd4c80dc420800e8c0e8532f10ebb14420ebe01c1f94dac8",
       "provenance": {
         "kind": "source-synced",
         "sourcePath": "STABILITY.md",
-        "sourceRevision": "d12bafa9f39d40e4af966a316dc1bd6ca444d4c1",
-        "sourceSha256": "1b65a39aea507d1e11d93406af64f47a6c5f8c8f8042ce1457137b815520bad0",
+        "sourceRevision": "00b2c7f419ccb727f54e40e07f46426c699a2376",
+        "sourceSha256": "cf8ae8e34a3e1c11d4fa688b8b69520e12e2fa89c5ce1c03bb7ee305b0e00ccb",
         "recordedAttribution": null
       }
     }

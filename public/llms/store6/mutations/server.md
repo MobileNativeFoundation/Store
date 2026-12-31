@@ -9,7 +9,7 @@ Source kind: site-authored; source path: content/docs/store6/mutations/server.md
 > **Note**
 >
 > **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release. Read
+> `@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01. Read
 > the [stability policy](https://store.mattramotar.dev/llms/store6/stability.md) before you adopt it. The transport contract is part
 > of that experimental surface, so expect backend integrations to need changes.
 
@@ -36,7 +36,8 @@ public interface MutationServer<K : StoreKey, V : Any> {
      * Retries of one [MutationPush.idempotencyKey] must be idempotent: a duplicate success must
      * return the same authoritative presence, value, etag, and canonical target. A thrown
      * `CancellationException` is rethrown by the library and leaves the in-flight generation
-     * intact for exact replay.
+     * intact for exact replay. A thrown [MutationRejectedException] parks the intent. After any
+     * other exception that is not a conflict, a later drain pushes the same generation again.
      *
      * Backend coherence obligation for confirmed deletion, certified by returning
      * [MutationAbsentAck]: Every fetch begun after an Absent acknowledgement returns
@@ -266,9 +267,36 @@ from starting transport. Keys in other namespaces can still push.
 > ```
 
 For an HTTP integration, translate only the backend response that means “the frozen precondition
-didn't hold” into that exception. Any other throw from `push`, except cancellation, is a
-`TRANSPORT` failure, not a conflict. See [Conflict resolution](https://store.mattramotar.dev/llms/store6/mutations/conflicts.md) for
+didn't hold” into that exception. Any other throw from `push`, except cancellation and
+[`MutationRejectedException`](https://store.mattramotar.dev/docs/store6/mutations/server#refuse-a-write-for-good), is a `TRANSPORT` failure, not a conflict. The
+write stays queued, and a later drain sends it again. See [Conflict resolution](https://store.mattramotar.dev/llms/store6/mutations/conflicts.md) for
 conflict policy, merged generations, and the final server value step.
+
+## Refuse a write for good
+
+If the server would refuse the same write again, for example with HTTP 422, throw
+`MutationRejectedException` from `push`:
+
+```kotlin
+throw MutationRejectedException("The name is too long.")
+```
+
+Store moves the write to `deadLetters()` with the failure kind `REJECTED` and doesn't send it again.
+The write no longer blocks later writes in its namespace. If you throw another exception for a write
+that the server always refuses, Store sends it again in later drains without a limit, and the
+write blocks the namespace.
+
+Don't throw `MutationRejectedException` in these cases:
+
+* **The failure is temporary**, such as an expired sign in or HTTP 429. Throw any other exception
+  that isn't a conflict.
+* **The server already applied the write**, in this attempt or in an earlier one with the same
+  `idempotencyKey`. Return the stored acknowledgement. Otherwise an app that requeues the dead letter
+  can apply the write twice.
+
+After the write moves to `deadLetters()`, streams no longer show its optimistic value. Tell the user
+that the edit wasn't saved. The app can then [discard or requeue
+it](https://store.mattramotar.dev/docs/store6/mutations/inspection#discard-or-requeue-a-dead-letter).
 
 ## Acknowledge Present or Absent
 

@@ -135,6 +135,18 @@ arrives while a fetch is in flight joins it instead of starting a second one. Th
 the callers pass different `Freshness` policies. Cancelling one waiter doesn't cancel the shared
 fetch. The work commits, and the next caller reuses it.
 
+Two events during a fetch change what its answer counts for:
+
+* **An invalidation.** Store saves the answer but keeps the stale mark, because the server can have
+  read the data before your change. An open stream then fetches once more. If no stream is open, the next
+  read fetches.
+* **A write that the server accepted**, such as an offline write. Store drops the answer, because it
+  can be older than the write. A read or stream that still needs a fetched value fetches again. If the
+  server accepts another write during that second fetch, `MustBeFresh` and `MaxAge` serve the written
+  value.
+
+[Important defaults](https://store.mattramotar.dev/llms/store6/important-defaults.md) lists both rules.
+
 ## Read typed metadata with StoreMeta
 
 The freshness and identity metadata is typed. Store has no untyped metadata channel.

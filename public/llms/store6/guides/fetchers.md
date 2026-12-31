@@ -115,8 +115,10 @@ resident value is still current. Store refreshes its metadata and uses the retur
 the recorded tag when `NotModified.etag` is `null`.
 
 A not modified response emits one `StoreResult.Revalidated(age)` frame and clears durable
-staleness. It doesn't emit a redundant `Data` frame, because no new value was fetched. If there is
-no resident value to revalidate, `NotModified` produces `StoreError.Missing`. The
+staleness. It doesn't emit a redundant `Data` frame, because no new value was fetched. A stream that
+doesn't show the confirmed value yet emits `Data` first. If an invalidation arrived during the fetch,
+the value stays stale and one more fetch follows. If there is no resident value to revalidate,
+`NotModified` produces `StoreError.Missing`. The
 [read contract](https://store.mattramotar.dev/llms/store6/concepts/read-contract.md) explains why you handle `Revalidated` with
 `Loading`, `Data`, and `Error`.
 
@@ -128,7 +130,8 @@ the ETag.
 
 Return `FetcherResult.Deleted` when the server says the value no longer exists. Store clears the
 resident value, forgets its freshness metadata, and reports `StoreError.Missing` to streams and
-waiters. The deletion doesn't schedule a refetch.
+waiters. The deletion doesn't schedule a refetch, unless the app invalidated the key while the fetch
+ran. An open stream then fetches once more.
 
 `Deleted` reports what the backend says. To remove a value from the caller, use `clear`. See
 [Invalidate or clear](https://store.mattramotar.dev/llms/store6/invalidate-vs-clear.md) for its behavior.
@@ -170,6 +173,14 @@ retry, how long to wait, and when a fallback is safe.
 A fetcher must cooperate with coroutine cancellation. It must not write Store residence,
 persistence, or bookkeeping directly. Return one `FetcherResult` from the suspend call, and let the
 engine apply it.
+
+Don't call `invalidate`, `invalidateNamespace`, or `invalidateAll` in a fetcher. If the fetch
+succeeds, it still clears the stale mark that its own fetcher set for its own key. But with such a
+call, open streams can fetch without a pause in these cases:
+
+* The fetch fails.
+* The call runs in another coroutine scope, such as an application scope or `runBlocking`.
+* The fetchers of two or more keys make each other's keys stale.
 
 A fetcher returns one result. If a push or streaming source produces later values, write them
 through the configured source of truth instance. Its active readers observe changes made through

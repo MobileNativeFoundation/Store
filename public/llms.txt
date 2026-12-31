@@ -8,7 +8,7 @@
 > The coordinates for `store6-core`, `store6-testing`, `store6-mutations`,
 > and the other Store 6 artifacts use the group `org.mobilenativefoundation.store`, side by side with
 > Store 5 for the whole 6.x major.
-> Status: 6.0.0-alpha03 is on Maven Central. Install with `implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha03")`, or import `platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha03")` and omit the versions of the other Store 6 artifacts.
+> Status: 6.0.0-alpha04 is on Maven Central. Install with `implementation("org.mobilenativefoundation.store:store6-core:6.0.0-alpha04")`, or import `platform("org.mobilenativefoundation.store:store6-bom:6.0.0-alpha04")` and omit the versions of the other Store 6 artifacts.
 
 ## Start
 
@@ -37,6 +37,7 @@
 - [Extending Store](https://store.mattramotar.dev/llms/store6/guides/extending.md): decorators, runtime capabilities, key events, overlay projection, and wall time.
 - [Performance](https://store.mattramotar.dev/llms/store6/guides/performance.md): measurement commands and benchmark scope.
 - [Swift](https://store.mattramotar.dev/llms/store6/guides/swift.md): Objective-C export, SKIE, coroutine bridges, duration representation, and target coverage.
+- [Swift package](https://store.mattramotar.dev/docs/store6/guides/swift#use-the-swift-package): use Store in iOS and macOS apps without Kotlin code.
 - [Room adapter](https://store.mattramotar.dev/llms/store6/room.md): connect Store to an existing `androidx.room3` database and its sidecar metadata.
 - [SQLDelight adapter](https://store.mattramotar.dev/llms/store6/sqldelight.md): connect an existing SQLDelight schema with atomic value and metadata transactions.
 - [Compose integration](https://store.mattramotar.dev/llms/store6/compose.md): collect Store streams as Compose state without unstable recomposition.

@@ -12,7 +12,7 @@ opportunity after the network or application state changes.
 
 **Experimental integration.** `store6-mutations-drain` is on Maven Central starting with
 6.0.0-alpha02. Every public symbol carries `@ExperimentalStoreApi`. Source:
-[`mutations-drain`](https://github.com/MobileNativeFoundation/Store/tree/v6.0.0-alpha03/mutations-drain).
+[`mutations-drain`](https://github.com/MobileNativeFoundation/Store/tree/v6.0.0-alpha04/mutations-drain).
 
 </Callout>
 
@@ -66,7 +66,7 @@ the same registered store, but each has a different source of execution:
 | Explicit foreground or reconnect activation | Application launch, return to the foreground, or a reachability change that the host observes. | The host supplies the signal and calls `runActivation(storeName)`. On iOS, `watchForegroundReconnects()` can supply it. On other platforms, connectivity monitoring is outside `mutations-drain`. |
 | Launch and enqueue watching | Recovery when a store is registered and immediate handling of later journal enqueues. | Launch `watch(name)` in an app owned scope. It performs an unconditional launch pass, then observes enqueues only while that coroutine and process remain alive. |
 | `InProcessDrainScheduler` | Tests and hosts whose delayed activations need only the current process. | Timers run in the supplied `CoroutineScope`. Cancellation or process death ends them. The scheduler accepts but does not evaluate `DrainConstraints`. |
-| Meeseeks activation | A supported Android or iOS scheduling grant that can arrive after the original process ends. | The host initializes the platform scheduler and reconstructs the registered store before work can run. On the JVM, scheduled tasks run only while the process is alive. On JS, nothing runs after the page or process ends. Platform limits still apply. |
+| Meeseeks activation | A supported Android or iOS scheduling grant that can arrive after the original process ends. | The host initializes the platform scheduler and reconstructs the registered store before work can run. On the JVM, scheduled tasks run only while the process is alive. The scheduler doesn't work on JS. Use `InProcessDrainScheduler` there. Platform limits still apply. |
 
 Except for the [iOS helpers](#use-the-ios-helpers), the host owns the app active and reachability
 signals. Meeseeks is optional. Use the [Meeseeks integration](/docs/store6/meeseeks) when the host
@@ -218,9 +218,9 @@ Exercise each trigger and lifetime that the application depends on:
    and inspect `deadLetters()` rather than inferring completion from a worker result or event.
 
 For runnable examples, see the [quickstart
-fixture](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/docs/DrainQuickstartDocsSnippet.kt)
+fixture](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/docs/DrainQuickstartDocsSnippet.kt)
 and the [restart replay
-test](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha03/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/RestartReplayTest.kt).
+test](https://github.com/MobileNativeFoundation/Store/blob/v6.0.0-alpha04/mutations-drain/src/commonTest/kotlin/org/mobilenativefoundation/store6/mutations/drain/RestartReplayTest.kt).
 The restart test closes and reopens a store over the same `InMemoryMutationJournalStorage` object in
 one process, so it doesn't cover disk storage or real process death.
 

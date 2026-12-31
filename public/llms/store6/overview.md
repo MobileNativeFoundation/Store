@@ -41,6 +41,8 @@ Store 6 has these primary areas:
   [journaled write path](https://store.mattramotar.dev/llms/store6/mutations.md) with optimistic overlays and acknowledgements.
 * **Integrations**: [Room](https://store.mattramotar.dev/llms/store6/room.md) and [SQLDelight](https://store.mattramotar.dev/llms/store6/sqldelight.md)
   persistence adapters, and the [Compose](https://store.mattramotar.dev/llms/store6/compose.md) extensions.
+* **Swift package** (`Store6`, experimental): [reads and offline
+  writes](https://store.mattramotar.dev/docs/store6/guides/swift#use-the-swift-package) for iOS and macOS apps without Kotlin code.
 * **Migration**: [move from Store 5 one screen at a time](https://store.mattramotar.dev/llms/store6/migration/from-store5.md)
   while both versions coexist.
 

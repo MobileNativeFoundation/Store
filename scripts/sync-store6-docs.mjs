@@ -18,6 +18,10 @@ const OWNED_TARGETS_PATH = "evidence/T4-owned-targets.json";
 const OUTPUT_OWNER = "sync-store6-docs";
 const GITHUB_ROOT = "https://github.com/MobileNativeFoundation/Store";
 const GITHUB_BRANCH = "store6";
+// Every link in llms.txt must stay on this site, so repository links map to the page on the topic.
+const AGENT_INDEX_SITE_PAGES = new Map([
+  [`${GITHUB_ROOT}/blob/store6/store6-swift/README.md`, "/docs/store6/guides/swift#use-the-swift-package"],
+]);
 const QUICKSTART_EXPERIMENTAL_QUOTE = [
   "> **Experimental.** `store6-mutations` is a separate artifact, and every public symbol is",
   "> `@ExperimentalStoreApi`. Add `org.mobilenativefoundation.store:store6-mutations`, on its own or",
@@ -195,7 +199,8 @@ export function rewriteAgentIndex(source) {
   return source.replace(/(!?\[[^\]]*\]\()([^)]+)(\))/g, (_match, prefix, rawTarget, suffix) => {
     const target = rawTarget.trim();
     const titleSuffix = target.match(/\s+(?:"[^"]*"|'[^']*')$/)?.[0] ?? "";
-    const destination = titleSuffix ? target.slice(0, -titleSuffix.length) : target;
+    const linked = titleSuffix ? target.slice(0, -titleSuffix.length) : target;
+    const destination = AGENT_INDEX_SITE_PAGES.get(linked) ?? linked;
     return `${prefix}${rewriteAgentLink(destination, `${origin}/llms.txt`, routes, origin)}${titleSuffix}${suffix}`;
   });
 }

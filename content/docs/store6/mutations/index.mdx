@@ -5,15 +5,16 @@ title: "Mutations: the journaled write path"
 <Callout type="Note">
 
 **Experimental tier.** `store6-mutations` is a separate artifact, and every public symbol carries
-`@ExperimentalStoreApi`. Its shapes can change or be removed in any release.
+`@ExperimentalStoreApi`. Its shapes can change or be removed in any release before beta01.
 `store6-mutations-sqldelight` and `store6-mutations-testing` are experimental too, with
 `@ExperimentalStoreApi` on their public declarations. The SQLDelight adapter also opts in to
 `@DelicateStoreApi`, because it implements the mutation journal storage seam.
 
-The first graduation review is at 6.1, and the target for graduation is roughly 6.3. Graduation
-requires an unchanged API across two consecutive minors, passing crash matrix and soak tests in apps
-that represent production use, and reports from at least three external production adopters. See
-[Stability](/docs/store6/stability) and the [roadmap](/docs/store6/roadmap).
+Graduation to stable is planned for 6.0.0. It requires two weeks without API changes in core and
+mutations, passing crash matrix and soak tests on real devices, and one Android app and one iOS app
+that send offline writes on real devices during those two weeks. If these conditions are not met,
+6.0.0 waits. `store6-mutations-testing` stays experimental in 6.0.0. See [Stability](/docs/store6/stability#mutations) and the
+[roadmap](/docs/store6/roadmap).
 
 </Callout>
 
@@ -123,7 +124,7 @@ The mutations section has eleven pages, in the order you adopt them:
 | [Mutations quickstart](/docs/store6/mutations/quickstart) | Configure the five required factory inputs, enqueue the first intent, and drain it. |
 | [Authoring mutators](/docs/store6/mutations/mutators) | Register the generic mutator and the typed update, create, delete, and upsert operations. Define presence, purity, and codec version rules. |
 | [Pending write UI](/docs/store6/mutations/pending-write-ui) | Render `Origin.OVERLAY` state, and know the difference between `stream` and `get`. |
-| [Implementing a MutationServer](/docs/store6/mutations/server) | Implement push and retirement transport, idempotency, conflicts, and acknowledgements of presence or absence. |
+| [Implementing a MutationServer](/docs/store6/mutations/server) | Implement push and retirement transport, idempotency, conflicts, refused writes, and acknowledgements of presence or absence. |
 | [Conflict resolution](/docs/store6/mutations/conflicts) | Select preconditions, retry merged generations, and understand the final server value step. |
 | [Aliases and canonical rekeying](/docs/store6/mutations/aliases) | Follow a provisional identity through its durable alias edge to the server's canonical identity. |
 | [Draining, offline, and restart](/docs/store6/mutations/drain-and-restart) | Choose keyed or global drains, and rebuild durable identities after a restart. |
