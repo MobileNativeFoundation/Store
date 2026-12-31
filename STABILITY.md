@@ -28,6 +28,10 @@ the interface yourself.
 **SemVer is scoped to the stable tier.** A breaking change to an `@ExperimentalStoreApi` surface in
 a minor release is not a SemVer violation.
 
+**A function or property added to a stable interface has a default body.** Classes that implement the
+interface then do not need to add it. On the JVM and Android, classes that are already compiled keep
+running.
+
 ## 3. Artifacts and tiers
 
 The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every artifact ID starts with
@@ -70,12 +74,18 @@ The atomicity work on the acknowledgement path shipped in 6.0.0-alpha03, so `Ove
 `StoreWriteHandle` can freeze with the rest of core at beta01. Their final shapes are planned for
 6.0.0-alpha05.
 
-Recompile custom `StoreWriteHandle` and `Overlay` implementations against this version. The new
-acknowledgement methods and the projection methods that take adoption into account have Kotlin
-source defaults, but the JVM build emits abstract interface methods with `DefaultImpls`. Previously
-compiled implementations do not gain binary compatibility from those defaults. The default
-`StoreWriteHandle.applyAcknowledgement` marks stale and applies without confirming freshness or
-supplying adoption proof. The default `StoreWriteHandle.commitAcknowledgement` throws
+From 6.0.0-alpha05, a function with a default body in a public Store interface compiles to a JVM
+default method. If a later release adds such a function, a class that was compiled earlier runs the
+default body on the JVM and Android. Store keeps the `DefaultImpls` classes, because code compiled
+against an earlier version calls them.
+
+In earlier versions, a call to the added function throws `AbstractMethodError` on that class.
+6.0.0-alpha03 added `StoreWriteHandle.commitAcknowledgement`. Recompile a custom `StoreWriteHandle`
+that was compiled against 6.0.0-alpha01 or 6.0.0-alpha02 before you use it with 6.0.0-alpha03 or
+6.0.0-alpha04.
+
+The default `StoreWriteHandle.applyAcknowledgement` marks stale and applies without confirming
+freshness or supplying adoption proof. The default `StoreWriteHandle.commitAcknowledgement` throws
 `UnsupportedOperationException`.
 
 For the supported targets, see the [platform matrix](docs/store6/platforms.md).
