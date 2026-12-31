@@ -109,12 +109,8 @@ public class MeeseeksDrainScheduler(
             return
         }
 
-        val running = matching.firstOrNull { it.status == TaskStatus.Running }
-        if (running != null) {
-            putTracked(request.storeName, running.id)
-            return
-        }
-
+        // A running task can't stand in for this request. Meeseeks reports a task as running until
+        // its worker returns, so its pass may have ended before the write behind this request.
         putTracked(request.storeName, taskManager.schedule(request.toTaskRequest()))
     }
 
