@@ -13,11 +13,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest as coroutineRunTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
@@ -151,12 +151,14 @@ class MutationDeadLetterActionsTest {
         val fixture = DeadLetterFixture()
         val store = fixture.open()
         val parkedId = store.parkBeforeSending(fixture, value = "old")
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            store.events.collect { event -> if (event is MutationEnqueued) store.drain() }
-        }
+        val drain =
+            backgroundScope.async(UnconfinedTestDispatcher(testScheduler)) {
+                store.events.first { event -> event is MutationEnqueued }
+                store.drain()
+            }
 
         assertNotNull(store.requeueDeadLetter(parkedId))
-        runCurrent()
+        drain.await()
 
         assertEquals(listOf("old"), fixture.backend.pushedValues)
         store.close()
