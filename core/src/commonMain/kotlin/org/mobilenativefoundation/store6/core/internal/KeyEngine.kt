@@ -6578,7 +6578,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             value = envelope.value,
             origin = originOverride ?: envelope.origin,
             age = age,
-            isStale = meta == null || epochStale || ageStale || statusRecoveryRequired.value,
+            isStale = meta == null || epochStale || ageStale,
             refreshing = refreshingOverride ?: (snapshot.fetch is FetchSlot.InFlight),
         )
     }
