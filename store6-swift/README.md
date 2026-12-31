@@ -61,8 +61,9 @@ func printChanges(of id: UUID) async {
 ```
 
 The store calls this closure, the parameter `fetch`, to get a value from the server. By default, `get`
-and `stream` use the value on the device, and fetch it only if there is none or if the app marked it as
-out of date with `invalidate`. To ask for a newer value, pass a `Freshness`. For example,
+and `stream` use the value on the device, and fetch it only if there is none or if it is out of date.
+A value is out of date if the app called `invalidate`, or if the store saved the answer of a push and
+can't tell whether an earlier fetch was newer. To ask for a newer value, pass a `Freshness`. For example,
 `notes.get(id, freshness: .maxAge(60))` fetches the value if it is older than 60 seconds, and
 `.mustBeFresh` always waits for a fetch.
 

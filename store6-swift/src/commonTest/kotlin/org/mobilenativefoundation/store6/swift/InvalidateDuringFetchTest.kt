@@ -374,6 +374,25 @@ class InvalidateDuringFetchTest {
             engine.close()
         }
 
+    /** The old fetch returns a value after a stream has fetched the value with the new key. */
+    @Test
+    fun aStreamFetchesAfterAFetchWithAnOldKey() =
+        runBlocking {
+            val answerPush = push(Edit.Append("v0"))
+            val read = async { engine.get("a", ReadPolicy.MustBeFresh) }
+            val request = nextRequest()
+            invalidate()
+            answerPush(PushAnswer.Saved("v0", etag = null, key = EncodingAnswer("b", null)))
+            val snapshots = Snapshots(engine, "a")
+            nextRequest().complete(value("v1"))
+            snapshots.first { it.value == "v1" && !it.isFetching }
+            request.complete(value("v2"))
+            nextRequest().complete(value("v3"))
+            snapshots.first { it.value == "v3" && !it.isFetching }
+            read.await()
+            engine.close()
+        }
+
     @Test
     fun aStreamFetchesAfterTheAnswerToAChange() =
         runBlocking {
