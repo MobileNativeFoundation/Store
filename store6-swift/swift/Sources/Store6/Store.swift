@@ -29,7 +29,9 @@ where Key: Codable & Hashable & Sendable, Value: Codable & Equatable & Sendable 
     ///   - fetch: Returns the server's value for a key, or `nil` if the server has no such value. If
     ///     it throws, the store calls it again only when a read or ``invalidate(_:)`` asks for the
     ///     value, or when an open ``Freshness/maxAge(_:)`` stream reaches its limit again. It must not
-    ///     wait for ``reset()`` or ``close()``, because they wait for `fetch` to end.
+    ///     wait for ``reset()`` or ``close()``, because they wait for `fetch` to end. It must not
+    ///     invalidate other values each time it runs. If their fetches do the same, the store fetches
+    ///     without end. If it invalidates its own value, it must wait for that call.
     public convenience init(
         storage: StoreStorage,
         fetch: @escaping @Sendable (_ key: Key) async throws -> Value?
@@ -84,8 +86,13 @@ where Key: Codable & Hashable & Sendable, Value: Codable & Equatable & Sendable 
     /// Marks the value of a key as out of date.
     ///
     /// If a stream of the key is open, the store fetches a new value. The stream shows the old one until
-    /// then, unless its ``Freshness`` hides old values. Without an open stream, the next read fetches. A
-    /// fetch that is already running counts as the new one.
+    /// then, unless its ``Freshness`` hides old values. Without an open stream, the next read fetches.
+    ///
+    /// If the app is fetching the value or sending a change of it during this call, the server's answer
+    /// can be older than the call. The store saves that answer, but counts it as out of date too. This
+    /// doesn't apply to a fetch whose own closure calls this and waits until it returns. The closure must
+    /// not leave the call to a `Task` that it doesn't wait for, because the store can then fetch without
+    /// end.
     ///
     /// Returns when the mark is saved, without waiting for the fetch. The mark survives a restart.
     ///
@@ -192,12 +199,13 @@ public enum Freshness: Hashable, Sendable {
 
     /// Uses the value on the device only if the server returned or confirmed it at most this many
     /// seconds ago and it isn't out of date. Otherwise hides it until a fetch succeeds. An open
-    /// stream also does this when its value reaches the limit. It doesn't hide the answer of a push.
+    /// stream also does this when its value reaches the limit. It keeps showing the answer of a push if
+    /// only an earlier fetch can be newer.
     case maxAge(TimeInterval)
 
     /// Always waits for a fetch, and hides the value on the device until the fetch succeeds. A fetch that
-    /// is already running counts, so the result can be older than the call. If the answer of a push
-    /// arrives just before the fetch ends, the result can be that answer.
+    /// is already running counts, unless the value was invalidated after it began. So the result can be
+    /// older than the call.
     case mustBeFresh
 
     /// Like ``cachedOrFetch``, but `get` waits for the fetch of an outdated value, and returns the

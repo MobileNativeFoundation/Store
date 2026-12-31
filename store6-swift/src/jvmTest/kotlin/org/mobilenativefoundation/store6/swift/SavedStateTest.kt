@@ -250,16 +250,42 @@ class SavedStateTest {
             engine.close()
             sql("DROP TRIGGER fail")
 
-            val new = FakeApp(onFetch = { _, _ -> FetchAnswer.Value("bread", etag = null) }, onPush = old.onPush)
+            val new = FakeApp(onFetch = { _, _ -> FetchAnswer.Value("tea", etag = null) }, onPush = old.onPush)
             new.unreadable = "eggs"
             val next = StoreEngine(new, directory, pushesAutomatically = false)
             val snapshots = Snapshots(next, "a")
             assertEquals("milk, pending", snapshots.next()?.describe())
             assertEquals(true, next.pushPendingWrites())
-            // The store no longer knows whether a fetch overtook the answer before the restart.
+            // The app can have invalidated or fetched the value before it ended.
             assertEquals("bread, fetching", snapshots.next()?.describe())
-            assertEquals("bread", snapshots.next()?.describe())
+            assertEquals("tea", snapshots.next()?.describe())
             assertEquals(1, requests)
+            next.close()
+        }
+
+    /** Nobody knows how old the server's answer to a change is if the app ended before the store saved it. */
+    @Test
+    fun anAnswerThatIsSavedAfterARestartIsOutOfDate() =
+        runBlocking {
+            val app = FakeApp(onFetch = { _, _ -> FetchAnswer.Value("milk", etag = null) })
+            app.onPush = { PushAnswer.Saved("milk, eggs", etag = null, key = EncodingAnswer("b", null)) }
+            val engine = open(app)
+            engine.get("a")
+            engine.mutate("a", Edit.Append(", eggs"))
+            sql("CREATE TRIGGER fail BEFORE INSERT ON store6_swift_value BEGIN SELECT RAISE(ABORT, 'full'); END")
+            assertEquals(false, engine.pushPendingWrites())
+            engine.close()
+            sql("DROP TRIGGER fail")
+
+            var fetches = 0
+            app.onFetch = { _, _ -> FetchAnswer.Value("bread ${++fetches}", etag = null) }
+            val next = StoreEngine(app, directory, pushesAutomatically = false)
+            next.get("a", ReadPolicy.MustBeFresh)
+            // This value is current, although the older answer isn't saved yet.
+            next.get("a", ReadPolicy.StaleIfError)
+            assertEquals(1, fetches)
+            assertEquals(true, next.pushPendingWrites())
+            assertEquals("bread 2", next.get("a", ReadPolicy.StaleIfError))
             next.close()
         }
 
@@ -311,32 +337,6 @@ class SavedStateTest {
                 next.close()
                 folder.deleteRecursively()
             }
-        }
-
-    @Test
-    fun theServerConfirmsOnlyTheValueThatItCompared() =
-        runBlocking {
-            var fetches = 0
-            val app =
-                FakeApp(
-                    onFetch = { _, etag ->
-                        fetches++
-                        if (etag == null) {
-                            FetchAnswer.Value("milk, tea", etag = "1")
-                        } else {
-                            // The store does this if it saves the answer of a push now.
-                            sql("UPDATE store6_swift_value SET payload = 'milk', is_invalidated = 1")
-                            FetchAnswer.NotModified
-                        }
-                    },
-                )
-            val engine = open(app)
-            engine.get("a")
-            engine.get("a", ReadPolicy.MustBeFresh)
-            assertEquals(2, fetches)
-            engine.get("a", ReadPolicy.StaleIfError)
-            assertEquals(3, fetches)
-            engine.close()
         }
 
     @Test

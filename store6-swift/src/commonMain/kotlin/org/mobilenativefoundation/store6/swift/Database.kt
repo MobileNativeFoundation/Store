@@ -93,13 +93,22 @@ internal interface AppFunctions :
     ): MutationPresence<SwiftValue>?
 
     fun resolveConflict(serverValue: SwiftValue?): MutationConflictResolution<SwiftValue>
+
+    /**
+     * Returns whether the server's [value], which is being saved, can be older than the last `invalidate`
+     * or, if it is the answer of a push, than the last fetch.
+     */
+    fun isOutdated(
+        key: String,
+        value: SwiftValue,
+    ): Boolean
 }
 
 /** The SQLite database of one store, and the Kotlin store that works on it. */
 internal class Database(
     driver: SqlDriver,
     private val delegate: StoreDelegate,
-    app: AppFunctions,
+    private val app: AppFunctions,
     scope: CoroutineScope,
 ) {
     private val driver = ObservedDriver(driver)
@@ -110,9 +119,6 @@ internal class Database(
     private var knownChanges = emptyMap<String, SwiftChange>()
     private var knownAliases = emptyMap<String, String>()
     private var settledWrites = -1L
-
-    /** Tells which answers of pushes are out of date. */
-    val pushes = PushLog()
 
     init {
         this.driver.run(
@@ -131,13 +137,13 @@ internal class Database(
             readQuery = { key -> ValueQuery(this.driver, key.json, delegate) },
             writeRow = { key, value ->
                 noteChange(key.json)
-                val isInvalidated = !value.isFetched && pushes.isAnswerOutdated(key.json) { hasRow(key.json) }
+                val isInvalidated = app.isOutdated(key.json, value)
                 this.driver.run(
                     "INSERT OR REPLACE INTO $VALUES VALUES (?, ?, ?, ?)",
                     key.json,
                     value.json,
                     now(),
-                    if (isInvalidated) 1L else 0L,
+                    isInvalidated,
                 )
             },
             deleteRow = { key ->
@@ -318,8 +324,8 @@ internal class Database(
     }
 
     /**
-     * Notes that the server confirmed this value, which the Kotlin store saves only in its own table. Does
-     * nothing if the answer of a push has replaced the value.
+     * Notes that the server confirmed [value], which the Kotlin store saves only in its own table. Does
+     * nothing if an answer to a change has replaced the value meanwhile.
      */
     suspend fun confirm(
         key: String,
@@ -328,20 +334,17 @@ internal class Database(
         source.withTransaction {
             noteChange(key)
             driver.run(
-                "UPDATE $VALUES SET fetched_at = ?, is_invalidated = 0 WHERE id = ? AND payload = ?",
+                "UPDATE $VALUES SET fetched_at = ?, is_invalidated = ? WHERE id = ? AND payload = ?",
                 now(),
+                app.isOutdated(key, value),
                 key,
                 value.json,
             )
         }
     }
 
-    /**
-     * Marks one value as out of date, or all values if [key] is null. If a push waits for its answer, that
-     * answer is out of date too.
-     */
+    /** Marks one value as out of date, or all values if [key] is null. */
     suspend fun invalidate(key: String?) {
-        pushes.noteInvalidation(key)
         source.withTransaction {
             noteChange(key)
             if (key == null) {
@@ -377,7 +380,6 @@ internal class Database(
 
     suspend fun discard(id: String) {
         store.discardDeadLetter(id)
-        pushes.end(id)
     }
 
     suspend fun requeue(id: String) {
@@ -392,16 +394,6 @@ internal class Database(
     fun closeDriver() {
         driver.close()
     }
-
-    private fun hasRow(key: String): Boolean =
-        driver
-            .executeQuery(
-                identifier = null,
-                sql = "SELECT 1 FROM $VALUES WHERE id = ?",
-                mapper = { cursor -> cursor.next() },
-                parameters = 1,
-            ) { bindString(0, key) }
-            .value
 
     private fun deleteValues() {
         noteChange(null)
@@ -464,111 +456,6 @@ internal fun MutationPresence<SwiftValue>.orNull(): SwiftValue? =
 internal fun presence(value: SwiftValue?): MutationPresence<SwiftValue> =
     if (value == null) MutationPresence.Absent else MutationPresence.Present(value.also { it.json })
 
-/**
- * Knows for each push whether something newer than its answer can have arrived since it began: the answer
- * of a fetch, or a call of `invalidate`. The answer of the push is then out of date.
- */
-internal class PushLog {
-    private enum class State {
-        CURRENT,
-
-        /** The server has just given the value this key. */
-        NEW_KEY,
-
-        /** A fetch found no value. */
-        NOT_FOUND,
-        OUTDATED,
-    }
-
-    private class Push(
-        val writeId: String,
-        val state: State,
-    )
-
-    /** The newest push of each key. */
-    private val pushes = MutableStateFlow(emptyMap<String, Push>())
-
-    /**
-     * Call this before each push. If the store pushes a write again after an error, this keeps what is
-     * known since the first try, because the server can have applied the write then.
-     */
-    fun begin(
-        writeId: String,
-        key: String,
-    ) {
-        pushes.update { if (it[key]?.writeId == writeId) it else it + (key to Push(writeId, State.CURRENT)) }
-    }
-
-    /** Call this for a push that can have begun before the store was opened. */
-    fun continueFromEarlierLaunch(
-        writeId: String,
-        key: String,
-    ) {
-        pushes.update { it + (key to Push(writeId, State.OUTDATED)) }
-    }
-
-    /** Call this when a fetch has returned an answer, before the Kotlin store saves it. */
-    fun noteFetch(
-        key: String,
-        hasFound: Boolean,
-    ) {
-        if (hasFound) return noteNewerValue(key)
-        pushes.update { pushes ->
-            val push = pushes[key]
-            if (push == null || push.state == State.OUTDATED) return@update pushes
-            pushes + (key to Push(push.writeId, State.NOT_FOUND))
-        }
-    }
-
-    /** Call this if the app marks a value as out of date, or all values if [key] is null. */
-    fun noteInvalidation(key: String?) = noteNewerValue(key)
-
-    private fun noteNewerValue(key: String?) {
-        pushes.update { pushes ->
-            // This includes the new key if the server has just given the value one.
-            val writeId = key?.let(pushes::get)?.writeId
-            pushes.mapValues { (_, push) ->
-                if (key == null || push.writeId == writeId) Push(push.writeId, State.OUTDATED) else push
-            }
-        }
-    }
-
-    /** Call this if the server gives a value a new key, before the Kotlin store saves the value. */
-    fun noteNewKey(
-        writeId: String,
-        key: String,
-    ) {
-        pushes.update { pushes ->
-            // The server can have a value with the new key even if a fetch with the old key found none.
-            val isOutdated = pushes.values.any { it.writeId == writeId && it.state == State.OUTDATED }
-            pushes + (key to Push(writeId, if (isOutdated) State.OUTDATED else State.NEW_KEY))
-        }
-    }
-
-    /** Whether the answer of the newest push of this key is out of date. That of an unknown push can be. */
-    fun isAnswerOutdated(
-        key: String,
-        hasRow: () -> Boolean,
-    ): Boolean =
-        when (pushes.value[key]?.state) {
-            State.CURRENT -> false
-            // Without a row, nothing has saved a newer value with this key yet.
-            State.NEW_KEY -> hasRow()
-            State.NOT_FOUND, State.OUTDATED, null -> true
-        }
-
-    /** Whether the answer of this deletion is out of date. That of an unknown push can be. */
-    fun isDeletionOutdated(writeId: String): Boolean =
-        pushes.value.values
-            .firstOrNull { it.writeId == writeId }
-            ?.state != State.CURRENT
-
-    /** Call this when the store saved the answer or discarded the write, or if the server changed nothing. */
-    fun end(writeId: String) {
-        pushes.update { pushes -> pushes.filterValues { it.writeId != writeId } }
-    }
-}
-
 /** Counts the commits of a driver. */
 private class ObservedDriver(
     private val driver: SqlDriver,
@@ -597,7 +484,11 @@ private fun SqlDriver.run(
 ) {
     execute(null, sql, arguments.size) {
         arguments.forEachIndexed { index, argument ->
-            if (argument is Long) bindLong(index, argument) else bindString(index, argument.toString())
+            when (argument) {
+                is Long -> bindLong(index, argument)
+                is Boolean -> bindLong(index, if (argument) 1 else 0)
+                else -> bindString(index, argument.toString())
+            }
         }
     }.value
 }
