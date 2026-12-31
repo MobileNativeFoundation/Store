@@ -1,9 +1,8 @@
 # mutations-drain-meeseeks
 
 This artifact maps [`mutations-drain`](../mutations-drain/README.md) activations onto WorkManager,
-BGTaskScheduler, Quartz, and the Meeseeks JS runner through
-[Meeseeks](https://github.com/matt-ramotar/meeseeks) 1.1.2
-(`dev.mattramotar.meeseeks:runtime:1.1.2`).
+BGTaskScheduler, and Quartz through [Meeseeks](https://github.com/matt-ramotar/meeseeks) 1.2.0
+(`dev.mattramotar.meeseeks:runtime:1.2.0`).
 
 This artifact never calls `Meeseeks.initialize`. The host owns the manager, the
 `register<StoreDrainPayload>` worker line, the WorkManager factory and manifest entry, and the iOS
@@ -37,7 +36,7 @@ kotlin {
 Without the BOM, put the version on each artifact, for example `org.mobilenativefoundation.store:store6-mutations-drain-meeseeks:6.0.0-alpha03`.
 For `6.0.0-SNAPSHOT` builds, see [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds) in the quickstart.
 
-This artifact publishes Android, JVM, `iosArm64`, `iosSimulatorArm64`, `iosX64`, and JS.
+This artifact publishes Android, JVM, `iosArm64`, `iosSimulatorArm64`, and `iosX64`.
 Depend on it from a source set that participates in that matrix. A `commonMain` that declares
 all 12 targets cannot resolve the missing targets.
 
@@ -230,7 +229,10 @@ behavior and limits, see
 | Android | WorkManager (`BGTaskCoroutineWorker` and `MeeseeksWorkerFactory`) | network, charging | Work whose constraints are met runs in the foreground or background, subject to Doze, App Standby buckets, and background restrictions. Deferral by hours is possible on idle devices. The adapter does not request expedited dispatch. Requests survive process death and reboot in WorkManager's store. |
 | iOS | BGTaskScheduler (`BGAppRefreshTask` or `BGProcessingTask` under the Meeseeks identifiers) | network, charging | The OS manages wakes, and they are best effort. Activations do not fire while the app is in the foreground. A force quit suppresses launches until the user next opens the app. Meeseeks states that its database is the source of truth and that platform task requests are hints to the OS. The mutation journal is the drain source of truth. |
 | JVM | Quartz | none (Meeseeks fails fast on constraints) | Registration with default constraints fails at `validate`. The message names the fix: `DrainConstraints(requiresNetwork = false, requiresCharging = false)` or `InProcessDrainScheduler`. Scheduled drains run while the process is alive. See [JVM scheduling](#jvm-scheduling). |
-| JS | Meeseeks runner | none | Same `validate` behavior as JVM. Browser and Node hosts should prefer `InProcessDrainScheduler`. There is no background execution beyond the live page or process. |
+
+This artifact has no JS target. Browser and Node hosts use `InProcessDrainScheduler` from
+`mutations-drain`. Releases from 6.0.0-alpha02 to 6.0.0-alpha04 have a JS target, but scheduling a
+drain with it throws an exception.
 
 ## Constraint validation
 
@@ -255,8 +257,13 @@ drain that is already scheduled.
 
 ## Finished tasks
 
-Meeseeks keeps the row of every task that finishes or is cancelled. Drain activations add rows, so
-the Meeseeks database grows over the life of an installation.
+Drain activations add tasks to the Meeseeks database. Meeseeks keeps the 1,000 tasks that
+finished or were cancelled last, and deletes older ones. To change this limit, call
+`maxFinishedTasks(count)` in the `Meeseeks.initialize` block. The limit covers all tasks of the app,
+not only drains.
+
+`store6-mutations-drain-meeseeks` 6.0.0-alpha04 and earlier use Meeseeks 1.1.2, which keeps every
+finished task. The first start with a newer version deletes the old ones in the background.
 
 ## Delivery and platform gaps
 
