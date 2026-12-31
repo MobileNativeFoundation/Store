@@ -1,0 +1,16 @@
+public final class org/mobilenativefoundation/store6/interop/store5/Store5FetcherException : java/lang/Exception {
+	public final fun getResult ()Lorg/mobilenativefoundation/store/store5/FetcherResult$Error;
+}
+
+public final class org/mobilenativefoundation/store6/interop/store5/Store5FetcherKt {
+	public static final fun asStore6Fetcher (Lorg/mobilenativefoundation/store/store5/Fetcher;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lorg/mobilenativefoundation/store6/core/seam/Fetcher;
+}
+
+public final class org/mobilenativefoundation/store6/interop/store5/Store5SourceOfTruthKt {
+	public static final fun asStore6SourceOfTruth (Lorg/mobilenativefoundation/store/store5/SourceOfTruth;Lorg/mobilenativefoundation/store6/core/StoreNamespace;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lorg/mobilenativefoundation/store6/core/seam/SourceOfTruth;
+}
+
+public final class org/mobilenativefoundation/store6/interop/store5/Store5StoreKt {
+	public static final fun asStore5Store (Lorg/mobilenativefoundation/store6/core/Store;Lkotlin/jvm/functions/Function1;)Lorg/mobilenativefoundation/store/store5/Store;
+}
+

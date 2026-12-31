@@ -7,3 +7,5 @@ internal actual fun freshJournalHarness(): JournalHarness =
 
 @Suppress("DEPRECATION")
 internal actual fun currentTestThreadId(): Long = Thread.currentThread().id
+
+internal actual fun environmentVariable(name: String): String? = System.getenv(name)
