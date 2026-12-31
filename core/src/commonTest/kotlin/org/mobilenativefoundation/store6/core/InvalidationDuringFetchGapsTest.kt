@@ -1,10 +1,14 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
+@file:OptIn(
+    org.mobilenativefoundation.store6.core.DelicateStoreApi::class,
+    org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
+)
 
 package org.mobilenativefoundation.store6.core
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -15,9 +19,13 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest as coroutineRunTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.mobilenativefoundation.store6.core.internal.InMemoryBookkeeper
+import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.FetcherResult
+import org.mobilenativefoundation.store6.core.seam.KeyStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 class InvalidationDuringFetchGapsTest {
@@ -284,6 +292,229 @@ class InvalidationDuringFetchGapsTest {
             collector.cancel()
             assertEquals(1, calls)
         } finally {
+            store.closeAndSettleForTest()
+        }
+    }
+
+    @Test
+    fun fetcherInvalidatingOwnNamespace_streamFetchesOnce() =
+        streamFetchesOnce { store, key -> store.invalidateNamespace(key.namespace) }
+
+    @Test
+    fun fetcherInvalidatingEveryKey_streamFetchesOnce() =
+        streamFetchesOnce { store, _ -> store.invalidateAll() }
+
+    @Test
+    fun fetcherInvalidatingOwnNamespaceAndEveryKey_streamFetchesOnce() =
+        streamFetchesOnce { store, key ->
+            store.invalidateNamespace(key.namespace)
+            store.invalidateAll()
+            store.invalidate(key)
+        }
+
+    @Test
+    fun fetcherInvalidatingOwnNamespaceDuring304_streamFetchesTwice() = runTest {
+        var calls = 0
+        val key = TestKey("1")
+        lateinit var store: Store<TestKey, String>
+        store = store<TestKey, String> {
+            fetcherOfResult {
+                if (++calls == 1) {
+                    FetcherResult.Success("v1", etag = "e1")
+                } else {
+                    store.invalidateNamespace(key.namespace)
+                    FetcherResult.NotModified("e1")
+                }
+            }
+        }
+
+        try {
+            val received = CompletableDeferred<Unit>()
+            val collector =
+                backgroundScope.launch(Dispatchers.Default) {
+                    store.stream(key).collect { result ->
+                        if (result is StoreResult.Data<String>) received.complete(Unit)
+                    }
+                }
+            awaitFromDefault { withTimeout(3_000) { received.await() } }
+            store.invalidate(key)
+            awaitFromDefault { kotlinx.coroutines.delay(300) }
+            collector.cancel()
+            assertEquals(2, calls)
+        } finally {
+            store.closeAndSettleForTest()
+        }
+    }
+
+    @Test
+    fun namespaceInvalidationBeforeTheFetchersOwn_fetchesAgain() =
+        otherCallersInvalidationFetchesAgain { others, own ->
+            others()
+            own()
+        }
+
+    @Test
+    fun namespaceInvalidationAfterTheFetchersOwn_fetchesAgain() =
+        otherCallersInvalidationFetchesAgain { others, own ->
+            own()
+            others()
+        }
+
+    @Test
+    fun namespaceInvalidationThatHasNotSignaledTheKey_fetchesAgain() = runTest {
+        var calls = 0
+        val started = CompletableDeferred<Unit>()
+        val answers = CompletableDeferred<Unit>()
+        val holdStatus = MutableStateFlow(false)
+        val statusHeld = CompletableDeferred<Unit>()
+        val key = TestKey("1")
+        val records = InMemoryBookkeeper()
+        lateinit var store: Store<TestKey, String>
+        store = store {
+            fetcherOfResult {
+                val call = ++calls
+                if (call == 1) {
+                    started.complete(Unit)
+                    answers.await()
+                    store.invalidateNamespace(key.namespace)
+                }
+                FetcherResult.Success("v$call")
+            }
+            bookkeeper(
+                object : Bookkeeper by records {
+                    override suspend fun status(key: StoreKey): KeyStatus? {
+                        if (holdStatus.value) {
+                            statusHeld.complete(Unit)
+                            holdStatus.first { !it }
+                        }
+                        return records.status(key)
+                    }
+                },
+            )
+        }
+
+        try {
+            val first = backgroundScope.async { store.get(key) }
+            awaitFromDefault { started.await() }
+            // The other caller has changed the freshness versions, and is cancelled before it
+            // signals the key.
+            holdStatus.value = true
+            val other =
+                backgroundScope.launch(Dispatchers.Default) { store.invalidateNamespace(key.namespace) }
+            awaitFromDefault { statusHeld.await() }
+            other.cancelAndJoin()
+            holdStatus.value = false
+            answers.complete(Unit)
+            awaitFromDefault { first.await() }
+            assertEquals("v2", awaitFromDefault { store.get(key, Freshness.MaxAge(1.hours)) })
+            assertEquals(2, calls)
+        } finally {
+            holdStatus.value = false
+            answers.complete(Unit)
+            store.closeAndSettleForTest()
+        }
+    }
+
+    @Test
+    fun fetcherInvalidatingAnotherStore_keepsAnInvalidationOfItsOwnStore() = runTest {
+        var calls = 0
+        val started = CompletableDeferred<Unit>()
+        val answers = CompletableDeferred<Unit>()
+        val key = TestKey("1")
+        val other = store<TestKey, String> { fetcher { "other" } }
+        val store = store<TestKey, String> {
+            fetcherOfResult {
+                val call = ++calls
+                if (call == 1) {
+                    started.complete(Unit)
+                    answers.await()
+                }
+                other.invalidateAll()
+                FetcherResult.Success("v$call")
+            }
+        }
+
+        try {
+            val first = backgroundScope.async { store.get(key) }
+            awaitFromDefault { started.await() }
+            store.invalidateAll()
+            answers.complete(Unit)
+            awaitFromDefault { first.await() }
+            assertEquals("v2", awaitFromDefault { store.get(key, Freshness.MaxAge(1.hours)) })
+            assertEquals(2, calls)
+        } finally {
+            answers.complete(Unit)
+            store.closeAndSettleForTest()
+            other.closeAndSettleForTest()
+        }
+    }
+
+    private fun streamFetchesOnce(invalidate: suspend (Store<TestKey, String>, TestKey) -> Unit) = runTest {
+        var calls = 0
+        val key = TestKey("1")
+        lateinit var store: Store<TestKey, String>
+        store = store {
+            fetcherOfResult {
+                calls++
+                invalidate(store, key)
+                FetcherResult.Success("v1")
+            }
+        }
+
+        try {
+            val received = CompletableDeferred<Unit>()
+            val collector =
+                backgroundScope.launch(Dispatchers.Default) {
+                    store.stream(key).collect { result ->
+                        if (result is StoreResult.Data<String>) received.complete(Unit)
+                    }
+                }
+            awaitFromDefault { withTimeout(3_000) { received.await() } }
+            awaitFromDefault { kotlinx.coroutines.delay(200) }
+            collector.cancel()
+            assertEquals(1, calls)
+        } finally {
+            store.closeAndSettleForTest()
+        }
+    }
+
+    private fun otherCallersInvalidationFetchesAgain(
+        order: suspend (others: suspend () -> Unit, own: suspend () -> Unit) -> Unit,
+    ) = runTest {
+        var calls = 0
+        val started = CompletableDeferred<Unit>()
+        val othersTurn = CompletableDeferred<Unit>()
+        val othersDone = CompletableDeferred<Unit>()
+        val key = TestKey("1")
+        lateinit var store: Store<TestKey, String>
+        store = store {
+            fetcherOfResult {
+                val call = ++calls
+                if (call == 1) {
+                    started.complete(Unit)
+                    order(
+                        {
+                            othersTurn.complete(Unit)
+                            othersDone.await()
+                        },
+                        { store.invalidateNamespace(key.namespace) },
+                    )
+                }
+                FetcherResult.Success("v$call")
+            }
+        }
+
+        try {
+            val first = backgroundScope.async { store.get(key) }
+            awaitFromDefault { started.await() }
+            awaitFromDefault { othersTurn.await() }
+            store.invalidateNamespace(key.namespace)
+            othersDone.complete(Unit)
+            awaitFromDefault { first.await() }
+            assertEquals("v2", awaitFromDefault { store.get(key, Freshness.MaxAge(1.hours)) })
+            assertEquals(2, calls)
+        } finally {
+            othersDone.complete(Unit)
             store.closeAndSettleForTest()
         }
     }
