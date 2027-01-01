@@ -93,13 +93,22 @@ internal interface AppFunctions :
     ): MutationPresence<SwiftValue>?
 
     fun resolveConflict(serverValue: SwiftValue?): MutationConflictResolution<SwiftValue>
+
+    /**
+     * Returns whether the server's [value], which is being saved, can be older than the last `invalidate`
+     * or, if it is the answer of a push, than the last fetch.
+     */
+    fun isOutdated(
+        key: String,
+        value: SwiftValue,
+    ): Boolean
 }
 
 /** The SQLite database of one store, and the Kotlin store that works on it. */
 internal class Database(
     driver: SqlDriver,
     private val delegate: StoreDelegate,
-    app: AppFunctions,
+    private val app: AppFunctions,
     scope: CoroutineScope,
 ) {
     private val driver = ObservedDriver(driver)
@@ -128,7 +137,14 @@ internal class Database(
             readQuery = { key -> ValueQuery(this.driver, key.json, delegate) },
             writeRow = { key, value ->
                 noteChange(key.json)
-                this.driver.run("INSERT OR REPLACE INTO $VALUES VALUES (?, ?, ?, 0)", key.json, value.json, now())
+                val isInvalidated = app.isOutdated(key.json, value)
+                this.driver.run(
+                    "INSERT OR REPLACE INTO $VALUES VALUES (?, ?, ?, ?)",
+                    key.json,
+                    value.json,
+                    now(),
+                    isInvalidated,
+                )
             },
             deleteRow = { key ->
                 noteChange(key.json)
@@ -307,11 +323,23 @@ internal class Database(
         store.get(SwiftKey(key), Freshness.MustBeFresh)
     }
 
-    /** Notes that the server confirmed the value, which the Kotlin store saves only in its own table. */
-    suspend fun confirm(key: String) {
+    /**
+     * Notes that the server confirmed [value], which the Kotlin store saves only in its own table. Does
+     * nothing if an answer to a change has replaced the value meanwhile.
+     */
+    suspend fun confirm(
+        key: String,
+        value: SwiftValue,
+    ) {
         source.withTransaction {
             noteChange(key)
-            driver.run("UPDATE $VALUES SET fetched_at = ?, is_invalidated = 0 WHERE id = ?", now(), key)
+            driver.run(
+                "UPDATE $VALUES SET fetched_at = ?, is_invalidated = ? WHERE id = ? AND payload = ?",
+                now(),
+                app.isOutdated(key, value),
+                key,
+                value.json,
+            )
         }
     }
 
@@ -456,7 +484,11 @@ private fun SqlDriver.run(
 ) {
     execute(null, sql, arguments.size) {
         arguments.forEachIndexed { index, argument ->
-            if (argument is Long) bindLong(index, argument) else bindString(index, argument.toString())
+            when (argument) {
+                is Long -> bindLong(index, argument)
+                is Boolean -> bindLong(index, if (argument) 1 else 0)
+                else -> bindString(index, argument.toString())
+            }
         }
     }.value
 }

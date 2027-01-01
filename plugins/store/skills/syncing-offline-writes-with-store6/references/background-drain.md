@@ -178,7 +178,7 @@ Call `startCoordinator` once, before the app finishes launching, and then `start
 
 ## Desktop, server, and browser
 
-Use `InProcessDrainScheduler`. On the JVM and JS, Meeseeks supports no constraints, so `register` throws for the default `DrainPolicy`. If the app already uses Meeseeks there, pass `DrainPolicy(DrainConstraints(requiresNetwork = false, requiresCharging = false))`.
+Use `InProcessDrainScheduler`. On the JVM, Meeseeks supports no constraints, so `register` throws for the default `DrainPolicy`. If the app already uses Meeseeks there, pass `DrainPolicy(DrainConstraints(requiresNetwork = false, requiresCharging = false))`. Don't use `MeeseeksDrainScheduler` on JS. Scheduling a drain with it throws, and `6.0.0-alpha04` is the last release that has it for JS.
 
 ## Check it on a device
 

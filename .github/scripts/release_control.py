@@ -419,6 +419,11 @@ def repair_record(receipt, update):
     update(receipt)
 
 
+# Store 5 has the same group and its own versions. The interop artifact depends on it. The pattern names the
+# targets, so that an id such as store5-interop still counts as a Store 6 artifact without its prefix.
+STORE5_DEPENDENCY = re.compile(r'store5(-(android|jvm|js|wasm-js|iosarm64|iossimulatorarm64|iosx64|linuxx64))?')
+
+
 def publication_versions(repository, version, group, modules, artifacts, expected_publications=None, *, bom):
     if not expected_publications or len(expected_publications) != len(set(expected_publications)):
         raise ValueError('an explicit, nonduplicated expected publication inventory is required')
@@ -444,7 +449,8 @@ def publication_versions(repository, version, group, modules, artifacts, expecte
             raise ValueError(f'publication artifact differs in {pom}')
         dependencies = root.findall('.//m:dependency', ns)
         for dependency in dependencies:
-            if dependency.findtext('m:groupId', namespaces=ns) == group:
+            if (dependency.findtext('m:groupId', namespaces=ns) == group and not
+                    STORE5_DEPENDENCY.fullmatch(dependency.findtext('m:artifactId', '', ns))):
                 if dependency.findtext('m:version', namespaces=ns) != version:
                     raise ValueError(f'internal dependency version differs in {pom}')
                 if dependency.findtext('m:artifactId', namespaces=ns) not in expected_publications:
@@ -494,7 +500,7 @@ def publication_versions(repository, version, group, modules, artifacts, expecte
             raise ValueError(f'Gradle module coordinates differ in {metadata}')
         for variant in data.get('variants', []):
             for dependency in variant.get('dependencies', []) + variant.get('dependencyConstraints', []):
-                if dependency.get('group') == group:
+                if dependency.get('group') == group and not STORE5_DEPENDENCY.fullmatch(dependency.get('module', '')):
                     constraint = dependency.get('version', {})
                     if not constraint or any(value != version for key, value in constraint.items()
                                              if key in ['requires', 'strictly', 'prefers']):

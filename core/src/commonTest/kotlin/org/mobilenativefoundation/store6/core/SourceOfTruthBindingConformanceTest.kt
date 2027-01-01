@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
@@ -1949,14 +1950,15 @@ class SourceOfTruthBindingConformanceTest {
 
     private class QueuedAbsentWriteSourceOfTruth : SingleRowTestSourceOfTruth<String> {
         private val liveRows = kotlinx.coroutines.flow.MutableSharedFlow<String?>()
+        private var row: String? = "seed"
         private var readerCalls = 0
         val queuedAbsentEmitted = CompletableDeferred<Unit>()
         val releaseWriterEcho = CompletableDeferred<Unit>()
 
         override fun reader(key: TestKey): Flow<String?> {
             readerCalls += 1
-            if (readerCalls == 1) return flow { emit("seed") }
-            return liveRows
+            if (readerCalls == 1) return flow { emit(row) }
+            return liveRows.onSubscription { emit(row) }
         }
 
         suspend fun awaitLiveReaderSubscription() {
@@ -1967,18 +1969,23 @@ class SourceOfTruthBindingConformanceTest {
             key: TestKey,
             value: String,
         ) {
-            liveRows.emit(null)
+            save(null)
             queuedAbsentEmitted.complete(Unit)
             releaseWriterEcho.await()
-            liveRows.emit(value)
+            save(value)
         }
 
         override suspend fun delete(key: TestKey) {
-            liveRows.emit(null)
+            save(null)
+        }
+
+        private suspend fun save(value: String?) {
+            row = value
+            liveRows.emit(value)
         }
 
         suspend fun publishExternal(value: String) {
-            liveRows.emit(value)
+            save(value)
         }
     }
 

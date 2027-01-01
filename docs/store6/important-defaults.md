@@ -183,7 +183,19 @@ kinds and origins.
   surface as a redundant `Data` frame (`conditionalRefetch_notModified_emitsOwnerRevalidatedAndClearsStaleness`).
   If the last value that the stream emitted differs from the confirmed one, for example because the source of
   truth reports the row of a save late, the stream emits `Data` with the confirmed value first
-  (`ownNotModifiedAnswer_showsTheSavedValueFirst`).
+  (`ownNotModifiedAnswer_showsTheSavedValueFirst`). It does the same if it has not emitted a value yet, for
+  example because a `MustBeFresh` stream withholds the resident value until the server confirms it
+  (`firstAnswerNotModified_showsTheConfirmedValue`). A `CachedOrFetch` or `StaleIfError` stream that shows
+  no value also emits `Data` first. After a clear, it shows the value again
+  (`streamsShowTheSameValueAgainAfterAClear`).
+- **A stream reports the end of a fetch.** If the stream emitted `Data` with `refreshing = true` and
+  another caller's fetch ends without a new value, for example because it failed, the stream emits the
+  value again with `refreshing = false` (`otherCallersFetchWithoutANewValue_endsRefreshing`). If the
+  stream's own fetch ends that way, it emits only `Error` or `Revalidated` (`ownFetch_isReportedOnce`).
+  If the server answered that the value no longer exists, a stream without a pending write emits
+  `Loading` instead of the value, also after its own fetch.
+  A `MaxAge` or `MustBeFresh` stream that may no longer show the value emits `Loading` and fetches
+  again.
 - **A stream emits its value again after a reader error.** If the reader of the source of truth fails, an
   open stream emits `Error`. When the reader works again, the stream emits its current value, even if
   that value did not change (`unchangedValue_isEmittedAgain`). It does not do so if another result,
@@ -196,6 +208,9 @@ kinds and origins.
 - **Invalidation reaches live streams**, and survives a burst of 10,000 invalidations without losing the
   final staleness (`invalidate_activeStream_observesRefetchedData`,
   `invalidate_burstOf10k_convergesWithoutLosingFinalStaleness`).
+- **A fetch that runs during an invalidation does not clear the stale mark.** One more fetch follows
+  (`invalidateDuringInFlightFetch_isNotClearedByFetchSuccess`). See
+  [Invalidate or clear](invalidate-vs-clear.md#what-invalidate-does).
 
 ## Reader grace
 

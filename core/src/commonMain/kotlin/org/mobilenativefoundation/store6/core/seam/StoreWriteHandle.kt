@@ -36,8 +36,9 @@ public interface StoreWriteHandle<K : StoreKey, V : Any> {
      * value together with its metadata.
      *
      * Cancellation propagates after the synthetic owner state is terminalized. Other persistence
-     * failures throw [StoreException] carrying [StoreError.Persistence], retain the original cause,
-     * and leave the resident value and its metadata unchanged.
+     * failures throw [StoreException] carrying [StoreError.Persistence] and retain the original
+     * cause. The store then reads the source of truth again. If the source saved the row anyway,
+     * open streams show it. Otherwise the resident value and its metadata stay unchanged.
      */
     public suspend fun apply(
         key: K,

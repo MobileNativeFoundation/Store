@@ -1,11 +1,14 @@
 package org.mobilenativefoundation.store6.swift
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -221,6 +224,252 @@ class StoreEngineTest {
             assertEquals("null, missing", snapshots.next()?.describe())
             assertEquals(EngineFailureKind.MISSING, read.await().failure.kind)
             assertEquals(3, fetches)
+            engine.close()
+        }
+
+    @Test
+    fun fetchesAgainIfAFetchOvertookTheAnswerOfAPush() =
+        runBlocking {
+            for (policy in listOf(ReadPolicy.CachedOrFetch, ReadPolicy.MaxAge(3600.0))) {
+                val server = OvertakingServer(fetchedDuringPush = "milk, eggs, tea")
+                val engine = StoreEngine(server.app, directory = null, pushesAutomatically = false)
+                val snapshots = Snapshots(engine, "a", policy)
+                snapshots.first { it.value == "milk" }
+                engine.mutate("a", Edit.Append(", eggs"))
+                server.pushWhileFetching(engine)
+
+                // The answer of the push doesn't contain the tea that another client added.
+                snapshots.first { it.value == "milk, eggs" && !it.hasPendingWrites }
+                assertEquals("milk, eggs, tea", snapshots.first { !it.isFetching }.value)
+                assertEquals(3, server.fetches.value)
+                engine.close()
+            }
+        }
+
+    @Test
+    fun aValueThatAFetchOvertookIsOutOfDate() =
+        runBlocking {
+            val policies = listOf(ReadPolicy.CachedOrFetch, ReadPolicy.StaleIfError, ReadPolicy.MaxAge(3600.0))
+            for (policy in policies) {
+                val server = OvertakingServer(fetchedDuringPush = "milk, eggs, tea")
+                val engine = StoreEngine(server.app, directory = null, pushesAutomatically = false)
+                assertEquals("milk", engine.get("a"))
+                engine.mutate("a", Edit.Append(", eggs"))
+                server.pushWhileFetching(engine)
+                assertEquals("milk, eggs", engine.get("a", ReadPolicy.LocalOnly))
+                assertEquals(2, server.fetches.value)
+
+                engine.get("a", policy)
+                withTimeout(20.seconds) { server.fetches.first { it == 3 } }
+                engine.close()
+            }
+        }
+
+    @Test
+    fun fetchesAgainIfAnotherClientDeletedTheValueDuringAPush() =
+        runBlocking {
+            val server = OvertakingServer(fetchedDuringPush = null)
+            val engine = StoreEngine(server.app, directory = null, pushesAutomatically = false)
+            val snapshots = Snapshots(engine, "a")
+            snapshots.first { it.value == "milk" }
+            engine.mutate("a", Edit.Append(", eggs"))
+            server.pushWhileFetching(engine)
+
+            snapshots.first { !it.hasPendingWrites && it.isMissing && !it.isFetching }
+            assertEquals(3, server.fetches.value)
+            engine.close()
+        }
+
+    @Test
+    fun fetchesAgainIfTheAppClearedAValueThatAFetchReturnedDuringAPush() =
+        runBlocking {
+            val server = OvertakingServer(fetchedDuringPush = "milk, eggs, tea")
+            val engine = StoreEngine(server.app, directory = null, pushesAutomatically = false)
+            assertEquals("milk", engine.get("a"))
+            engine.mutate("a", Edit.Append(", eggs"))
+            server.pushWhileFetching(engine) { complete { engine.clear("a", it) } }
+            assertEquals("milk, eggs", engine.get("a", ReadPolicy.LocalOnly))
+
+            assertEquals("milk, eggs, tea", engine.get("a", ReadPolicy.StaleIfError))
+            assertEquals(3, server.fetches.value)
+            engine.close()
+        }
+
+    @Test
+    fun fetchesAgainIfAFetchOvertookTheAnswerOfADeletion() =
+        runBlocking {
+            val server = OvertakingServer(fetchedDuringPush = "tea")
+            val engine = StoreEngine(server.app, directory = null, pushesAutomatically = false)
+            val snapshots = Snapshots(engine, "a")
+            snapshots.first { it.value == "milk" }
+            engine.mutate("a", Edit.Delete)
+            server.pushWhileFetching(engine)
+
+            // Another client created the value again.
+            snapshots.first { !it.hasPendingWrites && it.value == "tea" && !it.isFetching }
+            assertEquals(3, server.fetches.value)
+            engine.close()
+        }
+
+    @Test
+    fun theAnswerOfAPushIsOutOfDateIfSomethingNewerArrivedBefore() =
+        runBlocking {
+            for (newKey in listOf(null, "server-a")) {
+                assertEquals(false, isOutdatedAfterPush(newKey, milkAndTea) {})
+                assertEquals(true, isOutdatedAfterPush(newKey, milkAndTea) { it.get("a", ReadPolicy.MustBeFresh) })
+                assertEquals(
+                    true,
+                    isOutdatedAfterPush(newKey, milkAndTea) { engine -> complete { engine.invalidate("a", it) } },
+                )
+                assertEquals(
+                    true,
+                    isOutdatedAfterPush(newKey, milkAndTea) { engine -> complete { engine.invalidateAll(it) } },
+                )
+            }
+        }
+
+    @Test
+    fun aNewKeyIsOutOfDateOnlyIfTheStoreAlreadyFetchedIt() =
+        runBlocking {
+            assertEquals(true, isOutdatedAfterPush("server-a", milkAndTea) { it.get("server-a") })
+            // The server doesn't know the old key.
+            assertEquals(
+                false,
+                isOutdatedAfterPush("server-a", FetchAnswer.Missing) { engine ->
+                    runCatching { engine.get("a", ReadPolicy.MustBeFresh) }
+                },
+            )
+        }
+
+    @Test
+    fun aRepeatedPushKnowsWhatArrivedSinceTheFirstTry() =
+        runBlocking {
+            val isOutdated =
+                isOutdatedAfterPush(null, milkAndTea, failsFirst = true) { it.get("a", ReadPolicy.MustBeFresh) }
+            assertEquals(true, isOutdated)
+        }
+
+    @Test
+    fun anInvalidateIsNotLostWhileTheStoreSavesANewKey() =
+        runBlocking {
+            repeat(10) { round ->
+                val isOutdated =
+                    isOutdatedAfterPush("server-a", milkAndTea, afterAnswer = { engine ->
+                        delay((round / 2).milliseconds)
+                        complete { engine.invalidate("a", it) }
+                    })
+                assertEquals(true, isOutdated, "round $round")
+            }
+        }
+
+    @Test
+    fun fetchesAgainIfAFetchWithTheOldKeyEndsAfterThePush() =
+        runBlocking {
+            var isOnline = false
+            val isFetching = CompletableDeferred<Unit>()
+            val mayAnswer = CompletableDeferred<Unit>()
+            val app =
+                FakeApp(
+                    onFetch = { key, _ ->
+                        if (key == "a") {
+                            isFetching.complete(Unit)
+                            mayAnswer.await()
+                        }
+                        if (key == "a" || isOnline) milkAndTea else FetchAnswer.Failed(appFailure("offline"))
+                    },
+                    onPush = { PushAnswer.Saved(it.value!!, etag = null, key = EncodingAnswer("server-a", null)) },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            engine.mutate("a", Edit.Append("milk"))
+            val fetch = async(Dispatchers.Default + SupervisorJob()) { engine.get("a", ReadPolicy.MustBeFresh) }
+            isFetching.await()
+            assertEquals(true, engine.pushPendingWrites())
+            assertEquals("milk", engine.get("a"))
+            val snapshots = Snapshots(engine, "a", ReadPolicy.MaxAge(3600.0))
+            assertEquals("milk", snapshots.next()?.describe())
+            mayAnswer.complete(Unit)
+            // The read waits for the value with the new key.
+            assertFailsWith<EngineException> { fetch.await() }
+            // The stream doesn't hide the value while the store can't fetch the newer one.
+            assertEquals("milk, fetching", snapshots.next()?.describe())
+            assertEquals("milk, APP: offline", snapshots.next()?.describe())
+            isOnline = true
+            assertEquals("milk, tea", engine.get("a", ReadPolicy.StaleIfError))
+            engine.close()
+        }
+
+    private val milkAndTea = FetchAnswer.Value("milk, tea", etag = null)
+
+    /**
+     * Pushes a new value with the key "a", which gets [newKey]. Runs [beforeAnswer] while the server works on
+     * the push, and [afterAnswer] when it has answered. Returns whether the store then fetches the value again.
+     */
+    private suspend fun isOutdatedAfterPush(
+        newKey: String?,
+        fetched: FetchAnswer,
+        failsFirst: Boolean = false,
+        afterAnswer: suspend (StoreEngine) -> Unit = {},
+        beforeAnswer: suspend (StoreEngine) -> Unit = {},
+    ): Boolean =
+        coroutineScope {
+            var fetches = 0
+            var pushes = 0
+            val isPushing = CompletableDeferred<Unit>()
+            val mayAnswer = CompletableDeferred<Unit>()
+            val app =
+                FakeApp(
+                    onFetch = { _, _ ->
+                        fetches++
+                        fetched
+                    },
+                    onPush = { request ->
+                        pushes++
+                        isPushing.complete(Unit)
+                        mayAnswer.await()
+                        val key = newKey?.let { EncodingAnswer(it, null) }
+                        if (failsFirst && pushes == 1) {
+                            PushAnswer.Failed(appFailure("timeout"))
+                        } else {
+                            PushAnswer.Saved(request.value!!, etag = null, key = key)
+                        }
+                    },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            engine.mutate("a", Edit.Append("milk"))
+            val push = async(Dispatchers.Default) { engine.pushPendingWrites() }
+            isPushing.await()
+            beforeAnswer(engine)
+            mayAnswer.complete(Unit)
+            afterAnswer(engine)
+            assertEquals(!failsFirst, push.await())
+            if (failsFirst) assertEquals(true, engine.pushPendingWrites())
+            assertEquals("milk", engine.get("a", ReadPolicy.LocalOnly))
+            val before = fetches
+            // This waits for the fetch if the value is out of date.
+            engine.get("a", ReadPolicy.StaleIfError)
+            engine.close()
+            fetches > before
+        }
+
+    @Test
+    fun aNewValueWithAKeyOfTheServerIsNotFetchedAgain() =
+        runBlocking {
+            var fetches = 0
+            val app =
+                FakeApp(
+                    onFetch = { _, _ ->
+                        fetches++
+                        FetchAnswer.Missing
+                    },
+                    onPush = { PushAnswer.Saved(it.value!!, etag = null, key = EncodingAnswer("a", null)) },
+                )
+            val engine = StoreEngine(app, directory = null, pushesAutomatically = false)
+            engine.mutate("new-a", Edit.Append("milk"))
+            assertEquals(true, engine.pushPendingWrites())
+            assertEquals("milk", engine.get("new-a"))
+            assertEquals("milk", engine.get("a"))
+            delay(50.milliseconds)
+            assertEquals(0, fetches)
             engine.close()
         }
 

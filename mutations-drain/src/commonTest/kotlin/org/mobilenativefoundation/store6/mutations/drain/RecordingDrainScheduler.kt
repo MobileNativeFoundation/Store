@@ -11,6 +11,12 @@ internal class RecordingDrainScheduler : DrainScheduler {
     internal var scheduleThrowsOnCall: Int? = null
     internal var validateThrows: Throwable? = null
 
+    /** Runs at the start of each [schedule] call, before the request is logged. */
+    internal var beforeSchedule: (DrainRequest) -> Unit = {}
+
+    /** Runs at the start of each [cancel] call, before the call is logged. */
+    internal var beforeCancel: () -> Unit = {}
+
     private var scheduleCalls = 0
     private var coordinator: MutationDrainCoordinator? = null
 
@@ -29,6 +35,7 @@ internal class RecordingDrainScheduler : DrainScheduler {
 
     override fun schedule(request: DrainRequest) {
         check(coordinator != null) { "RecordingDrainScheduler is not attached." }
+        beforeSchedule(request)
         scheduleCalls += 1
         log += "schedule(${request.storeName}, ${request.earliestDelay})"
         scheduled += request
@@ -43,6 +50,7 @@ internal class RecordingDrainScheduler : DrainScheduler {
 
     override fun cancel(storeName: String) {
         check(coordinator != null) { "RecordingDrainScheduler is not attached." }
+        beforeCancel()
         log += "cancel($storeName)"
         cancelled += storeName
     }

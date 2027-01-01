@@ -92,7 +92,7 @@ class MaxAgeStreamSlowSaveConformanceTest {
         advanceTimeBy(SAVE + 1.milliseconds)
         runCurrent()
 
-        assertEquals(listOf("Loading", "Revalidated"), results)
+        assertEquals(listOf("Loading", "FETCHER value-1", "Revalidated"), results)
         assertEquals(2, fixture.fetches())
         fixture.store.close()
     }

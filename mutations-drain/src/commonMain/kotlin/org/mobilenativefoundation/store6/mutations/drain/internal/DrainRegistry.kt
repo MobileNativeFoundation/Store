@@ -14,6 +14,9 @@ internal class DrainRegistration(
     val job: Job,
     val passMutex: Mutex,
     val trackedActivation: MutableStateFlow<Boolean>,
+
+    /** True during a pass. [passMutex] can also be held without a pass, to schedule an activation. */
+    val passRunning: MutableStateFlow<Boolean>,
     val reconnectPassQueued: MutableStateFlow<Boolean>,
     var derivationState: DerivationState,
 )
@@ -62,6 +65,7 @@ internal class DrainRegistry {
                     job = Job(),
                     passMutex = Mutex(),
                     trackedActivation = MutableStateFlow(false),
+                    passRunning = MutableStateFlow(false),
                     reconnectPassQueued = MutableStateFlow(false),
                     derivationState =
                         DerivationState(

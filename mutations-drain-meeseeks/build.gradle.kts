@@ -19,9 +19,6 @@ kotlin {
     iosX64()
     iosArm64()
     iosSimulatorArm64()
-    js {
-        nodejs()
-    }
 
     sourceSets {
         val commonMain by getting {
