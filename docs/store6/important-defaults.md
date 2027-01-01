@@ -183,7 +183,9 @@ kinds and origins.
   surface as a redundant `Data` frame (`conditionalRefetch_notModified_emitsOwnerRevalidatedAndClearsStaleness`).
   If the last value that the stream emitted differs from the confirmed one, for example because the source of
   truth reports the row of a save late, the stream emits `Data` with the confirmed value first
-  (`ownNotModifiedAnswer_showsTheSavedValueFirst`). A `CachedOrFetch` or `StaleIfError` stream that shows
+  (`ownNotModifiedAnswer_showsTheSavedValueFirst`). It does the same if it has not emitted a value yet, for
+  example because a `MustBeFresh` stream withholds the resident value until the server confirms it
+  (`firstAnswerNotModified_showsTheConfirmedValue`). A `CachedOrFetch` or `StaleIfError` stream that shows
   no value also emits `Data` first. After a clear, it shows the value again
   (`streamsShowTheSameValueAgainAfterAClear`).
 - **A stream reports the end of a fetch.** If the stream emitted `Data` with `refreshing = true` and
