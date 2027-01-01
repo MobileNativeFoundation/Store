@@ -451,6 +451,7 @@ class KeyEnginePlanningTest {
 
         engine.stream(Freshness.MustBeFresh).test {
             assertIs<StoreResult.Loading>(awaitItem())
+            assertEquals("v1", assertIs<StoreResult.Data<String>>(awaitItem()).value)
             assertEquals(Duration.ZERO, assertIs<StoreResult.Revalidated>(awaitItem()).age)
             cancelAndIgnoreRemainingEvents()
         }
@@ -476,6 +477,7 @@ class KeyEnginePlanningTest {
 
         engine.stream(Freshness.MustBeFresh).test {
             assertIs<StoreResult.Loading>(awaitItem())
+            assertEquals("seed", assertIs<StoreResult.Data<String>>(awaitItem()).value)
             assertEquals(Duration.ZERO, assertIs<StoreResult.Revalidated>(awaitItem()).age)
             cancelAndIgnoreRemainingEvents()
         }
@@ -507,6 +509,7 @@ class KeyEnginePlanningTest {
 
         engine.stream(Freshness.MustBeFresh).test {
             assertIs<StoreResult.Loading>(awaitItem())
+            assertEquals("v1", assertIs<StoreResult.Data<String>>(awaitItem()).value)
             val age = assertIs<StoreResult.Revalidated>(awaitItem()).age
             assertEquals(Long.MAX_VALUE, age.inWholeMilliseconds)
             cancelAndIgnoreRemainingEvents()
@@ -1477,6 +1480,7 @@ class KeyEnginePlanningTest {
         assertEquals("v1", engine.get(Freshness.MustBeFresh))
         engine.stream(Freshness.MustBeFresh).test {
             assertIs<StoreResult.Loading>(awaitItem())
+            assertEquals("v1", assertIs<StoreResult.Data<String>>(awaitItem()).value)
             assertEquals(Duration.ZERO, assertIs<StoreResult.Revalidated>(awaitItem()).age)
             sourceOfTruth.liveReaderStarted.await()
             testScheduler.runCurrent()
@@ -1969,6 +1973,7 @@ class KeyEnginePlanningTest {
             collector.expectNoEvents()
             bookkeeper.releaseSuccess.complete(Unit)
 
+            assertEquals("v1", assertIs<StoreResult.Data<String>>(collector.awaitItem()).value)
             assertEquals(
                 10.minutes,
                 assertIs<StoreResult.Revalidated>(collector.awaitItem()).age,
