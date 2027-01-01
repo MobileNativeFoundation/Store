@@ -48,8 +48,8 @@ val oldUsers: org.mobilenativefoundation.store.store5.Store<Int, User> = users.a
 Replace the Store 5 store with `oldUsers` and delete its `StoreBuilder` code. Do not keep both stores.
 Each has its own memory, so a value that one store fetches would not reach the memory of the other.
 
-`asStore5Store` returns a `Store`, which has no write functions. Code that needs a Store 5
-`MutableStore` cannot use it.
+`asStore5Store` returns a `Store`, which has no write functions. For code that needs a Store 5
+`MutableStore`, use [store5-interop-mutations](../store5-interop-mutations/README.md).
 
 ## Check the source of truth first
 

@@ -1,0 +1,9 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, iosX64, js, linuxX64, wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <Store6:store5-interop-mutations>
+final fun <#A: kotlin/Any, #B: org.mobilenativefoundation.store6.core/StoreKey, #C: kotlin/Any> (org.mobilenativefoundation.store6.mutations/MutationStore<#B, #C>).org.mobilenativefoundation.store6.interop.store5.mutations/asStore5MutableStore(org.mobilenativefoundation.store6.mutations/MutatorRef<#B, #C, #C>, kotlin/Function1<#A, #B>): org.mobilenativefoundation.store.store5/MutableStore<#A, #C> // org.mobilenativefoundation.store6.interop.store5.mutations/asStore5MutableStore|asStore5MutableStore@org.mobilenativefoundation.store6.mutations.MutationStore<0:1,0:2>(org.mobilenativefoundation.store6.mutations.MutatorRef<0:1,0:2,0:2>;kotlin.Function1<0:0,0:1>){0§<kotlin.Any>;1§<org.mobilenativefoundation.store6.core.StoreKey>;2§<kotlin.Any>}[0]
