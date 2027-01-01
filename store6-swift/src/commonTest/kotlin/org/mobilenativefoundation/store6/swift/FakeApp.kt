@@ -175,6 +175,32 @@ internal class OvertakingServer(
     }
 }
 
+/** Accepts each push at once. Answers a fetch only when the test does that. */
+internal class SlowServer {
+    private val fetches = Channel<CompletableDeferred<FetchAnswer>>(Channel.UNLIMITED)
+    val app =
+        FakeApp(
+            onFetch = { _, _ -> CompletableDeferred<FetchAnswer>().also { fetches.send(it) }.await() },
+            onPush = { request ->
+                request.value?.let { PushAnswer.Saved(it, etag = null, key = null) } ?: PushAnswer.Deleted
+            },
+        )
+
+    suspend fun nextFetch(): CompletableDeferred<FetchAnswer> = withTimeout(20.seconds) { fetches.receive() }
+
+    /** Lets the server accept [change] after the next fetch has begun, and then answers the fetch. */
+    suspend fun answerFetchAfterPush(
+        engine: StoreEngine,
+        change: Edit,
+        answer: FetchAnswer,
+    ) {
+        val fetch = nextFetch()
+        engine.mutate("a", change)
+        assertEquals(true, engine.pushPendingWrites())
+        fetch.complete(answer)
+    }
+}
+
 internal class EngineException(
     val failure: EngineFailure,
 ) : Exception("${failure.kind}: ${failure.message}")
