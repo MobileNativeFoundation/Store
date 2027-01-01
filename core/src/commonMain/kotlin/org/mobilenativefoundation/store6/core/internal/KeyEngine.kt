@@ -259,6 +259,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private var destructiveMutationBarrier: CompletableDeferred<Unit>? = null
 
     /**
+     * True while the source deletes a row because a fetch found it deleted. Guarded by [stateLock].
+     */
+    private var fetchedDeletionRuns = false
+
+    /**
      * True from a store-scoped clear's supersede sweep until that clear ends. The sweep advances
      * the reader generation before the bulk source-of-truth delete; a reader session opened in
      * that window would observe the row the delete is about to remove and reinstall it as an
@@ -278,6 +283,27 @@ internal class KeyEngine<K : StoreKey, V : Any>(
      * this one, or from the next read if no reader is open. Guarded by [stateLock].
      */
     private var failedWrite: FailedWrite? = null
+
+    /**
+     * The last save until another row replaces its value. The source can save a value as a row that is
+     * not equal to it. Such a row keeps the metadata of the save. Without that, a stream would find
+     * each such row stale and fetch again without end. Guarded by [stateLock].
+     */
+    private var lastSave: LastSave<V>? = null
+
+    /**
+     * True if reading a row back after a save returned the saved value. False if another row counted
+     * as the row of a save. Null if neither is known, for example after another row replaced a saved
+     * value although this was true, because another writer can have saved that row. Unless this is
+     * true, each save is read back. Guarded by [stateLock].
+     */
+    private var savesEqualRows: Boolean? = null
+
+    /**
+     * The number of streams that are collected, also while they have not opened a reader. Guarded by
+     * [stateLock].
+     */
+    private var openStreams = 0
 
     /** Counts the requests of [queryAgainLocked]. Written only while [stateLock] is held. */
     private val queryRequests = MutableStateFlow(0L)
@@ -360,7 +386,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
             }
             .onCompletion {
-                withContext(NonCancellable) { stateLock.withLock { readerRestarting.value = false } }
+                withContext(NonCancellable) {
+                    stateLock.withLock {
+                        readerRestarting.value = false
+                        forgetSaveLocked()
+                    }
+                }
             }
             .shareIn(
                 scope = engineScope,
@@ -428,6 +459,43 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 byFetch = byFetch || failedWrite?.byFetch == true,
             )
         queryAgainLocked()
+    }
+
+    /** Remembers the save of [value]. Returns it if [readBack] has to read its row. */
+    private fun rememberSaveLocked(value: V): LastSave<V>? {
+        forgetSaveLocked()
+        // Without a stream, the next row can be reported much later.
+        if (openStreams == 0) return null
+        return LastSave(value).also { lastSave = it }.takeUnless { savesEqualRows == true }
+    }
+
+    /**
+     * Reads the row of [save] once. If it is equal to the saved value, a different row that is
+     * reported later belongs to another writer.
+     */
+    private fun readBack(save: LastSave<V>) {
+        save.read =
+            engineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                val row =
+                    try {
+                        sot.reader(key).first()
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (failure: Throwable) {
+                        return@launch // An open reader reports its own failure.
+                    }
+                stateLock.withLock {
+                    if (lastSave === save && row == save.value) {
+                        savesEqualRows = true
+                        forgetSaveLocked()
+                    }
+                }
+            }
+    }
+
+    private fun forgetSaveLocked() {
+        lastSave?.read?.cancel()
+        lastSave = null
     }
 
     /** True if the source can hold another row than [residence], and no open reader will tell. */
@@ -703,6 +771,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             rawCommitResolution = null
             fetchedValueOfFailedSave = null
             failedWrite = null
+            forgetSaveLocked()
         }
         updateWriteObservationBoundary { current ->
             if (current.readerGen == state.readerGen) {
@@ -858,13 +927,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
                 val activeAttribution = event.activeWriteAttributionAtObservation
                 val activeDisposition = activeAttribution?.owner?.disposition?.value
+                // If the source saves other rows, this can be the row of the active write.
                 val postReturnOrPostMatchProvisional =
                     matchingAttribution == null &&
                         activeDisposition is FetchDisposition.Committing &&
                         activeDisposition.attribution === activeAttribution &&
                         (event.successfulWriteSequenceAtObservation >
                             activeDisposition.successfulWriteSequenceAtStart ||
-                            event.followedMatchingActiveWriteRow)
+                            event.followedMatchingActiveWriteRow ||
+                            (value != null && savesEqualRows == false))
                 if (postReturnOrPostMatchProvisional) {
                     prepared =
                         PreparedReaderRow(
@@ -1179,8 +1250,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         value: Any,
         attribution: AttributionTag,
     ): Boolean =
-        this.value == value &&
-            origin == attribution.origin &&
+        this.value == value && isSavedBy(attribution)
+
+    /** True also if the source saved the written value as a row that is not equal to it. */
+    private fun ValueEnvelope<V>.isSavedBy(attribution: AttributionTag): Boolean =
+        origin == attribution.origin &&
             meta === attribution.meta &&
             staleEpochAtCommit == attribution.staleEpochAtCommit &&
             sourceAdoption === attribution.sourceAdoption &&
@@ -1195,8 +1269,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     ): ReaderRecord<V> {
         val value = event.value
         // Rows from before the failed write don't get here.
-        val followsFailedFetch = failedWrite?.byFetch == true
+        val canBeRowOfFailedFetch = failedWrite?.byFetch == true || fetchedChangeRunsLocked(event)
         failedWrite = null
+        val saved = lastSave?.value?.takeIf { value != null && it == residence.value?.value && it != value }
+        if (value == null || value != lastSave?.value) forgetSaveLocked()
+        val isRowOfSave = saved != null && savesEqualRows != true
+        if (saved != null) savesEqualRows = if (isRowOfSave) false else null
         val record = if (value == null) {
             val revision = replaceResidenceLocked(null)
             ReaderRecord.Absent(
@@ -1228,13 +1306,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     current != null && current.value == value ->
                         if (current.sourceAdoption == null) current else current.copy(sourceAdoption = null)
 
+                    isRowOfSave -> checkNotNull(current).copy(value = value)
+
                     tag != null ->
                         ValueEnvelope(
                             value = value,
                             origin = Origin.SOT,
                             meta = null,
                             staleEpochAtCommit = mutableState.value.staleEpoch,
-                            followsFailedFetch = followsFailedFetch,
+                            canBeRowOfFailedFetch = canBeRowOfFailedFetch,
                         )
 
                     else ->
@@ -1243,7 +1323,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             origin = Origin.SOT,
                             meta = null,
                             staleEpochAtCommit = mutableState.value.staleEpoch,
-                            followsFailedFetch = followsFailedFetch,
+                            canBeRowOfFailedFetch = canBeRowOfFailedFetch,
                         )
                 }
             val revision =
@@ -1251,6 +1331,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     envelope,
                     preserveProjectionAuthorizationLineage = current != null && envelope.value === current.value,
                 )
+            if (isRowOfSave) {
+                rawCommitResolution =
+                    rawCommitResolution?.copy(residenceRevision = revision, envelope = residence.value)
+            }
             ReaderRecord.Row(
                 envelope = envelope,
                 readerGen = readerGen,
@@ -1264,6 +1348,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             )
         }
         return record
+    }
+
+    /** True while the source saves a fetched value or a fetched deletion. That can still fail. */
+    private fun fetchedChangeRunsLocked(event: RawReaderEvent.Row<V>): Boolean {
+        if (fetchedDeletionRuns) return true
+        val save = event.activeWriteAttributionAtObservation ?: return false
+        return save.origin == Origin.FETCHER &&
+            save.owner.disposition.value is FetchDisposition.Committing
     }
 
     /** Returns [row] with the metadata of the fetch that got it, if saving that answer threw. */
@@ -1337,11 +1429,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     }
 
     /** Installs the fence that prevents reactive delivery from observing a delete mid-tail. */
-    private suspend fun beginDestructiveMutation(): CompletableDeferred<Unit> =
+    private suspend fun beginDestructiveMutation(byFetch: Boolean = false): CompletableDeferred<Unit> =
         stateLock.withLock {
             check(destructiveMutationBarrier == null) {
                 "A destructive source-of-truth mutation is already active."
             }
+            fetchedDeletionRuns = byFetch
             CompletableDeferred<Unit>().also { destructiveMutationBarrier = it }
         }
 
@@ -1963,8 +2056,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 val closedWriteBoundary = closeSuccessfulWriteBoundary()
                 val committedWriteSequence = withContext(NonCancellable) {
                     var recordFreshSuccess = false
+                    var unknownRow: LastSave<V>? = null
                     val sequence =
                         stateLock.withLock {
+                            unknownRow = rememberSaveLocked(value)
                             val committed =
                                 convergeSuccessfulWriteLocked(
                                     stamped = stamped,
@@ -1984,6 +2079,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 )
                             committed.successfulWriteSequence
                         }
+                    unknownRow?.let(::readBack)
                     if (recordFreshSuccess) recordSuccess(meta, successVisibility, ticket)
                     sequence
                 }
@@ -2141,7 +2237,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 // This CAS must remain the first non-suspending instruction after normal return.
                 val closedWriteBoundary = closeSuccessfulWriteBoundary()
                 withContext(NonCancellable) {
+                    var unknownRow: LastSave<V>? = null
                     stateLock.withLock {
+                        unknownRow = rememberSaveLocked(value)
                         overtakeFetchLocked(olderFetch)
                         val committed =
                             convergeSuccessfulWriteLocked(
@@ -2159,6 +2257,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     committed.authoritativeRawSequence,
                             )
                     }
+                    unknownRow?.let(::readBack)
                     if (confirmsFresh) {
                         recordSuccess(meta, successVisibility, alreadyDurable = joint != null)
                     }
@@ -2586,14 +2685,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 if (droppedAs != null) return@withLock droppedAs
 
                 withContext(NonCancellable) {
-                    val barrier = beginDestructiveMutation()
+                    val barrier = beginDestructiveMutation(byFetch = true)
                     try {
                         val deleteFailure =
                             try {
                                 sot.delete(key)
                                 null
                             } catch (failure: Throwable) {
-                                stateLock.withLock { rereadAfterFailedWriteLocked(byFetch = true) }
+                                stateLock.withLock {
+                                    fetchedDeletionRuns = false
+                                    rereadAfterFailedWriteLocked(byFetch = true)
+                                }
                                 if (failure is CancellationException) throw failure
                                 FetchOutcome.Failed(
                                     exception = serverDeletePersistenceException(failure),
@@ -2604,6 +2706,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
                         var invalidationKept = false
                         val absenceRevision = stateLock.withLock {
+                            fetchedDeletionRuns = false
                             val freshnessChanged = freshnessChangedSince(ticket)
                             invalidationKept =
                                 freshnessChanged || mutableState.value.invalidatedSince(ticket)
@@ -3024,7 +3127,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     rowRead &&
                         residenceRevision == capturedRevision &&
                         (current == null || failedWrite != null)
-                val followsFailedFetch = failedWrite?.byFetch == true
+                val canBeRowOfFailedFetch = failedWrite?.byFetch == true
                 if (replaces) failedWrite = null
                 val resolved =
                     when {
@@ -3057,7 +3160,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                     origin = Origin.SOT,
                                     meta = hydratedMeta,
                                     staleEpochAtCommit = staleEpochAtCommit,
-                                    followsFailedFetch = followsFailedFetch,
+                                    canBeRowOfFailedFetch = canBeRowOfFailedFetch,
                                 ).also(::replaceResidenceLocked)
                         }
                     }
@@ -3124,6 +3227,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     )
                 }
             val startupDemand = StartupDemand()
+            stateLock.withLock { openStreams += 1 }
             coroutineScope {
                 val collection = this
                 val closeHandle = closeSignal.invokeOnCompletion {
@@ -3147,10 +3251,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     }
                 } finally {
                     closeHandle.dispose()
+                    withContext(NonCancellable) { closeStream() }
                 }
             }
         }.conflateLatestData()
     }
+
+    private suspend fun closeStream() =
+        stateLock.withLock {
+            openStreams -= 1
+            if (openStreams == 0 && !writeObservationBoundary.value.readerSessionActive) forgetSaveLocked()
+        }
 
     /** Completes after [onStatusFailure] when a status read fails, so the caller can try again. */
     private fun streamAttempt(
@@ -4391,10 +4502,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 if (
                     awaitingCommitted == null &&
                     finalCommittedDisposition != null &&
-                    snapshot.envelope?.matchesWriterAttribution(
-                        finalCommittedDisposition.attribution.value,
-                        finalCommittedDisposition.attribution,
-                    ) == true
+                    snapshot.envelope?.isSavedBy(finalCommittedDisposition.attribution) == true
                 ) {
                     installCommittedWaitLocked(
                         checkNotNull(effectiveTicket),
@@ -5095,9 +5203,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
          * value before its bookkeeping, so a fetch whose bookkeeping failed would otherwise look
          * like news and start the next fetch at once.
          *
-         * Also ignores the row that the source reports after the save of a fetched value failed. The
-         * source can have saved that value as a row that is not equal to it. If every save fails that
-         * way, the stream would otherwise fetch without end.
+         * Also ignores a row that the source reported while it saved a fetched value or a fetched
+         * deletion, or after that failed. The source can have saved another row than the fetched one.
+         * If every save fails that way, the stream would otherwise fetch without end.
          */
         private fun residenceAdvancedFrom(
             ticket: FetchTicket,
@@ -5107,11 +5215,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 freshness is Freshness.MaxAge &&
                     snapshot.envelope?.directRevalidationOwner === ticket &&
                     snapshot.state.staleEpoch <= ticket.staleEpochAtLaunch
-            val followsFailedFetch =
-                snapshot.envelope?.followsFailedFetch == true &&
+            val canBeRowOfFailedFetch =
+                snapshot.envelope?.canBeRowOfFailedFetch == true &&
                     snapshot.state.staleEpoch <= ticket.staleEpochAtLaunch
             return !confirmedByTicket &&
-                !followsFailedFetch &&
+                !canBeRowOfFailedFetch &&
                 this@KeyEngine.residenceAdvancedFrom(ticket, snapshot)
         }
 
@@ -5534,7 +5642,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             val row = notification as? ReaderRecord.Row<V> ?: return false
             val disposition = ticket.disposition.value as? FetchDisposition.Committed
                 ?: return false
-            if (row.envelope.value != disposition.attribution.value) return false
+            if (row.envelope.value != disposition.attribution.value) {
+                return row.envelope.isSavedBy(disposition.attribution)
+            }
             return row.consumedAttribution === disposition.attribution ||
                 row.activeWriteAttributionAtObservation === disposition.attribution
         }
@@ -5760,10 +5870,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 currentTicket != null &&
                 handledCommittedTicket !== currentTicket &&
                 committed != null &&
-                eligibleEnvelope?.matchesWriterAttribution(
-                    committed.attribution.value,
-                    committed.attribution,
-                ) == true
+                eligibleEnvelope?.isSavedBy(committed.attribution) == true
             ) {
                 // A writer may commit during the replan while its observer waits on this mutex.
                 // Preserve reader authorization before generic residence can publish that value.
@@ -7088,6 +7195,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
          * earlier write with the same value, so it does not end the fence. A new session does.
          */
         val pendingWriteFollowsUnreportedWrite: Boolean,
+    )
+
+    private class LastSave<V : Any>(
+        val value: V,
+        var read: Job? = null,
     )
 
     private data class ClosedWriteBoundary(

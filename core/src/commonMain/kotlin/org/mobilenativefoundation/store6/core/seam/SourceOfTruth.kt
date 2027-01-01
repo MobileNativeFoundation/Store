@@ -31,6 +31,14 @@ import org.mobilenativefoundation.store6.core.StoreNamespace
  *   it was not applied. The one exception is a failure in code that the app runs after the commit,
  *   such as a query listener. The mutation is then applied, and matching active collections must
  *   still receive its row or absence.
+ * - [write] can save a row that is not equal to the written value, for example because a column
+ *   rounds it or because [reader] joins other data. An open stream then shows that row, with the
+ *   age and origin of the written value. To tell it from the row of another writer, the store can
+ *   collect [reader] once more after a write, until its first emission.
+ * - Two emissions of an unchanged row are equal. The store takes a row that is not equal to the
+ *   previous one for a change by another writer, which is stale, so a stream can fetch again. With
+ *   a row type without `equals`, a stream can fetch each time that a query runs again. If the save
+ *   of one key makes the queries of other keys run again, those fetches can repeat without end.
  *
  * Reactivity to changes made through another source-of-truth instance is implementation-specific.
  * External changes made while no [reader] is collected must appear in the next collection's first
