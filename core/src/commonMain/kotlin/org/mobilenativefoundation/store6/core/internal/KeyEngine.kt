@@ -3617,6 +3617,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
         /** Whether the last result is a reader's error. */
         private var readerErrorVisible = false
+        private var lastResultIsLoading = false
 
         /** Whether the reader works again after that error, so an unchanged result is due again. */
         private var repeatResultAfterReaderError = false
@@ -3639,6 +3640,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
         private suspend fun sendLocked(result: StoreResult<V>) {
             producer.send(result)
+            lastResultIsLoading = result is StoreResult.Loading
             lastRefreshingResult = null
             readerErrorVisible = false
             repeatResultAfterReaderError = false
@@ -5311,9 +5313,22 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     latestReaderRecord = record
                     repeatResultAfterReaderError = readerErrorVisible
                 }
+                val loadingWasVisible = loadingVisible
                 deliverReaderRecordLocked(record)
+                if (lastResultIsLoading && !loadingWasVisible) repeatFailureLocked()
                 reportFetchEndLocked()
             }
+        }
+
+        /**
+         * Emits the error of the last fetch again after a late row or absence led to `Loading`, if that
+         * failure still answers the request of this stream. This stream starts no other fetch then.
+         */
+        private suspend fun repeatFailureLocked() {
+            val failed = terminalFailedDemand ?: return
+            if (watchedTicket != null || awaitingCommitted != null) return
+            val outcome = awaitTicketOutcome(failed) as? FetchOutcome.Failed ?: return
+            surfaceTerminalOutcomeLocked(outcome, servedStaleForTicket = false)
         }
 
         /** Resolves and delivers one pipeline notification without leaving the delivery mutex. */
