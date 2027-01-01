@@ -26,6 +26,9 @@ internal data class ValueEnvelope<V : Any>(
     val directRevalidationOwner: FetchTicket? = null,
     val sourceAdoption: SourceAdoption? = null,
 
-    /** True for a new row that the source reported after the save of a fetched answer failed. */
-    val followsFailedFetch: Boolean = false,
+    /**
+     * True for a new row that the source reported while a fetched answer was saved, or after that save
+     * failed. An answer is a value or a deletion.
+     */
+    val canBeRowOfFailedFetch: Boolean = false,
 )

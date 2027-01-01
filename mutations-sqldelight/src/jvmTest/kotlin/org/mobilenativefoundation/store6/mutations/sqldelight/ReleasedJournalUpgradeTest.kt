@@ -51,7 +51,7 @@ class ReleasedJournalUpgradeTest {
             val releases =
                 File(assertNotNull(javaClass.getResource("/released-journals")).toURI())
                     .listFiles().orEmpty().sorted()
-            for (version in listOf("6.0.0-alpha01", "6.0.0-alpha02", "6.0.0-alpha03")) {
+            for (version in listOf("6.0.0-alpha01", "6.0.0-alpha02", "6.0.0-alpha03", "6.0.0-alpha04")) {
                 assertContains(releases.map { it.name }, "$version.zip")
             }
             for (release in releases) {

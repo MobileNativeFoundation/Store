@@ -145,6 +145,76 @@ class MutationAdoptionFetchRaceTest {
         }
 
     @Test
+    fun runningFetchSavesAfterTheDrainHasChecked_drainMarksTheKeyStale() =
+        fetchEndsAfterTheDrainHasChecked(FetcherResult.Success("unknown age"), savedByFetch = "unknown age")
+
+    @Test
+    fun runningFetchFindsNoChangeAfterTheDrainHasChecked_drainMarksTheKeyStale() =
+        fetchEndsAfterTheDrainHasChecked(FetcherResult.NotModified(null), savedByFetch = "base")
+
+    private fun fetchEndsAfterTheDrainHasChecked(
+        fetched: FetcherResult<String>,
+        savedByFetch: String,
+    ) =
+        withStore {
+            store.get(key, Freshness.MustBeFresh)
+            store.mutate(key, set, "mine")
+            val answer = Hold()
+            fetch = {
+                answer.pause()
+                fetched
+            }
+            val running = start { store.get(key, Freshness.MustBeFresh) }
+            answer.reached.await()
+            // The drain compares the successes and then saves the result. Hold it between the two.
+            val check = bookkeeper.holdReadAfter { answers == 1 }
+            val drain = start { store.drain(key) }
+            check.reached.await()
+            answer.release()
+            running.join()
+            assertEquals(savedByFetch, saved())
+            check.release()
+            drain.join()
+
+            assertFinished("accepted mine", stale = true)
+        }
+
+    @Test
+    fun keyWithoutASuccess_fetchFindsItDeletedDuringThePush_drainMarksTheKeyStale() =
+        withStore {
+            // The first result under a new key counts as stale, so the bookkeeper has no success for it.
+            val newKey = MutationsTestKey("new")
+            canonicalKeys[key] = newKey
+            store.mutate(key, set, "first")
+            store.drain(key)
+
+            store.mutate(newKey, set, "mine")
+            fetch = { FetcherResult.Deleted }
+            onPush = { runCatching { store.get(newKey, Freshness.MustBeFresh) } }
+            store.drain(newKey)
+
+            assertFinished("accepted mine", stale = true, pushes = 2, savedKey = newKey)
+        }
+
+    @Test
+    fun fetchSavesBetweenAFailedPushAndTheNextOne_drainMarksTheKeyStale() =
+        withStore {
+            store.get(key, Freshness.MustBeFresh)
+            store.mutate(key, set, "mine")
+            onPush = { error("the answer got lost") }
+            store.drain(key)
+            assertEquals(1, store.pending(key).size)
+
+            // The server may have accepted the first push, so this can be newer than its answer.
+            fetch = { FetcherResult.Success("unknown age") }
+            store.get(key, Freshness.MustBeFresh)
+            onPush = {}
+            store.drain(overrideBackoff = true)
+
+            assertFinished("accepted mine", stale = true)
+        }
+
+    @Test
     fun fetchStartsBetweenTwoWrites_failedFetchDoesNotHideTheSecondResult() =
         withStore {
             store.get(key, Freshness.MustBeFresh)
@@ -374,10 +444,17 @@ class MutationAdoptionFetchRaceTest {
     ) : Bookkeeper by delegate {
         private var hold: Hold? = null
         private var isFetchStarted = false
+        private var ready: () -> Boolean = { false }
 
         /** Holds the reply of the first read after the next fetch starts. */
         fun holdReadAfterFetchStart(): Hold {
             isFetchStarted = false
+            return holdReadAfter { isFetchStarted }
+        }
+
+        /** Holds the reply of the first read once [condition] is true. */
+        fun holdReadAfter(condition: () -> Boolean): Hold {
+            ready = condition
             return Hold().also { hold = it }
         }
 
@@ -387,7 +464,7 @@ class MutationAdoptionFetchRaceTest {
 
         override suspend fun status(key: StoreKey): KeyStatus? {
             val status = delegate.status(key)
-            if (isFetchStarted) hold?.also { hold = null }?.pause()
+            if (ready()) hold?.also { hold = null }?.pause()
             return status
         }
     }

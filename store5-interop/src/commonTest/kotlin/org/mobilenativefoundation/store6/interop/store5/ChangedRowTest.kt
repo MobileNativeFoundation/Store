@@ -78,7 +78,6 @@ class ChangedRowTest {
         fetched: (String) -> V = toValue,
         readers: Set<String> = Table(emptyMap()).readers(toValue).keys,
         alwaysDiffers: Boolean = true,
-        maxFetches: Int = 3,
     ): TestResult =
         runTest {
             for (reader in readers) {
@@ -116,7 +115,7 @@ class ChangedRowTest {
 
                         collection.cancel()
                         val case = "A reader that $reader, rows $initial, ${serverValue(1)}"
-                        assertTrue(fetches in 1..maxFetches, "$case: $fetches fetches")
+                        assertTrue(fetches in 1..3, "$case: $fetches fetches")
                         if (alwaysDiffers && reader != LATE_CACHE) assertTrue(errors > 0, "$case: no error")
                     }
                 }
@@ -142,15 +141,11 @@ class ChangedRowTest {
         return check({ it to reads++ }, { it.first })
     }
 
-    /**
-     * Like a clock that shows the same time to reads that follow each other closely. Some writes read
-     * back equal, and a later read then looks like a change by other code. So the number of fetches
-     * depends on the number of reads.
-     */
+    /** Like a clock that shows the same time to reads that follow each other closely. */
     @Test
     fun fieldThatChangesWithSomeReads(): TestResult {
         var reads = 0
-        return check({ it to reads++ / 3 }, { it.first }, alwaysDiffers = false, maxFetches = 4)
+        return check({ it to reads++ / 3 }, { it.first }, alwaysDiffers = false)
     }
 
     /** The first row equals the fetched value, but the write changes the row. */
