@@ -7026,7 +7026,11 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         } catch (failure: Throwable) {
             success?.value =
                 SaveSuccess(visibility, sequenceAtLaunch, staleAtLaunch, bookkeeperThrew = true)
-            stateLock.withLock { endStatusRecoveryLocked(coveredEpoch) }
+            stateLock.withLock {
+                // The bookkeeper can have saved the success before it threw.
+                successVisibility = visibility
+                endStatusRecoveryLocked(coveredEpoch)
+            }
             throw failure
         }
         success?.value = SaveSuccess(visibility, sequenceAtLaunch, staleAtLaunch)
