@@ -42,9 +42,10 @@ import org.mobilenativefoundation.store.store5.SourceOfTruth as Store5SourceOfTr
  *   every field that the reader returns, and the reader must not add data from another table. Combine
  *   such data with the store's stream instead. If a key is being read and its new row reads back
  *   different, the write throws [Store5SourceOfTruth.WriteException] although the row was saved. Open
- *   streams then keep their value. The same happens if other code changes the row in the moment
- *   between the write and this check. After two such writes in a row, open streams also do not show
- *   changes by other code until a write or delete of the key succeeds.
+ *   streams that show stale values then emit the error and the saved row, and do not fetch again for
+ *   that row. The same happens if other code changes the row in the moment between the write and this
+ *   check. After two such writes in a row, open streams also do not show changes by other code until a
+ *   write or delete of the key succeeds.
  * - The reader must emit `null` if there is no row.
  * - It needs a `delete` and a `deleteAll` function. Both are optional in Store 5, which ignores a
  *   delete without them. The row then comes back with the next read.
@@ -118,6 +119,9 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
         var readers: Int = 0
         val mutations = MutableStateFlow(Mutations<V>())
 
+        /** Whether a write was rejected since the first of the current readers started. */
+        val rejectedForReaders = MutableStateFlow(false)
+
         fun started() {
             mutations.update { Mutations(running = true, it.applied, it.row, it.failed, it.rejected) }
         }
@@ -134,6 +138,7 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
             written: V,
             row: V?,
         ) {
+            rejectedForReaders.value = true
             mutations.update {
                 val rejected = Rejected(written, row, again = it.rejected != null)
                 Mutations(running = true, it.applied, it.row, it.failed, rejected)
@@ -268,7 +273,7 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
                 throw failure as? Store5SourceOfTruth.WriteException
                     ?: Store5SourceOfTruth.WriteException(sourceKey, local, failure)
             }
-            matching(id).forEach { active ->
+            read(id)?.let { active ->
                 if (!readsBack(active, value)) {
                     throw Store5SourceOfTruth.WriteException(sourceKey, local, changedRowFailure(sourceKey))
                 }
@@ -345,6 +350,7 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
                 // This includes readers that started during the mutation. They may have read the old
                 // row, and a one shot reader does not read again.
                 matching(id).forEach { it.applied(row) }
+                forgetUnread(id)
             }
         }
     }
@@ -352,6 +358,17 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
     private suspend fun matching(id: String?): List<ActiveKey<Key, V>> =
         activeKeysLock.withLock {
             if (id == null) activeKeys.values.toList() else listOfNotNull(activeKeys[id])
+        }
+
+    /** Returns the key with [id] if it has a reader. */
+    private suspend fun read(id: String): ActiveKey<Key, V>? =
+        activeKeysLock.withLock { activeKeys[id]?.takeIf { it.readers > 0 } }
+
+    /** Drops the mark of a rejected write for keys without a reader, because a later mutation succeeded. */
+    private suspend fun forgetUnread(id: String?) =
+        activeKeysLock.withLock {
+            val ids = if (id == null) activeKeys.keys.toList() else listOf(id)
+            ids.forEach { if (activeKeys[it]?.readers == 0) activeKeys.remove(it) }
         }
 
     private suspend fun readRow(sourceKey: Key): V? = rows(sourceKey).first()
@@ -374,16 +391,23 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
         sourceKey: Key,
     ): ActiveKey<Key, V> =
         activeKeysLock.withLock {
-            activeKeys.getOrPut(id) { ActiveKey(sourceKey) }.also { it.readers += 1 }
+            activeKeys.getOrPut(id) { ActiveKey(sourceKey) }.also {
+                if (it.readers == 0) it.rejectedForReaders.value = false
+                it.readers += 1
+            }
         }
 
+    /**
+     * Store 6 replaces its reader after a write that failed. The next reader still has to know about a
+     * rejected write, so the key stays until that reader stops too.
+     */
     private suspend fun unregister(
         id: String,
         active: ActiveKey<Key, V>,
     ) {
         activeKeysLock.withLock {
             active.readers -= 1
-            if (active.readers == 0) activeKeys.remove(id)
+            if (active.readers == 0 && !active.rejectedForReaders.value) activeKeys.remove(id)
         }
     }
 
