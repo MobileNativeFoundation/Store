@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest as coroutineRunTest
 import org.mobilenativefoundation.store6.core.StoreException
@@ -31,6 +32,31 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 class MutationEventsTest {
+    @Test
+    fun drainThatReactsToTheEnqueueEvent_sendsTheWrite() = runTest {
+        val mutations = EventMutations()
+        val backend = FakeBackend()
+        val key = MutationsTestKey("events-drain-on-enqueue")
+        val engine =
+            openEventEngine(
+                storage = InMemoryMutationJournalStorage(),
+                mutations = mutations,
+                backend = backend,
+                handle = EventWriteHandle(),
+            )
+        // Runs inside the emission, so before mutate returns.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            engine.eventBus.events.collect { event ->
+                if (event is MutationEnqueued) engine.drain(key)
+            }
+        }
+
+        engine.mutate(key, mutations.set, "mine")
+        runCurrent()
+
+        assertEquals(1, backend.receivedPushes.size)
+    }
+
     @Test
     fun enqueueAttemptConflictAckAdoptEffectAndRetire_emitInCausalOrder() = runTest {
         val storage = InMemoryMutationJournalStorage()

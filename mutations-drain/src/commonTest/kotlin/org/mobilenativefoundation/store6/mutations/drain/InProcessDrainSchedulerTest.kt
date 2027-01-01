@@ -17,6 +17,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest as coroutineRunTest
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -164,6 +167,30 @@ class InProcessDrainSchedulerTest {
     }
 
     @Test
+    fun replacedWhileItStarts_leavesTheReplacementScheduled() = runTest {
+        val interceptor = HoldingInterceptor()
+        val schedulerScope = CoroutineScope(interceptor + Job())
+        val harness = InProcessHarness(schedulerScope)
+        try {
+            harness.store.mutate(DrainTestKey("late"), harness.fixture.appendRef, "+late")
+            interceptor.holding = true
+            harness.scheduler.schedule(request(delay = Duration.ZERO))
+            harness.scheduler.schedule(request(delay = Duration.ZERO))
+            interceptor.holding = false
+            assertEquals(2, interceptor.held.size)
+
+            // Both jobs have left the queue of their dispatcher, so cancel no longer stops the first.
+            interceptor.held.forEach { resume -> resume() }
+
+            waitUntilCurrent { harness.store.pendingWrites().isEmpty() }
+            assertEquals(listOf("+late"), harness.fixture.backend.receivedPushes)
+        } finally {
+            schedulerScope.cancel()
+            harness.close()
+        }
+    }
+
+    @Test
     fun preAttachScheduleThrows() = runTest {
         val scheduler = InProcessDrainScheduler(backgroundScope)
 
@@ -191,6 +218,27 @@ private class InProcessHarness(
         coordinator.close()
         store.close()
     }
+}
+
+/** Keeps coroutines at the point where they continue while [holding] is true. */
+private class HoldingInterceptor :
+    AbstractCoroutineContextElement(ContinuationInterceptor),
+    ContinuationInterceptor {
+    var holding = false
+    val held = mutableListOf<() -> Unit>()
+
+    override fun <T> interceptContinuation(continuation: Continuation<T>): Continuation<T> =
+        object : Continuation<T> {
+            override val context = continuation.context
+
+            override fun resumeWith(result: Result<T>) {
+                if (holding) {
+                    held += { continuation.resumeWith(result) }
+                } else {
+                    continuation.resumeWith(result)
+                }
+            }
+        }
 }
 
 private fun request(delay: Duration): DrainRequest =

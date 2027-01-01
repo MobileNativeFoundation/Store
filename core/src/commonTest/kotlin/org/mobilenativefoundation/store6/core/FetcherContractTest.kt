@@ -7,7 +7,9 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.mobilenativefoundation.store6.core.internal.InMemoryBookkeeper
@@ -199,6 +201,7 @@ class FetcherContractTest {
     fun deletedAfterResident_emitsOneLoadingAndOneMissingWithoutLoop() = runTest {
         var calls = 0
         val store = store<TestKey, String> {
+            dispatcher(StandardTestDispatcher(testScheduler))
             fetcherOfResult {
                 when (++calls) {
                     1 -> FetcherResult.Success("v1")
@@ -222,6 +225,7 @@ class FetcherContractTest {
                 assertEquals(1, failures.size)
                 val missing = assertIs<StoreError.Missing>(failures.single().error)
                 assertTrue(missing.message.lowercase().contains("deleted"))
+                delay(1_000)
                 expectNoEvents()
 
                 val laterFailure = assertFailsWith<StoreException> { store.get(key) }

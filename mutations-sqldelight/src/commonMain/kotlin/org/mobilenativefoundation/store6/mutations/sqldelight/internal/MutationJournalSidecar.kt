@@ -11,8 +11,19 @@ internal class MutationJournalSidecar(
     transacter: Transacter,
 ) {
     init {
-        transacter.transaction { ensureSchema() }
+        // A write here can fail while another connection writes, for example a closed store's last
+        // save, so a complete schema must need no write.
+        if (!isSchemaComplete()) {
+            transacter.transaction { ensureSchema() }
+        }
     }
+
+    private fun isSchemaComplete(): Boolean =
+        queryLong(
+            """SELECT COUNT(*) FROM sqlite_master
+               WHERE name IN (${SCHEMA_V2_OBJECTS.joinToString { name -> "'$name'" }})""",
+        ) == SCHEMA_V2_OBJECTS.size.toLong() &&
+            queryLong("SELECT version FROM store6_mutation_schema WHERE id = 0") == SCHEMA_VERSION
 
     private fun ensureSchema() {
         if (!mutationSchemaTableExists()) {
@@ -297,6 +308,28 @@ internal class MutationJournalSidecar(
 
     private companion object {
         const val SCHEMA_VERSION = 2L
+
+        /** The tables and indexes that [createSchemaV2] creates. */
+        val SCHEMA_V2_OBJECTS =
+            listOf(
+                "store6_mutation_schema",
+                "store6_mutation_client",
+                "store6_mutation_intent",
+                "store6_mutation_execution",
+                "store6_mutation_attempt",
+                "store6_mutation_ack",
+                "store6_mutation_failure",
+                "store6_mutation_effect",
+                "store6_key_alias",
+                "store6_key_tombstone",
+                "store6_mutation_intent_identity",
+                "store6_mutation_execution_phase",
+                "store6_mutation_failure_prune",
+                "store6_mutation_failure_order",
+                "store6_key_tombstone_state",
+                "store6_key_tombstone_one_pending",
+                "store6_key_tombstone_one_active",
+            )
 
         const val MIGRATION_QUIESCENCE_DIAGNOSTIC: String =
             "mutations-sqldelight cannot migrate mutation-journal schema version 1 to 2 " +

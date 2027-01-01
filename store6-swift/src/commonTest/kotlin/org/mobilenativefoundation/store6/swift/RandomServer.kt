@@ -108,7 +108,12 @@ internal fun addWord(word: String): Edit = Edit.Append(" $word;")
 
 internal fun wordsOf(text: Any?): List<String> = (text as String?).orEmpty().split(' ', ';').filter { it.isNotEmpty() }
 
-/** Reports each failure of the store itself. If [onlyGrows], also reports each word that goes away. */
+/**
+ * Reports each failure of the store itself. If [onlyGrows], also reports each word of this client that
+ * goes away. A word of another client can go away for a moment. If a fetch returns before the answer of
+ * a push that the server accepted earlier, that answer replaces the newer text until the store has
+ * fetched again.
+ */
 internal class WordStream(
     engine: StoreEngine,
     key: String,
@@ -120,7 +125,7 @@ internal class WordStream(
 
     init {
         engine.stream(key, policy) { snapshot ->
-            val before = wordsOf(newest.value?.value)
+            val before = wordsOf(newest.value?.value).filterNot { it.startsWith("server.") }
             val after = wordsOf(snapshot?.value)
             val hasLostWords = snapshot != null && !after.containsAll(before)
             if (onlyGrows && hasLostWords) report("$key: $before is followed by $after")
