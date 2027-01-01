@@ -66,7 +66,7 @@ If the backend cannot do the first item, a retry can apply a write twice. Say so
 | --- | --- | --- |
 | Saved | Return `MutationPresentAck` | The value is confirmed and the write leaves the queue. |
 | Deleted | Return `MutationAbsentAck` | The value is cleared. |
-| Precondition failed, for example HTTP 409 or 412 | Throw `StoreResults.exception(StoreResults.conflict(serverMeta, message))` | A later drain resolves the conflict. |
+| Precondition failed, for example HTTP 409 or 412 | Throw `StoreResults.exception(StoreResults.conflict(serverMeta, message))`. From `6.0.0-alpha05`, throw `MutationConflictException(message, serverMeta)` | A later drain resolves the conflict. |
 | Temporary failure, for example offline, timed out, or HTTP 401, 408, 429, or 5xx | Let the exception through | The write stays queued, and a later drain sends it again with the same key. |
 | Rejected for good, for example HTTP 422 | From `6.0.0-alpha04`, throw `MutationRejectedException(message)` | The write moves to `deadLetters()` and no longer blocks the later writes in its namespace. |
 

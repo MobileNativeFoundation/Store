@@ -1,10 +1,7 @@
-@file:OptIn(ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations.docs
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreMeta
-import org.mobilenativefoundation.store6.core.seam.StoreResults
+import org.mobilenativefoundation.store6.mutations.MutationConflictException
 
 private fun signalConflict(
     serverMeta: StoreMeta?,
@@ -12,9 +9,6 @@ private fun signalConflict(
     cause: Throwable?,
 ): Nothing {
     // docs:snippet:mutations-server-conflict-signal
-    throw StoreResults.exception(
-        StoreResults.conflict(serverMeta, message),
-        cause,
-    )
+    throw MutationConflictException(message, serverMeta, cause)
     // docs:snippet:end
 }

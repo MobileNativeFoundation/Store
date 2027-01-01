@@ -13,13 +13,13 @@ Store 6 is a redesigned API, not a renamed Store 5. **The Store 5 builder, reque
 
 ## Ground truth
 
-- **Packages:** `org.mobilenativefoundation.store6.core` (core) and `org.mobilenativefoundation.store6.mutations` (experimental writes). Types are not directly under `org.mobilenativefoundation.store6`.
+- **Packages:** `org.mobilenativefoundation.store6.core` (core) and `org.mobilenativefoundation.store6.mutations` (writes). Types are not directly under `org.mobilenativefoundation.store6`.
 - **Publishing:** Store 6 is on Maven Central from `6.0.0-alpha01`, in the group `org.mobilenativefoundation.store`. Every artifact id starts with `store6-`, for example `store6-core`. Keep the version that the project already declares. For a new dependency, read the published versions from <https://repo1.maven.org/maven2/org/mobilenativefoundation/store/store6-bom/maven-metadata.xml>, import `platform("org.mobilenativefoundation.store:store6-bom:<version>")`, and leave the version off the other Store 6 artifacts. In a Kotlin Multiplatform source set, write `project.dependencies.platform(...)`. Without network access, use `6.0.0-alpha01` and say that you did not check for a newer release. Store 5 coordinates stay published for the whole 6.x major, so both can coexist in one build.
-- **Builder:** `store<K, V> { fetcher { key -> value } }`. A fetcher block is the one required input, and building without one throws `IllegalArgumentException`. `fetcherOfResult { }` also needs `@OptIn(ExperimentalStoreApi::class)`, because its lambda returns the experimental `FetcherResult`. `StoreBuilder.from`, `Fetcher.of`, `SourceOfTruth.of`, `Validator.by`, `.validator(...)`, `.scope(...)`, and `.cachePolicy(...)` do not exist. For `.scope(...)`, use `parentScope(...)` and `dispatcher(...)`, which `6.0.0-alpha02` adds.
+- **Builder:** `store<K, V> { fetcher { key -> value } }`. A fetcher block is the one required input, and building without one throws `IllegalArgumentException`. `fetcherOfResult { }` also needs `@OptIn(ExperimentalStoreApi::class)` up to `6.0.0-alpha04`, because its lambda returns `FetcherResult`. `StoreBuilder.from`, `Fetcher.of`, `SourceOfTruth.of`, `Validator.by`, `.validator(...)`, `.scope(...)`, and `.cachePolicy(...)` do not exist. For `.scope(...)`, use `parentScope(...)` and `dispatcher(...)`, which `6.0.0-alpha02` adds.
 - **Keys:** every key implements `StoreKey` (`namespace: StoreNamespace`, `canonicalId(): String`). A key type that does not implement `StoreKey`, such as a plain `String`, does not satisfy the `K : StoreKey` bound.
 - **Reads:** freshness is per call: `stream(key, freshness)` and suspending `get(key, freshness)`, default `Freshness.CachedOrFetch`. `StoreReadRequest` does not exist. Exactly five policies: `CachedOrFetch`, `MaxAge(notOlderThan)`, `MustBeFresh`, `StaleIfError`, `LocalOnly`. Age alone triggers a fetch only under `MaxAge`.
 - **Results:** `StoreResult` has exactly four kinds: `Loading`, `Data(value, origin, age, isStale, refreshing)`, `Revalidated(age)`, `Error(error, servedStale)`. `StoreReadResponse`, `Initial`, `NoNewData`, `requireData()`, and `dataOrNull()` do not exist. One failure channel: `stream` emits errors and never throws retrieval failures. `get` returns a value or throws `StoreException`.
-- **Persistence:** the seam `SourceOfTruth<K, V>` is installed through `persistence(...)`. Both are `@ExperimentalStoreApi`, and implementing the interface additionally requires that you opt in to `DelicateStoreApi`. Prefer the `store6-room` or `store6-sqldelight` adapters. Validate custom implementations with the `store6-testing` contract kit.
+- **Persistence:** the seam `SourceOfTruth<K, V>` is installed through `persistence(...)`. Both are `@ExperimentalStoreApi` up to `6.0.0-alpha04`, and implementing the interface additionally requires that you opt in to `DelicateStoreApi`. Prefer the `store6-room` or `store6-sqldelight` adapters. Validate custom implementations with the `store6-testing` contract kit.
 - **Maintenance:** `invalidate`/`invalidateNamespace`/`invalidateAll` mark data stale and keep it. `clear`/`clearNamespace`/`clearAll` destructively remove it. Decision test: clear when the value is wrong to show, invalidate when it is merely old. Lifecycle is explicit: release a store with `close()`, or from `6.0.0-alpha02` tie it to a scope with `parentScope(...)`.
 - **Engine behavior you no longer build:** single flight fetch deduplication per key, stale while revalidate, invalidation (stale marks survive a restart only with a durable bookkeeper), and a bound on quiescent idle keys (`maxIdleKeys`, default 128). Store performs no retries and no fallback chain. The one exception, from `6.0.0-alpha03`, is an open `MaxAge` stream: after a failed refetch, it tries again after one more bound. Retry, backoff, and fallback policy belong inside your fetcher.
 
@@ -43,7 +43,7 @@ Store 6 is a redesigned API, not a renamed Store 5. **The Store 5 builder, reque
 | `when` over only Loading/Data/Error | `Revalidated` is a fourth kind. It confirms the current value and does not carry it. Keep the value that is on screen. If no value is on screen, `MaxAge` or `MustBeFresh` withheld it, even if this collector received `Data` earlier. Read it with `get(key, Freshness.LocalOnly)`. Do not do this in a mutation store, where no value means a pending delete |
 | Passing a `String` key | Implement `StoreKey` |
 | Carrying `Validator` over | `Freshness` on each call (usually `MaxAge`) plus `invalidate*` |
-| Assuming that you never need to opt in | Persistence, seams, `fetcherOfResult`, and all of mutations require `@OptIn(ExperimentalStoreApi::class)` |
+| Assuming that you never need to opt in | Up to `6.0.0-alpha04`, persistence, seams, `fetcherOfResult`, and all of mutations require `@OptIn(ExperimentalStoreApi::class)`. From `6.0.0-alpha05`, the adapters still do |
 | Translating `NoNewData` | No analog: a Store 6 fetcher has no outcome for an empty flow |
 | Adding TTL cache config or retry wrappers around the store | No cache policy knob exists (`maxIdleKeys` bounds idle engines, not data lifetime). Retries live inside the fetcher |
 
@@ -57,7 +57,7 @@ About to type `StoreBuilder`, `Fetcher.of`, `SourceOfTruth.of`, `StoreReadReques
 - [references/store5-to-store6.md](references/store5-to-store6.md): full translation tables and a worked before/after port
 - [references/component-map.md](references/component-map.md): all eight Store 5 components, row by row
 - [references/from-store4.md](references/from-store4.md): the Store 4 starting point and which rows to skip
-- [references/mutations.md](references/mutations.md): `MutableStore`/`Updater` to the journaled mutation path (experimental)
+- [references/mutations.md](references/mutations.md): `MutableStore`/`Updater` to the journaled mutation path
 
 ---
 

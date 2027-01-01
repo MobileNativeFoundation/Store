@@ -1,7 +1,6 @@
 package org.mobilenativefoundation.store6.core.seam
 
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 
 /**
@@ -12,7 +11,6 @@ import org.mobilenativefoundation.store6.core.StoreKey
  * @param K the key type used to locate a row
  * @param V the non-null row type
  */
-@ExperimentalStoreApi
 @SubclassOptInRequired(DelicateStoreApi::class)
 public interface TransactionalSourceOfTruth<K : StoreKey, V : Any> : SourceOfTruth<K, V> {
     /**

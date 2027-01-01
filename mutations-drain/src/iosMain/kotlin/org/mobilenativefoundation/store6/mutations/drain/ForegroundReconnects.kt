@@ -1,6 +1,5 @@
 package org.mobilenativefoundation.store6.mutations.drain
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.mutations.drain.internal.applicationForeground
 import org.mobilenativefoundation.store6.mutations.drain.internal.networkAvailability
 
@@ -27,7 +26,6 @@ import org.mobilenativefoundation.store6.mutations.drain.internal.networkAvailab
  *
  * @throws IllegalStateException if this coordinator is closed
  */
-@ExperimentalStoreApi
 public suspend fun MutationDrainCoordinator.watchForegroundReconnects(): Nothing =
     watchReconnects(
         online = networkAvailability(),

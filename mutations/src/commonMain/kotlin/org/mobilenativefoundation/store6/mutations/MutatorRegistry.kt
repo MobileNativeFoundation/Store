@@ -1,8 +1,5 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 
 internal class MutatorRegistryOwnership
@@ -37,10 +34,8 @@ internal object MutationUnitArgsCodec : MutationCodec<Unit> {
  *
  * The three type parameters keep key, value, and args compile-time bound at Kotlin call sites.
  */
-@ExperimentalStoreApi
 public class MutatorRef<K : StoreKey, V : Any, A : Any> internal constructor(
     /** The stable mutator storage identity persisted with pending intents. */
-    @ExperimentalStoreApi
     public val id: String,
     internal val ownership: MutatorRegistryOwnership,
 )
@@ -88,7 +83,6 @@ internal class MutatorRegistration<K : StoreKey, V : Any>(
  * Registration is compile-time typed; storage identity is the registered id plus args version.
  * Enqueue validates [MutatorRef] ownership against this registry before any journal append.
  */
-@ExperimentalStoreApi
 public class MutatorRegistry<K : StoreKey, V : Any> internal constructor(
     internal val ownership: MutatorRegistryOwnership,
     internal val registrations: Map<String, MutatorRegistration<K, V>>,
@@ -101,7 +95,6 @@ public class MutatorRegistry<K : StoreKey, V : Any> internal constructor(
  * non-delete mutator supplies an explicit args version and [MutationCodec]; `delete` is the one
  * specialization and owns a fixed module-internal version-1 Unit codec encoding zero bytes.
  */
-@ExperimentalStoreApi
 public class MutatorRegistryBuilder<K : StoreKey, V : Any> internal constructor() {
     private val ownership = MutatorRegistryOwnership()
     private val registrations = mutableMapOf<String, MutatorRegistration<K, V>>()
@@ -128,7 +121,6 @@ public class MutatorRegistryBuilder<K : StoreKey, V : Any> internal constructor(
      * [version] is the explicit args codec/schema version persisted with each intent; it must be
      * positive. [codec] must be pure and deterministic for that version.
      */
-    @ExperimentalStoreApi
     public fun <A : Any> mutator(
         id: String,
         version: Int,
@@ -164,7 +156,6 @@ public class MutatorRegistryBuilder<K : StoreKey, V : Any> internal constructor(
      * Registers an update mutator: [project] transforms an existing value, and the registration
      * declines when the confirmed base is [MutationPresence.Absent].
      */
-    @ExperimentalStoreApi
     public fun <A : Any> update(
         id: String,
         version: Int,
@@ -183,7 +174,6 @@ public class MutatorRegistryBuilder<K : StoreKey, V : Any> internal constructor(
      * Registers a create mutator: [project] builds the new value from args alone and the
      * confirmed base is ignored.
      */
-    @ExperimentalStoreApi
     public fun <A : Any> create(
         id: String,
         version: Int,
@@ -200,7 +190,6 @@ public class MutatorRegistryBuilder<K : StoreKey, V : Any> internal constructor(
      * It accepts neither a version nor a codec; Store6 owns the fixed version-1 Unit codec whose
      * encoding is exactly zero bytes.
      */
-    @ExperimentalStoreApi
     public fun delete(
         id: String,
         stales: (K, Unit) -> StaleSet<K>,
@@ -213,7 +202,6 @@ public class MutatorRegistryBuilder<K : StoreKey, V : Any> internal constructor(
      * Registers an upsert mutator: [project] receives the explicit confirmed
      * [MutationPresence] and must return a presence — it cannot decline.
      */
-    @ExperimentalStoreApi
     public fun <A : Any> upsert(
         id: String,
         version: Int,
@@ -235,7 +223,6 @@ public class MutatorRegistryBuilder<K : StoreKey, V : Any> internal constructor(
 }
 
 /** Builds a registry of typed durable mutators. */
-@ExperimentalStoreApi
 public fun <K : StoreKey, V : Any> mutatorRegistry(
     configure: MutatorRegistryBuilder<K, V>.() -> Unit,
 ): MutatorRegistry<K, V> = MutatorRegistryBuilder<K, V>().apply(configure).build()

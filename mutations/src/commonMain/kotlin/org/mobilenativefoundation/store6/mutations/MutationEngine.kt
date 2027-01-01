@@ -2571,7 +2571,7 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                         parkRejectedPush(entry, attempt, failure)
                         continue
                     }
-                    val conflict = (failure as? StoreException)?.error as? StoreError.Conflict
+                    val conflict = failure.asConflict()
                     if (conflict == null) {
                         recordDurableTransportFailure(entry, failure)
                         return null
@@ -5547,6 +5547,14 @@ private class ProjectionRevisionKey(
 }
 
 private object UnavailableMutationArgs
+
+/** Returns the conflict that [MutationServer.push] signalled with this failure, or null for any other failure. */
+private fun Throwable.asConflict(): StoreError.Conflict? =
+    when (this) {
+        is MutationConflictException -> StoreResults.conflict(serverMeta, message.orEmpty())
+        is StoreException -> error as? StoreError.Conflict
+        else -> null
+    }
 
 private fun MutationFailureRecord.toPublicFailure(): MutationFailure =
     MutationFailure(

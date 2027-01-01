@@ -1,6 +1,5 @@
 package org.mobilenativefoundation.store6.mutations.drain
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 
 /**
  * Asks the platform to keep the process running while a drain pass is in progress. Pass an
@@ -12,7 +11,6 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *
  * Only this library provides implementations. On iOS, call `backgroundTaskPassProtection()`.
  */
-@ExperimentalStoreApi
 public abstract class DrainPassProtection internal constructor() {
     /**
      * Requests protection for one pass named [passName]. Returns the function that releases it, or

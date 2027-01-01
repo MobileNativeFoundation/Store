@@ -5,8 +5,9 @@ application supplies a `Flow<RealtimeMessage<K, V>>` or calls `apply` for each f
 does not open a WebSocket or SSE connection and does not choose a wire format.
 
 Every public entry point is `@ExperimentalStoreApi`. The Store seams it consumes
-(`StoreWriteHandle`, `Store.runtime()`, `Store.invalidate*`, `Store.clear`) are freeze
-candidates and are not frozen. See [STABILITY.md](../STABILITY.md).
+(`StoreWriteHandle`, `Store.runtime()`, `Store.invalidate*`, `Store.clear`) are not frozen.
+`StoreWriteHandle` and `Store.runtime()` stay experimental in 6.0.0. See
+[STABILITY.md](../STABILITY.md).
 
 ## Install
 

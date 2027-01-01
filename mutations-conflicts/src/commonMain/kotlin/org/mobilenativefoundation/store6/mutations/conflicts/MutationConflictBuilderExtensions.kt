@@ -1,8 +1,5 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations.conflicts
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.mutations.MutationConflictBuilder
 
@@ -12,7 +9,6 @@ import org.mobilenativefoundation.store6.mutations.MutationConflictBuilder
  * This function never registers a precondition selector, so it composes with a caller-supplied
  * `precondition { }` in the same conflict block.
  */
-@ExperimentalStoreApi
 public fun <K : StoreKey, V : Any> MutationConflictBuilder<K, V>.serverWins() {
     merge(MutationMerges.serverWins())
 }
@@ -23,7 +19,6 @@ public fun <K : StoreKey, V : Any> MutationConflictBuilder<K, V>.serverWins() {
  * This function never registers a precondition selector, so it composes with a caller-supplied
  * `precondition { }` in the same conflict block.
  */
-@ExperimentalStoreApi
 public fun <K : StoreKey, V : Any> MutationConflictBuilder<K, V>.clientWins() {
     merge(MutationMerges.clientWins())
 }
@@ -34,7 +29,6 @@ public fun <K : StoreKey, V : Any> MutationConflictBuilder<K, V>.clientWins() {
  * This function never registers a precondition selector, so it composes with a caller-supplied
  * `precondition { }` in the same conflict block.
  */
-@ExperimentalStoreApi
 public fun <K : StoreKey, V : Any> MutationConflictBuilder<K, V>.lastWriteWins(
     onMineAbsent: MutationConflictBias = MutationConflictBias.THEIRS,
     onTheirsAbsent: MutationConflictBias = MutationConflictBias.THEIRS,
@@ -55,7 +49,6 @@ public fun <K : StoreKey, V : Any> MutationConflictBuilder<K, V>.lastWriteWins(
  * This function never registers a precondition selector, so it composes with a caller-supplied
  * `precondition { }` in the same conflict block.
  */
-@ExperimentalStoreApi
 public fun <K : StoreKey, V : Any> MutationConflictBuilder<K, V>.threeWayMerge(
     onMineAbsent: MutationConflictBias = MutationConflictBias.THEIRS,
     onTheirsAbsent: MutationConflictBias = MutationConflictBias.THEIRS,
@@ -78,7 +71,6 @@ public fun <K : StoreKey, V : Any> MutationConflictBuilder<K, V>.threeWayMerge(
  * This function never registers a precondition selector, so it composes with a caller-supplied
  * `precondition { }` in the same conflict block.
  */
-@ExperimentalStoreApi
 public fun <K : StoreKey, V : Any> MutationConflictBuilder<K, V>.mergeFields(
     onMineAbsent: MutationConflictBias = MutationConflictBias.THEIRS,
     onTheirsAbsent: MutationConflictBias = MutationConflictBias.THEIRS,

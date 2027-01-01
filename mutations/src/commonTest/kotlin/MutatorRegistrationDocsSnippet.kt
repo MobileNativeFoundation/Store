@@ -1,6 +1,4 @@
 // docs:snippet:mutations-mutators-five-shapes
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.mutations.MutationCodec

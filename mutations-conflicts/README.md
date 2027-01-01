@@ -3,7 +3,8 @@
 This artifact provides canned conflict merge policies. You register each policy with one line
 inside the existing `conflicts { }` block of `mutationStore`.
 
-Every public entry point is `@ExperimentalStoreApi`. See [STABILITY.md](../STABILITY.md).
+From 6.0.0-alpha05, no entry point needs an opt in. In earlier releases, every public entry point is
+`@ExperimentalStoreApi`. See [STABILITY.md](../STABILITY.md).
 
 ## Install
 

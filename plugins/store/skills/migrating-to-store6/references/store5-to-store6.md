@@ -6,7 +6,7 @@ Every spelling below is verified against the `v6.0.0-alpha01` tag, except those 
 
 | Store 5 | Store 6 |
 | --- | --- |
-| `org.mobilenativefoundation.store.store5.*` | `org.mobilenativefoundation.store6.core.*` (core), `org.mobilenativefoundation.store6.core.seam.*` (expert seams), `org.mobilenativefoundation.store6.mutations.*` (experimental writes) |
+| `org.mobilenativefoundation.store.store5.*` | `org.mobilenativefoundation.store6.core.*` (core), `org.mobilenativefoundation.store6.core.seam.*` (expert seams), `org.mobilenativefoundation.store6.mutations.*` (writes) |
 | `org.mobilenativefoundation.store.store5.impl.extensions.fresh` | Does not exist. Use `get(key, Freshness.MustBeFresh)`. |
 
 ## Builder
@@ -30,10 +30,10 @@ val store = store<UserKey, User> {
 | Store 5 builder setting | Store 6 |
 | --- | --- |
 | `Fetcher.of { }` | `fetcher { key -> value }` (sugar that returns the value or throws) |
-| `Fetcher.ofResult { }` | `fetcherOfResult { key -> FetcherResult }` with the full result vocabulary: `Success(value, etag)`, `Error(cause)`, `NotModified(etag)` (emits `Revalidated`, or `StoreError.Missing` when there is no local value), `Deleted` (clears without refetch). Needs `@OptIn(ExperimentalStoreApi::class)`, because `FetcherResult` is experimental. |
+| `Fetcher.ofResult { }` | `fetcherOfResult { key -> FetcherResult }` with the full result vocabulary: `Success(value, etag)`, `Error(cause)`, `NotModified(etag)` (emits `Revalidated`, or `StoreError.Missing` when there is no local value), `Deleted` (clears without refetch). Up to `6.0.0-alpha04`, it needs `@OptIn(ExperimentalStoreApi::class)`. |
 | Fallback fetcher chains | No engine support. Store performs zero retries and no fallback chain. Compose them inside your fetcher. From `6.0.0-alpha03`, an open `MaxAge` stream tries again one bound after a failed refetch. |
-| `sourceOfTruth = SourceOfTruth.of(reader, writer, delete, deleteAll)` | `persistence(sot)` where `sot` implements the seam interface `SourceOfTruth<K, V>` (`reader(key): Flow<V?>`, `write(key, value)`, `delete(key)`, `deleteNamespace(namespace)`, `deleteAll()`). `persistence` and the interface are `@ExperimentalStoreApi`, and implementing the interface additionally requires that you opt in to `DelicateStoreApi`. Prefer the `store6-room` or `store6-sqldelight` adapter. |
-| `validator(Validator.by { ... })` | No validity hook for each item. Use `Freshness` on each call (usually `MaxAge`) plus `invalidate*`. The experimental `FreshnessValidator` seam is a read planner, not a validity check. |
+| `sourceOfTruth = SourceOfTruth.of(reader, writer, delete, deleteAll)` | `persistence(sot)` where `sot` implements the seam interface `SourceOfTruth<K, V>` (`reader(key): Flow<V?>`, `write(key, value)`, `delete(key)`, `deleteNamespace(namespace)`, `deleteAll()`). `persistence` and the interface are `@ExperimentalStoreApi` up to `6.0.0-alpha04`, and implementing the interface additionally requires that you opt in to `DelicateStoreApi`. Prefer the `store6-room` or `store6-sqldelight` adapter. |
+| `validator(Validator.by { ... })` | No validity hook for each item. Use `Freshness` on each call (usually `MaxAge`) plus `invalidate*`. The `FreshnessValidator` seam is a read planner, not a validity check. |
 | `scope(...)` | From `6.0.0-alpha02`, `parentScope(scope)` closes the store when `scope` is cancelled. Unlike Store 5, the store does not use the scope's dispatcher. Set `dispatcher(...)`, which defaults to `Dispatchers.Default`. In `6.0.0-alpha01` there is no counterpart. In both, `close()` releases the store. After close, operations fail with `IllegalStateException("Store is closed.")`. |
 | `cachePolicy(...)` / `disableCache()` | No TTL cache policy. `maxIdleKeys(count)` (default 128) bounds quiescent engine residency for each key, and `0` destroys each engine at quiescence. Eviction discards derived state only. Durable rows, stale marks, and watermarks survive. |
 
@@ -154,9 +154,9 @@ class UserKey(val id: String) : StoreKey {
     override fun canonicalId(): String = id
 }
 
-// Implementing the seam requires both opt-ins. Validate custom implementations with the
-// testing contract kit; prefer the room/sqldelight adapters when the app
-// already has a database.
+// Implementing the seam requires both opt-ins up to 6.0.0-alpha04. Later releases require only
+// DelicateStoreApi. Validate custom implementations with the testing contract kit; prefer the
+// room/sqldelight adapters when the app already has a database.
 @OptIn(ExperimentalStoreApi::class, DelicateStoreApi::class)
 private class UserDaoSourceOfTruth(private val dao: UserDao) : SourceOfTruth<UserKey, User> {
     override fun reader(key: UserKey): Flow<User?> = dao.observeUser(key.id)

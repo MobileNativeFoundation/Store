@@ -59,7 +59,6 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationKeyTombstoneR
  * [StoreException] on failure, while [stream] emits the sanctioned conversion error and stays
  * live. Raw [Store] references and foreign graphs do not follow the alias guarantee.
  */
-@ExperimentalStoreApi
 public class MutationStore<K : StoreKey, V : Any> internal constructor(
     private val delegate: Store<K, V>,
     private val engine: MutationEngine<K, V>,
@@ -262,7 +261,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * @throws IllegalArgumentException if [ref] does not belong to the [MutatorRegistry] this
      * store was created with
      */
-    @ExperimentalStoreApi
     public suspend fun <A : Any> mutate(
         key: K,
         ref: MutatorRef<K, V, A>,
@@ -294,7 +292,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * namespaces remain eligible to progress, and alias activation re-homes the owning pass before
      * canonical adoption continues.
      */
-    @ExperimentalStoreApi
     public suspend fun drain(key: K) {
         checkOpen()
         engine.drainKeyResolvedOrRecord(key) { checkOpen() }
@@ -319,7 +316,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * able to progress. Without an owner, independent keys acquire authority by execution rather
      * than by durable sequence.
      */
-    @ExperimentalStoreApi
     public suspend fun drain() {
         checkOpen()
         engine.drain { checkOpen() }
@@ -335,7 +331,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * `true` when the cause of the earlier failures is known to be gone, for example when the
      * network returns. Calling it in a loop during an outage defeats the backoff.
      */
-    @ExperimentalStoreApi
     public suspend fun drain(overrideBackoff: Boolean) {
         checkOpen()
         engine.drain(overrideBackoff = overrideBackoff) { checkOpen() }
@@ -349,7 +344,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * reconstructs a `K`, never consults the resolver, and therefore cannot fail on an
      * unresolvable canonical key.
      */
-    @ExperimentalStoreApi
     public suspend fun pending(key: K): List<PendingIntent> {
         checkOpen()
         engine.ensureHydrated()
@@ -360,7 +354,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * Returns a truthful snapshot of every nonterminal active intent across all durable
      * identities, in durable client-sequence order. Retired history never appears.
      */
-    @ExperimentalStoreApi
     public suspend fun pendingWrites(): List<PendingIntent> {
         checkOpen()
         return engine.pendingWrites()
@@ -372,7 +365,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * The server can still have accepted a parked intent. [DeadLetter.acceptance] shows what the
      * journal knows.
      */
-    @ExperimentalStoreApi
     public suspend fun deadLetters(): List<DeadLetter> {
         checkOpen()
         return engine.deadLetters()
@@ -389,7 +381,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      *
      * @return false if [deadLetters] has no entry for [mutationId]
      */
-    @ExperimentalStoreApi
     public suspend fun discardDeadLetter(mutationId: String): Boolean {
         checkOpen()
         return engine.discardDeadLetter(mutationId)
@@ -399,7 +390,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * Requeues a dead letter that the server did not accept. Equivalent to
      * [requeueDeadLetter] with `allowDuplicate = false`.
      */
-    @ExperimentalStoreApi
     public suspend fun requeueDeadLetter(mutationId: String): String? =
         requeueDeadLetter(mutationId, allowDuplicate = false)
 
@@ -422,7 +412,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * @throws IllegalStateException if the acceptance does not permit the requeue, if the mutator is
      * not registered, or if its codec can't decode the stored arguments. The dead letter stays.
      */
-    @ExperimentalStoreApi
     public suspend fun requeueDeadLetter(
         mutationId: String,
         allowDuplicate: Boolean,
@@ -432,7 +421,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
     }
 
     /** The replay-buffered projection-failure containment stream owned by the mutation engine. */
-    @ExperimentalStoreApi
     public val poisoned: SharedFlow<PoisonedIntent>
         get() = engine.poisoned
 
@@ -441,7 +429,6 @@ public class MutationStore<K : StoreKey, V : Any> internal constructor(
      * `64`, overflow `DROP_OLDEST`, non-blocking emission. Never a drain, acknowledgement, retry,
      * or settlement protocol; durable truth remains inspection.
      */
-    @ExperimentalStoreApi
     public val events: SharedFlow<MutationEvent>
         get() = engine.eventBus.events
 
@@ -644,7 +631,6 @@ private sealed interface FacadeStreamElement<out V> {
  * calls [MutationStoreBuilder.requireAtomicAcknowledgement] with adapters that don't share one
  * transaction
  */
-@ExperimentalStoreApi
 public fun <K : StoreKey, V : Any> mutationStore(
     registry: MutatorRegistry<K, V>,
     server: MutationServer<K, V>,

@@ -3,7 +3,6 @@ package org.mobilenativefoundation.store6.mutations.drain
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 
 /**
  * Delay policy between scheduled activations for the same store, applied by the coordinator's
@@ -17,13 +16,9 @@ import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * than or equal to [initialDelay]. [multiplier] must be finite and greater than or equal to
  * `1.0`. Invalid values throw [IllegalArgumentException].
  */
-@ExperimentalStoreApi
 public class DrainBackoff(
-    @ExperimentalStoreApi
     public val initialDelay: Duration = 30.seconds,
-    @ExperimentalStoreApi
     public val multiplier: Double = 2.0,
-    @ExperimentalStoreApi
     public val maxDelay: Duration = 1.hours,
 ) {
     init {
@@ -43,7 +38,6 @@ public class DrainBackoff(
      * the current generation number [attempt]; [attempt] >= 1. Grows by [multiplier]
      * per attempt from [initialDelay], capped at [maxDelay].
      */
-    @ExperimentalStoreApi
     public fun delayFor(attempt: Int): Duration {
         require(attempt >= 1) { "attempt must be >= 1; was $attempt." }
         if (multiplier == 1.0) return initialDelay

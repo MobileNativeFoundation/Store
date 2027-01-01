@@ -9,7 +9,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreBuilder
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
@@ -41,7 +40,6 @@ import org.mobilenativefoundation.store6.mutations.storage.MutationJournalTransa
  * and that same instance is passed to both sides; core's inaccessible internal defaults are never
  * silently substituted.
  */
-@ExperimentalStoreApi
 public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() {
     private var installFetcher: InstallFetcher<K, V>? = null
     private var sot: SourceOfTruth<K, V>? = null
@@ -66,7 +64,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      *
      * @param fetch the function that retrieves and returns a value for the supplied key
      */
-    @ExperimentalStoreApi
     public fun fetcher(fetch: suspend (K) -> V) {
         installFetcher = { builder, onFetchStarted ->
             builder.fetcher { key ->
@@ -84,7 +81,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      *
      * @param fetch the function that returns a rich result for the supplied key
      */
-    @ExperimentalStoreApi
     public fun fetcherOfResult(fetch: suspend (K) -> FetcherResult<V>) {
         installFetcher = { builder, onFetchStarted ->
             builder.fetcherOfResult { key ->
@@ -102,7 +98,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      *
      * @param fetcher the fetch source installed for this store
      */
-    @ExperimentalStoreApi
     public fun fetcher(fetcher: Fetcher<K, V>) {
         installFetcher = { builder, onFetchStarted ->
             builder.fetcher(
@@ -129,7 +124,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      *
      * @param sot the source of truth used by the store and retained for the mutation engine
      */
-    @ExperimentalStoreApi
     public fun persistence(sot: SourceOfTruth<K, V>) {
         this.sot = sot
     }
@@ -143,25 +137,21 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      *
      * @param bookkeeper the bookkeeper used by the store and retained for the mutation engine
      */
-    @ExperimentalStoreApi
     public fun bookkeeper(bookkeeper: Bookkeeper) {
         this.bookkeeper = bookkeeper
     }
 
     /** Installs a non-blocking lifecycle observer; leaving it unset preserves the null fast path. */
-    @ExperimentalStoreApi
     public fun telemetry(telemetry: StoreTelemetry) {
         this.telemetry = telemetry
     }
 
     /** Installs the wall clock used for age and freshness-bound calculations. */
-    @ExperimentalStoreApi
     public fun wallClock(wallClock: WallClock) {
         this.wallClock = wallClock
     }
 
     /** Installs the policy planner used to select a fetch plan for each coherent read snapshot. */
-    @ExperimentalStoreApi
     public fun freshnessValidator(validator: FreshnessValidator) {
         this.validator = validator
     }
@@ -171,7 +161,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      *
      * @param count the maximum number of quiescent engines retained; must be >= 0. Default 128.
      */
-    @ExperimentalStoreApi
     public fun maxIdleKeys(count: Int) {
         require(count >= 0) { "maxIdleKeys must be >= 0, was $count." }
         maxIdleKeys = count
@@ -195,7 +184,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      *
      * @param dispatcher the dispatcher for background work. Default [Dispatchers.Default].
      */
-    @ExperimentalStoreApi
     public fun dispatcher(dispatcher: CoroutineDispatcher) {
         this.dispatcher = dispatcher
     }
@@ -227,7 +215,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      *
      * @param scope the scope whose cancellation closes the store
      */
-    @ExperimentalStoreApi
     public fun parentScope(scope: CoroutineScope) {
         this.parentScope = scope
     }
@@ -241,7 +228,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      *
      * @param configure conflict policy registration applied before the store is created
      */
-    @ExperimentalStoreApi
     public fun conflicts(configure: MutationConflictBuilder<K, V>.() -> Unit) {
         conflicts = MutationConflictBuilder<K, V>().apply(configure).build()
     }
@@ -274,7 +260,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      *
      * @param storage the journal storage instance owned by this mutation store
      */
-    @ExperimentalStoreApi
     public fun journalStorage(storage: MutationJournalStorage) {
         journalStorage = storage
     }
@@ -298,7 +283,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      * @param clientId 1 to 128 characters, none of them `:`, whitespace, or a control character
      * @throws IllegalArgumentException if [clientId] violates those bounds
      */
-    @ExperimentalStoreApi
     public fun clientId(clientId: String) {
         requireValidMutationClientId(clientId)
         this.clientId = clientId
@@ -317,7 +301,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
      * other configuration, it uses separate steps and doesn't report it. Call this function to get
      * an [IllegalArgumentException] from [mutationStore] instead.
      */
-    @ExperimentalStoreApi
     public fun requireAtomicAcknowledgement() {
         requiresAtomicAcknowledgement = true
     }
@@ -370,7 +353,6 @@ public class MutationStoreBuilder<K : StoreKey, V : Any> internal constructor() 
  * Registration is validated as it happens: each policy registers at most once per block. There is
  * deliberately no terminal setter: server-wins is always present.
  */
-@ExperimentalStoreApi
 public class MutationConflictBuilder<K : StoreKey, V : Any> internal constructor() {
     private var precondition: ((MutationPreconditionCandidate<K, V>) -> StoreMeta?)? = null
     private var merge: (
@@ -392,7 +374,6 @@ public class MutationConflictBuilder<K : StoreKey, V : Any> internal constructor
      *
      * @param select the pure selector applied to each prepared generation's candidate
      */
-    @ExperimentalStoreApi
     public fun precondition(select: (MutationPreconditionCandidate<K, V>) -> StoreMeta?) {
         require(this.precondition == null) {
             "conflicts { } already registered a precondition selector."
@@ -418,7 +399,6 @@ public class MutationConflictBuilder<K : StoreKey, V : Any> internal constructor
      * @param merge the pure policy applied to the captured base, this client's value, and the
      * recaptured authoritative value
      */
-    @ExperimentalStoreApi
     public fun merge(
         merge: (
             base: MutationPresence<V>,

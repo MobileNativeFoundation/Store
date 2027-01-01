@@ -639,6 +639,13 @@ final class org.mobilenativefoundation.store6.mutations/MutationCheckpointFailed
         final fun <get-requestedThroughSequence>(): kotlin/Long // org.mobilenativefoundation.store6.mutations/MutationCheckpointFailed.requestedThroughSequence.<get-requestedThroughSequence>|<get-requestedThroughSequence>(){}[0]
 }
 
+final class org.mobilenativefoundation.store6.mutations/MutationConflictException : kotlin/Exception { // org.mobilenativefoundation.store6.mutations/MutationConflictException|null[0]
+    constructor <init>(kotlin/String, org.mobilenativefoundation.store6.core/StoreMeta? = ..., kotlin/Throwable? = ...) // org.mobilenativefoundation.store6.mutations/MutationConflictException.<init>|<init>(kotlin.String;org.mobilenativefoundation.store6.core.StoreMeta?;kotlin.Throwable?){}[0]
+
+    final val serverMeta // org.mobilenativefoundation.store6.mutations/MutationConflictException.serverMeta|{}serverMeta[0]
+        final fun <get-serverMeta>(): org.mobilenativefoundation.store6.core/StoreMeta? // org.mobilenativefoundation.store6.mutations/MutationConflictException.serverMeta.<get-serverMeta>|<get-serverMeta>(){}[0]
+}
+
 final class org.mobilenativefoundation.store6.mutations/MutationConflictObserved : org.mobilenativefoundation.store6.mutations/MutationIntentEvent { // org.mobilenativefoundation.store6.mutations/MutationConflictObserved|null[0]
     final val generation // org.mobilenativefoundation.store6.mutations/MutationConflictObserved.generation|{}generation[0]
         final fun <get-generation>(): kotlin/Int // org.mobilenativefoundation.store6.mutations/MutationConflictObserved.generation.<get-generation>|<get-generation>(){}[0]

@@ -1,10 +1,9 @@
-@file:OptIn(ExperimentalStoreApi::class, DelicateStoreApi::class)
+@file:OptIn(DelicateStoreApi::class)
 @file:Suppress("unused")
 
 package org.mobilenativefoundation.store6.core.docs
 
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.store
@@ -48,7 +47,6 @@ private fun compileFetcherInstallPoints() {
         }
     }
 
-    @OptIn(ExperimentalStoreApi::class)
     val conditionalUsers = store<UserKey, User> {
         fetcher(conditionalUserFetcher)
     }

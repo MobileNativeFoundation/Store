@@ -1,8 +1,5 @@
-@file:OptIn(ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations.overviewdocs
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.mutations.MutationCodec
@@ -21,7 +18,6 @@ private suspend fun overviewSnippet(
     renameRef: MutatorRef<UserKey, User, Rename>,
 ) {
     // docs:snippet:mutations-overview-build-and-drain
-    @OptIn(ExperimentalStoreApi::class)   // required: the whole module is experimental
     val users = mutationStore(
         registry = registry,
         server = server,

@@ -144,100 +144,30 @@ __attribute__((swift_name("KotlinBoolean")))
 + (instancetype)numberWithBool:(BOOL)value;
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("DeadLetter")))
 @interface Store6MutationsDeadLetter : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsMutationAcceptance *acceptance __attribute__((swift_name("acceptance")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int32_t attempts __attribute__((swift_name("attempts")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *canonicalId __attribute__((swift_name("canonicalId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsMutationFailure *failure __attribute__((swift_name("failure")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *mutatorId __attribute__((swift_name("mutatorId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly, getter=namespace) NSString *namespace_ __attribute__((swift_name("namespace_")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t parkedAtEpochMillis __attribute__((swift_name("parkedAtEpochMillis")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((swift_name("MutationAck")))
 @protocol Store6MutationsMutationAck
 @required
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString * _Nullable etag __attribute__((swift_name("etag")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationAbsentAck")))
 @interface Store6MutationsMutationAbsentAck<K, V> : Store6MutationsBase <Store6MutationsMutationAck>
 - (instancetype)initWithEtag:(NSString * _Nullable)etag __attribute__((swift_name("init(etag:)"))) __attribute__((objc_designated_initializer));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString * _Nullable etag __attribute__((swift_name("etag")));
 @end
 
@@ -259,11 +189,6 @@ __attribute__((swift_name("KotlinEnum")))
 @property (readonly) int32_t ordinal __attribute__((swift_name("ordinal")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationAcceptance")))
 @interface Store6MutationsMutationAcceptance : Store6MutationsKotlinEnum<Store6MutationsMutationAcceptance *>
@@ -277,1058 +202,77 @@ __attribute__((swift_name("MutationAcceptance")))
 @property (class, readonly) NSArray<Store6MutationsMutationAcceptance *> *entries __attribute__((swift_name("entries")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((swift_name("MutationEvent")))
 @interface Store6MutationsMutationEvent : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((swift_name("MutationIntentEvent")))
 @interface Store6MutationsMutationIntentEvent : Store6MutationsMutationEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationAcknowledged")))
 @interface Store6MutationsMutationAcknowledged : Store6MutationsMutationIntentEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsMutationPresenceState *presence __attribute__((swift_name("presence")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationAdopted")))
 @interface Store6MutationsMutationAdopted : Store6MutationsMutationIntentEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsMutationPresenceState *presence __attribute__((swift_name("presence")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationAttempted")))
 @interface Store6MutationsMutationAttempted : Store6MutationsMutationIntentEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int32_t attempt __attribute__((swift_name("attempt")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationCheckpointConfirmed")))
 @interface Store6MutationsMutationCheckpointConfirmed : Store6MutationsMutationEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *clientId __attribute__((swift_name("clientId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t confirmedThroughSequence __attribute__((swift_name("confirmedThroughSequence")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t requestedThroughSequence __attribute__((swift_name("requestedThroughSequence")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationCheckpointFailed")))
 @interface Store6MutationsMutationCheckpointFailed : Store6MutationsMutationEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *clientId __attribute__((swift_name("clientId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsMutationFailure *failure __attribute__((swift_name("failure")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t requestedThroughSequence __attribute__((swift_name("requestedThroughSequence")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((swift_name("MutationCodec")))
 @protocol Store6MutationsMutationCodec
 @required
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (id)decodeVersion:(int32_t)version bytes:(Store6MutationsKotlinByteArray *)bytes __attribute__((swift_name("decode(version:bytes:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (Store6MutationsKotlinByteArray *)encodeValue:(id)value __attribute__((swift_name("encode(value:)")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationConflictBuilder")))
 @interface Store6MutationsMutationConflictBuilder<K, V> : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)mergeMerge:(id<Store6MutationsMutationConflictResolution> (^)(id<Store6MutationsMutationPresence>, id<Store6MutationsMutationPresence>, id<Store6MutationsMutationPresence>))merge __attribute__((swift_name("merge(merge:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)preconditionSelect:(id<Store6MutationsCoreStoreMeta> _Nullable (^)(Store6MutationsMutationPreconditionCandidate<K, V> *))select __attribute__((swift_name("precondition(select:)")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationConflictObserved")))
-@interface Store6MutationsMutationConflictObserved : Store6MutationsMutationIntentEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) id<Store6MutationsCoreStoreMeta> _Nullable serverMeta __attribute__((swift_name("serverMeta")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((swift_name("MutationConflictResolution")))
-@protocol Store6MutationsMutationConflictResolution
-@required
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationConflictResolutionRetry")))
-@interface Store6MutationsMutationConflictResolutionRetry<V> : Store6MutationsBase <Store6MutationsMutationConflictResolution>
-- (instancetype)initWithValue:(id<Store6MutationsMutationPresence>)value __attribute__((swift_name("init(value:)"))) __attribute__((objc_designated_initializer));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) id<Store6MutationsMutationPresence> value __attribute__((swift_name("value")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationConflictResolutionServerWins")))
-@interface Store6MutationsMutationConflictResolutionServerWins : Store6MutationsBase <Store6MutationsMutationConflictResolution>
-+ (instancetype)alloc __attribute__((unavailable));
-+ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
-+ (instancetype)serverWins __attribute__((swift_name("init()")));
-@property (class, readonly, getter=shared) Store6MutationsMutationConflictResolutionServerWins *shared __attribute__((swift_name("shared")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationDiscarded")))
-@interface Store6MutationsMutationDiscarded : Store6MutationsMutationIntentEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString * _Nullable requeuedAs __attribute__((swift_name("requeuedAs")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationEffectApplied")))
-@interface Store6MutationsMutationEffectApplied : Store6MutationsMutationIntentEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int32_t effectIndex __attribute__((swift_name("effectIndex")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationEffectSkipped")))
-@interface Store6MutationsMutationEffectSkipped : Store6MutationsMutationIntentEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int32_t effectIndex __attribute__((swift_name("effectIndex")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationEnqueued")))
-@interface Store6MutationsMutationEnqueued : Store6MutationsMutationIntentEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int64_t clientSequence __attribute__((swift_name("clientSequence")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *mutatorId __attribute__((swift_name("mutatorId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationFailed")))
-@interface Store6MutationsMutationFailed : Store6MutationsMutationIntentEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailure *failure __attribute__((swift_name("failure")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationPendingState *state __attribute__((swift_name("state")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationFailure")))
-@interface Store6MutationsMutationFailure : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *detail __attribute__((swift_name("detail")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailureKind *kind __attribute__((swift_name("kind")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *message __attribute__((swift_name("message")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationFailureKind")))
-@interface Store6MutationsMutationFailureKind : Store6MutationsBase
-@property (class, readonly, getter=companion) Store6MutationsMutationFailureKindCompanion *companion __attribute__((swift_name("companion")));
-- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
-- (NSUInteger)hash __attribute__((swift_name("hash()")));
-- (NSString *)description __attribute__((swift_name("description()")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *name __attribute__((swift_name("name")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationFailureKind.Companion")))
-@interface Store6MutationsMutationFailureKindCompanion : Store6MutationsBase
-+ (instancetype)alloc __attribute__((unavailable));
-+ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
-+ (instancetype)companion __attribute__((swift_name("init()")));
-@property (class, readonly, getter=shared) Store6MutationsMutationFailureKindCompanion *shared __attribute__((swift_name("shared")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-- (Store6MutationsMutationFailureKind *)namedName:(NSString *)name __attribute__((swift_name("named(name:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailureKind *ADOPTION __attribute__((swift_name("ADOPTION")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailureKind *CODEC __attribute__((swift_name("CODEC")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailureKind *CONFLICT __attribute__((swift_name("CONFLICT")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailureKind *EFFECT __attribute__((swift_name("EFFECT")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailureKind *IDENTITY __attribute__((swift_name("IDENTITY")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailureKind *PERSISTENCE __attribute__((swift_name("PERSISTENCE")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailureKind *PROJECTION __attribute__((swift_name("PROJECTION")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailureKind *PROTOCOL __attribute__((swift_name("PROTOCOL")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailureKind *REJECTED __attribute__((swift_name("REJECTED")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailureKind *TRANSPORT __attribute__((swift_name("TRANSPORT")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationKeyIdentity")))
-@interface Store6MutationsMutationKeyIdentity : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *canonicalId __attribute__((swift_name("canonicalId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly, getter=namespace) NSString *namespace_ __attribute__((swift_name("namespace_")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((swift_name("MutationKeyResolver")))
-@protocol Store6MutationsMutationKeyResolver
-@required
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
- * @note This method converts instances of CancellationException to errors.
- * Other uncaught Kotlin exceptions are fatal.
-*/
-- (void)resolveIdentity:(Store6MutationsMutationKeyIdentity *)identity completionHandler:(void (^)(id<Store6MutationsCoreStoreKey> _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("resolve(identity:completionHandler:)")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationParked")))
-@interface Store6MutationsMutationParked : Store6MutationsMutationIntentEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationFailure *failure __attribute__((swift_name("failure")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationPendingState")))
-@interface Store6MutationsMutationPendingState : Store6MutationsBase
-@property (class, readonly, getter=companion) Store6MutationsMutationPendingStateCompanion *companion __attribute__((swift_name("companion")));
-- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
-- (NSUInteger)hash __attribute__((swift_name("hash()")));
-- (NSString *)description __attribute__((swift_name("description()")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *name __attribute__((swift_name("name")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationPendingState.Companion")))
-@interface Store6MutationsMutationPendingStateCompanion : Store6MutationsBase
-+ (instancetype)alloc __attribute__((unavailable));
-+ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
-+ (instancetype)companion __attribute__((swift_name("init()")));
-@property (class, readonly, getter=shared) Store6MutationsMutationPendingStateCompanion *shared __attribute__((swift_name("shared")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationPendingState *ADOPTING __attribute__((swift_name("ADOPTING")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationPendingState *APPLYING_EFFECTS __attribute__((swift_name("APPLYING_EFFECTS")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationPendingState *INFLIGHT __attribute__((swift_name("INFLIGHT")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationPendingState *PENDING __attribute__((swift_name("PENDING")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationPendingState *REFRESHING __attribute__((swift_name("REFRESHING")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationPreconditionCandidate")))
-@interface Store6MutationsMutationPreconditionCandidate<K, V> : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) id<Store6MutationsMutationPresence> base __attribute__((swift_name("base")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) id<Store6MutationsCoreStoreMeta> _Nullable capturedMeta __attribute__((swift_name("capturedMeta")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) K key __attribute__((swift_name("key")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) id<Store6MutationsMutationPresence> mine __attribute__((swift_name("mine")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((swift_name("MutationPresence")))
-@protocol Store6MutationsMutationPresence
-@required
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationPresenceAbsent")))
-@interface Store6MutationsMutationPresenceAbsent : Store6MutationsBase <Store6MutationsMutationPresence>
-+ (instancetype)alloc __attribute__((unavailable));
-+ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
-+ (instancetype)absent __attribute__((swift_name("init()")));
-@property (class, readonly, getter=shared) Store6MutationsMutationPresenceAbsent *shared __attribute__((swift_name("shared")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationPresencePresent")))
-@interface Store6MutationsMutationPresencePresent<V> : Store6MutationsBase <Store6MutationsMutationPresence>
-- (instancetype)initWithValue:(V)value __attribute__((swift_name("init(value:)"))) __attribute__((objc_designated_initializer));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) V value __attribute__((swift_name("value")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationPresenceState")))
-@interface Store6MutationsMutationPresenceState : Store6MutationsKotlinEnum<Store6MutationsMutationPresenceState *>
-+ (instancetype)alloc __attribute__((unavailable));
-+ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
-- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
-@property (class, readonly) Store6MutationsMutationPresenceState *present __attribute__((swift_name("present")));
-@property (class, readonly) Store6MutationsMutationPresenceState *absent __attribute__((swift_name("absent")));
-+ (Store6MutationsKotlinArray<Store6MutationsMutationPresenceState *> *)values __attribute__((swift_name("values()")));
-@property (class, readonly) NSArray<Store6MutationsMutationPresenceState *> *entries __attribute__((swift_name("entries")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationPresentAck")))
-@interface Store6MutationsMutationPresentAck<K, V> : Store6MutationsBase <Store6MutationsMutationAck>
-- (instancetype)initWithAuthoritative:(V)authoritative etag:(NSString * _Nullable)etag canonicalKey:(K _Nullable)canonicalKey __attribute__((swift_name("init(authoritative:etag:canonicalKey:)"))) __attribute__((objc_designated_initializer));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) V authoritative __attribute__((swift_name("authoritative")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) K _Nullable canonicalKey __attribute__((swift_name("canonicalKey")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString * _Nullable etag __attribute__((swift_name("etag")));
-@end
-
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-__attribute__((objc_subclassing_restricted))
-__attribute__((swift_name("MutationPush")))
-@interface Store6MutationsMutationPush<K, V> : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) id<Store6MutationsMutationPresence> base __attribute__((swift_name("base")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) id<Store6MutationsCoreStoreMeta> _Nullable baseMeta __attribute__((swift_name("baseMeta")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *clientId __attribute__((swift_name("clientId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int64_t clientSequence __attribute__((swift_name("clientSequence")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *idempotencyKey __attribute__((swift_name("idempotencyKey")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) K key __attribute__((swift_name("key")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) id<Store6MutationsMutationPresence> mine __attribute__((swift_name("mine")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int64_t retiredThroughSequence __attribute__((swift_name("retiredThroughSequence")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
-@property (readonly) int32_t valueCodecVersion __attribute__((swift_name("valueCodecVersion")));
 @end
 
 __attribute__((swift_name("KotlinThrowable")))
@@ -1360,11 +304,267 @@ __attribute__((swift_name("KotlinException")))
 - (instancetype)initWithMessage:(NSString * _Nullable)message cause:(Store6MutationsKotlinThrowable * _Nullable)cause __attribute__((swift_name("init(message:cause:)"))) __attribute__((objc_designated_initializer));
 @end
 
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationConflictException")))
+@interface Store6MutationsMutationConflictException : Store6MutationsKotlinException
+- (instancetype)initWithMessage:(NSString *)message serverMeta:(id<Store6MutationsCoreStoreMeta> _Nullable)serverMeta cause:(Store6MutationsKotlinThrowable * _Nullable)cause __attribute__((swift_name("init(message:serverMeta:cause:)"))) __attribute__((objc_designated_initializer));
+- (instancetype)init __attribute__((swift_name("init()"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
++ (instancetype)new __attribute__((unavailable));
+- (instancetype)initWithMessage:(NSString * _Nullable)message __attribute__((swift_name("init(message:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
+- (instancetype)initWithCause:(Store6MutationsKotlinThrowable * _Nullable)cause __attribute__((swift_name("init(cause:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
+- (instancetype)initWithMessage:(NSString * _Nullable)message cause:(Store6MutationsKotlinThrowable * _Nullable)cause __attribute__((swift_name("init(message:cause:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
+@property (readonly) id<Store6MutationsCoreStoreMeta> _Nullable serverMeta __attribute__((swift_name("serverMeta")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationConflictObserved")))
+@interface Store6MutationsMutationConflictObserved : Store6MutationsMutationIntentEvent
+@property (readonly) int32_t generation __attribute__((swift_name("generation")));
+@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
+@property (readonly) id<Store6MutationsCoreStoreMeta> _Nullable serverMeta __attribute__((swift_name("serverMeta")));
+@end
+
+__attribute__((swift_name("MutationConflictResolution")))
+@protocol Store6MutationsMutationConflictResolution
+@required
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationConflictResolutionRetry")))
+@interface Store6MutationsMutationConflictResolutionRetry<V> : Store6MutationsBase <Store6MutationsMutationConflictResolution>
+- (instancetype)initWithValue:(id<Store6MutationsMutationPresence>)value __attribute__((swift_name("init(value:)"))) __attribute__((objc_designated_initializer));
+@property (readonly) id<Store6MutationsMutationPresence> value __attribute__((swift_name("value")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationConflictResolutionServerWins")))
+@interface Store6MutationsMutationConflictResolutionServerWins : Store6MutationsBase <Store6MutationsMutationConflictResolution>
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
++ (instancetype)serverWins __attribute__((swift_name("init()")));
+@property (class, readonly, getter=shared) Store6MutationsMutationConflictResolutionServerWins *shared __attribute__((swift_name("shared")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationDiscarded")))
+@interface Store6MutationsMutationDiscarded : Store6MutationsMutationIntentEvent
+@property (readonly) int32_t generation __attribute__((swift_name("generation")));
+@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
+@property (readonly) NSString * _Nullable requeuedAs __attribute__((swift_name("requeuedAs")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationEffectApplied")))
+@interface Store6MutationsMutationEffectApplied : Store6MutationsMutationIntentEvent
+@property (readonly) int32_t effectIndex __attribute__((swift_name("effectIndex")));
+@property (readonly) int32_t generation __attribute__((swift_name("generation")));
+@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationEffectSkipped")))
+@interface Store6MutationsMutationEffectSkipped : Store6MutationsMutationIntentEvent
+@property (readonly) int32_t effectIndex __attribute__((swift_name("effectIndex")));
+@property (readonly) int32_t generation __attribute__((swift_name("generation")));
+@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationEnqueued")))
+@interface Store6MutationsMutationEnqueued : Store6MutationsMutationIntentEvent
+@property (readonly) int64_t clientSequence __attribute__((swift_name("clientSequence")));
+@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+@property (readonly) NSString *mutatorId __attribute__((swift_name("mutatorId")));
+@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationFailed")))
+@interface Store6MutationsMutationFailed : Store6MutationsMutationIntentEvent
+@property (readonly) Store6MutationsMutationFailure *failure __attribute__((swift_name("failure")));
+@property (readonly) int32_t generation __attribute__((swift_name("generation")));
+@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
+@property (readonly) Store6MutationsMutationPendingState *state __attribute__((swift_name("state")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationFailure")))
+@interface Store6MutationsMutationFailure : Store6MutationsBase
+@property (readonly) NSString *detail __attribute__((swift_name("detail")));
+@property (readonly) Store6MutationsMutationFailureKind *kind __attribute__((swift_name("kind")));
+@property (readonly) NSString *message __attribute__((swift_name("message")));
+@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationFailureKind")))
+@interface Store6MutationsMutationFailureKind : Store6MutationsBase
+@property (class, readonly, getter=companion) Store6MutationsMutationFailureKindCompanion *companion __attribute__((swift_name("companion")));
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+- (NSString *)description __attribute__((swift_name("description()")));
+@property (readonly) NSString *name __attribute__((swift_name("name")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationFailureKind.Companion")))
+@interface Store6MutationsMutationFailureKindCompanion : Store6MutationsBase
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
++ (instancetype)companion __attribute__((swift_name("init()")));
+@property (class, readonly, getter=shared) Store6MutationsMutationFailureKindCompanion *shared __attribute__((swift_name("shared")));
 
 /**
  * @note annotations
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
+- (Store6MutationsMutationFailureKind *)namedName:(NSString *)name __attribute__((swift_name("named(name:)")));
+@property (readonly) Store6MutationsMutationFailureKind *ADOPTION __attribute__((swift_name("ADOPTION")));
+@property (readonly) Store6MutationsMutationFailureKind *CODEC __attribute__((swift_name("CODEC")));
+@property (readonly) Store6MutationsMutationFailureKind *CONFLICT __attribute__((swift_name("CONFLICT")));
+@property (readonly) Store6MutationsMutationFailureKind *EFFECT __attribute__((swift_name("EFFECT")));
+@property (readonly) Store6MutationsMutationFailureKind *IDENTITY __attribute__((swift_name("IDENTITY")));
+@property (readonly) Store6MutationsMutationFailureKind *PERSISTENCE __attribute__((swift_name("PERSISTENCE")));
+@property (readonly) Store6MutationsMutationFailureKind *PROJECTION __attribute__((swift_name("PROJECTION")));
+@property (readonly) Store6MutationsMutationFailureKind *PROTOCOL __attribute__((swift_name("PROTOCOL")));
+@property (readonly) Store6MutationsMutationFailureKind *REJECTED __attribute__((swift_name("REJECTED")));
+@property (readonly) Store6MutationsMutationFailureKind *TRANSPORT __attribute__((swift_name("TRANSPORT")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationKeyIdentity")))
+@interface Store6MutationsMutationKeyIdentity : Store6MutationsBase
+@property (readonly) NSString *canonicalId __attribute__((swift_name("canonicalId")));
+@property (readonly, getter=namespace) NSString *namespace_ __attribute__((swift_name("namespace_")));
+@end
+
+__attribute__((swift_name("MutationKeyResolver")))
+@protocol Store6MutationsMutationKeyResolver
+@required
+
+/**
+ * @note This method converts instances of CancellationException to errors.
+ * Other uncaught Kotlin exceptions are fatal.
+*/
+- (void)resolveIdentity:(Store6MutationsMutationKeyIdentity *)identity completionHandler:(void (^)(id<Store6MutationsCoreStoreKey> _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("resolve(identity:completionHandler:)")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationParked")))
+@interface Store6MutationsMutationParked : Store6MutationsMutationIntentEvent
+@property (readonly) Store6MutationsMutationFailure *failure __attribute__((swift_name("failure")));
+@property (readonly) int32_t generation __attribute__((swift_name("generation")));
+@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationPendingState")))
+@interface Store6MutationsMutationPendingState : Store6MutationsBase
+@property (class, readonly, getter=companion) Store6MutationsMutationPendingStateCompanion *companion __attribute__((swift_name("companion")));
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+- (NSString *)description __attribute__((swift_name("description()")));
+@property (readonly) NSString *name __attribute__((swift_name("name")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationPendingState.Companion")))
+@interface Store6MutationsMutationPendingStateCompanion : Store6MutationsBase
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
++ (instancetype)companion __attribute__((swift_name("init()")));
+@property (class, readonly, getter=shared) Store6MutationsMutationPendingStateCompanion *shared __attribute__((swift_name("shared")));
+@property (readonly) Store6MutationsMutationPendingState *ADOPTING __attribute__((swift_name("ADOPTING")));
+@property (readonly) Store6MutationsMutationPendingState *APPLYING_EFFECTS __attribute__((swift_name("APPLYING_EFFECTS")));
+@property (readonly) Store6MutationsMutationPendingState *INFLIGHT __attribute__((swift_name("INFLIGHT")));
+@property (readonly) Store6MutationsMutationPendingState *PENDING __attribute__((swift_name("PENDING")));
+@property (readonly) Store6MutationsMutationPendingState *REFRESHING __attribute__((swift_name("REFRESHING")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationPreconditionCandidate")))
+@interface Store6MutationsMutationPreconditionCandidate<K, V> : Store6MutationsBase
+@property (readonly) id<Store6MutationsMutationPresence> base __attribute__((swift_name("base")));
+@property (readonly) id<Store6MutationsCoreStoreMeta> _Nullable capturedMeta __attribute__((swift_name("capturedMeta")));
+@property (readonly) int32_t generation __attribute__((swift_name("generation")));
+@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+@property (readonly) K key __attribute__((swift_name("key")));
+@property (readonly) id<Store6MutationsMutationPresence> mine __attribute__((swift_name("mine")));
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+@end
+
+__attribute__((swift_name("MutationPresence")))
+@protocol Store6MutationsMutationPresence
+@required
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationPresenceAbsent")))
+@interface Store6MutationsMutationPresenceAbsent : Store6MutationsBase <Store6MutationsMutationPresence>
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
++ (instancetype)absent __attribute__((swift_name("init()")));
+@property (class, readonly, getter=shared) Store6MutationsMutationPresenceAbsent *shared __attribute__((swift_name("shared")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationPresencePresent")))
+@interface Store6MutationsMutationPresencePresent<V> : Store6MutationsBase <Store6MutationsMutationPresence>
+- (instancetype)initWithValue:(V)value __attribute__((swift_name("init(value:)"))) __attribute__((objc_designated_initializer));
+@property (readonly) V value __attribute__((swift_name("value")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationPresenceState")))
+@interface Store6MutationsMutationPresenceState : Store6MutationsKotlinEnum<Store6MutationsMutationPresenceState *>
++ (instancetype)alloc __attribute__((unavailable));
++ (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
+- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
+@property (class, readonly) Store6MutationsMutationPresenceState *present __attribute__((swift_name("present")));
+@property (class, readonly) Store6MutationsMutationPresenceState *absent __attribute__((swift_name("absent")));
++ (Store6MutationsKotlinArray<Store6MutationsMutationPresenceState *> *)values __attribute__((swift_name("values()")));
+@property (class, readonly) NSArray<Store6MutationsMutationPresenceState *> *entries __attribute__((swift_name("entries")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationPresentAck")))
+@interface Store6MutationsMutationPresentAck<K, V> : Store6MutationsBase <Store6MutationsMutationAck>
+- (instancetype)initWithAuthoritative:(V)authoritative etag:(NSString * _Nullable)etag canonicalKey:(K _Nullable)canonicalKey __attribute__((swift_name("init(authoritative:etag:canonicalKey:)"))) __attribute__((objc_designated_initializer));
+@property (readonly) V authoritative __attribute__((swift_name("authoritative")));
+@property (readonly) K _Nullable canonicalKey __attribute__((swift_name("canonicalKey")));
+@property (readonly) NSString * _Nullable etag __attribute__((swift_name("etag")));
+@end
+
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationPush")))
+@interface Store6MutationsMutationPush<K, V> : Store6MutationsBase
+@property (readonly) id<Store6MutationsMutationPresence> base __attribute__((swift_name("base")));
+@property (readonly) id<Store6MutationsCoreStoreMeta> _Nullable baseMeta __attribute__((swift_name("baseMeta")));
+@property (readonly) NSString *clientId __attribute__((swift_name("clientId")));
+@property (readonly) int64_t clientSequence __attribute__((swift_name("clientSequence")));
+@property (readonly) int32_t generation __attribute__((swift_name("generation")));
+@property (readonly) NSString *idempotencyKey __attribute__((swift_name("idempotencyKey")));
+@property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+@property (readonly) K key __attribute__((swift_name("key")));
+@property (readonly) id<Store6MutationsMutationPresence> mine __attribute__((swift_name("mine")));
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+@property (readonly) int64_t retiredThroughSequence __attribute__((swift_name("retiredThroughSequence")));
+@property (readonly) int32_t valueCodecVersion __attribute__((swift_name("valueCodecVersion")));
+@end
+
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationRejectedException")))
 @interface Store6MutationsMutationRejectedException : Store6MutationsKotlinException
@@ -1375,105 +575,41 @@ __attribute__((swift_name("MutationRejectedException")))
 - (instancetype)initWithCause:(Store6MutationsKotlinThrowable * _Nullable)cause __attribute__((swift_name("init(cause:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationRetired")))
 @interface Store6MutationsMutationRetired : Store6MutationsMutationIntentEvent
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsMutationKeyIdentity *identity __attribute__((swift_name("identity")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t retiredThroughSequence __attribute__((swift_name("retiredThroughSequence")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationRetirement")))
 @interface Store6MutationsMutationRetirement : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *clientId __attribute__((swift_name("clientId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t retiredThroughSequence __attribute__((swift_name("retiredThroughSequence")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationRetirementAck")))
 @interface Store6MutationsMutationRetirementAck : Store6MutationsBase
 - (instancetype)initWithConfirmedThroughSequence:(int64_t)confirmedThroughSequence __attribute__((swift_name("init(confirmedThroughSequence:)"))) __attribute__((objc_designated_initializer));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t confirmedThroughSequence __attribute__((swift_name("confirmedThroughSequence")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((swift_name("MutationServer")))
 @protocol Store6MutationsMutationServer
 @required
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)pushRequest:(Store6MutationsMutationPush<id<Store6MutationsCoreStoreKey>, id> *)request completionHandler:(void (^)(id<Store6MutationsMutationAck> _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("push(request:completionHandler:)")));
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
@@ -1534,11 +670,6 @@ __attribute__((swift_name("CoreStore")))
 - (id<Store6MutationsKotlinx_coroutines_coreFlow>)streamKey:(id<Store6MutationsCoreStoreKey>)key freshness:(id<Store6MutationsCoreFreshness>)freshness __attribute__((swift_name("stream(key:freshness:)")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationStore")))
 @interface Store6MutationsMutationStore<K, V> : Store6MutationsBase <Store6MutationsCoreStore>
@@ -1563,40 +694,30 @@ __attribute__((swift_name("MutationStore")))
 - (void)close __attribute__((swift_name("close()")));
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)deadLettersWithCompletionHandler:(void (^)(NSArray<Store6MutationsDeadLetter *> * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("deadLetters(completionHandler:)")));
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)discardDeadLetterMutationId:(NSString *)mutationId completionHandler:(void (^)(Store6MutationsBoolean * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("discardDeadLetter(mutationId:completionHandler:)")));
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)drainWithCompletionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("drain(completionHandler:)")));
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)drainKey:(K)key completionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("drain(key:completionHandler:)")));
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
@@ -1627,50 +748,35 @@ __attribute__((swift_name("MutationStore")))
 - (void)invalidateNamespaceNamespace:(Store6MutationsCoreStoreNamespace *)namespace_ completionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("invalidateNamespace(namespace:completionHandler:)")));
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)mutateKey:(K)key ref:(Store6MutationsMutatorRef<K, V, id> *)ref args:(id)args completionHandler:(void (^)(NSString * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("mutate(key:ref:args:completionHandler:)")));
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)pendingKey:(K)key completionHandler:(void (^)(NSArray<Store6MutationsPendingIntent *> * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("pending(key:completionHandler:)")));
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)pendingWritesWithCompletionHandler:(void (^)(NSArray<Store6MutationsPendingIntent *> * _Nullable, NSError * _Nullable))completionHandler __attribute__((swift_name("pendingWrites(completionHandler:)")));
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)requeueDeadLetterMutationId:(NSString *)mutationId completionHandler:(void (^)(NSString * _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("requeueDeadLetter(mutationId:completionHandler:)")));
 
 /**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  * @note This method converts instances of CancellationException to errors.
  * Other uncaught Kotlin exceptions are fatal.
 */
 - (void)requeueDeadLetterMutationId:(NSString *)mutationId allowDuplicate:(BOOL)allowDuplicate completionHandler:(void (^)(NSString * _Nullable_result, NSError * _Nullable))completionHandler __attribute__((swift_name("requeueDeadLetter(mutationId:allowDuplicate:completionHandler:)")));
 - (id<Store6MutationsKotlinx_coroutines_coreFlow>)streamKey:(K)key freshness:(id<Store6MutationsCoreFreshness>)freshness __attribute__((swift_name("stream(key:freshness:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) id<Store6MutationsKotlinx_coroutines_coreSharedFlow> events __attribute__((swift_name("events")));
 
 /**
@@ -1678,280 +784,75 @@ __attribute__((swift_name("MutationStore")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 @property (readonly) id<Store6MutationsKotlinx_coroutines_coreFlow> keyEvents __attribute__((swift_name("keyEvents")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) id<Store6MutationsKotlinx_coroutines_coreSharedFlow> poisoned __attribute__((swift_name("poisoned")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationStoreBuilder")))
 @interface Store6MutationsMutationStoreBuilder<K, V> : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)bookkeeperBookkeeper:(id<Store6MutationsCoreBookkeeper>)bookkeeper __attribute__((swift_name("bookkeeper(bookkeeper:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)clientIdClientId:(NSString *)clientId __attribute__((swift_name("clientId(clientId:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)conflictsConfigure:(void (^)(Store6MutationsMutationConflictBuilder<K, V> *))configure __attribute__((swift_name("conflicts(configure:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)dispatcherDispatcher:(Store6MutationsKotlinx_coroutines_coreCoroutineDispatcher *)dispatcher __attribute__((swift_name("dispatcher(dispatcher:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)fetcherFetch:(id<Store6MutationsKotlinSuspendFunction1>)fetch __attribute__((swift_name("fetcher(fetch:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)fetcherFetcher:(id<Store6MutationsCoreFetcher>)fetcher __attribute__((swift_name("fetcher(fetcher:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)fetcherOfResultFetch:(id<Store6MutationsKotlinSuspendFunction1>)fetch __attribute__((swift_name("fetcherOfResult(fetch:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)freshnessValidatorValidator:(id<Store6MutationsCoreFreshnessValidator>)validator __attribute__((swift_name("freshnessValidator(validator:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)journalStorageStorage:(id<Store6MutationsMutationJournalStorage>)storage __attribute__((swift_name("journalStorage(storage:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)maxIdleKeysCount:(int32_t)count __attribute__((swift_name("maxIdleKeys(count:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)parentScopeScope:(id<Store6MutationsKotlinx_coroutines_coreCoroutineScope>)scope __attribute__((swift_name("parentScope(scope:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)persistenceSot:(id<Store6MutationsCoreSourceOfTruth>)sot __attribute__((swift_name("persistence(sot:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)requireAtomicAcknowledgement __attribute__((swift_name("requireAtomicAcknowledgement()")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)telemetryTelemetry:(id<Store6MutationsCoreStoreTelemetry>)telemetry __attribute__((swift_name("telemetry(telemetry:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (void)wallClockWallClock:(id<Store6MutationsCoreWallClock>)wallClock __attribute__((swift_name("wallClock(wallClock:)")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutatorRef")))
 @interface Store6MutationsMutatorRef<K, V, A> : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *id __attribute__((swift_name("id")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutatorRegistry")))
 @interface Store6MutationsMutatorRegistry<K, V> : Store6MutationsBase
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutatorRegistryBuilder")))
 @interface Store6MutationsMutatorRegistryBuilder<K, V> : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (Store6MutationsMutatorRef<K, V, id> *)createId:(NSString *)id version:(int32_t)version codec:(id<Store6MutationsMutationCodec>)codec stales:(Store6MutationsStaleSet<K> *(^)(K, id))stales project:(V (^)(id))project __attribute__((swift_name("create(id:version:codec:stales:project:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (Store6MutationsMutatorRef<K, V, Store6MutationsKotlinUnit *> *)deleteId:(NSString *)id stales:(Store6MutationsStaleSet<K> *(^)(K, Store6MutationsKotlinUnit *))stales __attribute__((swift_name("delete(id:stales:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (Store6MutationsMutatorRef<K, V, id> *)mutatorId:(NSString *)id version:(int32_t)version codec:(id<Store6MutationsMutationCodec>)codec stales:(Store6MutationsStaleSet<K> *(^)(K, id))stales project:(id<Store6MutationsMutationPresence> _Nullable (^)(id<Store6MutationsMutationPresence>, id))project __attribute__((swift_name("mutator(id:version:codec:stales:project:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (Store6MutationsMutatorRef<K, V, id> *)updateId:(NSString *)id version:(int32_t)version codec:(id<Store6MutationsMutationCodec>)codec stales:(Store6MutationsStaleSet<K> *(^)(K, id))stales project:(V (^)(V, id))project __attribute__((swift_name("update(id:version:codec:stales:project:)")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 - (Store6MutationsMutatorRef<K, V, id> *)upsertId:(NSString *)id version:(int32_t)version codec:(id<Store6MutationsMutationCodec>)codec stales:(Store6MutationsStaleSet<K> *(^)(K, id))stales project:(id<Store6MutationsMutationPresence> (^)(id<Store6MutationsMutationPresence>, id))project __attribute__((swift_name("upsert(id:version:codec:stales:project:)")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("PendingIntent")))
 @interface Store6MutationsPendingIntent : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int32_t attempt __attribute__((swift_name("attempt")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *canonicalId __attribute__((swift_name("canonicalId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) int64_t createdAtEpochMillis __attribute__((swift_name("createdAtEpochMillis")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *mutatorId __attribute__((swift_name("mutatorId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly, getter=namespace) NSString *namespace_ __attribute__((swift_name("namespace_")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsMutationPendingState *state __attribute__((swift_name("state")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("PoisonedIntent")))
 @interface Store6MutationsPoisonedIntent : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) Store6MutationsKotlinThrowable *failure __attribute__((swift_name("failure")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSString *mutatorId __attribute__((swift_name("mutatorId")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("StaleSet")))
 @interface Store6MutationsStaleSet<K> : Store6MutationsBase
 - (instancetype)initWithKeys:(NSSet<K> *)keys namespaces:(NSSet<Store6MutationsCoreStoreNamespace *> *)namespaces __attribute__((swift_name("init(keys:namespaces:)"))) __attribute__((objc_designated_initializer));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSSet<K> *keys __attribute__((swift_name("keys")));
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 @property (readonly) NSSet<Store6MutationsCoreStoreNamespace *> *namespaces __attribute__((swift_name("namespaces")));
 @end
 
@@ -2798,22 +1699,12 @@ __attribute__((swift_name("TransactionalMutationJournalStorage")))
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationStoreKt")))
 @interface Store6MutationsMutationStoreKt : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 + (Store6MutationsMutationStore<id<Store6MutationsCoreStoreKey>, id> *)mutationStoreRegistry:(Store6MutationsMutatorRegistry<id<Store6MutationsCoreStoreKey>, id> *)registry server:(id<Store6MutationsMutationServer>)server keyResolver:(id<Store6MutationsMutationKeyResolver>)keyResolver valueCodecVersion:(int32_t)valueCodecVersion valueCodec:(id<Store6MutationsMutationCodec>)valueCodec configure:(void (^)(Store6MutationsMutationStoreBuilder<id<Store6MutationsCoreStoreKey>, id> *))configure __attribute__((swift_name("mutationStore(registry:server:keyResolver:valueCodecVersion:valueCodec:configure:)")));
 @end
 
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutatorRegistryKt")))
 @interface Store6MutationsMutatorRegistryKt : Store6MutationsBase
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 + (Store6MutationsMutatorRegistry<id<Store6MutationsCoreStoreKey>, id> *)mutatorRegistryConfigure:(void (^)(Store6MutationsMutatorRegistryBuilder<id<Store6MutationsCoreStoreKey>, id> *))configure __attribute__((swift_name("mutatorRegistry(configure:)")));
 @end
 
@@ -2929,7 +1820,6 @@ __attribute__((swift_name("Kotlinx_coroutines_coreSharedFlow")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("CoreBookkeeper")))
@@ -3074,7 +1964,6 @@ __attribute__((swift_name("KotlinSuspendFunction1")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("CoreFetcher")))
@@ -3091,7 +1980,6 @@ __attribute__((swift_name("CoreFetcher")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("CoreFreshnessValidator")))
@@ -3109,7 +1997,6 @@ __attribute__((swift_name("Kotlinx_coroutines_coreCoroutineScope")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("CoreSourceOfTruth")))
@@ -3145,7 +2032,6 @@ __attribute__((swift_name("CoreSourceOfTruth")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("CoreStoreTelemetry")))
@@ -3162,7 +2048,6 @@ __attribute__((swift_name("CoreStoreTelemetry")))
 
 /**
  * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
  *   kotlin.SubclassOptInRequired(markerClass=[NormalClass(value=org/mobilenativefoundation/store6/core/DelicateStoreApi)])
 */
 __attribute__((swift_name("CoreWallClock")))
@@ -3207,11 +2092,6 @@ __attribute__((swift_name("Kotlinx_coroutines_coreFlowCollector")))
 - (void)emitValue:(id _Nullable)value completionHandler:(void (^)(NSError * _Nullable))completionHandler __attribute__((swift_name("emit(value:completionHandler:)")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("CoreKeyStatus")))
 @interface Store6MutationsCoreKeyStatus : Store6MutationsBase
@@ -3272,31 +2152,16 @@ __attribute__((swift_name("Kotlinx_coroutines_coreRunnable")))
 - (void)run __attribute__((swift_name("run()")));
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((swift_name("CoreFetcherResult")))
 @protocol Store6MutationsCoreFetcherResult
 @required
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((swift_name("CoreFetchPlan")))
 @protocol Store6MutationsCoreFetchPlan
 @required
 @end
 
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("CoreFreshnessContext")))
 @interface Store6MutationsCoreFreshnessContext : Store6MutationsBase

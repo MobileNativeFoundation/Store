@@ -1,5 +1,4 @@
 @file:OptIn(
-    org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
     org.mobilenativefoundation.store6.core.DelicateStoreApi::class,
     kotlinx.coroutines.ExperimentalCoroutinesApi::class,
 )
@@ -12,7 +11,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest as coroutineRunTest
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.mutations.MutationStore
 import org.mobilenativefoundation.store6.mutations.drain.DrainFixture
 import org.mobilenativefoundation.store6.mutations.drain.DrainTestKey
@@ -47,7 +45,6 @@ private suspend fun TestScope.quickstart(
     scope: CoroutineScope,
 ) {
     // docs:snippet:mutations-drain-quickstart
-    @OptIn(ExperimentalStoreApi::class)   // required: the whole module is experimental
     val coordinator = mutationDrainCoordinator(InProcessDrainScheduler(scope))
     coordinator.register("com.example.users", users)
     val watch = scope.launch { coordinator.watch("com.example.users") }

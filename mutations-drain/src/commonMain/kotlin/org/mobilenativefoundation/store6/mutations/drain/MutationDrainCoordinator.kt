@@ -1,5 +1,3 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations.drain
 
 import kotlinx.coroutines.CancellationException
@@ -26,7 +24,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.seam.WallClock
 import org.mobilenativefoundation.store6.mutations.MutationCheckpointFailed
@@ -47,7 +44,6 @@ import kotlin.time.Duration
  * drains one store, and drains it again while queued writes finish. It then derives remaining work
  * from journal inspection, and replaces or cancels the tracked activation.
  */
-@ExperimentalStoreApi
 public class MutationDrainCoordinator internal constructor(
     private val scheduler: DrainScheduler,
     private val wallClock: WallClock,
@@ -71,7 +67,6 @@ public class MutationDrainCoordinator internal constructor(
      * registered under another name, or the scheduler does not support the constraints
      * @throws IllegalStateException if this coordinator is closed
      */
-    @ExperimentalStoreApi
     public fun <K : StoreKey, V : Any> register(
         name: String,
         store: MutationStore<K, V>,
@@ -88,7 +83,6 @@ public class MutationDrainCoordinator internal constructor(
      *
      * @throws IllegalStateException if this coordinator is closed
      */
-    @ExperimentalStoreApi
     public fun unregister(name: String): Unit {
         val registration = registry.unregister(name) ?: return
         registration.trackedActivation.value = false
@@ -104,7 +98,6 @@ public class MutationDrainCoordinator internal constructor(
      *
      * @throws IllegalStateException if this coordinator is closed
      */
-    @ExperimentalStoreApi
     public suspend fun reconcile(): Unit {
         check(!registry.isClosed) { "Drain coordinator is closed." }
         registry.snapshot().forEach { registration ->
@@ -136,7 +129,6 @@ public class MutationDrainCoordinator internal constructor(
      * @throws IllegalArgumentException if [name] is not registered
      * @throws IllegalStateException if this coordinator is closed
      */
-    @ExperimentalStoreApi
     public suspend fun watch(name: String): Nothing {
         val registration = requireRegistrationForWatch(name)
         coroutineScope {
@@ -187,7 +179,6 @@ public class MutationDrainCoordinator internal constructor(
      * An unknown name, a closed store, or a closed coordinator returns
      * [DrainPassOutcome.Unavailable] and emits [DrainPassFailed] instead of throwing.
      */
-    @ExperimentalStoreApi
     public suspend fun runActivation(storeName: String): DrainPassOutcome {
         val registration = registry.get(storeName)
         if (registration == null) {
@@ -210,7 +201,6 @@ public class MutationDrainCoordinator internal constructor(
      * [DrainPassOutcome.Unavailable]. Pending scheduler activations are deliberately not cancelled
      * because they may outlive the current process. Registered stores are not closed.
      */
-    @ExperimentalStoreApi
     public fun close(): Unit {
         registry.close()
     }
@@ -220,7 +210,6 @@ public class MutationDrainCoordinator internal constructor(
      * drop-oldest overflow. Emission never suspends. These events are not a scheduling or
      * settlement protocol; journal inspection remains the durable source of truth.
      */
-    @ExperimentalStoreApi
     public val events: SharedFlow<DrainSchedulerEvent> = eventSink.asSharedFlow()
 
     internal suspend fun runPass(
@@ -634,7 +623,6 @@ private data class ReconnectSignals(
  * events. The default clock reads system time. [passProtection] asks the platform to keep the
  * process running during each pass. With the default `null`, no request is made.
  */
-@ExperimentalStoreApi
 public fun mutationDrainCoordinator(
     scheduler: DrainScheduler,
     wallClock: WallClock = DrainSystemWallClock,

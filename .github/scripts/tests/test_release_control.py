@@ -140,6 +140,8 @@ class ReleaseFixtures(unittest.TestCase):
             CONTROL.publish_snapshots(record, path, lambda tasks: calls.extend(tasks), prefix)
             self.assertEqual(calls, [f':{artifact[len(prefix):]}:publishToMavenCentral'
                                      for artifact in self.manifest['artifacts']])
+            # The other modules depend on the BOM, so none of them resolves until the BOM is published.
+            self.assertEqual(calls[0], ':bom:publishToMavenCentral')
             saved = json.loads(path.read_text())
             self.assertEqual(saved['published_modules'], self.manifest['artifacts'])
             self.assertEqual(saved['publication_status'], 'complete')
@@ -173,7 +175,7 @@ class ReleaseFixtures(unittest.TestCase):
                 CONTROL.publish_snapshots(record, path, publish, self.manifest['artifact_prefix'])
             receipt = json.loads(path.read_text())
             self.assertEqual(receipt['publication_status'], 'partial')
-            self.assertEqual(receipt['published_modules'], ['store6-core'])
+            self.assertEqual(receipt['published_modules'], ['store6-bom'])
             with self.assertRaisesRegex(ValueError, 'incomplete'):
                 CONTROL.repair_record(receipt, lambda _: self.fail('No release for a partial publication'))
             with self.assertRaisesRegex(ValueError, 'receipt already exists'):
@@ -204,7 +206,7 @@ class ReleaseFixtures(unittest.TestCase):
                 target.mkdir(parents=True)
                 dependencies = ('<dependencyManagement><dependencies><dependency><groupId>org.example</groupId>'
                                 '<artifactId>core</artifactId><version>6.0.0-alpha01</version></dependency>'
-                                '</dependencies></dependencyManagement>') if module == 'bom' else ''
+                                '</dependencies></dependencyManagement>') if module == 'bom' else self.bom_import('bom')
                 (target / f'{module}-6.0.0-alpha01.pom').write_text(
                     '<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>org.example</groupId>'
                     f'<artifactId>{module}</artifactId><version>6.0.0-alpha01</version>{dependencies}</project>')
@@ -227,7 +229,7 @@ class ReleaseFixtures(unittest.TestCase):
                 target.mkdir(parents=True)
                 dependencies = ('<dependencyManagement><dependencies><dependency><groupId>org.example</groupId>'
                                 '<artifactId>core</artifactId><version>6.0.0-alpha01</version></dependency>'
-                                '</dependencies></dependencyManagement>') if module == 'store6-bom' else ''
+                                '</dependencies></dependencyManagement>') if module == 'store6-bom' else self.bom_import('store6-bom')
                 (target / f'{module}-6.0.0-alpha01.pom').write_text(
                     '<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>org.example</groupId>'
                     f'<artifactId>{module}</artifactId><version>6.0.0-alpha01</version>{dependencies}</project>')
@@ -247,6 +249,36 @@ class ReleaseFixtures(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'BOM inventory'):
                 CONTROL.publication_versions(*arguments[:4], ['store6-core', 'store6-testing', 'store6-bom'],
                                              expected_publications=['store6-core', 'store6-bom'], bom='store6-bom')
+
+    def test_every_module_must_depend_on_the_bom(self):
+        version = '6.0.0-alpha01'
+        with tempfile.TemporaryDirectory() as directory:
+            repository = Path(directory)
+            for artifact in ['core', 'bom']:
+                self.write_publication(repository, artifact)
+            pom = repository / 'core' / version / f'core-{version}.pom'
+            bom_pom = repository / 'bom' / version / f'bom-{version}.pom'
+            bom_pom.write_text(bom_pom.read_text().replace(
+                '</project>', self.bom_import('core').replace('<type>pom</type><scope>import</scope>', '') + '</project>'))
+            metadata = pom.with_suffix('.module')
+            data = json.loads(metadata.read_text())
+
+            def check():
+                return CONTROL.publication_versions(repository, version, 'org.example', ['core', 'bom'], ['core', 'bom'],
+                                                    expected_publications=['core', 'bom'], bom='bom')
+
+            with self.assertRaisesRegex(ValueError, 'missing BOM import'):
+                check()
+            pom.write_text(pom.read_text().replace('</project>', self.bom_import() + '</project>'))
+            data['variants'] = [
+                dict(name='sources', attributes={'org.gradle.category': 'documentation'}),
+                dict(name='api', attributes={'org.gradle.category': 'library'})]
+            metadata.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, 'missing BOM dependency of api'):
+                check()
+            data['variants'][1]['dependencies'] = [dict(group='org.example', module='bom', version=dict(requires=version))]
+            metadata.write_text(json.dumps(data))
+            self.assertEqual(check(), 2)
 
     def test_full_suite_rejects_cached_up_to_date_and_missing_task(self):
         for task in [':mutations:jvmTest', ':mutations:lincheckTest']:
@@ -589,6 +621,11 @@ class ReleaseFixtures(unittest.TestCase):
                 group='org.example', module=artifact, version=version)})
         root_metadata.write_text(json.dumps(root_data))
         return expected
+
+    def bom_import(self, bom='bom'):
+        return ('<dependencyManagement><dependencies><dependency><groupId>org.example</groupId>'
+                f'<artifactId>{bom}</artifactId><version>6.0.0-alpha01</version><type>pom</type>'
+                '<scope>import</scope></dependency></dependencies></dependencyManagement>')
 
     def write_publication(self, repository, artifact):
         target = repository / artifact / '6.0.0-alpha01'

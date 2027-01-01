@@ -4,7 +4,8 @@ This artifact maps OS scheduler activations onto `MutationStore.drain()` passes.
 transport. On iOS, it also has two optional helpers: one drains when the network returns while the
 app is in the foreground, and one keeps a pass running when the app moves to the background.
 
-Every public entry point is `@ExperimentalStoreApi`.
+From 6.0.0-alpha05, no entry point needs an opt in to `@ExperimentalStoreApi`. In earlier releases,
+every public entry point does. See [STABILITY.md](../STABILITY.md).
 
 ## Install
 
@@ -75,7 +76,7 @@ activations.
 ## Minimal example
 
 ```kotlin
-    @OptIn(ExperimentalStoreApi::class)   // required: the whole module is experimental
+    @OptIn(ExperimentalStoreApi::class)   // only needed before 6.0.0-alpha05
     val coordinator = mutationDrainCoordinator(InProcessDrainScheduler(scope))
     coordinator.register("com.example.users", users)
     val watch = scope.launch { coordinator.watch("com.example.users") }

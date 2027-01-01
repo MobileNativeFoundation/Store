@@ -1,10 +1,7 @@
-@file:OptIn(ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations.docs
 
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withTimeoutOrNull
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.StoreError
 import org.mobilenativefoundation.store6.core.StoreKey
