@@ -79,7 +79,7 @@ internal fun Project.configureStore6Module() {
 
         targets.withType<KotlinJvmTarget>().configureEach {
             compilerOptions {
-                jvmDefault.set(JvmDefaultMode.DISABLE)
+                jvmDefault.set(JvmDefaultMode.ENABLE)
             }
         }
 
@@ -95,7 +95,7 @@ internal fun Project.configureStore6Module() {
 
             compilerOptions {
                 jvmTarget.set(JvmTarget.JVM_11)
-                jvmDefault.set(JvmDefaultMode.DISABLE)
+                jvmDefault.set(JvmDefaultMode.ENABLE)
             }
 
             withHostTest {}

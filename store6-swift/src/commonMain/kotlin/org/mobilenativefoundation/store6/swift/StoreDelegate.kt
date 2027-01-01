@@ -9,10 +9,14 @@ package org.mobilenativefoundation.store6.swift
  * They must not throw.
  */
 public interface StoreDelegate {
-    /** Calls [completion] once, also after a cancellation. */
+    /**
+     * Calls [completion] once, also after a cancellation. If the app's function invalidates values, pass
+     * [fetchId] to the [StoreEngine].
+     */
     public fun fetch(
         key: String,
         etag: String?,
+        fetchId: Long,
         completion: (FetchAnswer) -> Unit,
     ): Cancellation
 

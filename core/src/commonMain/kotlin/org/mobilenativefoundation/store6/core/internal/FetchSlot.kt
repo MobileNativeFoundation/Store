@@ -58,8 +58,8 @@ internal class FetchTicket(
     /** Invalidation count at launch; a later invalidation keeps this fetch's result stale. */
     val invalidationEpochAtLaunch: Long = 0L,
 
-    /** Freshness versions at launch; a later namespace or global invalidation keeps this result stale. */
-    val freshnessVersionsAtLaunch: Pair<Any?, Any>? = null,
+    /** Freshness versions at launch; null for a synthetic ticket that never fetches. */
+    freshnessVersionsAtLaunch: Pair<Any?, Any>? = null,
 
     /** Number of the last [ValueSave] that began before this fetch launched. */
     val lastSaveAtLaunch: Long = 0L,
@@ -70,11 +70,35 @@ internal class FetchTicket(
      * [outcome] remains authoritative.
      */
     val disposition = MutableStateFlow<FetchDisposition>(FetchDisposition.InFlight)
+
+    private val coveredVersions = MutableStateFlow(freshnessVersionsAtLaunch)
+
+    /**
+     * Freshness versions that this fetch's answer covers. A namespace or global invalidation that
+     * changes the current versions keeps the answer stale.
+     */
+    val coveredFreshnessVersions: Pair<Any?, Any>?
+        get() = coveredVersions.value
+
+    /**
+     * Lets the answer cover a namespace or global invalidation that its own fetcher made. If
+     * another caller's invalidation came before it, [before] does not match and the answer stays
+     * stale. A coroutine that outlives the fetch cannot change what a saved answer covers.
+     */
+    fun coverOwnInvalidation(
+        before: Pair<Any?, Any>,
+        after: Pair<Any?, Any>,
+    ) {
+        if (disposition.value == FetchDisposition.InFlight) {
+            coveredVersions.compareAndSet(before, after)
+        }
+    }
 }
 
-/** Marks the coroutine that runs the fetcher for [ticket]. */
+/** Marks the coroutine that runs the fetcher for [ticket], whose key is in [namespace]. */
 internal class RunningFetch(
     val ticket: FetchTicket,
+    val namespace: String,
 ) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<RunningFetch>
 }
@@ -102,6 +126,8 @@ internal sealed interface FetchDisposition {
 
     class Revalidated(
         val envelope: Any,
+        /** True when an invalidation arrived after launch and before this revalidation committed. */
+        val keptInvalidationAtCommit: Boolean,
     ) : FetchDisposition
 
     data object Deleted : FetchDisposition
@@ -109,13 +135,6 @@ internal sealed interface FetchDisposition {
     data object Failed : FetchDisposition
 
     data object Cancelled : FetchDisposition
-
-    /**
-     * A write inside a joint transaction threw. A reader row that matches the write can be the
-     * current row, because this write or an earlier attempt committed and threw afterwards. It can
-     * also be older than a newer commit. The engine drops the row and queries the source again.
-     */
-    data object JointWriteFailed : FetchDisposition
 
     data object ObsoleteRevalidation : FetchDisposition
 

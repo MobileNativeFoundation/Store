@@ -1,18 +1,23 @@
 package org.mobilenativefoundation.store6.swift
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 
 /** A change to a text. */
@@ -46,13 +51,22 @@ internal class FakeApp(
     var onPush: suspend (EngineRequest) -> PushAnswer = { PushAnswer.Failed(appFailure("offline")) },
 ) : StoreDelegate {
     var unreadable: String = "unreadable"
+
+    /** The id of the last fetch. */
+    @Volatile
+    var fetchId = 0L
+        private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun fetch(
         key: String,
         etag: String?,
+        fetchId: Long,
         completion: (FetchAnswer) -> Unit,
-    ): Cancellation = answer(completion, FetchAnswer::Failed) { onFetch(key, etag) }
+    ): Cancellation {
+        this.fetchId = fetchId
+        return answer(completion, FetchAnswer::Failed) { onFetch(key, etag) }
+    }
 
     override fun push(
         request: EngineRequest,
@@ -117,6 +131,47 @@ internal class FakeApp(
     override fun beginActivity(): Cancellation {
         activities.update { it + 1 }
         return Cancellation { activities.update { it - 1 } }
+    }
+}
+
+/**
+ * Answers each push only after a fetch has returned [fetchedDuringPush], which is newer than the answer.
+ * Null means that the server has no value.
+ */
+internal class OvertakingServer(
+    private val fetchedDuringPush: String?,
+) {
+    val fetches = MutableStateFlow(0)
+    private var value: String? = "milk"
+    private val hasAccepted = CompletableDeferred<Unit>()
+    private val mayAnswer = CompletableDeferred<Unit>()
+    val app =
+        FakeApp(
+            onFetch = { _, _ ->
+                fetches.update { it + 1 }
+                value?.let { FetchAnswer.Value(it, etag = null) } ?: FetchAnswer.Missing
+            },
+            onPush = { request ->
+                value = fetchedDuringPush
+                hasAccepted.complete(Unit)
+                mayAnswer.await()
+                request.value?.let { PushAnswer.Saved(it, etag = null, key = null) } ?: PushAnswer.Deleted
+            },
+        )
+
+    /** Runs [beforeAnswer] after the fetch and before the answer of the push. */
+    suspend fun pushWhileFetching(
+        engine: StoreEngine,
+        beforeAnswer: suspend () -> Unit = {},
+    ) = coroutineScope {
+        val push = async(start = CoroutineStart.UNDISPATCHED) { engine.pushPendingWrites() }
+        hasAccepted.await()
+        // This fails if the server has no value or if the pending write is a deletion.
+        runCatching { engine.get("a", ReadPolicy.MustBeFresh) }
+        assertEquals(2, fetches.value)
+        beforeAnswer()
+        mayAnswer.complete(Unit)
+        assertEquals(true, push.await())
     }
 }
 

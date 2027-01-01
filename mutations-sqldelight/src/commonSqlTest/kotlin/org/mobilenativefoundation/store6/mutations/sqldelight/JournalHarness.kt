@@ -151,3 +151,5 @@ internal expect fun freshJournalHarness(): JournalHarness
 
 /** Stable identity of the thread or worker that is running the test code. */
 internal expect fun currentTestThreadId(): Long
+
+internal expect fun environmentVariable(name: String): String?
