@@ -326,12 +326,13 @@ private class FakePassProtection(
     override suspend fun acquire(
         passName: String,
         onExpiration: () -> Unit,
-    ): (() -> Unit)? {
-        if (refuse) return null
+        hold: (release: () -> Unit) -> Unit,
+    ) {
+        if (refuse) return
         log += "acquire($passName)"
         this.onExpiration = onExpiration
         if (expireDuringAcquire) onExpiration()
-        return {
+        hold {
             log += "release"
             releases += 1
         }

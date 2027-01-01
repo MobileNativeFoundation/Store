@@ -7,7 +7,11 @@ import platform.UIKit.UIApplicationState
 import platform.UIKit.UIBackgroundTaskIdentifier
 
 internal interface BackgroundTaskHost {
-    suspend fun isInBackground(): Boolean
+    /** Runs [block] on the main thread without a gap in which other main thread work can run. */
+    suspend fun onMainThread(block: () -> Unit)
+
+    /** Call this only on the main thread. */
+    fun isInBackground(): Boolean
 
     fun begin(
         name: String,
@@ -20,11 +24,13 @@ internal interface BackgroundTaskHost {
 internal object UIKitBackgroundTaskHost : BackgroundTaskHost {
     // UIKit allows applicationState only on the main thread. It allows beginning and ending a
     // background task on any thread.
-    override suspend fun isInBackground(): Boolean =
-        withContext(Dispatchers.Main.immediate) {
-            UIApplication.sharedApplication.applicationState ==
-                UIApplicationState.UIApplicationStateBackground
-        }
+    override suspend fun onMainThread(block: () -> Unit) {
+        withContext(Dispatchers.Main.immediate) { block() }
+    }
+
+    override fun isInBackground(): Boolean =
+        UIApplication.sharedApplication.applicationState ==
+            UIApplicationState.UIApplicationStateBackground
 
     override fun begin(
         name: String,
