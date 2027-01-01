@@ -316,15 +316,19 @@ internal class RoomStoreSubstitutionConformanceTest {
         val store = rig.store(recoveryGate)
         val boom = IllegalStateException("boom")
         try {
+            // The stream can start the third fetch before the clear is committed. The store then
+            // discards "v2" and fetches a fourth time.
             rig.fetcher.enqueue(
                 keyA,
                 FetcherResult.Success("v1"),
                 FetcherResult.Error(boom),
                 FetcherResult.Success("v2"),
+                FetcherResult.Success("v3"),
             )
             assertEquals("v1", store.get(keyA))
             store.invalidate(keyA)
 
+            var recoveredValue: String? = null
             store.stream(keyA, Freshness.StaleIfError).test {
                 val stale = assertIs<StoreResult.Data<String>>(awaitItem())
                 assertEquals("v1", stale.value)
@@ -365,12 +369,14 @@ internal class RoomStoreSubstitutionConformanceTest {
                 recoveryGate.entered.await()
                 recoveryGate.release.complete(Unit)
                 val recovered = assertIs<StoreResult.Data<String>>(awaitItem())
-                assertEquals("v2", recovered.value)
+                recoveredValue = recovered.value
                 assertEquals(Origin.FETCHER, recovered.origin)
                 assertFalse(recovered.isStale)
                 cancelAndIgnoreRemainingEvents()
             }
-            assertEquals(3, rig.fetcher.invocations.size)
+            val fetches = rig.fetcher.invocations.size
+            assertTrue(fetches in 3..4)
+            assertEquals("v${fetches - 1}", recoveredValue)
         } finally {
             recoveryGate.release.complete(Unit)
             store.closeAndSettleForTest()
