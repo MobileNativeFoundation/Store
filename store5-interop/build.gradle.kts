@@ -16,7 +16,15 @@ kotlin {
     iosSimulatorArm64()
     linuxX64()
     js {
-        nodejs()
+        nodejs {
+            testTask {
+                useMocha {
+                    // Longer than the 60s limit of runTest, so that a slow machine does not fail a test
+                    // at the 2s limit of Mocha.
+                    timeout = "300s"
+                }
+            }
+        }
     }
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
