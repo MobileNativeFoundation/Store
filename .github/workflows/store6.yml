@@ -299,6 +299,16 @@ jobs:
           -Pkotlin.apple.xcodeCompatibility.nowarn=true
           --stacktrace
 
+      - name: Test the Android lint checks of store5-interop
+        run: ./gradlew :store5-interop-lint:build --stacktrace
+
+      - name: Build Store6 store5-interop-mutations
+        run: >
+          ./gradlew :store5-interop-mutations:build
+          -Pkotlin.native.enableKlibsCrossCompilation=true
+          -Pkotlin.apple.xcodeCompatibility.nowarn=true
+          --stacktrace
+
       - name: Build Store6 file adapter
         run: >
           ./gradlew :file:build
@@ -337,7 +347,7 @@ jobs:
           # The SQLDelight adapters and the mutation journal join one transaction through API that is
           # public only because Kotlin has no visibility between modules.
           internal_api_modules=" sqldelight mutations mutations-sqldelight "
-          for module in extension-probe testing sqldelight compose compose-demo room benchmarks devtools devtools-inspector devtools-demo devtools-demo/android mutations mutations-quickstart mutations-testing mutations-sqldelight mutations-crash-test mutations-crash-test/android mutations-drain mutations-drain/sample mutations-drain-meeseeks mutations-conflicts store5-interop paging-androidx paging-androidx/sample graphql graphql/sample realtime realtime/sample file file/sample ktor ktor/sample opentelemetry opentelemetry/sample store6-swift; do
+          for module in extension-probe testing sqldelight compose compose-demo room benchmarks devtools devtools-inspector devtools-demo devtools-demo/android mutations mutations-quickstart mutations-testing mutations-sqldelight mutations-crash-test mutations-crash-test/android mutations-drain mutations-drain/sample mutations-drain-meeseeks mutations-conflicts store5-interop store5-interop-mutations paging-androidx paging-androidx/sample graphql graphql/sample realtime realtime/sample file file/sample ktor ktor/sample opentelemetry opentelemetry/sample store6-swift; do
             source_dir="${module}/src"
             if [[ ! -d "${source_dir}" ]]; then
               echo "ERROR: expected extension source directory is missing: ${source_dir}" >&2
@@ -396,7 +406,7 @@ jobs:
           status=0
           banned_regex='(^|[^[:alnum:]_])(runBlocking|GlobalScope|atomicfu|Channel|actor)([^[:alnum:]_]|$)|kotlinx[.]coroutines[.]channels[.][*]'
           shopt -s nullglob
-          production_source_dirs=(core/src/*Main testing/src/*Main sqldelight/src/*Main compose/src/*Main room/src/*Main devtools/src/*Main devtools-inspector/src/*Main mutations/src/*Main mutations-testing/src/*Main mutations-sqldelight/src/*Main mutations-drain/src/*Main mutations-drain-meeseeks/src/*Main mutations-conflicts/src/*Main store5-interop/src/*Main paging-androidx/src/*Main graphql/src/*Main realtime/src/*Main file/src/*Main ktor/src/*Main opentelemetry/src/*Main)
+          production_source_dirs=(core/src/*Main testing/src/*Main sqldelight/src/*Main compose/src/*Main room/src/*Main devtools/src/*Main devtools-inspector/src/*Main mutations/src/*Main mutations-testing/src/*Main mutations-sqldelight/src/*Main mutations-drain/src/*Main mutations-drain-meeseeks/src/*Main mutations-conflicts/src/*Main store5-interop/src/*Main store5-interop-mutations/src/*Main paging-androidx/src/*Main graphql/src/*Main realtime/src/*Main file/src/*Main ktor/src/*Main opentelemetry/src/*Main)
           for source_dir in "${production_source_dirs[@]}"; do
             [[ -d "${source_dir}" ]] || continue
             if grep -rnE --include='*.kt' "${banned_regex}" "${source_dir}"; then
@@ -523,7 +533,7 @@ jobs:
           exit "${status}"
 
       - name: JS lock-discipline canary (full conformance suite on the JS lane)
-        run: ./gradlew :core:jsNodeTest :testing:jsNodeTest :mutations:jsNodeTest :mutations-testing:jsNodeTest :mutations-drain:jsNodeTest :mutations-conflicts:jsNodeTest :store5-interop:jsNodeTest :paging-androidx:jsNodeTest :graphql:jsNodeTest :realtime:jsNodeTest :file:jsNodeTest :ktor:jsNodeTest --stacktrace
+        run: ./gradlew :core:jsNodeTest :testing:jsNodeTest :mutations:jsNodeTest :mutations-testing:jsNodeTest :mutations-drain:jsNodeTest :mutations-conflicts:jsNodeTest :store5-interop:jsNodeTest :store5-interop-mutations:jsNodeTest :paging-androidx:jsNodeTest :graphql:jsNodeTest :realtime:jsNodeTest :file:jsNodeTest :ktor:jsNodeTest --stacktrace
 
       - name: Upload test reports
         if: ${{ failure() }}
@@ -631,6 +641,7 @@ jobs:
             :mutations-conflicts:iosSimulatorArm64Test \
             :mutations-conflicts:macosArm64Test \
             :store5-interop:iosSimulatorArm64Test \
+            :store5-interop-mutations:iosSimulatorArm64Test \
             :file:iosSimulatorArm64Test \
             :file:macosArm64Test \
             "-Pstore6.iosSimulatorDevice=${STORE6_IOS_SIMULATOR_DEVICE}" \
@@ -834,7 +845,7 @@ jobs:
 
       - name: Publish Store6 core to Maven local without signing
         run: >
-          ./gradlew :core:publishToMavenLocal :testing:publishToMavenLocal :sqldelight:publishToMavenLocal :compose:publishToMavenLocal :room:publishToMavenLocal :devtools:publishToMavenLocal :devtools-inspector:publishToMavenLocal :mutations:publishToMavenLocal :mutations-testing:publishToMavenLocal :mutations-sqldelight:publishToMavenLocal :mutations-drain:publishToMavenLocal :mutations-drain-meeseeks:publishToMavenLocal :mutations-conflicts:publishToMavenLocal :store5-interop:publishToMavenLocal :paging-androidx:publishToMavenLocal :graphql:publishToMavenLocal :realtime:publishToMavenLocal :file:publishToMavenLocal :ktor:publishToMavenLocal :opentelemetry:publishToMavenLocal :bom:publishToMavenLocal
+          ./gradlew :core:publishToMavenLocal :testing:publishToMavenLocal :sqldelight:publishToMavenLocal :compose:publishToMavenLocal :room:publishToMavenLocal :devtools:publishToMavenLocal :devtools-inspector:publishToMavenLocal :mutations:publishToMavenLocal :mutations-testing:publishToMavenLocal :mutations-sqldelight:publishToMavenLocal :mutations-drain:publishToMavenLocal :mutations-drain-meeseeks:publishToMavenLocal :mutations-conflicts:publishToMavenLocal :store5-interop:publishToMavenLocal :store5-interop-mutations:publishToMavenLocal :paging-androidx:publishToMavenLocal :graphql:publishToMavenLocal :realtime:publishToMavenLocal :file:publishToMavenLocal :ktor:publishToMavenLocal :opentelemetry:publishToMavenLocal :bom:publishToMavenLocal
           -Pkotlin.native.enableKlibsCrossCompilation=true
           -Pkotlin.apple.xcodeCompatibility.nowarn=true
           --stacktrace
@@ -848,7 +859,7 @@ jobs:
           # Published artifact ids are the Gradle project names below with this prefix.
           artifact_prefix="$(jq -er '.artifact_prefix' .github/release-manifest.json)"
 
-          modules=(core testing sqldelight compose room devtools devtools-inspector mutations mutations-testing mutations-sqldelight mutations-drain mutations-drain-meeseeks mutations-conflicts store5-interop paging-androidx graphql realtime file ktor opentelemetry bom)
+          modules=(core testing sqldelight compose room devtools devtools-inspector mutations mutations-testing mutations-sqldelight mutations-drain mutations-drain-meeseeks mutations-conflicts store5-interop store5-interop-mutations paging-androidx graphql realtime file ktor opentelemetry bom)
           suffixes=(
             ""
             -android
@@ -890,8 +901,9 @@ jobs:
                   # publishes no js/wasmJs/macos/watchOS/tvOS/linux/mingw klibs.
                   continue
                   ;;
-                store5-interop:-macosarm64|store5-interop:-watchosarm64|store5-interop:-tvosarm64|store5-interop:-mingwx64)
-                  # store5-interop ships the target subset of Store 5, which publishes no
+                store5-interop:-macosarm64|store5-interop:-watchosarm64|store5-interop:-tvosarm64|store5-interop:-mingwx64|\
+                store5-interop-mutations:-macosarm64|store5-interop-mutations:-watchosarm64|store5-interop-mutations:-tvosarm64|store5-interop-mutations:-mingwx64)
+                  # Both interop artifacts ship the target subset of Store 5, which publishes no
                   # macOS, watchOS, tvOS, or MinGW klibs.
                   continue
                   ;;
@@ -927,6 +939,12 @@ jobs:
               artifact_file="${artifact_dir}/${artifact_id}-${version}.${extension}"
               if [[ ! -f "${artifact_file}" ]]; then
                 echo "Missing consumable publication artifact: ${artifact_file}" >&2
+                failed=1
+                continue
+              fi
+              if [[ "${module}${suffix}" == "store5-interop-android" ]] \
+                && ! unzip -l "${artifact_file}" lint.jar >/dev/null; then
+                echo "Missing lint.jar, which holds the Android lint checks: ${artifact_file}" >&2
                 failed=1
                 continue
               fi

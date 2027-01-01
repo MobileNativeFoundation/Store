@@ -52,6 +52,7 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-paging-androidx` | Experimental (`@ExperimentalStoreApi`). Paging 3 interop. | alpha01 |
 | `store6-opentelemetry` | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only. | alpha01 |
 | `store6-store5-interop` | Experimental (`@ExperimentalStoreApi`). Lets Store 5 code read from a Store 6 store, and Store 6 reuse a Store 5 fetcher and source of truth. | alpha05 |
+| `store6-store5-interop-mutations` | Experimental (`@ExperimentalStoreApi`). Lets code that writes to a Store 5 `MutableStore` write through `store6-mutations`. | alpha05 |
 | `store6-ktor` | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit. | alpha01 |
 | `store6-file` | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper. | alpha01 |
 | `store6-mutations-conflicts` | Stable track from 6.0.0-alpha05. Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`. Becomes stable together with `store6-mutations`. | alpha01 |

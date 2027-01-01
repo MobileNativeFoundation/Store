@@ -3,6 +3,7 @@ package org.mobilenativefoundation.store6.mutations.drain.meeseeks
 import dev.mattramotar.meeseeks.runtime.BGTaskManager
 import dev.mattramotar.meeseeks.runtime.ScheduledTask
 import dev.mattramotar.meeseeks.runtime.TaskId
+import dev.mattramotar.meeseeks.runtime.TaskRequest
 import dev.mattramotar.meeseeks.runtime.TaskStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
@@ -59,7 +60,7 @@ public class MeeseeksDrainScheduler(
                 TaskStatus.Pending -> {
                     putTracked(
                         request.storeName,
-                        taskManager.reschedule(trackedId, taskRequest),
+                        taskManager.rescheduleOrSchedule(trackedId, taskRequest),
                     )
                     return
                 }
@@ -104,7 +105,7 @@ public class MeeseeksDrainScheduler(
         if (pending != null) {
             putTracked(
                 request.storeName,
-                taskManager.reschedule(pending.id, request.toTaskRequest()),
+                taskManager.rescheduleOrSchedule(pending.id, request.toTaskRequest()),
             )
             return
         }
@@ -113,6 +114,18 @@ public class MeeseeksDrainScheduler(
         // its worker returns, so its pass may have ended before the write behind this request.
         putTracked(request.storeName, taskManager.schedule(request.toTaskRequest()))
     }
+
+    private fun BGTaskManager.rescheduleOrSchedule(
+        id: TaskId,
+        request: TaskRequest,
+    ): TaskId =
+        try {
+            reschedule(id, request)
+        } catch (failure: IllegalStateException) {
+            // The task can finish or be cancelled, and then be deleted, after its status was read.
+            if (getTaskStatus(id) != null) throw failure
+            schedule(request)
+        }
 
     private fun ScheduledTask.matches(storeName: String): Boolean =
         runCatching {
