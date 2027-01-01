@@ -111,6 +111,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     private val beforeReaderDeliveryLockTestGate: suspend (ReaderRecord<V>) -> Unit = {},
     /** Optional deterministic gate used only by direct engine tests inside serialized delivery. */
     private val beforeReaderDeliveryTestGate: suspend () -> Unit = {},
+    /** Optional direct-test gate after a reader record was resolved and before it is delivered. */
+    private val afterReaderRecordResolutionTestGate: suspend () -> Unit = {},
     /** Optional deterministic gate used only by direct engine tests before outcome delivery. */
     private val beforeTicketOutcomeDeliveryTestGate: suspend () -> Unit = {},
     /** Optional deterministic gate before first classification of a replacement disposition. */
@@ -5319,6 +5321,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         /** Resolves and delivers one pipeline notification without leaving the delivery mutex. */
         private suspend fun deliverReaderRecordLocked(record: ReaderRecord<V>) {
             val resolution = resolveCurrentRecord(record) ?: return
+            afterReaderRecordResolutionTestGate()
             when (val resolved = resolution.record) {
                 is ReaderRecord.Failure -> emitErrorLocked(resolved.exception, fromReader = true)
                 is ReaderRecord.Row ->
@@ -5402,6 +5405,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                     completedSettledOutcome,
                     servedStaleForWatchedTicket,
                 )
+                // The deletion can have removed this row after it was resolved. Only a row that is
+                // still there came after the deletion and needs a plan.
+                val current = resolveCurrentRecord(notification)
+                val currentRow = current?.record as? ReaderRecord.Row<V>
+                if (currentRow == null || !isSameResolvedRow(row, currentRow)) {
+                    deliverConfirmedRowLocked(notification, current)
+                    return
+                }
                 serverDeletionObserved = false
             }
 
