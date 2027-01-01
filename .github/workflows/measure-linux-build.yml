@@ -1,0 +1,223 @@
+# Only for a measurement. Never merge this file.
+name: Measure Linux build memory
+'on':
+  push:
+    branches:
+    - matt.ramotar/linux-build-memory
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: measure (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+        - base
+        - stop
+        - heap
+    env:
+      GRADLE_OPTS: -Dorg.gradle.configureondemand=false
+      VARIANT: ${{ matrix.variant }}
+    defaults:
+      run:
+        shell: bash .github/measure/shell.sh {0}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: zulu
+        java-version: '17'
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v6
+    - name: Cache Kotlin/Native compiler
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.konan
+        key: ${{ runner.os }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+        restore-keys: '${{ runner.os }}-konan-
+
+          '
+    - name: Set heap
+      if: matrix.variant == 'heap'
+      shell: bash
+      run: printf "%s\n" "org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=2G" "kotlin.daemon.jvmargs=-Xmx3g" >> ~/.gradle/gradle.properties
+    - name: Grant execute permission for Gradlew
+      run: chmod +x gradlew
+    - name: Build Store6 core
+      run: './gradlew :core:build :testing:build :sqldelight:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Run Store6 quickstart
+      run: ./gradlew :quickstart:run --stacktrace
+    - name: Run Store6 sqldelight sample
+      run: ./gradlew :sqldelight-sample:run --stacktrace
+    - name: Build Store6 extension probe (seam-only consumer)
+      run: './gradlew :extension-probe:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Build Store6 compose and demo
+      run: './gradlew :compose:build :compose-demo:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Verify Compose stability of core public types
+      shell: bash
+      run: "set -euo pipefail\nreports_dir=compose-demo/build/compose-reports\n# Force a complete, non-incremental report. Kotlin incremental compilation rewrites the\n# stability report with ONLY the recompiled\
+        \ subset, and the report is an undeclared task\n# output, so neither deleting it nor editing a source guarantees a whole-module snapshot.\n# Discarding the module's build directory makes the next\
+        \ compile a full one. The demo\n# module's compilations are also opted out of the build cache (see its build.gradle.kts)\n# so this cannot be served from cache without running the compiler.\nrm\
+        \ -rf compose-demo/build\n./gradlew :compose-demo:compileKotlin --stacktrace\nif [[ \"$(find \"${reports_dir}\" -name '*-composables.txt' 2>/dev/null | wc -l | tr -d ' ')\" -eq 0 ]]; then\n  echo\
+        \ \"ERROR: no composables report under ${reports_dir}\" >&2\n  echo \"The compose metrics wiring in compose-demo/build.gradle.kts was removed or renamed.\" >&2\n  exit 1\nfi\n# All reports are concatenated\
+        \ (deterministic; probes exist only in the main compilation,\n# so tier counts stay exact regardless of how many reports the plugin writes \u2014 the test\n# compilation writes a separate, empty\
+        \ *_test-composables.txt and never clobbers it).\n#\n# Every probe parameter must be rendered EXPLICITLY `stable`. Asserting the mere absence\n# of `unstable` would pass silently on the compiler's\
+        \ third rendering \u2014 a bare, unprefixed\n# `value: X` line, which it emits for unknown/runtime stability.\n#\n# iface_strict=1 asserts that the shipped conf renders every probe parameter stable,\n\
+        # including the interface-typed and generic ones. Set it to 0 only if a toolchain bump\n# makes interface-typed parameters unprovable, which downgrades the iface tier to\n# skippable-only and reports\
+        \ the residual instead of failing.\nfind \"${reports_dir}\" -name '*-composables.txt' | sort | xargs cat | awk -v iface_strict=1 '\n  /fun / {\n    tier = 0\n    if ($0 ~ /ProbeStrict/) { tier =\
+        \ 1; strict += 1 }\n    else if ($0 ~ /ProbeIface/) { tier = 2; iface += 1 }\n    if (tier > 0 && $0 !~ /skippable/) { print \"NOT SKIPPABLE: \" $0; bad = 1 }\n    next\n  }\n  /^\\)/ { tier = 0;\
+        \ next }\n  tier > 0 {\n    if ($1 != \"stable\") {\n      label = (tier == 1) ? \"strict\" : \"iface\"\n      if (tier == 1 || iface_strict) {\n        print \"PARAM NOT STABLE (\" label \" tier):\
+        \ \" $0\n        bad = 1\n      } else {\n        print \"INFO: non-stable iface-tier param (allowed when iface_strict=0): \" $0\n      }\n    }\n  }\n  END {\n    if (strict != 8) { print \"Expected\
+        \ 8 ProbeStrict composables, found \" strict + 0; exit 1 }\n    if (iface != 5) { print \"Expected 5 ProbeIface composables, found \" iface + 0; exit 1 }\n    exit bad + 0\n  }\n'\n"
+    - name: Build Store6 Room adapter
+      run: './gradlew :room:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Run Store6 Room sample
+      run: ./gradlew :room-sample:run --stacktrace
+    - name: Build Store6 benchmarks
+      run: ./gradlew :benchmarks:build --stacktrace
+    - name: Build Store6 devtools modules and demo
+      run: './gradlew :devtools:build :devtools-inspector:build :devtools-demo:build :devtools-demo-android:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true
+        --stacktrace
+
+        '
+    - name: Build Store6 mutations
+      run: './gradlew :mutations:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Run Store6 mutations quickstart
+      run: ./gradlew :mutations-quickstart:run --stacktrace
+    - name: "Census \u2014 default jvmTest must execute exactly the non-Lincheck suites"
+      shell: bash
+      run: 'set -euo pipefail
+
+        expected=$(( $(find mutations/src/commonTest mutations/src/jvmTest -name ''*Test.kt'' | wc -l | tr -d '' '') - 1 ))
+
+        executed=$(find mutations/build/test-results/jvmTest -name ''TEST-*.xml'' | wc -l | tr -d '' '')
+
+        echo "expected=${expected} executed=${executed}"
+
+        [ "${expected}" -eq "${executed}" ]
+
+        '
+    - name: Build Store6 mutation journal support
+      run: './gradlew :mutations-testing:build :mutations-sqldelight:build :mutations-conflicts:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Test the Kotlin half of the Swift package
+      run: ./gradlew :store6-swift:jvmTest --stacktrace
+    - name: Build Store6 mutations-drain
+      run: './gradlew :mutations-drain:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Run Store6 mutations-drain sample
+      run: ./gradlew :mutations-drain-sample:run --stacktrace
+    - name: Build Store6 mutations-drain-meeseeks
+      run: './gradlew :mutations-drain-meeseeks:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Build Store6 paging-androidx
+      run: './gradlew :paging-androidx:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Run Store6 paging sample
+      run: ./gradlew :paging-androidx-sample:run --stacktrace
+    - name: Build Store6 graphql
+      run: './gradlew :graphql:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Run Store6 graphql sample
+      run: ./gradlew :graphql-sample:run --stacktrace
+    - name: Build Store6 realtime
+      run: './gradlew :realtime:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Run Store6 realtime sample
+      run: ./gradlew :realtime-sample:run --stacktrace
+    - name: Build Store6 store5-interop
+      run: './gradlew :store5-interop:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Build Store6 store5-interop-mutations
+      run: './gradlew :store5-interop-mutations:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Build Store6 file adapter
+      run: './gradlew :file:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Run Store6 file sample
+      run: ./gradlew :file-sample:run --stacktrace
+    - name: Build Store6 ktor
+      run: './gradlew :ktor:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Run Store6 ktor sample
+      run: ./gradlew :ktor-sample:run --stacktrace
+    - name: Build Store6 opentelemetry
+      run: './gradlew :opentelemetry:build -Pkotlin.native.enableKlibsCrossCompilation=true -Pkotlin.apple.xcodeCompatibility.nowarn=true --stacktrace
+
+        '
+    - name: Run Store6 opentelemetry sample
+      run: ./gradlew :opentelemetry-sample:run --stacktrace
+    - name: Reject core-internal access from extension modules
+      shell: bash
+      run: "set -euo pipefail\nstatus=0\n# The SQLDelight adapters and the mutation journal join one transaction through API that is\n# public only because Kotlin has no visibility between modules.\ninternal_api_modules=\"\
+        \ sqldelight mutations mutations-sqldelight \"\nfor module in extension-probe testing sqldelight compose compose-demo room benchmarks devtools devtools-inspector devtools-demo devtools-demo/android\
+        \ mutations mutations-quickstart mutations-testing mutations-sqldelight mutations-crash-test mutations-crash-test/android mutations-drain mutations-drain/sample mutations-drain-meeseeks mutations-conflicts\
+        \ store5-interop store5-interop-mutations paging-androidx paging-androidx/sample graphql graphql/sample realtime realtime/sample file file/sample ktor ktor/sample opentelemetry opentelemetry/sample\
+        \ store6-swift; do\n  source_dir=\"${module}/src\"\n  if [[ ! -d \"${source_dir}\" ]]; then\n    echo \"ERROR: expected extension source directory is missing: ${source_dir}\" >&2\n    status=1\n\
+        \    continue\n  fi\n  pattern='InternalStoreApi|org[.]mobilenativefoundation[.]store6[.]core[.]internal'\n  if [[ \"${internal_api_modules}\" == *\" ${module} \"* ]]; then\n    pattern='org[.]mobilenativefoundation[.]store6[.]core[.]internal'\n\
+        \  fi\n  if grep -rnE \"${pattern}\" \"${source_dir}\"; then\n    echo \"ERROR: ${module} accesses core internals\" >&2\n    status=1\n  else\n    grep_status=$?\n    if [[ \"${grep_status}\" -ne\
+        \ 1 ]]; then\n      echo \"ERROR: grep failed for ${source_dir} with status ${grep_status}\" >&2\n      status=1\n    fi\n  fi\ndone\nexit \"${status}\"\n"
+    - name: Verify core seam inventory
+      shell: bash
+      run: "set -euo pipefail\nseam_dir=\"core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/seam\"\nexpected=(\n  AcknowledgementTransaction.kt\n  Bookkeeper.kt\n  Fetcher.kt\n  FetcherResult.kt\n\
+        \  FreshnessEvidence.kt\n  FreshnessValidator.kt\n  KeyEvents.kt\n  Overlay.kt\n  SourceAdoption.kt\n  SourceOfTruth.kt\n  StoreResults.kt\n  StoreRuntime.kt\n  StoreTelemetry.kt\n  StoreWriteHandle.kt\n\
+        \  TransactionParticipant.kt\n  TransactionalSourceOfTruth.kt\n  WallClock.kt\n)\ndiff -u \\\n  <(printf '%s\\n' \"${expected[@]}\" | LC_ALL=C sort) \\\n  <(LC_ALL=C ls -1A \"${seam_dir}\" | LC_ALL=C\
+        \ sort)\n"
+    - name: Enforce the TD-8 primitive whitelist and single-writer residence
+      shell: bash
+      run: "set -euo pipefail\nstatus=0\nbanned_regex='(^|[^[:alnum:]_])(runBlocking|GlobalScope|atomicfu|Channel|actor)([^[:alnum:]_]|$)|kotlinx[.]coroutines[.]channels[.][*]'\nshopt -s nullglob\nproduction_source_dirs=(core/src/*Main\
+        \ testing/src/*Main sqldelight/src/*Main compose/src/*Main room/src/*Main devtools/src/*Main devtools-inspector/src/*Main mutations/src/*Main mutations-testing/src/*Main mutations-sqldelight/src/*Main\
+        \ mutations-drain/src/*Main mutations-drain-meeseeks/src/*Main mutations-conflicts/src/*Main store5-interop/src/*Main store5-interop-mutations/src/*Main paging-androidx/src/*Main graphql/src/*Main\
+        \ realtime/src/*Main file/src/*Main ktor/src/*Main opentelemetry/src/*Main)\nfor source_dir in \"${production_source_dirs[@]}\"; do\n  [[ -d \"${source_dir}\" ]] || continue\n  if grep -rnE --include='*.kt'\
+        \ \"${banned_regex}\" \"${source_dir}\"; then\n    echo \"ERROR: banned concurrency primitive found in ${source_dir}\" >&2\n    status=1\n  else\n    grep_status=$?\n    if [[ \"${grep_status}\"\
+        \ -ne 1 ]]; then\n      echo \"ERROR: grep failed for ${source_dir} with status ${grep_status}\" >&2\n      status=1\n    fi\n  fi\ndone\nkey_engine=\"core/src/commonMain/kotlin/org/mobilenativefoundation/store6/core/internal/KeyEngine.kt\"\
+        \npython3 - \"${key_engine}\" <<'PY' || status=1\nimport re\nimport sys\nfrom pathlib import Path\n\nassignment = re.compile(r\"\\bresidence\\s*\\.\\s*value\\s*=(?!=)\")\n\n\ndef mask_non_code(source:\
+        \ str) -> str:\n    output: list[str] = []\n    state = \"code\"\n    block_depth = 0\n    index = 0\n\n    def mask(text: str) -> None:\n        output.extend(char if char in \"\\r\\n\" else \"\
+        \ \" for char in text)\n\n    while index < len(source):\n        if state == \"code\":\n            if source.startswith(\"//\", index):\n                mask(source[index:index + 2])\n       \
+        \         index += 2\n                state = \"line-comment\"\n            elif source.startswith(\"/*\", index):\n                mask(source[index:index + 2])\n                index += 2\n  \
+        \              block_depth = 1\n                state = \"block-comment\"\n            elif source.startswith('\"\"\"', index):\n                mask(source[index:index + 3])\n                index\
+        \ += 3\n                state = \"raw-string\"\n            elif source[index] == '\"':\n                mask(source[index])\n                index += 1\n                state = \"string\"\n   \
+        \         elif source[index] == \"'\":\n                mask(source[index])\n                index += 1\n                state = \"char\"\n            else:\n                output.append(source[index])\n\
+        \                index += 1\n        elif state == \"line-comment\":\n            mask(source[index])\n            if source[index] == \"\\n\":\n                state = \"code\"\n            index\
+        \ += 1\n        elif state == \"block-comment\":\n            if source.startswith(\"/*\", index):\n                mask(source[index:index + 2])\n                index += 2\n                block_depth\
+        \ += 1\n            elif source.startswith(\"*/\", index):\n                mask(source[index:index + 2])\n                index += 2\n                block_depth -= 1\n                if block_depth\
+        \ == 0:\n                    state = \"code\"\n            else:\n                mask(source[index])\n                index += 1\n        elif state in (\"string\", \"char\"):\n            delimiter\
+        \ = '\"' if state == \"string\" else \"'\"\n            if source[index] == \"\\\\\":\n                end = min(index + 2, len(source))\n                mask(source[index:end])\n              \
+        \  index = end\n            else:\n                closing = source[index] == delimiter\n                mask(source[index])\n                index += 1\n                if closing:\n          \
+        \          state = \"code\"\n        elif state == \"raw-string\":\n            if source.startswith('\"\"\"', index):\n                mask(source[index:index + 3])\n                index += 3\n\
+        \                state = \"code\"\n            else:\n                mask(source[index])\n                index += 1\n\n    if state not in (\"code\", \"line-comment\"):\n        raise ValueError(f\"\
+        unterminated Kotlin lexical state: {state}\")\n    return \"\".join(output)\n\n\nsource_path = Path(sys.argv[1])\ntry:\n    source = source_path.read_text(encoding=\"utf-8\")\n    raw_count = len(assignment.findall(source))\n\
+        \    code_count = len(assignment.findall(mask_non_code(source)))\nexcept (OSError, UnicodeError, ValueError) as error:\n    print(f\"ERROR: writer audit failed for {source_path}: {error}\", file=sys.stderr)\n\
+        \    raise SystemExit(1)\n\nif raw_count != 1 or code_count != 1:\n    print(\n        f\"ERROR: expected exactly one raw and one code-level residence.value \"\n        f\"assignment in {source_path};\
+        \ raw_count={raw_count}, code_count={code_count}\",\n        file=sys.stderr,\n    )\n    raise SystemExit(1)\nprint(\n    f\"Verified residence.value assignment counts in {source_path}: \"\n  \
+        \  f\"raw_count={raw_count}, code_count={code_count}\"\n)\nPY\nexit \"${status}\"\n"
+    - name: JS lock-discipline canary (full conformance suite on the JS lane)
+      run: ./gradlew :core:jsNodeTest :testing:jsNodeTest :mutations:jsNodeTest :mutations-testing:jsNodeTest :mutations-drain:jsNodeTest :mutations-conflicts:jsNodeTest :store5-interop:jsNodeTest :store5-interop-mutations:jsNodeTest
+        :paging-androidx:jsNodeTest :graphql:jsNodeTest :realtime:jsNodeTest :file:jsNodeTest :ktor:jsNodeTest --stacktrace
