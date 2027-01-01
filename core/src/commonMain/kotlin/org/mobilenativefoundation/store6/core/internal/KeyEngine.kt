@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -3179,19 +3180,20 @@ internal class KeyEngine<K : StoreKey, V : Any>(
     /** Coherent state/residence snapshot used at public delivery boundaries. */
     private suspend fun residenceSnapshot(): ResidenceSnapshot<V> {
         val status = readStatus()
-        return stateLock.withLock {
-            ResidenceSnapshot(
-                state = mutableState.value,
-                envelope = residence.value,
-                confirmedWriterEnvelope = rawCommitResolution?.envelope,
-                revision = residenceRevision,
-                status = status,
-                nowEpochMillis = wallClock.nowEpochMillis(),
-                projectionBase = projectionBaseLocked(residence.value, residenceRevision),
-                needsReread = residenceNeedsRereadLocked(),
-            )
-        }
+        return stateLock.withLock { residenceSnapshotLocked(status) }
     }
+
+    private fun residenceSnapshotLocked(status: KeyStatus?): ResidenceSnapshot<V> =
+        ResidenceSnapshot(
+            state = mutableState.value,
+            envelope = residence.value,
+            confirmedWriterEnvelope = rawCommitResolution?.envelope,
+            revision = residenceRevision,
+            status = status,
+            nowEpochMillis = wallClock.nowEpochMillis(),
+            projectionBase = projectionBaseLocked(residence.value, residenceRevision),
+            needsReread = residenceNeedsRereadLocked(),
+        )
 
     /** Distinguishes a newer semantic residence from a same-envelope reader replay. */
     @Suppress("UNCHECKED_CAST")
@@ -3597,6 +3599,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             }
         private var satisfiedRevision: Long? = null
         private var terminalFailedDemand: FetchTicket? = null
+
+        /** The fetch whose error the stream reported last, until it shows an up to date value. */
+        private val failedFetch = MutableStateFlow<FetchTicket?>(null)
         private var suppressMissingUntilReaderRecovery = startupReaderFailure != null
         private var serverDeletionObserved = false
         private var lastDataFingerprint: DataFingerprint<V>? = null
@@ -3629,6 +3634,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private val pendingFailureHandoffs = ArrayDeque<SettledTicketHandoff>()
         private var ticketLaunchBaseline: TicketLaunchBaselineEntry<V>? = null
 
+        /** The stale epoch at the launch of the newest fetch that this stream requested. */
+        private var requestedEpoch = 0L
+
         private suspend fun sendLocked(result: StoreResult<V>) {
             producer.send(result)
             lastRefreshingResult = null
@@ -3640,6 +3648,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 is StoreResult.Loading, is StoreResult.Revalidated -> showsStaleValue = false
                 is StoreResult.Error -> Unit
             }
+            val isUpToDate =
+                result is StoreResult.Revalidated ||
+                    (result is StoreResult.Data && !result.isStale && result.origin != Origin.OVERLAY)
+            if (isUpToDate) failedFetch.value = null
         }
 
         /** Sends [data], which reports that [fetch] is in flight unless [fetch] is `null`. */
@@ -3941,6 +3953,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             baseline: TicketLaunchBaseline<V>,
         ) {
             ticketLaunchBaseline = TicketLaunchBaselineEntry(ticket, baseline)
+            requestedEpoch = maxOf(requestedEpoch, ticket.staleEpochAtLaunch)
         }
 
         /**
@@ -4247,10 +4260,15 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 replacementClassification@ while (!initialPublicDeliveryCompleted) {
                     val candidate = effectiveTicket ?: break
                     if (candidate === ticket && observedOuterOutcome != null) break
-                    snapshot = residenceSnapshot()
+                    val status = readStatus()
+                    // Under one lock, so that no commit can land between the two reads.
+                    val disposition =
+                        stateLock.withLock {
+                            snapshot = residenceSnapshotLocked(status)
+                            candidate.disposition.value
+                        }
                     collectorPlan = collectorPlanFor(snapshot, memoryEnvelope, memoryRevision)
                     plan = collectorPlan.plan
-                    val disposition = candidate.disposition.value
                     if (disposition is FetchDisposition.InFlight) break
                     val originalServableBaseline =
                         candidate === ticket &&
@@ -5004,6 +5022,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         ) {
             if (initialTicket != null) {
                 watchedTicket = initialTicket
+                requestedEpoch = maxOf(requestedEpoch, initialTicket.staleEpochAtLaunch)
                 if (initialPlan !is FetchPlan.Skip) {
                     lastRevalidationRequestedRevision = initialTicket.requestRevision
                 }
@@ -5015,6 +5034,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             }
             startProjectionObserver()
             ageLimit?.let { limit -> producer.launch { refetchExpiredValues(limit) } }
+            if (ageLimit == null && freshness != Freshness.LocalOnly) {
+                producer.launch { reportLaterConfirmations() }
+            }
             producer.launch {
                 initialTicket?.let { ticket ->
                     val outcome = awaitTicketOutcome(ticket)
@@ -5024,8 +5046,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         reportFetchEndLocked()
                     }
                 }
-                state.staleEpochsAfter(planningEpoch).collect {
+                state.staleEpochsAfter(planningEpoch).collect { epoch ->
                     mutex.withLock {
+                        // The last fetch has ended. If it began after the invalidation, it answered it.
+                        if (watchedTicket == null && epoch <= requestedEpoch) return@withLock
                         serverDeletionObserved = false
                         requestAndDeliverLocked(
                             forceRequest = true,
@@ -5033,6 +5057,32 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         )
                     }
                 }
+            }
+        }
+
+        /**
+         * After a failed fetch, reports that another caller's later fetch has confirmed the value.
+         * The source reports no row for a "not modified" answer, so without this the error would
+         * stay the last result. A `MaxAge` stream does this in [refetchExpiredValues].
+         */
+        private suspend fun reportLaterConfirmations() {
+            failedFetch.collectLatest { failed ->
+                if (failed != null) residence.collectLatest { reportConfirmation(it, failed) }
+            }
+        }
+
+        private suspend fun reportConfirmation(envelope: ValueEnvelope<V>?, failed: FetchTicket) {
+            val confirmed = envelope?.directRevalidationOwner ?: return
+            if (!envelope.isSavedAfter(failed.lastSaveAtLaunch)) return
+            confirmed.outcome.join()
+            if (confirmed.outcome.isCancelled) return
+            if (confirmed.outcome.await() !is FetchOutcome.Revalidated) return
+            mutex.withLock {
+                if (failedFetch.value !== failed || residence.value !== envelope) return@withLock
+                if (publicHasValue && lastDataFingerprint?.envelope === envelope) return@withLock
+                // The error can have replaced the value, so the collector needs it again.
+                if (!publicHasValue) lastSentValue = null
+                watchEndedFetchLocked(envelope)
             }
         }
 
@@ -5594,6 +5644,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             while (pendingFailureHandoffs.isNotEmpty()) {
                 val handoff = pendingFailureHandoffs.removeFirst()
                 surfaceTerminalOutcomeLocked(handoff.outcome, handoff.servedStale)
+                failedFetch.value = handoff.ticket
             }
         }
 
@@ -6130,6 +6181,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
                 is FetchOutcome.Failed -> {
                     surfaceTerminalOutcomeLocked(outcome, servedStaleForTicket)
+                    failedFetch.value = ticket
                     val snapshot = residenceSnapshot()
                     if (residenceAdvancedFrom(ticket, snapshot)) {
                         requestAndDeliverLocked(forceRequest = false)

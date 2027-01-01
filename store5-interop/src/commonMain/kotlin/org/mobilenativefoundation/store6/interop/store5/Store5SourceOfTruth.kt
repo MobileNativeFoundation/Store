@@ -4,8 +4,10 @@ package org.mobilenativefoundation.store6.interop.store5
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.flow.update
@@ -36,19 +39,31 @@ import org.mobilenativefoundation.store.store5.SourceOfTruth as Store5SourceOfTr
  *
  * Requirements for this source of truth:
  *
- * - **A row must read back equal to the value that was written, as soon as the write returns.** Store 5
- *   has no such rule. Store 6 treats a different row as a change by other code, and it fetches again
- *   after such a change, without end. So the value type needs structural equality, [local] must keep
- *   every field that the reader returns, and the reader must not add data from another table. Combine
- *   such data with the store's stream instead. If a key is being read and its new row reads back
- *   different, the write throws [Store5SourceOfTruth.WriteException] although the row was saved. Open
- *   streams that show stale values then emit the error and the saved row, and do not fetch again for
- *   that row. The same happens if other code changes the row in the moment between the write and this
- *   check. After two such writes in a row, open streams also do not show changes by other code until a
- *   write or delete of the key succeeds.
+ * - Rows need structural equality, as in a data class. If two reads of an unchanged row are not equal,
+ *   the adapter compares the results of [local]. Open streams then show a change in a field that [local]
+ *   drops only after the next write of the key. If the results of [local] are not equal either, each
+ *   emission of the reader looks like a change by other code, and the store can fetch again after each of
+ *   them.
+ * - Saving one key must not change the rows of other keys, for example through a column that shows the
+ *   last write of the whole table. Two open streams of such keys fetch again and again.
+ * - Use it in one Store 6 store only. Open streams of the same key in two such stores can fetch again and
+ *   again.
+ * - If the reader returns rows from a cache, the cache must be updated within 100 milliseconds of a write.
+ *   Otherwise an open stream can show the old row again, and it can fetch again and again.
+ * - A row must not contain a value that changes without a write, such as the current time. Otherwise the
+ *   store can fetch again each time the reader emits the row.
  * - The reader must emit `null` if there is no row.
  * - It needs a `delete` and a `deleteAll` function. Both are optional in Store 5, which ignores a
  *   delete without them. The row then comes back with the next read.
+ *
+ * A row can read back different from the value that was written, for example because a column rounds a
+ * field or because the reader adds data from another table. Open streams can then show the written
+ * value for a moment before the row. If the row is the same as before the write, or if the key is
+ * written again within that time, they show it until about 100 milliseconds after the last write. If
+ * the reader returns no row after a write, for example because its query hides it, open streams keep
+ * the written value. They can therefore also miss a deletion by other code in the first 100
+ * milliseconds after a write. A later change of the row is a change by other code, also if it comes
+ * from another table, so the store emits it and fetches again.
  *
  * Both kinds of Store 5 reader work, `reader` and `nonFlowReader`. Changes made through this adapter
  * always reach its readers. A change made elsewhere, for example by a DAO, reaches them only if the
@@ -65,7 +80,8 @@ import org.mobilenativefoundation.store.store5.SourceOfTruth as Store5SourceOfTr
  * @param namespace the namespace of every key that this adapter accepts
  * @param key maps the key of the Store 6 store to the key of this source of truth
  * @param local converts a value of the store to the type that this source of truth writes, like
- * `Converter.fromOutputToLocal` in Store 5
+ * `Converter.fromOutputToLocal` in Store 5. The adapter also uses it to compare rows, so it must
+ * accept each row that the reader returns and must not have side effects.
  */
 @ExperimentalStoreApi
 public fun <Key : Any, Local : Any, K : StoreKey, V : Any> Store5SourceOfTruth<Key, Local, V>.asStore6SourceOfTruth(
@@ -80,9 +96,10 @@ public fun <Key : Any, Local : Any, K : StoreKey, V : Any> Store5SourceOfTruth<K
  *
  * A row from the Store 5 reader can therefore repeat a mutation that a collection already emitted, or
  * be older than it. A collection drops a row that equals its last emission. For any other row it reads
- * the source again and emits that result, and it waits while a mutation runs.
+ * the source again and emits that result, and it waits while a mutation runs. It also reads the source
+ * after each mutation, because the source can save another row than the written value.
  */
-@OptIn(ExperimentalStoreApi::class)
+@OptIn(ExperimentalStoreApi::class, ExperimentalCoroutinesApi::class)
 private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V : Any>(
     private val source: Store5SourceOfTruth<Key, Local, V>,
     private val namespace: StoreNamespace,
@@ -93,14 +110,6 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
         val value: V?,
     )
 
-    /** A write that was saved, but whose [row] did not read back equal to the [written] value. */
-    private class Rejected<V>(
-        val written: V,
-        val row: V?,
-        /** Whether the write before this one was rejected too. */
-        val again: Boolean,
-    )
-
     /** What the readers of one key know about mutations. Every change creates a new instance. */
     private class Mutations<V>(
         val running: Boolean = false,
@@ -109,8 +118,6 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
         val row: V? = null,
         /** Counts the mutations that failed. */
         val failed: Long = 0L,
-        /** The last rejected write, or `null` if a later mutation was applied. */
-        val rejected: Rejected<V>? = null,
     )
 
     private class ActiveKey<Key : Any, V : Any>(
@@ -119,30 +126,16 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
         var readers: Int = 0
         val mutations = MutableStateFlow(Mutations<V>())
 
-        /** Whether a write was rejected since the first of the current readers started. */
-        val rejectedForReaders = MutableStateFlow(false)
-
         fun started() {
-            mutations.update { Mutations(running = true, it.applied, it.row, it.failed, it.rejected) }
+            mutations.update { Mutations(running = true, it.applied, it.row, it.failed) }
         }
 
         fun applied(row: V?) {
-            mutations.update { Mutations(running = false, it.applied + 1L, row, it.failed, rejected = null) }
+            mutations.update { Mutations(running = false, it.applied + 1L, row, it.failed) }
         }
 
         fun failed() {
-            mutations.update { Mutations(running = false, it.applied, it.row, it.failed + 1L, it.rejected) }
-        }
-
-        fun rejected(
-            written: V,
-            row: V?,
-        ) {
-            rejectedForReaders.value = true
-            mutations.update {
-                val rejected = Rejected(written, row, again = it.rejected != null)
-                Mutations(running = true, it.applied, it.row, it.failed, rejected)
-            }
+            mutations.update { Mutations(running = false, it.applied, it.row, it.failed + 1L) }
         }
     }
 
@@ -153,6 +146,11 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
 
         class FromSource<V>(
             val row: V?,
+        ) : Signal<V>
+
+        /** [mutations] did not change for [WAIT_MILLIS]. */
+        class Waited<V>(
+            val mutations: Mutations<V>,
         ) : Signal<V>
     }
 
@@ -176,13 +174,25 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
         val subscribed = CompletableDeferred<Unit>()
         var last: Row<V>? = null
         var seen: Mutations<V>? = null
-        var mustCheck = false
-        // A rejected write after which other code changed the row. Its rows are ordinary rows again.
-        var released: Rejected<V>? = null
+        // Whether the source reported another row, or can have changed it in a mutation that failed.
+        var reported = false
+        // The last mutation, until a check shows what the source really saved.
+        var unchecked: Unchecked<V>? = null
+        // Whether the source had no row right after the last write.
+        var missing = false
+        var waited: Mutations<V>? = null
+        // The store reads a row back after a save. A value that is written before the source reported a row
+        // must not look like that row, so it is not emitted. A value that is written later is emitted at
+        // once, because constant writes could otherwise delay the first row without end.
+        var hasRow = false
+        var hasEmitted = false
 
         suspend fun emitRow(row: V?) {
             last = Row(row)
-            emit(row)
+            if (hasRow) {
+                hasEmitted = true
+                emit(row)
+            }
         }
 
         merge<Signal<V>>(
@@ -191,6 +201,10 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
             flow {
                 subscribed.await()
                 emitAll(rows(active.sourceKey).map { Signal.FromSource(it) })
+            },
+            active.mutations.mapLatest {
+                delay(WAIT_MILLIS)
+                Signal.Waited(it)
             },
         ).collect { signal ->
             when (signal) {
@@ -202,59 +216,107 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
                         subscribed.complete(Unit)
                     } else {
                         // One signal can stand for several mutations.
-                        if (mutations.applied > previous.applied) emitRow(mutations.row)
+                        if (mutations.applied > previous.applied) {
+                            val isOnly = unchecked == null && mutations.applied == previous.applied + 1L
+                            unchecked = Unchecked(before = last.takeIf { isOnly })
+                            emitRow(mutations.row)
+                        }
                         // A mutation that failed can still have changed the row.
-                        if (mutations.failed > previous.failed) mustCheck = true
+                        if (mutations.failed > previous.failed) reported = true
                     }
                 }
-                is Signal.FromSource ->
+                is Signal.FromSource -> {
+                    hasRow = true
                     if (last == null) {
                         emitRow(signal.row)
                     } else if (signal.row != last?.value) {
-                        mustCheck = true
+                        reported = true
+                    } else {
+                        missing = false
                     }
+                }
+                is Signal.Waited -> waited = signal.mutations
             }
 
-            if (!mustCheck || last == null) return@collect
+            val shown = last
+            if (!hasRow || shown == null || !reported && unchecked == null) return@collect
             // A newer state is a signal that is still on its way. It runs this check again.
             val settled = active.mutations.value
             if (settled.running || settled !== seen) return@collect
-            val current = readRow(active.sourceKey)
+            val check =
+                try {
+                    check(active, shown.value, unchecked, missing, mustWait = waited !== settled)
+                } catch (failure: Store5SourceOfTruth.ReadException) {
+                    // The source did not report a change, so the written value stays if a second try fails too.
+                    if (reported) throw failure
+                    if (waited === settled) Check.Keep() else Check.Wait()
+                }
+            // A mutation can have started during these reads.
             if (active.mutations.value !== settled) return@collect
-            val rejected = settled.rejected
-            val hide =
-                current != last?.value &&
-                    rejected != null &&
-                    rejected !== released &&
-                    isRejected(active, rejected, current)
-            // That read the source again, so a mutation can have started since the check above.
-            if (active.mutations.value !== settled) return@collect
-            mustCheck = false
-            if (current == last?.value) return@collect
-            if (hide) {
-                last = Row(current)
-            } else {
-                released = rejected
-                emitRow(current)
-            }
+            if (check is Check.Wait) return@collect
+            reported = false
+            unchecked = null
+            missing = check is Check.Missing
+            if (check is Check.Emit) emitRow(check.row) else if (!hasEmitted) emitRow(last?.value)
         }
     }
 
     /**
-     * Returns whether [row] belongs to a rejected write. Such a row must not reach the store, which
-     * would fetch and write again. The written value itself can arrive if the source reports it late.
-     * If the type has no equality, two reads of one row differ. After two rejected writes in a row, the
-     * source breaks the rule in a way that can produce any row, so every row counts as rejected.
+     * A mutation that no check followed yet. [before] is the row that the source had before it. It is
+     * `null` if that row is not known, because there were several mutations or no row was shown before.
      */
-    private suspend fun isRejected(
+    private class Unchecked<V>(
+        val before: Row<V>?,
+    )
+
+    private sealed interface Check<V> {
+        class Emit<V>(
+            val row: V?,
+        ) : Check<V>
+
+        /** The source saved no row for the last write. */
+        class Missing<V> : Check<V>
+
+        class Keep<V> : Check<V>
+
+        /** Check again when the source had time to report the row of the last write. */
+        class Wait<V> : Check<V>
+    }
+
+    /**
+     * Compares the row of the source with the one that is [shown]. The store takes the first other row
+     * after a write for the row of that write. It takes each later one, and a missing row, for a change by
+     * other code and fetches again. If that fetch leads to another such row, the fetches never end.
+     */
+    private suspend fun check(
         active: ActiveKey<Key, V>,
-        rejected: Rejected<V>,
-        row: V?,
-    ): Boolean =
-        rejected.again ||
-            row == rejected.row ||
-            row == rejected.written ||
-            row != readRow(active.sourceKey)
+        shown: V?,
+        unchecked: Unchecked<V>?,
+        missing: Boolean,
+        mustWait: Boolean,
+    ): Check<V> {
+        val row = readRow(active.sourceKey)
+        if (row == shown) return Check.Keep()
+        // Two reads of a row are never equal if its class has no equality.
+        val comparable = row == readRow(active.sourceKey)
+        if (unchecked == null) {
+            if (row == null && missing) return Check.Missing()
+            val isRepeated = !comparable && isSameLocal(row, shown)
+            return if (isRepeated) Check.Keep() else Check.Emit(row)
+        }
+        val before = unchecked.before
+        val isOld = before == null || row == before.value || !comparable && isSameLocal(row, before.value)
+        // An old row means that the mutation left it as it was, or that the source is a cache that still
+        // has to be updated.
+        if (isOld && mustWait && !isSameLocal(row, shown)) return Check.Wait()
+        return if (row == null) Check.Missing() else Check.Emit(row)
+    }
+
+    /** Returns whether both rows exist and the source would save the same for them. */
+    private fun isSameLocal(
+        first: V?,
+        second: V?,
+    ): Boolean = first != null && second != null && toLocal(first) == toLocal(second)
 
     override suspend fun write(
         key: K,
@@ -273,39 +335,8 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
                 throw failure as? Store5SourceOfTruth.WriteException
                     ?: Store5SourceOfTruth.WriteException(sourceKey, local, failure)
             }
-            read(id)?.let { active ->
-                if (!readsBack(active, value)) {
-                    throw Store5SourceOfTruth.WriteException(sourceKey, local, changedRowFailure(sourceKey))
-                }
-            }
         }
     }
-
-    /**
-     * Returns whether the source still has [value] after a write. If not, it marks the row as rejected,
-     * because an open stream would otherwise fetch and write without end.
-     */
-    private suspend fun readsBack(
-        active: ActiveKey<Key, V>,
-        value: V,
-    ): Boolean {
-        val row =
-            try {
-                readRow(active.sourceKey)
-            } catch (_: Store5SourceOfTruth.ReadException) {
-                // The write itself succeeded. The reader reports the failed read.
-                return true
-            }
-        if (row != value) active.rejected(written = value, row = row)
-        return row == value
-    }
-
-    private fun changedRowFailure(sourceKey: Key) =
-        IllegalStateException(
-            "The Store 5 source of truth saved the value for the key $sourceKey, but the row reads back " +
-                "different from it. Store 6 would fetch again after every such write. Make the reader " +
-                "return a value that equals the written one.",
-        )
 
     override suspend fun delete(key: K) {
         requireNamespace(key)
@@ -350,7 +381,6 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
                 // This includes readers that started during the mutation. They may have read the old
                 // row, and a one shot reader does not read again.
                 matching(id).forEach { it.applied(row) }
-                forgetUnread(id)
             }
         }
     }
@@ -358,17 +388,6 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
     private suspend fun matching(id: String?): List<ActiveKey<Key, V>> =
         activeKeysLock.withLock {
             if (id == null) activeKeys.values.toList() else listOfNotNull(activeKeys[id])
-        }
-
-    /** Returns the key with [id] if it has a reader. */
-    private suspend fun read(id: String): ActiveKey<Key, V>? =
-        activeKeysLock.withLock { activeKeys[id]?.takeIf { it.readers > 0 } }
-
-    /** Drops the mark of a rejected write for keys without a reader, because a later mutation succeeded. */
-    private suspend fun forgetUnread(id: String?) =
-        activeKeysLock.withLock {
-            val ids = if (id == null) activeKeys.keys.toList() else listOf(id)
-            ids.forEach { if (activeKeys[it]?.readers == 0) activeKeys.remove(it) }
         }
 
     private suspend fun readRow(sourceKey: Key): V? = rows(sourceKey).first()
@@ -391,23 +410,16 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
         sourceKey: Key,
     ): ActiveKey<Key, V> =
         activeKeysLock.withLock {
-            activeKeys.getOrPut(id) { ActiveKey(sourceKey) }.also {
-                if (it.readers == 0) it.rejectedForReaders.value = false
-                it.readers += 1
-            }
+            activeKeys.getOrPut(id) { ActiveKey(sourceKey) }.also { it.readers += 1 }
         }
 
-    /**
-     * Store 6 replaces its reader after a write that failed. The next reader still has to know about a
-     * rejected write, so the key stays until that reader stops too.
-     */
     private suspend fun unregister(
         id: String,
         active: ActiveKey<Key, V>,
     ) {
         activeKeysLock.withLock {
             active.readers -= 1
-            if (active.readers == 0 && !active.rejectedForReaders.value) activeKeys.remove(id)
+            if (active.readers == 0) activeKeys.remove(id)
         }
     }
 
@@ -416,5 +428,10 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
             "The key ${key.canonicalId()} has the namespace ${key.namespace.value}, but this adapter " +
                 "holds the rows of ${namespace.value}. Use one Store 5 source of truth per namespace."
         }
+    }
+
+    private companion object {
+        /** How long a source that returns the old row after a mutation has time to return the new one. */
+        const val WAIT_MILLIS = 100L
     }
 }
