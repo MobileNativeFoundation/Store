@@ -34,6 +34,9 @@ import org.mobilenativefoundation.store6.core.StoreNamespace
  *   rounds it or because [reader] joins other data. An open stream then shows that row, with the
  *   age and origin of the written value. To tell it from the row of another writer, the store can
  *   collect [reader] once more after a write, until its first emission.
+ * - If another writer saves a different row right after a write, before that emission, the store can
+ *   take the new row for the row of its own write. An open stream then shows the row of the other
+ *   writer with the age and origin of the written value, and does not fetch for it.
  * - Two emissions of an unchanged row are equal. The store takes a row that is not equal to the
  *   previous one for a change by another writer, which is stale, so a stream can fetch again. With
  *   a row type without `equals`, a stream can fetch each time that a query runs again. If the save
