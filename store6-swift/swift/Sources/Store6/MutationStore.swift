@@ -203,7 +203,7 @@ public enum PushResult<Key: Sendable, Value: Sendable>: Sendable {
     case saved(Value, etag: String? = nil, key: Key? = nil)
 
     /// The server accepted the change, and the value no longer exists. Every later fetch of the key
-    /// must report that it is missing.
+    /// must report that it is missing, unless another client creates the value again.
     case deleted
 
     /// The server's value is no longer `base`. It is newer, or it was deleted (HTTP 404, 409, 410 or

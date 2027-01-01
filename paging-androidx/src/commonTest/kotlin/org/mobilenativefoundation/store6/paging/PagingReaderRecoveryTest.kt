@@ -45,7 +45,7 @@ class PagingReaderRecoveryTest {
     @Test
     fun unchangedPageThatTheServerConfirmed_keepsTheGeneration() =
         runTest {
-            // The first result of this load is `Revalidated`, so the page comes from the saved value.
+            // The answer confirms the saved value, so the page comes from that value.
             source.row.value = page("v1")
             withGeneration(Freshness.MustBeFresh, FetcherResult.NotModified()) { generation, _ ->
                 repeat(2) { failAndRecover() }

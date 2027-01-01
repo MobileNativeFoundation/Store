@@ -1,0 +1,120 @@
+# store5-interop
+
+This module, published as `store6-store5-interop`, lets an app move from Store 5 to Store 6 one screen
+at a time. A Store 6 store can reuse the fetcher and the source of truth that you wrote for Store 5,
+and code that expects a Store 5 `Store` can read from the Store 6 store.
+
+Every public declaration is `@ExperimentalStoreApi`. See [STABILITY.md](../STABILITY.md).
+
+## Install
+
+`store6-store5-interop` is planned for 6.0.0-alpha05. Until that release, use the `6.0.0-SNAPSHOT`
+version. See [Use snapshot builds](../docs/store6/quickstart.md#use-snapshot-builds).
+
+```kotlin
+implementation("org.mobilenativefoundation.store:store6-store5-interop:6.0.0-SNAPSHOT")
+```
+
+The artifact needs Store 5.1.0 or later, and Gradle upgrades an older Store 5 version to it. It
+supports the targets of Store 5: Android, JVM, `iosArm64`, `iosSimulatorArm64`, `iosX64`, `linuxX64`,
+JS, and WasmJS.
+
+## Move a store
+
+In this example, `userFetcher` is a Store 5 `Fetcher<Int, NetworkUser>`, and `userTable` is a Store 5
+`SourceOfTruth<Int, UserRow, User>`.
+
+```kotlin
+data class UserKey(val id: Int) : StoreKey {
+    override val namespace = StoreNamespace("users")
+    override fun canonicalId() = id.toString()
+}
+
+val users: Store<UserKey, User> = store {
+    fetcher(userFetcher.asStore6Fetcher(key = UserKey::id, value = { network -> User(network.name) }))
+    persistence(
+        userTable.asStore6SourceOfTruth(
+            namespace = StoreNamespace("users"),
+            key = UserKey::id,
+            local = { user -> UserRow(user.name) },
+        ),
+    )
+}
+
+// Pass this to the code that still uses Store 5.
+val oldUsers: org.mobilenativefoundation.store.store5.Store<Int, User> = users.asStore5Store(::UserKey)
+```
+
+Replace the Store 5 store with `oldUsers` and delete its `StoreBuilder` code. Do not keep both stores.
+Each has its own memory, so a value that one store fetches would not reach the memory of the other.
+
+`asStore5Store` returns a `Store`, which has no write functions. Code that needs a Store 5
+`MutableStore` cannot use it.
+
+## Check the source of truth first
+
+**A row must read back equal to the value that was written, as soon as the write returns.** Store 5
+has no such rule. Store 6 treats a different row as a change by other code, and it fetches again after
+such a change. If the write itself causes the difference, the store would fetch and write again and
+again. While a stream of the key is open, the adapter therefore reports such a write as an error: it
+throws `WriteException`, and the stream emits the error. The row stays saved. A stream that shows stale
+values then emits that row and does not fetch again for it. In rare cases a changed row looks like a
+change by other code, and the fetches repeat. For this reason, fix the cases below and do not rely on
+the error.
+
+These cases break the rule:
+
+- Two values with the same content are not equal, for example because the class is not a data class or
+  has an array field.
+- `local` drops or rounds a field, for example a timestamp that the table stores in seconds. Round the
+  field in the same way in the `value` function that you pass to `asStore6Fetcher`.
+- The reader adds data from another table, for example whether the user marked an item as a favorite.
+  Read that data separately and combine it with the stream of the store.
+- The reader returns rows from a cache that is updated after the write returns. Read from the table
+  instead.
+- The reader adds a value that changes, such as the current time.
+
+The source of truth must also meet these requirements:
+
+- The reader emits `null` if there is no row.
+- `delete` and `deleteAll` are passed to `SourceOfTruth.of`. Store 5 ignores a delete without them, and
+  the row comes back with the next read.
+- It holds the rows of one namespace. A key of another namespace fails with `IllegalArgumentException`.
+
+The adapter runs one write or delete at a time.
+
+## Differences from Store 5
+
+For code that reads through `asStore5Store`:
+
+- Store 6 does not know the age of a row that Store 5 saved. The first read of such a row returns it
+  and also starts a fetch. By default, Store 6 keeps ages in memory only, so this happens again after
+  each start of the app. To prevent that, pass a bookkeeper that saves them to `bookkeeper` in the
+  `store` block. The [Room](../room/README.md), [SQLDelight](../sqldelight/README.md) and
+  [file](../file/README.md) modules each have one.
+- If other code changes a row while a stream of its key is open, the stream emits the change and also
+  starts a fetch. The fetched value then replaces the change. Store 5 does not fetch in this case.
+- `cached(key, refresh = true)` marks the value as stale for every reader. Other open streams of the
+  key therefore refresh too. If the fetch fails, the next read fetches again. If the request starts
+  while a fetch of the key runs, Store 6 fetches once more after it.
+- After `clear`, every open stream that is allowed to fetch does so again and saves the new value. In
+  Store 5, a stream that already fetched does not. On logout, cancel the streams before you call
+  `clear`.
+- A request made with `StoreReadRequest.skipMemory` can still return a value from memory, because
+  Store 6 always reads through its memory.
+- When a value is in memory, a cached read of Store 5 emits it from memory and again from the source of
+  truth. Store 6 emits it once.
+- If the Store 5 fetcher emits nothing, `fresh(key)` emits the local value with the origin `Fetcher`
+  and then `NoNewData`. Store 5 emits `NoNewData` first, and then the value with the origin `Cache` or
+  `SourceOfTruth`.
+- `StoreReadResponseOrigin.Fetcher.name` is always `null`.
+- `clear` throws `StoreException` if the source of truth fails. Its `cause` is the exception of
+  the source of truth, or an `IllegalStateException` if the source of truth timed out.
+
+For the fetcher:
+
+- Each fetch uses the first result of the Store 5 fetcher and stops collecting its flow. If your
+  fetcher emits a series of values, such as messages from a socket, use
+  [realtime](../realtime/README.md) for them.
+- The Store 5 `Validator` is not adapted. In code that you move to Store 6, pass `Freshness.MaxAge` to
+  `stream` or `get` to limit the age of a value.

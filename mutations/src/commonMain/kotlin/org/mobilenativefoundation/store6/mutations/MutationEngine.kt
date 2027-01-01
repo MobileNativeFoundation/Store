@@ -77,6 +77,9 @@ internal const val DRAIN_FAILURE_DETAIL_IDENTITY_MISMATCH: String = "resolver-id
 /** Stable machine detail for a resolver that threw a non-cancellation failure. */
 internal const val DRAIN_FAILURE_DETAIL_RESOLVER_THROW: String = "resolver-throw"
 
+/** Stable machine detail for a saved attempt whose key the server has since redirected. */
+internal const val DRAIN_FAILURE_DETAIL_REDIRECTED_ATTEMPT: String = "attempt-key-redirected"
+
 /** Stable machine detail for a mutator projection that threw before transport. */
 internal const val DRAIN_FAILURE_DETAIL_PROJECTION_THROW: String = "projection-throw"
 
@@ -2460,13 +2463,18 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                     when (prepareDurableAttempt(currentKey, entry)) {
                         DurablePreparationOutcome.BLOCKED -> return null
                         DurablePreparationOutcome.PARKED -> continue
-                        DurablePreparationOutcome.PREPARED -> markDurableInflight(entry)
+                        DurablePreparationOutcome.PREPARED -> Unit
                     }
                 }
 
-                MutationExecutionPhase.READY -> markDurableInflight(entry)
+                MutationExecutionPhase.READY -> {
+                    if (parkRedirectedAttempt(currentKey, entry)) continue
+                    markDurableInflight(entry)
+                }
 
-                MutationExecutionPhase.INFLIGHT -> Unit
+                MutationExecutionPhase.INFLIGHT -> {
+                    if (parkRedirectedAttempt(currentKey, entry)) continue
+                }
 
                 MutationExecutionPhase.REFRESH_REQUIRED -> {
                     val attempt = requireNotNull(durableAttempts[entry.mutationId])
@@ -2590,6 +2598,11 @@ internal class MutationEngine<K : StoreKey, V : Any>(
         }
     }
 
+    /**
+     * Prepares generation 1 and saves it as `INFLIGHT` in the same transaction, so the intent owns
+     * its namespace from the moment its key is fixed. A prepared intent that owned nothing would let
+     * another write redirect that key, and the saved attempt can't move to a new one.
+     */
     private suspend fun prepareDurableAttempt(
         key: K,
         entry: JournalEntry<V>,
@@ -2707,17 +2720,20 @@ internal class MutationEngine<K : StoreKey, V : Any>(
                 attempt = 0,
                 lastAttemptAt = null,
             )
+        val inflight = ready.copyExecution(phase = StoredExecutionPhase.INFLIGHT)
         durable.storage.transaction { transaction ->
             transaction.insertAttempt(attempt)
             storedEffects.forEach(transaction::insertEffect)
+            // The storage contract has no direct edge from UNPREPARED to INFLIGHT.
             transaction.advanceExecution(ready)
+            transaction.advanceExecution(inflight)
         }
         effectSnapshots[entry.mutationId] = effects
         durableEffectRows[entry.mutationId] = storedEffects
         durableAttempts[entry.mutationId] = attempt
         acceptedIntentIdentities.remove(entry.mutationId)
-        durableExecutions[entry.mutationId] = ready
-        phases[entry.mutationId] = MutationExecutionPhase.READY
+        durableExecutions[entry.mutationId] = inflight
+        phases[entry.mutationId] = MutationExecutionPhase.INFLIGHT
         completedAttempts[entry.mutationId] = 0
         return DurablePreparationOutcome.PREPARED
     }
@@ -2848,6 +2864,38 @@ internal class MutationEngine<K : StoreKey, V : Any>(
             )
             null
         }
+    }
+
+    /**
+     * Parks [entry] if its saved attempt names another key than [key], and returns whether it did.
+     *
+     * [prepareDurableAttempt] prevents this state for the writes of one client. Earlier versions
+     * saved the prepared attempt and `INFLIGHT` in two transactions. If the process stopped between
+     * them, another write could redirect the key. A store with another client ID on the same journal
+     * can also redirect it. The attempt can't be sent for [key], because its values and
+     * precondition belong to the old key.
+     */
+    private suspend fun parkRedirectedAttempt(
+        key: K,
+        entry: JournalEntry<V>,
+    ): Boolean {
+        val attempt = requireNotNull(durableAttempts[entry.mutationId])
+        if (
+            key.namespace.value == attempt.effectiveNamespace &&
+            key.canonicalId() == attempt.effectiveCanonicalId
+        ) {
+            return false
+        }
+        parkDurablePreAck(
+            identity = key.identity(),
+            entry = entry,
+            kind = MutationFailureKind.IDENTITY,
+            detail = DRAIN_FAILURE_DETAIL_REDIRECTED_ATTEMPT,
+            message =
+                "The write was prepared for key '${attempt.effectiveCanonicalId}', which the server " +
+                    "has since redirected to '${key.canonicalId()}'.",
+        )
+        return true
     }
 
     private suspend fun markDurableInflight(entry: JournalEntry<V>) {

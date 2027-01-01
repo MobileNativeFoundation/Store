@@ -11,11 +11,11 @@ for a release marked as released. For API tiers, the deprecation cycle, and the 
 | 6.0.0-alpha01 | Released 2026-12-21 | The read core, mutations, and the first adapters and integrations. |
 | 6.0.0-alpha02 | Released 2026-12-24 | The devtools and the drain scheduler. |
 | 6.0.0-alpha03 | Released 2026-12-26 | Ways to discard or requeue a write that the store no longer sends, one transaction for an accepted write, and refetching for open `MaxAge` streams. |
-| 6.0.0-alpha04 | January 2027 | The Swift package for iOS and macOS apps, with reads and offline writes. |
-| 6.0.0-beta01 | Q1 to Q2 2027 | Core API freeze candidate and Store 5 interop. |
-| 6.0.0 | Q3 2027 | Stable core, testing, adapters, Store 5 interop, and BOM. |
-| 6.1 | After 6.0.0 | First review of mutations for graduation to stable. |
-| 6.3 | After 6.0.0 | Target for mutations graduation to stable. |
+| 6.0.0-alpha04 | Released 2026-12-31 | The Swift package for iOS and macOS apps, a way for a server to refuse a write, and fixes for streams and invalidation. |
+| 6.0.0-alpha05 | January 2027 | The last planned API changes, Store 5 interop, and bug fixes. |
+| 6.0.0-beta01 | January 2027 | API freeze candidate for core and mutations. |
+| 6.0.0-rc01 | January 2027 | Fixes only. |
+| 6.0.0 | February 2027 | Stable core, mutations, testing, adapters, Store 5 interop, and BOM. |
 
 ### 6.0.0-alpha01: released 2026-12-21
 
@@ -69,32 +69,48 @@ For the full list of changes, see the [changelog](CHANGELOG.md).
 
 Not in alpha03: the Swift package and Store 5 interop.
 
-### 6.0.0-alpha04: target January 2027
+### 6.0.0-alpha04: released 2026-12-31
 
 This release adds the [Swift package](store6-swift/README.md) for iOS and macOS apps, with reads and
-offline writes. An app adds it with Swift Package Manager, by the URL of this repository.
+offline writes. An app adds it with Swift Package Manager, by the URL of this repository. The release
+adds no Maven artifact. It changes the alpha03 artifacts:
+
+- A server can refuse a write for good. The write then no longer blocks later writes.
+- If an app calls `invalidate` while a fetch runs, one more fetch follows.
+- A fetch no longer replaces a write that the server accepted while the fetch was running.
+- Streams no longer miss saved values or fetch without a pause in the cases that the changelog lists.
+
+For the full list of changes, see the [changelog](CHANGELOG.md).
 
 Not in alpha04: Store 5 interop.
 
-### 6.0.0-beta01: target Q1 to Q2 2027
+### 6.0.0-alpha05: target January 2027
 
-- beta01 is the core API freeze candidate. From beta01 forward, no core change breaks source
-  compatibility without an RC reset.
-- Atomicity on the mutation acknowledgement path.
-- Store 5 interop with migration lint.
+- The last planned changes to the core and mutations APIs.
+- Store 5 interop with migration lint
+  ([#834](https://github.com/MobileNativeFoundation/Store/issues/834)).
+- Fixes for known bugs in core, mutations, and the drain scheduler.
 
-### 6.0.0: target Q3 2027
+### 6.0.0-beta01: target January 2027
 
-- Core, testing, the adapters, Store 5 interop, and the BOM are in the stable tier.
-- Paging stays a supported experimental artifact.
+beta01 is the API freeze candidate for core and mutations, and it adds no features. From beta01
+forward, no change to those APIs breaks source compatibility without an RC reset. 6.0.0 requires two
+weeks without API changes, and an RC reset starts them again.
+
+### 6.0.0-rc01: target January 2027
+
+This release contains only fixes.
+
+### 6.0.0: target February 2027
+
+- Core, mutations, testing, the adapters, Store 5 interop, and the BOM are in the stable tier.
+- No date makes mutations stable. If the
+  [conditions for mutations](STABILITY.md#mutations) are not met, 6.0.0 waits.
+- Paging stays a supported experimental artifact, and `store6-mutations-testing` stays experimental.
+- `store6-mutations-drain-meeseeks` becomes stable only if it meets its own conditions in the
+  [stability table](STABILITY.md#3-artifacts-and-tiers).
 - The migration guides from Store 5 and from Store 4 ship with 6.0.0.
 - Store 5 moves to maintenance that ships only fixes. Its end of life date is published with 6.0.0.
-
-### After 6.0.0
-
-Mutations stay experimental past 6.0.0. The first graduation review is at 6.1, and the target for
-graduation to stable is roughly 6.3. No date triggers graduation. For the criteria, see
-[STABILITY.md](STABILITY.md#mutations).
 
 ## Cadence
 
