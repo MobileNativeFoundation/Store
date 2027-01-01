@@ -300,7 +300,7 @@ class Store5StoreTest {
             check(
                 State.OldRow,
                 fresh,
-                expected = listOf("loading", "nothing new from fetcher", "old from memory"),
+                expected = listOf("loading", "old from fetcher", "nothing new from fetcher"),
                 store5 = listOf("loading", "nothing new from fetcher", "old from disk"),
             )
             check(
@@ -312,9 +312,32 @@ class Store5StoreTest {
             check(
                 State.Fetched,
                 fresh,
-                expected = listOf("loading", "nothing new from fetcher", "value 1 from memory"),
+                expected = listOf("loading", "value 1 from fetcher", "nothing new from fetcher"),
                 store5 = listOf("loading", "nothing new from fetcher", "value 1 from memory", "value 1 from disk"),
             )
+        }
+
+    @Test
+    fun freshRequestThatGotNoNewValueEmitsALaterChange() =
+        runTest {
+            val api = Api().apply { emitNothing() }
+            val table = UserTable(mapOf(1 to "old"))
+
+            view(api, table).stream(StoreReadRequest.fresh(1)).test {
+                assertEquals("loading", awaitItem().describe())
+                assertEquals("old from fetcher", awaitItem().describe())
+                assertEquals("nothing new from fetcher", awaitItem().describe())
+                runCurrent()
+                expectNoEvents()
+
+                api.fail()
+                table.rows.value = mapOf(1 to "from a DAO")
+
+                assertEquals("from a DAO from disk", awaitItem().describe())
+                assertEquals("loading", awaitItem().describe())
+                assertIs<StoreReadResponse.Error>(awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test
