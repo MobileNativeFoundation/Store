@@ -53,33 +53,35 @@ Each has its own memory, so a value that one store fetches would not reach the m
 
 ## Check the source of truth first
 
-**A row must read back equal to the value that was written, as soon as the write returns.** Store 5
-has no such rule. Store 6 treats a different row as a change by other code, and it fetches again after
-such a change. If the write itself causes the difference, the store would fetch and write again and
-again. While a stream of the key is open, the adapter therefore reports such a write as an error: it
-throws `WriteException`, and the stream emits the error. The row stays saved. A stream that shows stale
-values then emits that row and does not fetch again for it. In rare cases a changed row looks like a
-change by other code, and the fetches repeat. For this reason, fix the cases below and do not rely on
-the error.
+The source of truth must meet these requirements:
 
-These cases break the rule:
-
-- Two values with the same content are not equal, for example because the class is not a data class or
-  has an array field.
-- `local` drops or rounds a field, for example a timestamp that the table stores in seconds. Round the
-  field in the same way in the `value` function that you pass to `asStore6Fetcher`.
-- The reader adds data from another table, for example whether the user marked an item as a favorite.
-  Read that data separately and combine it with the stream of the store.
-- The reader returns rows from a cache that is updated after the write returns. Read from the table
-  instead.
-- The reader adds a value that changes, such as the current time.
-
-The source of truth must also meet these requirements:
-
+- Rows are equal if their content is equal, as in a data class. If two reads of an unchanged row are not
+  equal, for example because the class has an array field, the adapter compares the results of `local`. An
+  open stream then shows a change in a field that `local` drops only after the next write of the key. If
+  the results of `local` are not equal either, the store can fetch again after each emission of the reader.
+- Saving one key does not change the rows of other keys. A column that shows the last write of the whole
+  table does that, and two open streams then fetch again and again.
+- Only one Store 6 store uses the source of truth. Open streams of the same key in two such stores can
+  fetch again and again.
+- If the reader returns rows from a cache, the cache is updated within 100 milliseconds of a write.
+  Otherwise an open stream can fetch again and again.
 - The reader emits `null` if there is no row.
 - `delete` and `deleteAll` are passed to `SourceOfTruth.of`. Store 5 ignores a delete without them, and
   the row comes back with the next read.
 - It holds the rows of one namespace. A key of another namespace fails with `IllegalArgumentException`.
+
+A row can read back different from the value that was written, for example because a column rounds a
+field or because the reader adds data from another table. An open stream can then show the written value
+for a moment before it shows the row. If the row is the same as before the write, or if the key is written
+again within that time, it shows the written value until about 100 milliseconds after the last write.
+
+If the reader returns no row after a write, for example because its query hides it, the stream keeps the
+written value. It can therefore also miss a deletion by other code in the first 100 milliseconds after a
+write. If the data in the other table changes later, the stream shows that and also starts a fetch, as
+after every change by other code.
+
+Do not add a value to the row that changes without a write, such as the current time. Each time the reader
+emits a row with another time, the store can fetch again.
 
 The adapter runs one write or delete at a time.
 

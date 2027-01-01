@@ -499,32 +499,26 @@ class Store5StoreTest {
             }
         }
 
-    /** Without the check of the adapter, this store fetches for as long as the stream is open. */
     @Test
-    fun rowThatReadsBackDifferentDoesNotCauseEndlessFetches() =
+    fun rowThatReadsBackDifferentIsShown() =
         runTest {
-            val api = Api()
-            val table = UserTable(mapOf(1 to "old"))
-            val store =
-                store<UserKey, String> {
-                    fetcher(api.fetcher.asStore6Fetcher(UserKey::id) { it })
-                    persistence(table.live { id -> table.rows.map { it[id]?.plus(" + favorite") } }.adapted())
-                    dispatcher(StandardTestDispatcher(testScheduler))
-                    parentScope(backgroundScope)
-                }.asStore5Store(::UserKey)
+            val apis = mutableListOf<Api>()
+            val stores =
+                bothStores({ Api().also { apis += it } }) {
+                    val table = UserTable(mapOf(1 to "old"))
+                    table.live { id -> table.rows.map { it[id]?.plus(" + favorite") } }
+                }
 
-            val responses = responses(store, StoreReadRequest.cached(1, refresh = false))
+            stores.forEach { (name, store) ->
+                val responses = responses(store, StoreReadRequest.cached(1, refresh = true))
 
-            assertEquals(
-                listOf(
-                    "old + favorite from disk",
-                    "loading",
-                    "error Failed to write value to Source of Truth. key: 1 from disk",
-                    "value 1 + favorite from disk",
-                ),
-                responses,
-            )
-            assertEquals(1, api.fetches)
+                assertEquals(
+                    listOf("old + favorite from disk", "loading", "value 1 + favorite from fetcher"),
+                    responses,
+                    name,
+                )
+            }
+            assertEquals(listOf(1, 1), apis.map { it.fetches })
         }
 
     @Test
