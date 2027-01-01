@@ -499,6 +499,7 @@ internal class OpenStore private constructor(
         request?.job?.join()
         if (fetches[key] !== fetch) return
         val fetchFailure = readFailure ?: fetch.failure
+        var isDropped = false
         val failure =
             try {
                 val confirmed = request?.value?.takeIf { fetch.answer == FetchAnswer.NotModified }
@@ -511,6 +512,19 @@ internal class OpenStore private constructor(
                     load(newest)
                     refreshOpenStreams(newest, hidesValue = false)
                 }
+                val answered =
+                    if (fetchFailure == null) {
+                        request
+                    } else {
+                        // A value that was saved after the last request is newer than the earlier answer.
+                        fetch.earlierRequest.takeIf { content.values[key]?.value == request?.savedBefore }
+                    }
+                isDropped = newest == key && answered?.hasAnswer == true && hasDropped(key, answered)
+                if (isDropped) {
+                    database.invalidate(key)
+                    missing -= key
+                    load(key)
+                }
                 fetchFailure ?: decodingFailure(key)
             } catch (failure: Throwable) {
                 currentCoroutineContext().ensureActive()
@@ -518,7 +532,7 @@ internal class OpenStore private constructor(
             }
         if (fetches[key] !== fetch) return
         if (fetch.request !== request) return finish(key, fetch)
-        if (failure == null && isOverwritten(key, fetch)) return startOver(key, fetch)
+        if (failure == null && !isDropped && isOverwritten(key, fetch)) return startOver(key, fetch)
         fetches -= key
         if (failure == null) {
             fetchErrors -= key
@@ -533,8 +547,25 @@ internal class OpenStore private constructor(
             fetchErrors[key] = FetchError(failure, now())
         }
         val next = fetch.next
-        if (next == null) publish(key) else run(key, next)
+        when {
+            next != null -> run(key, next)
+            // The reads that wait for this fetch end now. Otherwise fast changes could keep them waiting.
+            isDropped && failure == null -> refreshOpenStreams(content.newest(key), hidesValue = false)
+            else -> publish(key)
+        }
         fetch.result.complete(failure)
+    }
+
+    /**
+     * Whether the Kotlin store ignored the answer to [request], so that the saved value seems to be up to
+     * date. It does that if the server accepted a change after the app was asked. The answer can be newer.
+     */
+    private fun hasDropped(
+        key: String,
+        request: FetchRequest,
+    ): Boolean {
+        val saved = content.values[key] ?: return request.value != null && key in missing
+        return !saved.isInvalidated && saved.value != request.value
     }
 
     /** Whether the store has saved an answer to a change that is out of date after the fetched value. */
@@ -567,14 +598,21 @@ internal class OpenStore private constructor(
                 val fetch = fetches[key.json] ?: follow(key.json, fetchJob)
                 val request = FetchRequest(fetchJob).also { fetch?.start(it) }
                 val saved = content.values[key.json]?.value
+                request.savedBefore = saved
                 val answer =
                     callApp<FetchAnswer>({ fetch?.call = it }) { delegate.fetch(key.json, etag, request.id, it) }
                 // Without an ETag, the store has no value that the server could have confirmed.
                 val result = if (answer == FetchAnswer.NotModified && etag == null) FetchAnswer.Missing else answer
-                val value = if (result is FetchAnswer.Value) SwiftValue.ofSwift(result.value, delegate) else saved
+                val value =
+                    when (result) {
+                        is FetchAnswer.Value -> SwiftValue.ofSwift(result.value, delegate)
+                        FetchAnswer.NotModified -> saved
+                        else -> null
+                    }
                 fetch?.answer = result
                 request.value = value
                 if (result !is FetchAnswer.Failed) {
+                    request.hasAnswer = true
                     pushes.values.forEach { it.noteFetch(key.json, hasFound = result != FetchAnswer.Missing) }
                 }
                 result to value
@@ -927,6 +965,10 @@ private class Fetch(
     var request: FetchRequest? = null
         private set
 
+    /** The last request before [request] that the app answered without an error. */
+    var earlierRequest: FetchRequest? = null
+        private set
+
     /** What the app answered. The store saves it before the fetch ends. */
     var answer: FetchAnswer? = null
 
@@ -948,6 +990,7 @@ private class Fetch(
 
     /** Call this when the Kotlin store asks the app for the value. */
     fun start(request: FetchRequest) {
+        this.request?.let { if (it.hasAnswer) earlierRequest = it }
         // The answer will be newer than each `invalidate` until now.
         this.request = request
         answer = null
@@ -978,9 +1021,15 @@ private class FetchRequest(
     /** Differs from the ids in the other stores of the app too. */
     val id = Random.nextLong()
 
-    /** The value to save or confirm. After any other answer, the value from before the fetch. */
+    /** The value that was saved when the app was asked, or null. */
+    var savedBefore: SwiftValue? = null
+
+    /** The value to save or confirm. Null if the server has none or if the app has not returned one. */
     @Volatile
     var value: SwiftValue? = null
+
+    /** Whether the app has answered without an error. */
+    var hasAnswer = false
 
     /** Whether the value was invalidated after the app was asked for it. */
     @Volatile

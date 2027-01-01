@@ -132,7 +132,7 @@ class MeeseeksRecoveryIntegrationTest {
 
     @Test
     fun terminalRowsRemainBounded(): Unit = runBlocking {
-        val harness = RecoveryHarness.initialize()
+        val harness = RecoveryHarness.initialize(maxFinishedTasks = 5)
         val fixture = AdapterJvmFixture()
         val store = fixture.openStore()
         val storeName = uniqueRecoveryStoreName("retention")
@@ -202,11 +202,13 @@ private class RecoveryHarness private constructor(
     companion object {
         internal fun initialize(
             registerLegacyPayload: Boolean = false,
+            maxFinishedTasks: Int = 1_000,
         ): RecoveryHarness {
             lateinit var schedulerReference: MeeseeksDrainScheduler
             val manager =
                 Meeseeks.initialize(AdapterJvmAppContext()) {
                     minBackoff(50.milliseconds)
+                    maxFinishedTasks(maxFinishedTasks)
                     register<StoreDrainPayload> { appContext ->
                         StoreDrainWorker(appContext, schedulerReference)
                     }

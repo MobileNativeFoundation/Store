@@ -36,6 +36,7 @@ dependencies {
         api("$group:store6-mutations-drain:$version")
         api("$group:store6-mutations-drain-meeseeks:$version")
         api("$group:store6-store5-interop:$version")
+        api("$group:store6-store5-interop-mutations:$version")
     }
 }
 
