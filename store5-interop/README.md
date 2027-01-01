@@ -118,3 +118,41 @@ For the fetcher:
   [realtime](../realtime/README.md) for them.
 - The Store 5 `Validator` is not adapted. In code that you move to Store 6, pass `Freshness.MaxAge` to
   `stream` or `get` to limit the age of a value.
+
+## Find the remaining Store 5 calls
+
+The Android artifact adds checks to Android lint that report Store 5 calls and name what replaces
+them in Store 6. They need Android Gradle plugin 8.11 or later. With versions 8.7 to 8.10, lint does
+not report `get` and `fresh`, and it can miss a `write`. With older versions, lint runs none of the
+checks and reports `ObsoleteLintCustomCheck` instead. If that fails your build, disable that ID.
+
+| Lint ID | Reported calls |
+| --- | --- |
+| `Store5Build` | `StoreBuilder.from`, `MutableStoreBuilder.from`, `SourceOfTruth.of`, `Validator.by`, and the functions of `Fetcher` that create one, such as `Fetcher.of` |
+| `Store5Read` | `get`, `fresh`, and the functions that create a `StoreReadRequest`, such as `StoreReadRequest.cached` |
+| `Store5Write` | `write` on a `MutableStore`, and `stream` with write requests |
+
+Lint does not report other uses of Store 5, such as code that handles a `StoreReadResponse`, or
+references to these functions, such as `StoreReadRequest.Companion::localOnly`.
+
+The checks report information, not warnings, so they do not fail a build that sets
+`warningsAsErrors`. To make lint stricter for a part that you have moved, or to turn a check off, set
+its severity:
+
+```kotlin
+android {
+    lint {
+        error += "Store5Build"
+        disable += "Store5Write"
+    }
+}
+```
+
+In a Kotlin Multiplatform module, apply the `com.android.kotlin.multiplatform.library` and
+`com.android.lint` plugins. Lint then checks `commonMain` and `androidMain`, but not the source sets
+that Android does not compile, such as `iosMain`. In a module with the older `com.android.library`
+plugin, lint checks `androidMain` and not `commonMain`.
+
+With `com.android.kotlin.multiplatform.library`, the `lint` block for these checks belongs inside
+`kotlin { android { } }`. In Android Gradle plugin 8.11, the inner block is named `androidLibrary`. A
+`lint` block at the top level of the file has no effect on them.
