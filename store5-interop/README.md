@@ -57,9 +57,10 @@ Each has its own memory, so a value that one store fetches would not reach the m
 has no such rule. Store 6 treats a different row as a change by other code, and it fetches again after
 such a change. If the write itself causes the difference, the store would fetch and write again and
 again. While a stream of the key is open, the adapter therefore reports such a write as an error: it
-throws `WriteException`, and the stream keeps its value and emits the error. The row stays saved. In
-rare cases a changed row looks like a change by other code, and the fetches repeat. For this reason,
-fix the cases below and do not rely on the error.
+throws `WriteException`, and the stream emits the error. The row stays saved. A stream that shows stale
+values then emits that row and does not fetch again for it. In rare cases a changed row looks like a
+change by other code, and the fetches repeat. For this reason, fix the cases below and do not rely on
+the error.
 
 These cases break the rule:
 

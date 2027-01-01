@@ -497,6 +497,7 @@ class Store5StoreTest {
                     "old + favorite from disk",
                     "loading",
                     "error Failed to write value to Source of Truth. key: 1 from disk",
+                    "value 1 + favorite from disk",
                 ),
                 responses,
             )

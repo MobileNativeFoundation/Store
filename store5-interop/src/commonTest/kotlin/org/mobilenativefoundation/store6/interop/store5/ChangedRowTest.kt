@@ -23,6 +23,7 @@ import org.mobilenativefoundation.store.store5.StoreReadRequest
 import org.mobilenativefoundation.store.store5.StoreReadResponse
 import org.mobilenativefoundation.store6.core.store
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.mobilenativefoundation.store.store5.SourceOfTruth as Store5SourceOfTruth
 
@@ -77,6 +78,7 @@ class ChangedRowTest {
         fetched: (String) -> V = toValue,
         readers: Set<String> = Table(emptyMap()).readers(toValue).keys,
         alwaysDiffers: Boolean = true,
+        maxFetches: Int = 3,
     ): TestResult =
         runTest {
             for (reader in readers) {
@@ -114,7 +116,7 @@ class ChangedRowTest {
 
                         collection.cancel()
                         val case = "A reader that $reader, rows $initial, ${serverValue(1)}"
-                        assertTrue(fetches in 1..3, "$case: $fetches fetches")
+                        assertTrue(fetches in 1..maxFetches, "$case: $fetches fetches")
                         if (alwaysDiffers && reader != LATE_CACHE) assertTrue(errors > 0, "$case: no error")
                     }
                 }
@@ -140,12 +142,51 @@ class ChangedRowTest {
         return check({ it to reads++ }, { it.first })
     }
 
-    /** Like a clock that shows the same time to reads that follow each other closely. */
+    /**
+     * Like a clock that shows the same time to reads that follow each other closely. Some writes read
+     * back equal, and a later read then looks like a change by other code. So the number of fetches
+     * depends on the number of reads.
+     */
     @Test
     fun fieldThatChangesWithSomeReads(): TestResult {
         var reads = 0
-        return check({ it to reads++ / 3 }, { it.first }, alwaysDiffers = false)
+        return check({ it to reads++ / 3 }, { it.first }, alwaysDiffers = false, maxFetches = 4)
     }
+
+    /** The first row equals the fetched value, but the write changes the row. */
+    @Test
+    fun rowThatOnlyChangesWithTheWrite() =
+        runTest {
+            val table = Table(mapOf(1 to "Server"))
+            var fetches = 0
+            val store =
+                store<UserKey, String> {
+                    fetcher {
+                        delay(10)
+                        fetches += 1
+                        "Server"
+                    }
+                    persistence(
+                        Store5SourceOfTruth
+                            .of(
+                                reader = table.readers { it }.getValue("emits late"),
+                                writer = { id: Int, name: String -> table.write(id, name.lowercase()) },
+                            ).asStore6SourceOfTruth(USERS, UserKey::id) { it },
+                    )
+                    dispatcher(StandardTestDispatcher(testScheduler))
+                    parentScope(backgroundScope)
+                }.asStore5Store(::UserKey)
+            val responses = mutableListOf<StoreReadResponse<String>>()
+            backgroundScope.launch {
+                store.stream(StoreReadRequest.cached(1, refresh = false)).collect { responses += it }
+            }
+
+            advanceTimeBy(5_000)
+
+            assertEquals(1, fetches, "$responses")
+            assertEquals(1, responses.count { it is StoreReadResponse.Error }, "$responses")
+            assertEquals("server", responses.last().dataOrNull(), "$responses")
+        }
 
     @Test
     fun severalFetchesBeforeALateCacheIsUpdated() =
