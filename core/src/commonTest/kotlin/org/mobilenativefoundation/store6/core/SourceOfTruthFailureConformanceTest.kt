@@ -259,6 +259,7 @@ class SourceOfTruthFailureConformanceTest {
         val store =
             store<TestKey, String> {
                 persistence(sot)
+                dispatcher(StandardTestDispatcher(testScheduler))
                 fetcher {
                     calls++
                     if (calls == 1) {
@@ -275,6 +276,7 @@ class SourceOfTruthFailureConformanceTest {
             store.stream(TestKey("key")).test {
                 assertIs<StoreResult.Loading>(awaitItem())
                 assertEquals("seed", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                // Until the store has read its own save back, another writer's row counts as that save.
                 runCurrent()
 
                 sot.publishExternal("external")
@@ -311,6 +313,7 @@ class SourceOfTruthFailureConformanceTest {
         val store =
             store<TestKey, String> {
                 persistence(sot)
+                dispatcher(StandardTestDispatcher(testScheduler))
                 fetcher {
                     calls++
                     when (calls) {
@@ -334,6 +337,8 @@ class SourceOfTruthFailureConformanceTest {
             store.stream(TestKey("key")).test {
                 assertIs<StoreResult.Loading>(awaitItem())
                 assertEquals("seed", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+                // Until the store has read its own save back, another writer's row counts as that save.
+                runCurrent()
 
                 sot.publishExternal("external-1")
                 val firstExternal = assertIs<StoreResult.Data<String>>(awaitItem())
