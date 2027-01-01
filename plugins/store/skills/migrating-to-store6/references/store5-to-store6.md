@@ -1,6 +1,6 @@
 # Store 5 to Store 6 translation tables
 
-Every spelling below is verified against the `v6.0.0-alpha01` tag, except those marked `6.0.0-alpha02` or `6.0.0-alpha03`. Rows marked "nearest translation" are intent translations, not behavioral equivalents. The differences are stated in the row.
+Every spelling below is verified against the `v6.0.0-alpha01` tag, except those marked `6.0.0-alpha02`, `6.0.0-alpha03` or `6.0.0-alpha04`. Rows marked "nearest translation" are intent translations, not behavioral equivalents. The differences are stated in the row.
 
 ## Imports
 
@@ -87,7 +87,7 @@ Helpers `requireData()`, `dataOrNull()`, and `throwIfError()` do not carry over.
 
 | Store 5 | Store 6 |
 | --- | --- |
-| `clear(key)` used to force a refresh | `invalidate(key)`: marks stale, keeps the value, and triggers a refetch for live streams, except `LocalOnly` streams. A fetch already in flight satisfies it. Default `CachedOrFetch` reads show the stale value until the refetch completes. `MaxAge` and `MustBeFresh` withhold it. Also `invalidateNamespace(namespace)`, `invalidateAll()`. Stale marks survive a restart only with a durable bookkeeper, such as the `room` or `sqldelight` one. They do not require a resident value: a key is durably stale when its mark or a namespace or global watermark is newer than its last successful fetch, so invalidating a key that has not been fetched yet is valid and applies to future reads. |
+| `clear(key)` used to force a refresh | `invalidate(key)`: marks stale, keeps the value, and triggers a refetch for live streams, except `LocalOnly` streams. From `6.0.0-alpha04`, a fetch already in flight does not satisfy it, and one more fetch follows. On earlier versions, that fetch satisfies it. Default `CachedOrFetch` reads show the stale value until the refetch completes. `MaxAge` and `MustBeFresh` withhold it. Also `invalidateNamespace(namespace)`, `invalidateAll()`. Stale marks survive a restart only with a durable bookkeeper, such as the `room` or `sqldelight` one. They do not require a resident value: a key is durably stale when its mark or a namespace or global watermark is newer than its last successful fetch, so invalidating a key that has not been fetched yet is valid and applies to future reads. |
 | `clear(key)` / `clearAll()` used to remove data | `clear(key)`, `clearNamespace(namespace)`, `clearAll()`: destructively remove values and the freshness records for each key. A stream that starts after the clear never replays data from before the clear. |
 | (no counterpart) | `close()`: releases the store. Subsequent operations throw `IllegalStateException`. |
 

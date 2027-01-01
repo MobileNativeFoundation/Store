@@ -104,7 +104,7 @@ for every expected module and target publication. Missing or unexpected target p
 validation.
 
 The publication controller reads the shipping modules from
-[`.github/release-manifest.json`](./.github/release-manifest.json), which lists nineteen libraries
+[`.github/release-manifest.json`](./.github/release-manifest.json), which lists twenty libraries
 plus the BOM at this revision. Manifest entries are published artifact IDs such as
 `store6-core`. The controller removes the manifest's `artifact_prefix` (`store6-`) to get the
 Gradle project path, so `store6-core` publishes through `:core`. Publication receipts record the
@@ -298,3 +298,14 @@ announce availability or replace installation text that applies only to the prer
 Set the root `VERSION_NAME` to the next development version. Preserve the released source SHA,
 artifact inventory, BOM and POM inventory, consumer evidence, release receipt, notes, and known limitations.
 Keep the selected target for the next alpha in the published notes.
+
+Save the journals that this version writes, so that each later version is tested against them. When the
+version resolves from Maven Central, run this command with the released version:
+
+```shell
+./gradlew -p tooling/journal-fixtures run -PstoreVersion=6.0.0-alpha04
+```
+
+Commit the new file in `mutations-sqldelight/src/jvmTest/resources/released-journals`.
+`ReleasedJournalUpgradeTest` reads every file in that folder. Don't change or remove the file of an earlier
+version.

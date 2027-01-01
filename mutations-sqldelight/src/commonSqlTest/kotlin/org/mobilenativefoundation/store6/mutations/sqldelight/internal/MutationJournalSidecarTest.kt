@@ -62,6 +62,37 @@ internal class MutationJournalSidecarTest {
     }
 
     @Test
+    fun openingACompleteSchemaWritesNothing() =
+        withHarness { harness ->
+            MutationJournalSidecar(harness.driver, harness.transacter)
+            val readOnlyDriver = ReadOnlyDriver(harness.driver)
+
+            MutationJournalSidecar(readOnlyDriver, JournalHarness(readOnlyDriver).transacter)
+        }
+
+    @Test
+    fun openingAnIncompleteSchemaRestoresEveryTableAndIndex() =
+        withHarness { harness ->
+            MutationJournalSidecar(harness.driver, harness.transacter)
+            val complete = harness.databaseSnapshot()
+            val objects =
+                harness.queryTextList(
+                    """SELECT type || ' ' || name FROM sqlite_master
+                       WHERE type IN ('table', 'index') AND name LIKE 'store6_%'""",
+                )
+            assertEquals(17, objects.size)
+
+            objects.forEach { schemaObject ->
+                harness.executeRaw("DROP $schemaObject")
+                assertNotEquals(complete.schemaObjects, harness.schemaObjectSnapshot(), schemaObject)
+
+                MutationJournalSidecar(harness.driver, harness.transacter)
+
+                assertEquals(complete, harness.databaseSnapshot(), schemaObject)
+            }
+        }
+
+    @Test
     fun newerStoredSchemaVersionFailsFastWithUpgradeOrRestoreDiagnostic() {
         withHarness { harness ->
             MutationJournalSidecar(harness.driver, harness.transacter)
@@ -459,6 +490,17 @@ internal class MutationJournalSidecarTest {
         val seededRows: List<String>,
         val userVersion: Long,
     )
+
+    private class ReadOnlyDriver(
+        private val delegate: SqlDriver,
+    ) : SqlDriver by delegate {
+        override fun execute(
+            identifier: Int?,
+            sql: String,
+            parameters: Int,
+            binders: (SqlPreparedStatement.() -> Unit)?,
+        ): QueryResult<Long> = error("Unexpected write: $sql")
+    }
 
     private class ForcedMigrationFailure : RuntimeException("forced failure after schema-version write")
 
