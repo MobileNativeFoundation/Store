@@ -25,4 +25,10 @@ internal data class ValueEnvelope<V : Any>(
     /** Ticket whose no-row 304 direct-send path exclusively owns this exact envelope identity. */
     val directRevalidationOwner: FetchTicket? = null,
     val sourceAdoption: SourceAdoption? = null,
+
+    /**
+     * True for a new row that the source reported while a fetched answer was saved, or after that save
+     * failed. An answer is a value or a deletion.
+     */
+    val canBeRowOfFailedFetch: Boolean = false,
 )

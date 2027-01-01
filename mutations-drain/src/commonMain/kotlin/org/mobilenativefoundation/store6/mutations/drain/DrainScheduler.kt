@@ -38,6 +38,9 @@ public interface DrainScheduler {
      * Infrastructure failures, including a dead scope or scheduler backend rejection, are
      * reported by throwing. The coordinator converts them to [DrainScheduleFailed] advisory
      * events and reports a null scheduled delay in the pass outcome.
+     *
+     * The coordinator can call this while it holds the lock that serializes the store's passes. An
+     * implementation that waits here for a pass of the store deadlocks.
      */
     @ExperimentalStoreApi
     public fun schedule(request: DrainRequest): Unit

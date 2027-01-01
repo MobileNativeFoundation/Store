@@ -1,0 +1,16 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, iosX64, js, linuxX64, wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <Store6:store5-interop>
+final class org.mobilenativefoundation.store6.interop.store5/Store5FetcherException : kotlin/Exception { // org.mobilenativefoundation.store6.interop.store5/Store5FetcherException|null[0]
+    final val result // org.mobilenativefoundation.store6.interop.store5/Store5FetcherException.result|{}result[0]
+        final fun <get-result>(): org.mobilenativefoundation.store.store5/FetcherResult.Error // org.mobilenativefoundation.store6.interop.store5/Store5FetcherException.result.<get-result>|<get-result>(){}[0]
+}
+
+final fun <#A: kotlin/Any, #B: kotlin/Any, #C: org.mobilenativefoundation.store6.core/StoreKey, #D: kotlin/Any> (org.mobilenativefoundation.store.store5/Fetcher<#A, #B>).org.mobilenativefoundation.store6.interop.store5/asStore6Fetcher(kotlin/Function1<#C, #A>, kotlin.coroutines/SuspendFunction1<#B, #D>): org.mobilenativefoundation.store6.core.seam/Fetcher<#C, #D> // org.mobilenativefoundation.store6.interop.store5/asStore6Fetcher|asStore6Fetcher@org.mobilenativefoundation.store.store5.Fetcher<0:0,0:1>(kotlin.Function1<0:2,0:0>;kotlin.coroutines.SuspendFunction1<0:1,0:3>){0§<kotlin.Any>;1§<kotlin.Any>;2§<org.mobilenativefoundation.store6.core.StoreKey>;3§<kotlin.Any>}[0]
+final fun <#A: kotlin/Any, #B: kotlin/Any, #C: org.mobilenativefoundation.store6.core/StoreKey, #D: kotlin/Any> (org.mobilenativefoundation.store.store5/SourceOfTruth<#A, #B, #D>).org.mobilenativefoundation.store6.interop.store5/asStore6SourceOfTruth(org.mobilenativefoundation.store6.core/StoreNamespace, kotlin/Function1<#C, #A>, kotlin/Function1<#D, #B>): org.mobilenativefoundation.store6.core.seam/SourceOfTruth<#C, #D> // org.mobilenativefoundation.store6.interop.store5/asStore6SourceOfTruth|asStore6SourceOfTruth@org.mobilenativefoundation.store.store5.SourceOfTruth<0:0,0:1,0:3>(org.mobilenativefoundation.store6.core.StoreNamespace;kotlin.Function1<0:2,0:0>;kotlin.Function1<0:3,0:1>){0§<kotlin.Any>;1§<kotlin.Any>;2§<org.mobilenativefoundation.store6.core.StoreKey>;3§<kotlin.Any>}[0]
+final fun <#A: kotlin/Any, #B: org.mobilenativefoundation.store6.core/StoreKey, #C: kotlin/Any> (org.mobilenativefoundation.store6.core/Store<#B, #C>).org.mobilenativefoundation.store6.interop.store5/asStore5Store(kotlin/Function1<#A, #B>): org.mobilenativefoundation.store.store5/Store<#A, #C> // org.mobilenativefoundation.store6.interop.store5/asStore5Store|asStore5Store@org.mobilenativefoundation.store6.core.Store<0:1,0:2>(kotlin.Function1<0:0,0:1>){0§<kotlin.Any>;1§<org.mobilenativefoundation.store6.core.StoreKey>;2§<kotlin.Any>}[0]
