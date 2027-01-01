@@ -8,7 +8,6 @@ public final class org/mobilenativefoundation/store6/mutations/drain/meeseeks/Me
 
 public final class org/mobilenativefoundation/store6/mutations/drain/meeseeks/StoreDrainPayload : dev/mattramotar/meeseeks/runtime/TaskPayload {
 	public static final field Companion Lorg/mobilenativefoundation/store6/mutations/drain/meeseeks/StoreDrainPayload$Companion;
-	public fun <init> (Ljava/lang/String;)V
 	public final fun getStoreName ()Ljava/lang/String;
 }
 

@@ -60,7 +60,7 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-devtools` | Experimental (`@ExperimentalStoreApi`). Telemetry logger, and a monitor that keeps its state in memory. | alpha02 |
 | `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
 | `store6-mutations-drain` | Stable track from 6.0.0-alpha05. Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. Becomes stable together with `store6-mutations`. | alpha02 |
-| `store6-mutations-drain-meeseeks` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Schedules drains through Meeseeks. Android, iOS, and JVM only. Graduates to stable at 6.0.0 if [#831](https://github.com/MobileNativeFoundation/Store/issues/831) and [#891](https://github.com/MobileNativeFoundation/Store/issues/891) are fixed. Otherwise it stays experimental, and 6.0.0 does not wait for it. | alpha02 |
+| `store6-mutations-drain-meeseeks` | Stable track from 6.0.0-alpha05. Schedules drains through [Meeseeks](https://github.com/matt-ramotar/meeseeks). Android, iOS, and JVM only. Its API uses types of Meeseeks 1.x, so no 6.x release moves to Meeseeks 2. Becomes stable together with `store6-mutations`. | alpha02 |
 | `store6-swift` | Experimental. Swift package for iOS and macOS apps, published on GitHub and not on Maven Central. | alpha04 |
 
 `store5-interop` targets 6.0.0-alpha05 and is not in alpha04.

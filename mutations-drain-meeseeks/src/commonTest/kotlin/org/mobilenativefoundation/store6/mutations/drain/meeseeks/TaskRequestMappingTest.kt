@@ -1,5 +1,3 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.mutations.drain.meeseeks
 
 import dev.mattramotar.meeseeks.runtime.TaskPriority
@@ -54,6 +52,19 @@ class TaskRequestMappingTest {
         val decoded = Json.decodeFromString<StoreDrainPayload>(encoded)
 
         assertEquals("users", decoded.storeName)
+    }
+
+    /** Meeseeks saves both strings, so a change loses the saved drain of an app that updates. */
+    @Test
+    fun savedPayloadFormatDoesNotChange() {
+        assertEquals(
+            "org.mobilenativefoundation.store6.mutations.drain.meeseeks.StoreDrainPayload",
+            StoreDrainPayload.serializer().descriptor.serialName,
+        )
+        assertEquals(
+            """{"storeName":"users"}""",
+            Json.encodeToString(StoreDrainPayload(storeName = "users")),
+        )
     }
 
     @Test

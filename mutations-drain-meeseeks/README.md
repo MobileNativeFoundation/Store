@@ -8,7 +8,8 @@ This artifact never calls `Meeseeks.initialize`. The host owns the manager, the
 `register<StoreDrainPayload>` worker line, the WorkManager factory and manifest entry, and the iOS
 Info.plist identifiers.
 
-Every public entry point is `@ExperimentalStoreApi`.
+From 6.0.0-alpha05, no entry point needs an opt in to `@ExperimentalStoreApi`. In earlier releases,
+every public entry point does. See [STABILITY.md](../STABILITY.md).
 
 ## Install
 
@@ -85,10 +86,10 @@ that existing block and shares the manager.
 ### JVM
 
 Default `DrainConstraints` set `requiresNetwork = true`. Meeseeks rejects that setting on the
-JVM, so the snippet registers both flags as `false`.
+JVM, so the snippet registers both flags as `false`. Before 6.0.0-alpha05, put
+`@OptIn(ExperimentalStoreApi::class)` on the function that contains this code.
 
 ```kotlin
-    @OptIn(ExperimentalStoreApi::class)   // required: the whole module is experimental
     lateinit var bgTaskManager: BGTaskManager
     val drainScheduler = MeeseeksDrainScheduler(manager = { bgTaskManager })
     bgTaskManager =
@@ -127,7 +128,7 @@ it only when WorkManager creates a worker. If your app has its own worker factor
 `DelegatingWorkerFactory`.
 
 ```kotlin
-@OptIn(ExperimentalStoreApi::class)   // required: the whole module is experimental
+@OptIn(ExperimentalStoreApi::class)   // only needed before 6.0.0-alpha05
 class App : Application(), Configuration.Provider {
     val drainScheduler = MeeseeksDrainScheduler(manager = { bgTaskManager })
 
