@@ -12,15 +12,19 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -186,53 +190,94 @@ class Store5SourceOfTruthTest {
         }
 
     @Test
-    fun rowThatReadsBackDifferentFailsTheWrite() =
+    fun rowThatReadsBackDifferentIsShownAfterTheWrite() =
         runTest {
             val table = UserTable(mapOf(1 to "old"))
-            val adapter = table.live { id -> table.rows.map { it[id]?.plus(" + favorite") } }.adapted()
+            val adapter =
+                table
+                    .live { id -> table.rows.map { it[id]?.plus(" + favorite") } }
+                    .asStore6SourceOfTruth(USERS, UserKey::id) { UserRow(it.removeSuffix(" + favorite")) }
 
             adapter.reader(key).test {
                 assertEquals("old + favorite", awaitItem())
 
-                val failure = assertFailsWith<Store5SourceOfTruth.WriteException> { adapter.write(key, "new") }
-
-                assertTrue(failure.cause?.message.orEmpty().contains("reads back different"), "${failure.cause}")
-                runCurrent()
-                expectNoEvents()
-
+                for (name in listOf("new", "new")) {
+                    adapter.write(key, name)
+                    assertEquals(name, awaitItem())
+                    assertEquals("$name + favorite", awaitItem())
+                }
+                assertEquals(0L, currentTime)
                 table.rows.value = mapOf(1 to "from a DAO")
                 assertEquals("from a DAO + favorite", awaitItem())
                 expectNoEvents()
             }
         }
 
-    /** Other code changes the row right after the write, so the write is rejected by mistake. */
+    /** Like a query of Room, the reader emits again after each change of the table. */
     @Test
-    fun laterChangesByOtherCodeAreShownAfterARejectedWrite() =
+    fun rowWithoutEqualityIsEmittedOnlyAfterAChange() =
         runTest {
+            class Plain(
+                val name: String,
+            )
             val table = UserTable(mapOf(1 to "old"))
             val adapter =
                 Store5SourceOfTruth
-                    .of<Int, UserRow, String>(
-                        reader = { id -> table.rows.map { it[id] } },
-                        writer = { id, _ -> table.commit { it + (id to "favorite on") } },
-                    ).adapted()
+                    .of<Int, UserRow, Plain>(
+                        reader = { id -> table.rows.map { rows -> rows[id]?.let(::Plain) } },
+                        writer = { id, row -> table.commit { it + (id to row.name) } },
+                    ).asStore6SourceOfTruth(USERS, UserKey::id) { UserRow(it.name) }
 
             adapter.reader(key).test {
-                assertEquals("old", awaitItem())
-                assertFailsWith<Store5SourceOfTruth.WriteException> { adapter.write(key, "new") }
+                assertEquals("old", awaitItem()?.name)
+
+                adapter.write(UserKey(2), Plain("other key"))
                 runCurrent()
                 expectNoEvents()
 
-                for (row in listOf("favorite off", "favorite on", "new")) {
-                    table.rows.value = mapOf(1 to row)
-                    assertEquals(row, awaitItem())
-                }
+                table.rows.update { it + (1 to "from a DAO") }
+                assertEquals("from a DAO", awaitItem()?.name)
+                // The written value and the saved row, which can have more data.
+                adapter.write(key, Plain("new"))
+                assertEquals("new", awaitItem()?.name)
+                assertEquals("new", awaitItem()?.name)
+                advanceTimeBy(1_000)
                 expectNoEvents()
             }
         }
 
-    /** The adapter reads twice to recognize a row of a rejected write. The delete starts between the reads. */
+    @Test
+    fun changeOfAnotherTableIsEmittedAfterTheNextWriteForARowWithoutEquality() =
+        runTest {
+            class Plain(
+                val name: String,
+                val favorite: Boolean,
+            )
+            val table = UserTable(mapOf(1 to "old"))
+            val favorite = MutableStateFlow(false)
+            val adapter =
+                Store5SourceOfTruth
+                    .of<Int, UserRow, Plain>(
+                        reader = { id ->
+                            combine(table.rows, favorite) { rows, favorite -> rows[id]?.let { Plain(it, favorite) } }
+                        },
+                        writer = { id, row -> table.commit { it + (id to row.name) } },
+                    ).asStore6SourceOfTruth(USERS, UserKey::id) { UserRow(it.name) }
+
+            adapter.reader(key).test {
+                assertEquals(false, awaitItem()?.favorite)
+                favorite.value = true
+                advanceTimeBy(1_000)
+                expectNoEvents()
+
+                adapter.write(key, Plain("new", favorite = false))
+                assertEquals(false, awaitItem()?.favorite)
+                assertEquals(true, awaitItem()?.favorite)
+                expectNoEvents()
+            }
+        }
+
+    /** The adapter reads twice to recognize the row of a write. The delete starts between the reads. */
     @Test
     fun rowIsNotShownAfterADeleteThatStartedDuringTheSecondRead() =
         runTest {
@@ -247,14 +292,151 @@ class Store5SourceOfTruthTest {
 
             adapter.reader(key).test {
                 assertEquals("old", awaitItem())
-                assertFailsWith<Store5SourceOfTruth.WriteException> { adapter.write(key, "new") }
-                advanceTimeBy(100)
-                table.rows.value = mapOf(1 to "from a DAO")
-                advanceTimeBy(25)
+                adapter.write(key, "new")
+                assertEquals("new", awaitItem())
+                advanceTimeBy(15)
 
                 adapter.delete(key)
 
                 assertEquals(null, awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun laterDeletionByOtherCodeIsEmittedIfACacheWasLate() =
+        runTest {
+            val table = UserTable()
+            val cache = MutableStateFlow(table.rows.value)
+            backgroundScope.launch {
+                table.rows.collect {
+                    delay(5)
+                    cache.value = it
+                }
+            }
+            val adapter = table.live { id -> cache.map { it[id] } }.adapted()
+
+            adapter.reader(key).test {
+                assertEquals(null, awaitItem())
+                adapter.write(key, "new")
+                assertEquals("new", awaitItem())
+                advanceTimeBy(1_000)
+                expectNoEvents()
+
+                table.rows.value = emptyMap()
+                assertEquals(null, awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun oldRowIsShownWhileOtherKeysAreWritten() =
+        runTest {
+            val table = UserTable(mapOf(1 to "old"))
+            val adapter =
+                Store5SourceOfTruth
+                    .of<Int, UserRow, String>(
+                        nonFlowReader = { id -> table.rows.value[id] },
+                        writer = { id, row -> if (id != 1) table.commit { it + (id to row.name) } },
+                    ).adapted()
+
+            adapter.reader(key).test {
+                assertEquals("old", awaitItem())
+                adapter.write(key, "new")
+                assertEquals("new", awaitItem())
+                repeat(10) {
+                    adapter.write(UserKey(2), "other $it")
+                    advanceTimeBy(50)
+                }
+                assertEquals("old", expectMostRecentItem())
+            }
+        }
+
+    @Test
+    fun changeOfAnotherTableIsEmitted() =
+        runTest {
+            val table = UserTable(mapOf(1 to "old"))
+            val suffix = MutableStateFlow("")
+            val adapter =
+                table
+                    .live { id -> combine(table.rows, suffix) { rows, suffix -> rows[id]?.plus(suffix) } }
+                    .asStore6SourceOfTruth(USERS, UserKey::id) { UserRow(it.removeSuffix(" + favorite")) }
+
+            adapter.reader(key).test {
+                assertEquals("old", awaitItem())
+                suffix.value = " + favorite"
+                assertEquals("old + favorite", awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun failedReadAfterAChangeIsReported() =
+        runTest {
+            val table = UserTable(mapOf(1 to "old"))
+            var reads = 0
+            val adapter =
+                table
+                    .live { id ->
+                        reads += 1
+                        if (reads > 1) error("closed")
+                        table.rows.map { it[id] }
+                    }.adapted()
+
+            adapter.reader(key).test {
+                assertEquals("old", awaitItem())
+                table.rows.value = mapOf(1 to "from a DAO")
+                assertIs<Store5SourceOfTruth.ReadException>(awaitError())
+            }
+        }
+
+    @Test
+    fun failedReadRightAfterAWriteIsTriedAgain() =
+        runTest {
+            val table = UserTable()
+            var failNextRead = false
+            val adapter =
+                Store5SourceOfTruth
+                    .of<Int, UserRow, String>(
+                        nonFlowReader = { id ->
+                            if (failNextRead) {
+                                failNextRead = false
+                                error("closed")
+                            }
+                            table.rows.value[id]
+                        },
+                        writer = { id, row ->
+                            table.commit { it + (id to row.name.uppercase()) }
+                            failNextRead = true
+                        },
+                    ).adapted()
+
+            adapter.reader(key).test {
+                assertEquals(null, awaitItem())
+                adapter.write(key, "new")
+                assertEquals("new", awaitItem())
+                assertEquals("NEW", awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun rowThatADeleteLeavesIsShownAgain() =
+        runTest {
+            val table = UserTable(mapOf(1 to "old"))
+            val adapter =
+                Store5SourceOfTruth
+                    .of<Int, UserRow, String>(
+                        nonFlowReader = { id -> table.rows.value[id] },
+                        writer = { _, _ -> },
+                        delete = { },
+                    ).adapted()
+
+            adapter.reader(key).test {
+                assertEquals("old", awaitItem())
+                adapter.delete(key)
+                assertEquals(null, awaitItem())
+                assertEquals("old", awaitItem())
                 expectNoEvents()
             }
         }

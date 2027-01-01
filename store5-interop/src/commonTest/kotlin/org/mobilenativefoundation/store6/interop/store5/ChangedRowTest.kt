@@ -17,20 +17,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestResult
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.mobilenativefoundation.store.store5.StoreReadRequest
 import org.mobilenativefoundation.store.store5.StoreReadResponse
 import org.mobilenativefoundation.store6.core.store
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.mobilenativefoundation.store.store5.SourceOfTruth as Store5SourceOfTruth
 
-/**
- * Opens a stream on sources of truth whose rows do not read back equal to the written value. A store
- * on such a source fetches without a pause unless the adapter rejects the write.
- */
+/** Opens streams on sources of truth whose rows do not read back equal to the written value. */
 class ChangedRowTest {
     private class Plain(
         val name: String,
@@ -67,73 +67,85 @@ class ChangedRowTest {
                 "emits after every change" to live,
                 "emits distinct rows" to { id -> live(id).distinctUntilChanged() },
                 "emits late" to { id -> live(id).onEach { delay(10) } },
-                LATE_CACHE to { id -> cache.map { it[id]?.let(toValue) } },
+                "reads a cache that is updated late" to { id -> cache.map { it[id]?.let(toValue) } },
             )
         }
     }
 
+    /** Checks that streams of two keys fetch once each, report no error and end with the saved row. */
     private fun <V : Any> check(
-        toValue: (String) -> V,
+        toValue: TestScope.(String) -> V,
         toName: (V) -> String,
-        fetched: (String) -> V = toValue,
-        readers: Set<String> = Table(emptyMap()).readers(toValue).keys,
-        alwaysDiffers: Boolean = true,
+        fetched: TestScope.(String) -> V = toValue,
+        isRow: (V) -> Boolean = { true },
     ): TestResult =
         runTest {
+            val readers = Table(emptyMap()).readers { toValue(it) }.keys
             for (reader in readers) {
                 for (initial in listOf(emptyMap(), mapOf(1 to "old"), mapOf(1 to "server"))) {
                     for (serverValue in listOf<(Int) -> String>({ "server" }, { "server $it" })) {
                         val table = Table(initial)
                         backgroundScope.launch { table.updateCache() }
-                        var fetches = 0
-                        var errors = 0
+                        val fetches = mutableMapOf<Int, Int>()
                         val store =
                             store<UserKey, V> {
-                                fetcher {
+                                fetcher { key ->
                                     delay(10)
-                                    fetches += 1
-                                    fetched(serverValue(fetches))
+                                    fetches[key.id] = (fetches[key.id] ?: 0) + 1
+                                    fetched(serverValue(fetches.getValue(key.id)))
                                 }
                                 persistence(
                                     Store5SourceOfTruth
                                         .of(
-                                            reader = table.readers(toValue).getValue(reader),
+                                            reader = table.readers { toValue(it) }.getValue(reader),
                                             writer = { id: Int, name: String -> table.write(id, name) },
                                         ).asStore6SourceOfTruth(USERS, UserKey::id, toName),
                                 )
                                 dispatcher(StandardTestDispatcher(testScheduler))
                                 parentScope(backgroundScope)
                             }.asStore5Store(::UserKey)
-                        val collection =
-                            launch {
-                                store.stream(StoreReadRequest.cached(1, refresh = false)).collect {
-                                    if (it is StoreReadResponse.Error) errors += 1
+                        val responses = listOf(1, 2).associateWith { mutableListOf<StoreReadResponse<V>>() }
+                        val collections =
+                            responses.map { (id, responses) ->
+                                launch {
+                                    val request = StoreReadRequest.cached(id, refresh = false)
+                                    store.stream(request).collect { responses += it }
                                 }
                             }
 
                         advanceTimeBy(5_000)
 
-                        collection.cancel()
-                        val case = "A reader that $reader, rows $initial, ${serverValue(1)}"
-                        assertTrue(fetches in 1..3, "$case: $fetches fetches")
-                        if (alwaysDiffers && reader != LATE_CACHE) assertTrue(errors > 0, "$case: no error")
+                        collections.forEach { it.cancel() }
+                        for ((id, all) in responses) {
+                            val case = "Key $id, a reader that $reader, rows $initial, ${serverValue(1)}: $all"
+                            assertEquals(1, fetches[id], case)
+                            assertTrue(all.none { it is StoreReadResponse.Error }, case)
+                            val shown = assertNotNull(all.mapNotNull { it.dataOrNull() }.lastOrNull(), case)
+                            assertEquals(serverValue(1), toName(shown), case)
+                            assertTrue(isRow(shown), case)
+                        }
                     }
                 }
             }
         }
 
     @Test
-    fun valueWithoutEquality() = check(::Plain, Plain::name)
+    fun valueWithoutEquality() = check({ Plain(it) }, Plain::name)
 
     @Test
     fun arrayInADataClass() = check({ listOf(it) to it.encodeToByteArray() }, { it.first.single() })
 
     @Test
-    fun columnFromAnotherTable() = check(toValue = { "$it + favorite" }, toName = { it }, fetched = { it })
+    fun columnFromAnotherTable() =
+        check(
+            toValue = { it to "favorite" },
+            toName = { it.first },
+            fetched = { it to "" },
+            isRow = { it.second == "favorite" },
+        )
 
     @Test
-    fun rowThatIsNotThereYetWhenTheWriteReturns() =
-        check(toValue = { it }, toName = { it }, readers = setOf(LATE_CACHE))
+    fun rowThatIsEqualButCanComeLate() = check({ it }, { it })
 
     @Test
     fun fieldThatChangesWithEveryRead(): TestResult {
@@ -141,14 +153,9 @@ class ChangedRowTest {
         return check({ it to reads++ }, { it.first })
     }
 
-    /** Like a clock that shows the same time to reads that follow each other closely. */
     @Test
-    fun fieldThatChangesWithSomeReads(): TestResult {
-        var reads = 0
-        return check({ it to reads++ / 3 }, { it.first }, alwaysDiffers = false)
-    }
+    fun clockThatShowsSeconds() = check({ it to currentTime / 1_000 }, { it.first })
 
-    /** The first row equals the fetched value, but the write changes the row. */
     @Test
     fun rowThatOnlyChangesWithTheWrite() =
         runTest {
@@ -179,9 +186,82 @@ class ChangedRowTest {
             advanceTimeBy(5_000)
 
             assertEquals(1, fetches, "$responses")
-            assertEquals(1, responses.count { it is StoreReadResponse.Error }, "$responses")
+            assertEquals(0, responses.count { it is StoreReadResponse.Error }, "$responses")
             assertEquals("server", responses.last().dataOrNull(), "$responses")
         }
+
+    /** Checks the last value that a stream shows if [save] or [read] change the row. */
+    private fun checkShown(
+        expected: Set<String>,
+        initial: String,
+        server: (Int) -> String,
+        read: (String) -> String? = { it },
+        save: (old: String?, new: String) -> String = { _, new -> new },
+        maxFetches: Int = 1,
+    ): TestResult =
+        runTest {
+            val readers = Table(emptyMap()).readers { it }.keys
+            for (reader in readers) {
+                for (writeMillis in listOf(0L, 5L)) {
+                    val table = Table(mapOf(1 to initial))
+                    backgroundScope.launch { table.updateCache() }
+                    val rows = table.readers { it }.getValue(reader)
+                    var fetches = 0
+                    val store =
+                        store<UserKey, String> {
+                            fetcher {
+                                delay(10)
+                                fetches += 1
+                                server(fetches)
+                            }
+                            persistence(
+                                Store5SourceOfTruth
+                                    .of(
+                                        reader = { id: Int -> rows(id).map { row -> row?.let(read) } },
+                                        writer = { id: Int, name: String ->
+                                            table.write(id, save(table.rows[id], name))
+                                            delay(writeMillis)
+                                        },
+                                    ).asStore6SourceOfTruth(USERS, UserKey::id) { it },
+                            )
+                            dispatcher(StandardTestDispatcher(testScheduler))
+                            parentScope(backgroundScope)
+                        }.asStore5Store(::UserKey)
+                    val responses = mutableListOf<StoreReadResponse<String>>()
+                    val collection =
+                        launch {
+                            store.stream(StoreReadRequest.cached(1, refresh = false)).collect { responses += it }
+                        }
+
+                    advanceTimeBy(5_000)
+
+                    collection.cancel()
+                    val case = "A reader that $reader, a write of $writeMillis ms: $responses"
+                    assertTrue(fetches in 1..maxFetches, "$case: $fetches fetches")
+                    assertTrue(responses.none { it is StoreReadResponse.Error }, case)
+                    assertTrue(responses.mapNotNull { it.dataOrNull() }.last() in expected, case)
+                }
+            }
+        }
+
+    @Test
+    fun columnThatShortensTheValueToTheOldRow() =
+        checkShown(expected = setOf("a"), initial = "a", server = { "a$it" }, save = { _, new -> new.take(1) })
+
+    @Test
+    fun writerThatKeepsTheOldRow() =
+        checkShown(expected = setOf("new"), initial = "new", server = { "old $it" }, save = { old, new -> old ?: new })
+
+    /** The stream shows the value of the server, because the source has no row for it. */
+    @Test
+    fun queryThatHidesTheSavedRow() =
+        checkShown(
+            expected = setOf("blocked 1", "blocked 2"),
+            initial = "active",
+            server = { "blocked $it" },
+            read = { row -> row.takeIf { it == "active" } },
+            maxFetches = 2,
+        )
 
     @Test
     fun severalFetchesBeforeALateCacheIsUpdated() =
@@ -228,9 +308,5 @@ class ChangedRowTest {
                 action(value)
             }
         }
-    }
-
-    private companion object {
-        const val LATE_CACHE = "reads a cache that is updated late"
     }
 }
