@@ -174,5 +174,5 @@ period, and then it stops.
 
 ## Schedule with the OS
 
-`store6-mutations-drain-meeseeks` maps this artifact onto WorkManager, BGTaskScheduler, Quartz,
-and JS through Meeseeks. Use it when activations must outlive the process.
+`store6-mutations-drain-meeseeks` maps this artifact onto WorkManager, BGTaskScheduler, and
+Quartz through Meeseeks. Use it when activations must outlive the process.

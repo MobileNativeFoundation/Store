@@ -89,7 +89,7 @@ The 6.0.0-alpha04 BOM covers these 19 libraries. The artifact table in
 | `store6-devtools` | Telemetry logger, and a monitor that keeps its state in memory. |
 | `store6-devtools-inspector` | Compose Multiplatform inspector for the monitor. |
 | `store6-mutations-drain` | Drains queued writes on a new write or a scheduler activation. |
-| `store6-mutations-drain-meeseeks` | Schedules drains through Meeseeks (Android, iOS, JVM, and JS). |
+| `store6-mutations-drain-meeseeks` | Schedules drains through Meeseeks (Android, iOS, and JVM). |
 
 `store6-core` is on the stable track, and its API is not frozen until the beta01 freeze candidate.
 Every other library is experimental. Opt in to `@ExperimentalStoreApi` where you use one.

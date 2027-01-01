@@ -523,7 +523,7 @@ jobs:
           exit "${status}"
 
       - name: JS lock-discipline canary (full conformance suite on the JS lane)
-        run: ./gradlew :core:jsNodeTest :testing:jsNodeTest :mutations:jsNodeTest :mutations-testing:jsNodeTest :mutations-drain:jsNodeTest :mutations-drain-meeseeks:jsNodeTest :mutations-conflicts:jsNodeTest :store5-interop:jsNodeTest :paging-androidx:jsNodeTest :graphql:jsNodeTest :realtime:jsNodeTest :file:jsNodeTest :ktor:jsNodeTest --stacktrace
+        run: ./gradlew :core:jsNodeTest :testing:jsNodeTest :mutations:jsNodeTest :mutations-testing:jsNodeTest :mutations-drain:jsNodeTest :mutations-conflicts:jsNodeTest :store5-interop:jsNodeTest :paging-androidx:jsNodeTest :graphql:jsNodeTest :realtime:jsNodeTest :file:jsNodeTest :ktor:jsNodeTest --stacktrace
 
       - name: Upload test reports
         if: ${{ failure() }}
@@ -885,9 +885,9 @@ jobs:
                   # web/mingw klibs for this module's scope.
                   continue
                   ;;
-                mutations-drain-meeseeks:-wasm-js|mutations-drain-meeseeks:-macosarm64|mutations-drain-meeseeks:-watchosarm64|mutations-drain-meeseeks:-tvosarm64|mutations-drain-meeseeks:-linuxx64|mutations-drain-meeseeks:-mingwx64)
+                mutations-drain-meeseeks:-js|mutations-drain-meeseeks:-wasm-js|mutations-drain-meeseeks:-macosarm64|mutations-drain-meeseeks:-watchosarm64|mutations-drain-meeseeks:-tvosarm64|mutations-drain-meeseeks:-linuxx64|mutations-drain-meeseeks:-mingwx64)
                   # mutations-drain-meeseeks ships the Meeseeks target subset; this module
-                  # publishes no wasmJs/macos/watchOS/tvOS/linux/mingw klibs.
+                  # publishes no js/wasmJs/macos/watchOS/tvOS/linux/mingw klibs.
                   continue
                   ;;
                 store5-interop:-macosarm64|store5-interop:-watchosarm64|store5-interop:-tvosarm64|store5-interop:-mingwx64)
