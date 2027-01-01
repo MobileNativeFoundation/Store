@@ -56,6 +56,8 @@ internal sealed interface RawReaderEvent<out V : Any> {
         val attributionAtObservation: AttributionTag?,
         /** Successful-write sequence current when this adapter event was observed. */
         val successfulWriteSequenceAtObservation: Long,
+        /** The reader session that reported this row. */
+        val readerSession: Long,
         /** Exact commit whose SoT write was active when this adapter event was observed. */
         val activeWriteAttributionAtObservation: AttributionTag?,
         /** True when this nonmatching event followed a matching row from that active write. */
@@ -77,6 +79,7 @@ internal sealed interface RawReaderEvent<out V : Any> {
                     rawObservationSequence = rawObservationSequence,
                     attributionAtObservation = attributionAtObservation,
                     successfulWriteSequenceAtObservation = successfulWriteSequenceAtObservation,
+                    readerSession = readerSession,
                     activeWriteAttributionAtObservation = second,
                     followedMatchingActiveWriteRow = followedMatchingActiveWriteRow,
                     pendingCommitFenceAtObservation = false,
