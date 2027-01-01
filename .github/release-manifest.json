@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "repository": "MobileNativeFoundation/Store",
+  "version_property": "VERSION_NAME",
+  "group_property": "GROUP",
+  "artifact_prefix": "store6-",
+  "artifacts": ["store6-bom", "store6-core", "store6-testing", "store6-sqldelight", "store6-room", "store6-compose", "store6-graphql", "store6-realtime", "store6-mutations", "store6-mutations-testing", "store6-mutations-sqldelight", "store6-paging-androidx", "store6-opentelemetry", "store6-ktor", "store6-file", "store6-mutations-conflicts", "store6-devtools", "store6-devtools-inspector", "store6-mutations-drain", "store6-mutations-drain-meeseeks", "store6-store5-interop", "store6-store5-interop-mutations"],
+  "release_jobs": ["build-and-test", "release-matrix", "release-full-suite", "workflow-fixtures"],
+  "matrix_jobs": ["linux-build-test", "apple-tests", "swift-dumps", "swift-facade", "klib-publication-check", "native-stress"],
+  "full_suite_jobs": ["full-mutations-jvm", "lincheck"],
+  "non_release_jobs": {"docs-sync-guard": "Pull-request documentation acknowledgment; no pull request exists for a release tag or snapshot dispatch."},
+  "publication_classifications": ["validated"],
+  "full_suite_classifications": ["passed", "test-failure", "infrastructure-or-incomplete", "unexecuted"]
+}

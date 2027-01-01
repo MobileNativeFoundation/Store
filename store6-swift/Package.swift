@@ -1,0 +1,36 @@
+// swift-tools-version: 5.9
+import PackageDescription
+
+let package = Package(
+    name: "Store6",
+    platforms: [
+        .iOS(.v15),
+        .macOS(.v12),
+    ],
+    products: [
+        .library(name: "Store6", targets: ["Store6"]),
+    ],
+    targets: [
+        // Built by `./gradlew :store6-swift:assembleStore6KotlinReleaseXCFramework`.
+        // Don't use the debug build: it refers to two SQLite functions that Apple's SQLite
+        // doesn't have.
+        // Apps can't add this manifest by URL, because SwiftPM reads only the one at the root of a
+        // repository. For a release, .github/scripts/swift_package.py makes a commit with this
+        // manifest at the root and the released framework instead of this path.
+        .binaryTarget(
+            name: "Store6Kotlin",
+            path: "build/XCFrameworks/release/Store6Kotlin.xcframework"
+        ),
+        .target(
+            name: "Store6",
+            dependencies: ["Store6Kotlin"],
+            path: "swift/Sources/Store6",
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
+        .testTarget(
+            name: "Store6Tests",
+            dependencies: ["Store6"],
+            path: "swift/Tests/Store6Tests"
+        ),
+    ]
+)

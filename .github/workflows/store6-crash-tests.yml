@@ -1,0 +1,124 @@
+name: Store6 crash tests
+
+# Kills an app while writes wait in its mutation journal, on an Android emulator and on an iOS
+# simulator. mutations-crash-test/README.md says how to run the same tests on a phone.
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [ main, store6 ]
+  pull_request:
+    branches: [ main, store6 ]
+    paths:
+      - '.github/workflows/store6-crash-tests.yml'
+      - 'build.gradle.kts'
+      - 'core/**'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'mutations/**'
+      - 'mutations-crash-test/**'
+      - 'mutations-sqldelight/**'
+      - 'settings.gradle'
+      - 'sqldelight/**'
+      - 'tooling/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store6-crash-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Kill the app on the JVM
+        run: ./gradlew :mutations-crash-test:jvmTest --stacktrace
+
+      - name: Kill the app on an Android emulator
+        run: >
+          ./gradlew :mutations-crash-test-android:ciDeviceDebugAndroidTest
+          -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+          --stacktrace
+
+      - name: Upload test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-store6-crash-android-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            mutations-crash-test/build/test-results/**/*.xml
+            mutations-crash-test/android/build/outputs/androidTest-results/**
+          if-no-files-found: warn
+          retention-days: 7
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Cache Kotlin/Native compiler
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: ${{ runner.os }}-konan-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: |
+            ${{ runner.os }}-konan-
+
+      - name: Kill the app on an iOS simulator
+        working-directory: mutations-crash-test/iosApp
+        run: |
+          set -euo pipefail
+          device_id="$(
+            xcrun simctl list devices available -j |
+              jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | first | .udid // empty'
+          )"
+          xcodebuild test \
+            -project CrashTest.xcodeproj \
+            -scheme CrashTest \
+            -destination "id=${device_id:?No iPhone simulator is available.}" \
+            -resultBundlePath "${RUNNER_TEMP}/CrashTest.xcresult"
+
+      - name: Upload test reports
+        if: ${{ !success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-store6-crash-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/CrashTest.xcresult
+          if-no-files-found: warn
+          retention-days: 7

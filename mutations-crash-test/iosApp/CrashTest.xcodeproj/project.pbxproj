@@ -1,0 +1,329 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		71EEAE0C876496BA8DF88C97 /* CrashTestUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D98756295E221CFE6F27643 /* CrashTestUITests.swift */; };
+		B0A0707380662DBB4C9E9F7A /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = A120357F39ADD8CF095D64BC /* App.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A7FAB397F5946F50CC893F6D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2DD4BD0D1C8F071C993A11E1 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2EEE715EE77E2B258C94E3E6;
+			remoteInfo = CrashTestApp;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		126ABBFFB60E97A0E6EF033D /* CrashTestApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CrashTestApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8D98756295E221CFE6F27643 /* CrashTestUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CrashTestUITests.swift; sourceTree = "<group>"; };
+		A120357F39ADD8CF095D64BC /* App.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		D2CBE756F43F703D445308F5 /* CrashTestUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CrashTestUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		53CADB1D604C02D51B62CF34 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A15D2CDDBA871FA262256FDE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		29EFC1969F2AE793AC25A5BF = {
+			isa = PBXGroup;
+			children = (
+				DE5B3DA23A1B00D434FBBFDF /* Products */,
+				85D3C8969B84D0A335FFA916 /* CrashTestApp */,
+				9A42676D837CA204CC750063 /* CrashTestUITests */,
+			);
+			sourceTree = "<group>";
+		};
+		85D3C8969B84D0A335FFA916 /* CrashTestApp */ = {
+			isa = PBXGroup;
+			children = (
+				A120357F39ADD8CF095D64BC /* App.swift */,
+			);
+			name = CrashTestApp;
+			path = CrashTestApp;
+			sourceTree = "<group>";
+		};
+		9A42676D837CA204CC750063 /* CrashTestUITests */ = {
+			isa = PBXGroup;
+			children = (
+				8D98756295E221CFE6F27643 /* CrashTestUITests.swift */,
+			);
+			name = CrashTestUITests;
+			path = CrashTestUITests;
+			sourceTree = "<group>";
+		};
+		DE5B3DA23A1B00D434FBBFDF /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				126ABBFFB60E97A0E6EF033D /* CrashTestApp.app */,
+				D2CBE756F43F703D445308F5 /* CrashTestUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2EEE715EE77E2B258C94E3E6 /* CrashTestApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 16F9377275FCB0D56F037CB6 /* Build configuration list for PBXNativeTarget "CrashTestApp" */;
+			buildPhases = (
+				EBC294881F7869CFD90E2D85 /* Build the Kotlin framework */,
+				CF4B12B64F74DFE4AC876D06 /* Sources */,
+				53CADB1D604C02D51B62CF34 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CrashTestApp;
+			productName = CrashTestApp;
+			productReference = 126ABBFFB60E97A0E6EF033D /* CrashTestApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B6789839B2FD0CD6468F296E /* CrashTestUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1C9A11E740BDC8AD2B12C658 /* Build configuration list for PBXNativeTarget "CrashTestUITests" */;
+			buildPhases = (
+				E9C1022B7F397F5FDB37306D /* Sources */,
+				A15D2CDDBA871FA262256FDE /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				FE80027EFED3F6685938CB09 /* PBXTargetDependency */,
+			);
+			name = CrashTestUITests;
+			productName = CrashTestUITests;
+			productReference = D2CBE756F43F703D445308F5 /* CrashTestUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		2DD4BD0D1C8F071C993A11E1 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					2EEE715EE77E2B258C94E3E6 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					B6789839B2FD0CD6468F296E = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 2EEE715EE77E2B258C94E3E6;
+					};
+				};
+			};
+			buildConfigurationList = 921FC03AEBACFFF808A76716 /* Build configuration list for PBXProject "CrashTest" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 29EFC1969F2AE793AC25A5BF;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = DE5B3DA23A1B00D434FBBFDF /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				2EEE715EE77E2B258C94E3E6 /* CrashTestApp */,
+				B6789839B2FD0CD6468F296E /* CrashTestUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		EBC294881F7869CFD90E2D85 /* Build the Kotlin framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build the Kotlin framework";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cd \"$SRCROOT/../..\"\n./gradlew :mutations-crash-test:embedAndSignAppleFrameworkForXcode\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		CF4B12B64F74DFE4AC876D06 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B0A0707380662DBB4C9E9F7A /* App.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E9C1022B7F397F5FDB37306D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				71EEAE0C876496BA8DF88C97 /* CrashTestUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		FE80027EFED3F6685938CB09 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = CrashTestApp;
+			target = 2EEE715EE77E2B258C94E3E6 /* CrashTestApp */;
+			targetProxy = A7FAB397F5946F50CC893F6D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		24450D9569626633C38310A1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = org.mobilenativefoundation.store6.mutations.crashtest.uitests;
+				TEST_TARGET_NAME = CrashTestApp;
+			};
+			name = Debug;
+		};
+		255A06CA8E989D8F24D353A6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTABILITY = NO;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		7B38A41308ECE926F1374955 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				OTHER_LDFLAGS = "-lsqlite3";
+				PRODUCT_BUNDLE_IDENTIFIER = org.mobilenativefoundation.store6.mutations.crashtest;
+			};
+			name = Debug;
+		};
+		E9C2C6C27605068A8FD6E34B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTABILITY = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		EB1F831C3386A703D51DC8CA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = org.mobilenativefoundation.store6.mutations.crashtest.uitests;
+				TEST_TARGET_NAME = CrashTestApp;
+			};
+			name = Release;
+		};
+		F62172332F59A451EC6F67BD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				OTHER_LDFLAGS = "-lsqlite3";
+				PRODUCT_BUNDLE_IDENTIFIER = org.mobilenativefoundation.store6.mutations.crashtest;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		16F9377275FCB0D56F037CB6 /* Build configuration list for PBXNativeTarget "CrashTestApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F62172332F59A451EC6F67BD /* Release */,
+				7B38A41308ECE926F1374955 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1C9A11E740BDC8AD2B12C658 /* Build configuration list for PBXNativeTarget "CrashTestUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EB1F831C3386A703D51DC8CA /* Release */,
+				24450D9569626633C38310A1 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		921FC03AEBACFFF808A76716 /* Build configuration list for PBXProject "CrashTest" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E9C2C6C27605068A8FD6E34B /* Debug */,
+				255A06CA8E989D8F24D353A6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 2DD4BD0D1C8F071C993A11E1 /* Project object */;
+}
