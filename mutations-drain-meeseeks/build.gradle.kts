@@ -42,17 +42,3 @@ kotlin {
         }
     }
 }
-
-tasks.named("jvmTest", org.jetbrains.kotlin.gradle.targets.jvm.tasks.KotlinJvmTest::class) {
-    // Meeseeks keeps the row of every finished task, so the retention test cannot pass
-    // (see mutations-drain-meeseeks/README.md, Finished tasks).
-    // -Pstore6.meeseeksTaskRetention runs it.
-    if (!providers.gradleProperty("store6.meeseeksTaskRetention").isPresent) {
-        filter {
-            excludeTestsMatching(
-                "org.mobilenativefoundation.store6.mutations.drain.meeseeks" +
-                    ".MeeseeksRecoveryIntegrationTest.terminalRowsRemainBounded",
-            )
-        }
-    }
-}
