@@ -1,8 +1,8 @@
 # mutations-drain-meeseeks
 
 This artifact maps [`mutations-drain`](../mutations-drain/README.md) activations onto WorkManager,
-BGTaskScheduler, and Quartz through [Meeseeks](https://github.com/matt-ramotar/meeseeks) 1.1.2
-(`dev.mattramotar.meeseeks:runtime:1.1.2`).
+BGTaskScheduler, and Quartz through [Meeseeks](https://github.com/matt-ramotar/meeseeks) 1.2.0
+(`dev.mattramotar.meeseeks:runtime:1.2.0`).
 
 This artifact never calls `Meeseeks.initialize`. The host owns the manager, the
 `register<StoreDrainPayload>` worker line, the WorkManager factory and manifest entry, and the iOS
@@ -257,8 +257,13 @@ drain that is already scheduled.
 
 ## Finished tasks
 
-Meeseeks keeps the row of every task that finishes or is cancelled. Drain activations add rows, so
-the Meeseeks database grows over the life of an installation.
+Drain activations add tasks to the Meeseeks database. Meeseeks keeps the 1,000 tasks that
+finished or were cancelled last, and deletes older ones. To change this limit, call
+`maxFinishedTasks(count)` in the `Meeseeks.initialize` block. The limit covers all tasks of the app,
+not only drains.
+
+`store6-mutations-drain-meeseeks` 6.0.0-alpha04 and earlier use Meeseeks 1.1.2, which keeps every
+finished task. The first start with a newer version deletes the old ones in the background.
 
 ## Delivery and platform gaps
 
