@@ -5,8 +5,9 @@ Store 6 is in alpha. Its first release on Maven Central is 6.0.0-alpha01. Instal
 
 ## Experimental tier
 
-`store6-mutations` is a separate, experimental artifact. Every public symbol is marked
-`@ExperimentalStoreApi`, and its API can change in any release.
+`store6-mutations` is a separate, experimental artifact. Its public API is marked
+`@ExperimentalStoreApi` and can change in any release. The journal storage types need no opt in of
+their own, but calling `mutationStore` does.
 
 ## Durable acknowledgement
 

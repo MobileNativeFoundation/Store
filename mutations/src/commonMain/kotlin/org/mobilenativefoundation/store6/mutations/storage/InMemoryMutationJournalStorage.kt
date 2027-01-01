@@ -19,11 +19,11 @@ import org.mobilenativefoundation.store6.mutations.MutationPresenceState
  * non-durable across process death, while returning the same instance from a contract-kit reopen
  * models reopening the same in-memory journal.
  */
-@ExperimentalStoreApi
 public class InMemoryMutationJournalStorage : MutationJournalStorage {
     private val mutex: Mutex = Mutex()
     private var committed: JournalState = JournalState()
 
+    @ExperimentalStoreApi
     override suspend fun <R> transaction(block: (MutationJournalTransaction) -> R): R =
         mutex.withLock {
             val working = committed.mutableCopy()

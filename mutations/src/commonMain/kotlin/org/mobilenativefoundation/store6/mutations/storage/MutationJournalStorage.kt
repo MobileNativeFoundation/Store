@@ -7,7 +7,12 @@ import org.mobilenativefoundation.store6.mutations.MutationFailureKind
 /**
  * Durable mutation-journal storage seam.
  *
- * This package freezes nine logical records. Implementations persist the names of enum entries and
+ * An app can create one of Store's storages and pass it to a mutation store without opting in for
+ * the storage. Implementing this interface needs an opt in to [DelicateStoreApi] and
+ * [ExperimentalStoreApi], and calling [transaction] needs an opt in to [ExperimentalStoreApi]. A
+ * minor release can add functions to [MutationJournalTransaction] and change the records.
+ *
+ * This package has nine logical records. Implementations persist the names of enum entries and
  * failure kinds, never ordinals; read a failure kind with [MutationFailureKind.named]; store every
  * time as Unix epoch milliseconds; copy every byte array on entry and delivery; and preserve the
  * transition, uniqueness, ordering, and pruning rules enforced by the testing contract kit.
@@ -23,10 +28,10 @@ import org.mobilenativefoundation.store6.mutations.MutationFailureKind
  * alias revision after commit and before external completion or cancellation becomes observable.
  */
 // docs:snippet:mutations-journal-storage-interface
-@ExperimentalStoreApi
-@SubclassOptInRequired(DelicateStoreApi::class)
+@SubclassOptInRequired(DelicateStoreApi::class, ExperimentalStoreApi::class)
 public interface MutationJournalStorage {
     /** Runs [block] as one serializable, exception-atomic unit of work. */
+    @ExperimentalStoreApi
     public suspend fun <R> transaction(block: (MutationJournalTransaction) -> R): R
 }
 // docs:snippet:end

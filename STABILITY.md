@@ -46,8 +46,8 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-compose` | Experimental adapter, same graduation. | alpha01 |
 | `store6-graphql` | Experimental (`@ExperimentalStoreApi`). Fetcher integration for GraphQL operations. | alpha01 |
 | `store6-realtime` | Experimental (`@ExperimentalStoreApi`). Bindings from server messages onto stores. | alpha01 |
-| `store6-mutations` | Experimental, separate artifact. Every public symbol is `@ExperimentalStoreApi`. Graduates to stable at 6.0.0 under the conditions in [section 8](#mutations). | alpha01 |
-| `store6-mutations-sqldelight` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Durable journal storage backed by SQLDelight. Same graduation as `store6-mutations`. | alpha01 |
+| `store6-mutations` | Experimental, separate artifact. Its public API is `@ExperimentalStoreApi`. From 6.0.0-alpha05, the journal storage types need no opt in of their own. Graduates to stable at 6.0.0 under the conditions in [section 8](#mutations). | alpha01 |
+| `store6-mutations-sqldelight` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Durable journal storage backed by SQLDelight. From 6.0.0-alpha05, creating the storage needs no opt in. Same graduation as `store6-mutations`. | alpha01 |
 | `store6-mutations-testing` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic storage for crash tests. Stays experimental in 6.0.0. | alpha01 |
 | `store6-paging-androidx` | Experimental (`@ExperimentalStoreApi`). Paging 3 interop. | alpha01 |
 | `store6-opentelemetry` | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only. | alpha01 |
@@ -168,6 +168,13 @@ The following subsections state what `store6-mutations` guarantees in 6.0.0-alph
 
 The module is experimental and ships in its own artifact, and every public symbol is
 `@ExperimentalStoreApi`. Shapes can change in any release before beta01.
+
+From 6.0.0-alpha05, `MutationJournalStorage`, `InMemoryMutationJournalStorage` and
+`SqlDelightMutationJournalStorage` need no opt in of their own. An app that creates one still opts in
+to call `mutationStore`. Writing your own journal storage stays experimental, also after the module
+becomes stable. To implement `MutationJournalStorage`, you opt in to `@DelicateStoreApi` and
+`@ExperimentalStoreApi`. A minor release can add functions to `MutationJournalTransaction` and change
+the record types of the `mutations.storage` package.
 
 Graduation to stable is planned for 6.0.0. The date of 6.0.0 is a target and not a schedule. Graduation
 requires all of the following:

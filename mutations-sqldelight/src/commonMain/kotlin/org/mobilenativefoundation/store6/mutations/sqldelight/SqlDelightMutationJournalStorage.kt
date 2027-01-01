@@ -74,8 +74,7 @@ import org.mobilenativefoundation.store6.sqldelight.sqlDelightDriverLock
  * The constructor creates or validates the journal tables synchronously on the calling thread. If
  * that thread must not perform disk I/O, construct the adapter on another thread.
  */
-@ExperimentalStoreApi
-@OptIn(DelicateStoreApi::class)
+@OptIn(DelicateStoreApi::class, ExperimentalStoreApi::class)
 public class SqlDelightMutationJournalStorage(
     private val driver: SqlDriver,
     private val transacter: Transacter,
@@ -89,6 +88,7 @@ public class SqlDelightMutationJournalStorage(
     override val transactionOwner: Any
         get() = driver
 
+    @ExperimentalStoreApi
     public override suspend fun <R> transaction(
         block: (MutationJournalTransaction) -> R,
     ): R {
