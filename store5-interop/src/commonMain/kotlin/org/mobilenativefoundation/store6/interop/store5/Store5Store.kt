@@ -37,7 +37,8 @@ import org.mobilenativefoundation.store.store5.Store as Store5
  *   first. Other open streams of the key therefore refresh too.
  * - `fresh(key)` reads with [Freshness.MustBeFresh]. If the fetch fails, the flow stays open as in
  *   Store 5. With `fallBackToSourceOfTruth = true` it then emits the local value. Otherwise it emits
- *   the next fetched value.
+ *   the next fetched value. After the first `NoNewData` from the fetcher, the flow continues with
+ *   [Freshness.CachedOrFetch].
  * - `localOnly(key)` reads with [Freshness.LocalOnly].
  *
  * Some responses differ from Store 5:
@@ -50,6 +51,8 @@ import org.mobilenativefoundation.store.store5.Store as Store5
  *   value.
  * - If `cached(key, refresh = true)` starts while a fetch of the key runs, the store fetches once more
  *   after it.
+ * - If the fetcher emits nothing, `fresh(key)` emits the local value from the fetcher and then
+ *   `NoNewData`. Store 5 emits `NoNewData` first, and then the value from memory or the source of truth.
  * - `StoreReadResponseOrigin.Fetcher.name` is always `null`.
  * - `Store.clear` on the view throws [StoreException] if the source of truth fails.
  *
@@ -107,7 +110,7 @@ private class Store5View<Key : Any, K : StoreKey, V : Any>(
         fallBackToSourceOfTruth: Boolean,
     ): Flow<StoreReadResponse<V>> =
         flow {
-            var emittedData = false
+            var shown: V? = null
             var confirmed = false
             var missing = false
             emitAll(
@@ -115,16 +118,21 @@ private class Store5View<Key : Any, K : StoreKey, V : Any>(
                     .stream(key, Freshness.MustBeFresh)
                     .transformWhile { result ->
                         emit(result)
-                        emittedData = emittedData || result is StoreResult.Data
+                        if (result !is StoreResult.Revalidated) shown = (result as? StoreResult.Data)?.value
                         missing = result is StoreResult.Error && result.error is StoreError.Missing
-                        confirmed = !emittedData && result is StoreResult.Revalidated
+                        confirmed = result is StoreResult.Revalidated
                         return@transformWhile !confirmed
                     }.toStore5Responses(),
             )
             if (confirmed) {
-                // The fetcher had no new value. Store 5 then returns the local value, but a
-                // MustBeFresh stream does not.
-                emitAll(store.stream(key, Freshness.CachedOrFetch).toStore5Responses())
+                // The fetcher had no new value. As in Store 5, the flow then shows later changes by
+                // other code at once, but a MustBeFresh stream would first wait for a fetch.
+                emitAll(
+                    store
+                        .stream(key, Freshness.CachedOrFetch)
+                        .dropWhile { it is StoreResult.Data && it.value == shown && !it.refreshing }
+                        .toStore5Responses(),
+                )
                 return@flow
             }
 
