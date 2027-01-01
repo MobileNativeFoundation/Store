@@ -362,6 +362,72 @@ abstract class org.mobilenativefoundation.store6.testing/BookkeeperContractKit {
     final fun watermarkOnlyKey_reportsDurablyStale(): kotlin.js/Promise<kotlin.js/JsAny?> // org.mobilenativefoundation.store6.testing/BookkeeperContractKit.watermarkOnlyKey_reportsDurablyStale|watermarkOnlyKey_reportsDurablyStale(){}[0]
 }
 
+abstract class org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction|null[0]
+    final class Clear : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Clear|null[0]
+        constructor <init>(org.mobilenativefoundation.store6.core/StoreKey) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Clear.<init>|<init>(org.mobilenativefoundation.store6.core.StoreKey){}[0]
+
+        final val key // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Clear.key|{}key[0]
+            final fun <get-key>(): org.mobilenativefoundation.store6.core/StoreKey // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Clear.key.<get-key>|<get-key>(){}[0]
+    }
+
+    final class ClearNamespace : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearNamespace|null[0]
+        constructor <init>(org.mobilenativefoundation.store6.core/StoreNamespace) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearNamespace.<init>|<init>(org.mobilenativefoundation.store6.core.StoreNamespace){}[0]
+
+        final val namespace // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearNamespace.namespace|{}namespace[0]
+            final fun <get-namespace>(): org.mobilenativefoundation.store6.core/StoreNamespace // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearNamespace.namespace.<get-namespace>|<get-namespace>(){}[0]
+    }
+
+    final class Get : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get|null[0]
+        constructor <init>(org.mobilenativefoundation.store6.core/StoreKey, org.mobilenativefoundation.store6.core/Freshness) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get.<init>|<init>(org.mobilenativefoundation.store6.core.StoreKey;org.mobilenativefoundation.store6.core.Freshness){}[0]
+
+        final val freshness // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get.freshness|{}freshness[0]
+            final fun <get-freshness>(): org.mobilenativefoundation.store6.core/Freshness // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get.freshness.<get-freshness>|<get-freshness>(){}[0]
+        final val key // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get.key|{}key[0]
+            final fun <get-key>(): org.mobilenativefoundation.store6.core/StoreKey // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get.key.<get-key>|<get-key>(){}[0]
+    }
+
+    final class Invalidate : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Invalidate|null[0]
+        constructor <init>(org.mobilenativefoundation.store6.core/StoreKey) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Invalidate.<init>|<init>(org.mobilenativefoundation.store6.core.StoreKey){}[0]
+
+        final val key // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Invalidate.key|{}key[0]
+            final fun <get-key>(): org.mobilenativefoundation.store6.core/StoreKey // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Invalidate.key.<get-key>|<get-key>(){}[0]
+    }
+
+    final class InvalidateNamespace : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateNamespace|null[0]
+        constructor <init>(org.mobilenativefoundation.store6.core/StoreNamespace) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateNamespace.<init>|<init>(org.mobilenativefoundation.store6.core.StoreNamespace){}[0]
+
+        final val namespace // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateNamespace.namespace|{}namespace[0]
+            final fun <get-namespace>(): org.mobilenativefoundation.store6.core/StoreNamespace // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateNamespace.namespace.<get-namespace>|<get-namespace>(){}[0]
+    }
+
+    final class Stream : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream|null[0]
+        constructor <init>(org.mobilenativefoundation.store6.core/StoreKey, org.mobilenativefoundation.store6.core/Freshness) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream.<init>|<init>(org.mobilenativefoundation.store6.core.StoreKey;org.mobilenativefoundation.store6.core.Freshness){}[0]
+
+        final val freshness // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream.freshness|{}freshness[0]
+            final fun <get-freshness>(): org.mobilenativefoundation.store6.core/Freshness // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream.freshness.<get-freshness>|<get-freshness>(){}[0]
+        final val key // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream.key|{}key[0]
+            final fun <get-key>(): org.mobilenativefoundation.store6.core/StoreKey // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream.key.<get-key>|<get-key>(){}[0]
+    }
+
+    final object ClearAll : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearAll|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearAll.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearAll.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearAll.toString|toString(){}[0]
+    }
+
+    final object Close : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Close|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Close.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Close.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Close.toString|toString(){}[0]
+    }
+
+    final object InvalidateAll : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateAll|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateAll.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateAll.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateAll.toString|toString(){}[0]
+    }
+}
+
 final class <#A: org.mobilenativefoundation.store6.core/StoreKey, #B: kotlin/Any> org.mobilenativefoundation.store6.testing/FakeFetcher : org.mobilenativefoundation.store6.core.seam/Fetcher<#A, #B> { // org.mobilenativefoundation.store6.testing/FakeFetcher|null[0]
     constructor <init>() // org.mobilenativefoundation.store6.testing/FakeFetcher.<init>|<init>(){}[0]
 
@@ -489,72 +555,6 @@ final class org.mobilenativefoundation.store6.testing/TestWallClock : org.mobile
     final fun advanceBy(kotlin.time/Duration) // org.mobilenativefoundation.store6.testing/TestWallClock.advanceBy|advanceBy(kotlin.time.Duration){}[0]
     final fun nowEpochMillis(): kotlin/Long // org.mobilenativefoundation.store6.testing/TestWallClock.nowEpochMillis|nowEpochMillis(){}[0]
     final fun setEpochMillis(kotlin/Long) // org.mobilenativefoundation.store6.testing/TestWallClock.setEpochMillis|setEpochMillis(kotlin.Long){}[0]
-}
-
-sealed class org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction|null[0]
-    final class Clear : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Clear|null[0]
-        constructor <init>(org.mobilenativefoundation.store6.core/StoreKey) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Clear.<init>|<init>(org.mobilenativefoundation.store6.core.StoreKey){}[0]
-
-        final val key // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Clear.key|{}key[0]
-            final fun <get-key>(): org.mobilenativefoundation.store6.core/StoreKey // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Clear.key.<get-key>|<get-key>(){}[0]
-    }
-
-    final class ClearNamespace : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearNamespace|null[0]
-        constructor <init>(org.mobilenativefoundation.store6.core/StoreNamespace) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearNamespace.<init>|<init>(org.mobilenativefoundation.store6.core.StoreNamespace){}[0]
-
-        final val namespace // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearNamespace.namespace|{}namespace[0]
-            final fun <get-namespace>(): org.mobilenativefoundation.store6.core/StoreNamespace // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearNamespace.namespace.<get-namespace>|<get-namespace>(){}[0]
-    }
-
-    final class Get : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get|null[0]
-        constructor <init>(org.mobilenativefoundation.store6.core/StoreKey, org.mobilenativefoundation.store6.core/Freshness) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get.<init>|<init>(org.mobilenativefoundation.store6.core.StoreKey;org.mobilenativefoundation.store6.core.Freshness){}[0]
-
-        final val freshness // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get.freshness|{}freshness[0]
-            final fun <get-freshness>(): org.mobilenativefoundation.store6.core/Freshness // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get.freshness.<get-freshness>|<get-freshness>(){}[0]
-        final val key // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get.key|{}key[0]
-            final fun <get-key>(): org.mobilenativefoundation.store6.core/StoreKey // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Get.key.<get-key>|<get-key>(){}[0]
-    }
-
-    final class Invalidate : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Invalidate|null[0]
-        constructor <init>(org.mobilenativefoundation.store6.core/StoreKey) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Invalidate.<init>|<init>(org.mobilenativefoundation.store6.core.StoreKey){}[0]
-
-        final val key // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Invalidate.key|{}key[0]
-            final fun <get-key>(): org.mobilenativefoundation.store6.core/StoreKey // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Invalidate.key.<get-key>|<get-key>(){}[0]
-    }
-
-    final class InvalidateNamespace : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateNamespace|null[0]
-        constructor <init>(org.mobilenativefoundation.store6.core/StoreNamespace) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateNamespace.<init>|<init>(org.mobilenativefoundation.store6.core.StoreNamespace){}[0]
-
-        final val namespace // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateNamespace.namespace|{}namespace[0]
-            final fun <get-namespace>(): org.mobilenativefoundation.store6.core/StoreNamespace // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateNamespace.namespace.<get-namespace>|<get-namespace>(){}[0]
-    }
-
-    final class Stream : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream|null[0]
-        constructor <init>(org.mobilenativefoundation.store6.core/StoreKey, org.mobilenativefoundation.store6.core/Freshness) // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream.<init>|<init>(org.mobilenativefoundation.store6.core.StoreKey;org.mobilenativefoundation.store6.core.Freshness){}[0]
-
-        final val freshness // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream.freshness|{}freshness[0]
-            final fun <get-freshness>(): org.mobilenativefoundation.store6.core/Freshness // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream.freshness.<get-freshness>|<get-freshness>(){}[0]
-        final val key // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream.key|{}key[0]
-            final fun <get-key>(): org.mobilenativefoundation.store6.core/StoreKey // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Stream.key.<get-key>|<get-key>(){}[0]
-    }
-
-    final object ClearAll : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearAll|null[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearAll.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearAll.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.ClearAll.toString|toString(){}[0]
-    }
-
-    final object Close : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Close|null[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Close.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Close.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.Close.toString|toString(){}[0]
-    }
-
-    final object InvalidateAll : org.mobilenativefoundation.store6.testing/FakeStoreInteraction { // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateAll|null[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateAll.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateAll.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // org.mobilenativefoundation.store6.testing/FakeStoreInteraction.InvalidateAll.toString|toString(){}[0]
-    }
 }
 
 final object org.mobilenativefoundation.store6.testing/TestStoreResults { // org.mobilenativefoundation.store6.testing/TestStoreResults|null[0]

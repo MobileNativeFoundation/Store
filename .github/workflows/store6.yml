@@ -216,6 +216,12 @@ jobs:
           -Pkotlin.apple.xcodeCompatibility.nowarn=true
           --stacktrace
 
+      # Without a restart, the Gradle daemon grows to twice its maximum heap, the mutations build
+      # starts a second Kotlin daemon, and about 1 GiB of memory and no swap is left near the end of
+      # the job on a runner with 16 GB. The job sometimes loses its runner there.
+      - name: Stop the Gradle and Kotlin daemons
+        run: ./gradlew --stop
+
       - name: Build Store6 mutations
         run: >
           ./gradlew :mutations:build
@@ -262,6 +268,9 @@ jobs:
           -Pkotlin.apple.xcodeCompatibility.nowarn=true
           --stacktrace
 
+      - name: Stop the Gradle and Kotlin daemons
+        run: ./gradlew --stop
+
       - name: Build Store6 paging-androidx
         run: >
           ./gradlew :paging-androidx:build
@@ -291,6 +300,9 @@ jobs:
 
       - name: Run Store6 realtime sample
         run: ./gradlew :realtime-sample:run --stacktrace
+
+      - name: Stop the Gradle and Kotlin daemons
+        run: ./gradlew --stop
 
       - name: Build Store6 store5-interop
         run: >

@@ -47,7 +47,7 @@ public final class org/mobilenativefoundation/store6/room/Store6RoomSchema {
 	public static final field CREATE_BOOKKEEPING_TABLE Ljava/lang/String;
 	public static final field CREATE_WATERMARKS_TABLE Ljava/lang/String;
 	public static final field INSTANCE Lorg/mobilenativefoundation/store6/room/Store6RoomSchema;
-	public final fun createTables (Landroidx/sqlite/SQLiteConnection;)V
+	public final fun createTables (Landroidx/sqlite/SQLiteConnection;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class org/mobilenativefoundation/store6/room/Store6WatermarkEntity {

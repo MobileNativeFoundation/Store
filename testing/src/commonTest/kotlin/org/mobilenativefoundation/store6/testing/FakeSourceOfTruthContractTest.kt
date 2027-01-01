@@ -1,11 +1,10 @@
 package org.mobilenativefoundation.store6.testing
 
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 import kotlin.test.Test
 
-@OptIn(ExperimentalStoreApi::class, DelicateStoreApi::class)
+@OptIn(DelicateStoreApi::class)
 class FakeSourceOfTruthContractTest : SourceOfTruthContractKit<TestingKey, String>() {
     override fun createSourceOfTruth(): SourceOfTruth<TestingKey, String> = FakeSourceOfTruth()
     override val keyA = TestingKey("kit", "a")

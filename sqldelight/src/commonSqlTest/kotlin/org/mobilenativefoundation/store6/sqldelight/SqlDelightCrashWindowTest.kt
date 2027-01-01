@@ -1,6 +1,5 @@
 @file:OptIn(
     org.mobilenativefoundation.store6.core.DelicateStoreApi::class,
-    org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
 )
 
 package org.mobilenativefoundation.store6.sqldelight

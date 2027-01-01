@@ -3,7 +3,6 @@ package org.mobilenativefoundation.store6.compose
 import androidx.compose.runtime.SnapshotMutationPolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreResult
 
 /**
@@ -16,7 +15,6 @@ import org.mobilenativefoundation.store6.core.StoreResult
  * consumption of Revalidated/Error must collect the Flow. This exists because StoreResult types
  * have identity equality by design (no equals override).
  */
-@ExperimentalStoreApi
 public fun <V> storeResultMutationPolicy(
     valueEquivalence: (V, V) -> Boolean = { a, b -> a == b },
 ): SnapshotMutationPolicy<StoreResult<V>> = object : SnapshotMutationPolicy<StoreResult<V>> {
@@ -36,7 +34,6 @@ public fun <V> storeResultMutationPolicy(
  * [storeResultMutationPolicy]). This is a compose convenience for stateIn/ViewModel
  * consumers; `conflateLatestData` governs core's own stream, not this module.
  */
-@ExperimentalStoreApi
 public fun <V> Flow<StoreResult<V>>.skipEqualData(
     valueEquivalence: (V, V) -> Boolean = { a, b -> a == b },
 ): Flow<StoreResult<V>> = flow {

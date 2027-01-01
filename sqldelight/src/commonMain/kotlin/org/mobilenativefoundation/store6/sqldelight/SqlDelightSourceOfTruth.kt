@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.InternalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -71,7 +70,6 @@ import kotlin.coroutines.CoroutineContext
  * @param K the key type used to locate a row
  * @param V the non-null row type
  */
-@ExperimentalStoreApi
 @OptIn(DelicateStoreApi::class, InternalStoreApi::class)
 public class SqlDelightSourceOfTruth<K : StoreKey, V : Any>(
     private val driver: SqlDriver,

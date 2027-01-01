@@ -1,10 +1,9 @@
-@file:OptIn(ExperimentalStoreApi::class, DelicateStoreApi::class)
+@file:OptIn(DelicateStoreApi::class)
 @file:Suppress("unused")
 
 package org.mobilenativefoundation.store6.testing.docs
 
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Store
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -30,7 +29,6 @@ public data class User(
 )
 
 // docs:snippet:guides-testing-policy-fixtures
-@OptIn(ExperimentalStoreApi::class)
 fun userStoreForPolicyTests(): Store<UserKey, User> {
     val fetcher = FakeFetcher<UserKey, User>()
     val sourceOfTruth = FakeSourceOfTruth<UserKey, User>()

@@ -1,11 +1,9 @@
 package org.mobilenativefoundation.store6.testing
 
 import kotlinx.coroutines.test.runTest
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import kotlin.test.*
 
-@OptIn(ExperimentalStoreApi::class)
 class FakeBookkeeperAlgebraTest {
     private val keyA = TestingKey("users", "a")
     private val keyB = TestingKey("users", "b")

@@ -6,11 +6,6 @@ plugins {
 
 kotlin {
     jvmToolchain(11)
-    sourceSets {
-        getByName("main")
-            .languageSettings
-            .optIn("org.mobilenativefoundation.store6.core.ExperimentalStoreApi")
-    }
 }
 
 dependencies {

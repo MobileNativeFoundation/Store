@@ -1,10 +1,10 @@
 # compose
 
-Every spelling below is verified against the `v6.0.0-alpha01` tag. Package `org.mobilenativefoundation.store6.compose`. Callers need `@OptIn(ExperimentalStoreApi::class)`.
+Every spelling below is verified against the `v6.0.0-alpha01` tag. Package `org.mobilenativefoundation.store6.compose`. Up to `6.0.0-alpha04`, callers need `@OptIn(ExperimentalStoreApi::class)`.
 
 ## Entry points
 
-All four are `@ExperimentalStoreApi` and `@Composable`, compiled in `commonMain`.
+All four are `@Composable`, compiled in `commonMain`.
 
 | Receiver | Signature | Returns |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ A `State` can drop frames, so do not remember the last `Data` from it. An `Error
 
 ## Skipping equal `Data`
 
-`StoreResult` types have identity equality (no `equals` override). These two `@ExperimentalStoreApi` helpers apply the same structural rule:
+`StoreResult` types have identity equality (no `equals` override). These two helpers apply the same structural rule:
 
 | API | Role |
 | --- | --- |

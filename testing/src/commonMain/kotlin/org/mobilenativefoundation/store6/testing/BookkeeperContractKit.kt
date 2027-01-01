@@ -1,11 +1,8 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.testing
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -25,13 +22,15 @@ import kotlin.test.assertTrue
  * Checks without `@Test` require an explicit test wrapper in the consumer. Fault checks also
  * require an adapter fixture wired into its actual storage boundary.
  *
+ * A minor release can add checks, so an implementation that passes today can fail after an update.
+ * It adds no abstract members.
+ *
  * ```
  * class MyBookkeeperContractTest : BookkeeperContractKit() {
  *     override fun createBookkeeper() = MyBookkeeper()
  * }
  * ```
  */
-@ExperimentalStoreApi
 public abstract class BookkeeperContractKit {
     /** Creates a fresh bookkeeper for one contract test. */
     public abstract fun createBookkeeper(): Bookkeeper

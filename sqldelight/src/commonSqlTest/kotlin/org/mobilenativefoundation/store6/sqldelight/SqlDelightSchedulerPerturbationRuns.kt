@@ -1,6 +1,5 @@
 @file:OptIn(
     DelicateStoreApi::class,
-    ExperimentalStoreApi::class,
 )
 
 package org.mobilenativefoundation.store6.sqldelight
@@ -12,7 +11,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.yield
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
 import org.mobilenativefoundation.store6.core.EmissionSequenceConformanceTest
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.FreshnessPolicyConformanceTest
 import org.mobilenativefoundation.store6.core.StoreBuilder
 import org.mobilenativefoundation.store6.core.StoreInvalidationConformanceTest

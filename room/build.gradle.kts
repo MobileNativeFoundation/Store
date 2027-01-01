@@ -45,19 +45,6 @@ kotlin {
         val nativeTest by getting {
             dependsOn(hostTest)
         }
-        listOf(
-            "jvmTest",
-            "iosArm64Test",
-            "iosSimulatorArm64Test",
-            "macosArm64Test",
-            "watchosArm64Test",
-            "tvosArm64Test",
-            "linuxX64Test",
-        ).forEach { sourceSetName ->
-            getByName(sourceSetName)
-                .languageSettings
-                .optIn("org.mobilenativefoundation.store6.core.ExperimentalStoreApi")
-        }
     }
 }
 

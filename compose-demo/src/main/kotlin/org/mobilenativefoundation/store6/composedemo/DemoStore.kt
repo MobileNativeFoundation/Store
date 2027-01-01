@@ -1,11 +1,10 @@
-@file:OptIn(ExperimentalStoreApi::class, DelicateStoreApi::class)
+@file:OptIn(DelicateStoreApi::class)
 
 package org.mobilenativefoundation.store6.composedemo
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.Fetcher

@@ -6,7 +6,6 @@ import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.testing.SourceOfTruthContractKit
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,7 +14,6 @@ import kotlin.test.assertNull
 
 @OptIn(
     DelicateStoreApi::class,
-    ExperimentalStoreApi::class,
     kotlinx.coroutines.ExperimentalCoroutinesApi::class,
 )
 internal class SqlDelightSourceOfTruthContractTest : SourceOfTruthContractKit<SqlTestKey, String>() {

@@ -1,10 +1,7 @@
-@file:OptIn(ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.sqldelight
 
 import kotlinx.coroutines.Dispatchers
 import org.mobilenativefoundation.store6.core.EmissionSequenceConformanceTest
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.FreshnessPolicyConformanceTest
 import org.mobilenativefoundation.store6.core.SingleFlightConformanceTest
 import org.mobilenativefoundation.store6.core.StoreBuilder
