@@ -715,6 +715,13 @@ jobs:
       - name: Check committed Swift dumps
         run: ./gradlew checkSwiftDumps --stacktrace
 
+      # On Linux, the validator makes no API dumps for Apple targets. The check there removes these
+      # targets from the committed dump and compares only the rest. It misses declarations that no
+      # other target has: two functions of mutations-drain and the whole iOS API of
+      # mutations-drain-meeseeks. Add a module here if it gets public declarations only for Apple.
+      - name: Check the iOS declarations in the klib API dumps
+        run: ./gradlew :mutations-drain:klibApiCheck :mutations-drain-meeseeks:klibApiCheck --stacktrace
+
       - name: Upload Swift dump diagnostics
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
