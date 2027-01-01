@@ -4,7 +4,7 @@
 
 ## [5.1.0] (2026-12-30)
 
-The first stable release of Store 5.1. The library code is the same as in 5.1.0-beta01. For the changes since 5.0.0, see the entries from 5.1.0-alpha01 to 5.1.0-beta01.
+The first and only planned stable release of Store 5.1. The library code is the same as in 5.1.0-beta01. For the changes since 5.0.0, see the entries from 5.1.0-alpha01 to 5.1.0-beta01.
 
 ## [5.1.0-beta01] (2026-09-08)
 
