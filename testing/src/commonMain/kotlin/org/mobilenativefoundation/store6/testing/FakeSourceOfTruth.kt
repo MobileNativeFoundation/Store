@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
@@ -17,7 +16,6 @@ import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
  * keyed on `(namespace.value, canonicalId())`. Rows are retained for the instance lifetime (test
  * scope).
  */
-@ExperimentalStoreApi
 @OptIn(DelicateStoreApi::class)
 public class FakeSourceOfTruth<K : StoreKey, V : Any> : SourceOfTruth<K, V> {
     private class Row<V : Any>(val version: Long, val value: V?)

@@ -1,6 +1,5 @@
 package org.mobilenativefoundation.store6.testing
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -13,9 +12,11 @@ import org.mobilenativefoundation.store6.core.StoreNamespace
  * them in call order and `FakeStore.clearInteractions` empties the list. A stream records its
  * [Stream] entry when collection starts, not when the flow is built, and [Close] is recorded at
  * most once because closing an already-closed fake has no effect.
+ *
+ * Only Store can add variants, and a minor release can do so when `Store` gets a new function. The
+ * compiler therefore asks for an `else` branch in a `when` that returns a value.
  */
-@ExperimentalStoreApi
-public sealed class FakeStoreInteraction {
+public abstract class FakeStoreInteraction internal constructor() {
     public class Stream(
         public val key: StoreKey,
         public val freshness: Freshness,

@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.TransactionalSourceOfTruth
@@ -233,7 +232,6 @@ private class RoomEchoTransactionFrame(
  * value. Multiple same-key writes in one outer transaction coalesce to its final committed value,
  * so readers never observe a transient nested value that did not exist outside the transaction.
  */
-@ExperimentalStoreApi
 public class RoomSourceOfTruth<K : StoreKey, V : Any>(
     private val database: RoomDatabase,
     private val rowReader: (K) -> Flow<V?>,

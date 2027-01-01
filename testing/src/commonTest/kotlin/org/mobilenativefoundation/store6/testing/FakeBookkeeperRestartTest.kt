@@ -1,13 +1,11 @@
 package org.mobilenativefoundation.store6.testing
 
 import kotlinx.coroutines.test.runTest
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.core.seam.FetcherResult
 import org.mobilenativefoundation.store6.core.store
 import kotlin.test.*
 
-@OptIn(ExperimentalStoreApi::class)
 class FakeBookkeeperRestartTest {
     @Test
     fun durableStaleness_survivesStoreRestart_throughSharedFakes() = runTest {

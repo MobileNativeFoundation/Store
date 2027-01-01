@@ -4,7 +4,7 @@
 source of truth for application values. The adapter adds two sidecar tables for
 freshness metadata and durable invalidation.
 
-The Store 6 seam is a freeze candidate and is not frozen. See [STABILITY.md](../STABILITY.md).
+The API can still change until `6.0.0-beta01`. See [STABILITY.md](../STABILITY.md).
 
 ## Add Store 6 to an existing database
 
@@ -23,6 +23,7 @@ plugins {
     id("androidx.room3") version "3.0.0"
 }
 
+// The opt in is not needed from 6.0.0-alpha05.
 kotlin {
     sourceSets {
         getByName("main")
@@ -80,8 +81,6 @@ tables, which requires one bump of the database version and one migration.
 ```kotlin
 val addStore6Tables =
     object : Migration(1, 2) {
-        // androidx.room3 Migration.migrate is suspend. Store6RoomSchema.createTables is not:
-        // androidx.sqlite 2.7.0's execSQL is synchronous, so it is called directly.
         override suspend fun migrate(connection: SQLiteConnection) =
             Store6RoomSchema.createTables(connection)
     }
@@ -91,12 +90,13 @@ Room.databaseBuilder<AppDatabase>(name = databasePath)
 ```
 
 `Store6RoomSchema.createTables` creates `store6_bookkeeping` and
-`store6_watermarks`. It does not alter `users`.
+`store6_watermarks`. It does not alter `users`. From `6.0.0-alpha05`, it is a suspend function, like
+`Migration.migrate` of Room 3.
 
 ### 4. Wire Store 6 to your DAO
 
 ```kotlin
-@file:OptIn(ExperimentalStoreApi::class)
+@file:OptIn(ExperimentalStoreApi::class) // not needed from 6.0.0-alpha05
 
 val dao = database.userDao()
 val users =

@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.yield
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Freshness
 import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.Store
@@ -61,7 +60,6 @@ import kotlin.time.Duration.Companion.milliseconds
  * exception types, post-close behavior, and the exact message text are pinned against the engine's
  * close lifecycle.
  */
-@ExperimentalStoreApi
 @OptIn(DelicateStoreApi::class)
 public class FakeStore<K : StoreKey, V : Any>(
     /** The clock every write time and age is measured against; advance it to age values. */

@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.room
 
 import kotlinx.coroutines.CompletableDeferred
@@ -10,7 +8,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest as coroutineRunTest
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.testing.TestStoreMeta

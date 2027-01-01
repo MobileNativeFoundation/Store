@@ -1,5 +1,3 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.testing
 
 import kotlinx.coroutines.CoroutineStart
@@ -7,13 +5,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 
-/** The transaction's last rollback-capable point and its first point after durable commit. */
-@ExperimentalStoreApi
+/**
+ * The transaction's last rollback-capable point and its first point after durable commit.
+ *
+ * No minor release adds a value.
+ */
 public enum class MutationFaultPoint {
     BeforeCommit,
     AfterCommit,
@@ -24,7 +24,6 @@ public enum class MutationFaultPoint {
  * transaction before commit and immediately after commit, before the adapter returns.
  * After-commit callbacks may cancel the caller but must not throw an injected storage failure.
  */
-@ExperimentalStoreApi
 public class MutationFaultInjector {
     private var armedPoint: MutationFaultPoint? = null
     private var callback: (() -> Unit)? = null
@@ -48,7 +47,6 @@ public class MutationFaultInjector {
  * Fresh adapter with fault callbacks wired into its storage transaction, not around its public
  * mutation call. [close] releases resources after all readers have been cancelled.
  */
-@ExperimentalStoreApi
 public class SourceOfTruthFaultFixture<K : StoreKey, V : Any>(
     public val sourceOfTruth: SourceOfTruth<K, V>,
     public val faults: MutationFaultInjector,
@@ -56,7 +54,6 @@ public class SourceOfTruthFaultFixture<K : StoreKey, V : Any>(
 )
 
 /** Fresh bookkeeper whose maintenance transactions expose actual commit boundaries. */
-@ExperimentalStoreApi
 public class BookkeeperFaultFixture(
     public val bookkeeper: Bookkeeper,
     public val faults: MutationFaultInjector,
@@ -67,7 +64,6 @@ public class BookkeeperFaultFixture(
  * Fresh bookkeeper with a one-shot callback in the next actual storage read made by `status`.
  * [onNextStatusRead] must preserve the adapter's failure handling and must not replace `status`.
  */
-@ExperimentalStoreApi
 public class BookkeeperStatusFaultFixture(
     public val bookkeeper: Bookkeeper,
     public val onNextStatusRead: (action: () -> Unit) -> Unit,

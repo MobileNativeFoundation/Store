@@ -43,7 +43,7 @@ Store 6 is a redesigned API, not a renamed Store 5. **The Store 5 builder, reque
 | `when` over only Loading/Data/Error | `Revalidated` is a fourth kind. It confirms the current value and does not carry it. Keep the value that is on screen. If no value is on screen, `MaxAge` or `MustBeFresh` withheld it, even if this collector received `Data` earlier. Read it with `get(key, Freshness.LocalOnly)`. Do not do this in a mutation store, where no value means a pending delete |
 | Passing a `String` key | Implement `StoreKey` |
 | Carrying `Validator` over | `Freshness` on each call (usually `MaxAge`) plus `invalidate*` |
-| Assuming that you never need to opt in | Up to `6.0.0-alpha04`, persistence, seams, `fetcherOfResult`, and all of mutations require `@OptIn(ExperimentalStoreApi::class)`. From `6.0.0-alpha05`, the adapters still do |
+| Assuming that you never need to opt in | Up to `6.0.0-alpha04`, persistence, seams, `fetcherOfResult`, and all of mutations require `@OptIn(ExperimentalStoreApi::class)`. From `6.0.0-alpha05`, implementing a seam still requires `DelicateStoreApi`, and artifacts such as `store6-file` and `store6-paging-androidx` still require `ExperimentalStoreApi` |
 | Translating `NoNewData` | No analog: a Store 6 fetcher has no outcome for an empty flow |
 | Adding TTL cache config or retry wrappers around the store | No cache policy knob exists (`maxIdleKeys` bounds idle engines, not data lifetime). Retries live inside the fetcher |
 

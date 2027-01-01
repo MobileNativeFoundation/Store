@@ -2,7 +2,6 @@ package org.mobilenativefoundation.store6.sqldelight
 
 import app.cash.sqldelight.Query
 import kotlinx.coroutines.Dispatchers
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
 import org.mobilenativefoundation.store6.core.seam.WallClock
@@ -21,7 +20,6 @@ internal data class SqlTestKey(
  * Test-only generic bridge for SQLDelight contract fixtures. Test callers bind [V] to [String];
  * the query and value casts below are confined to this common SQL test source set.
  */
-@OptIn(ExperimentalStoreApi::class)
 internal fun <K : StoreKey, V : Any> sqlDelightTestSot(
     harness: SqlHarness,
     clock: WallClock? = null,

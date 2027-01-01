@@ -3,7 +3,6 @@ package org.mobilenativefoundation.store6.testing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.seam.Fetcher
 import org.mobilenativefoundation.store6.core.seam.FetcherResult
@@ -13,7 +12,6 @@ import org.mobilenativefoundation.store6.core.seam.FetcherResult
  * the etag the engine passes when it planned a conditional fetch. Unscripted invocations surface
  * as a descriptive [FetcherResult.Error]; override [onUnscripted] to change that.
  */
-@ExperimentalStoreApi
 @OptIn(DelicateStoreApi::class)
 public class FakeFetcher<K : StoreKey, V : Any> : Fetcher<K, V> {
     public var onUnscripted: (key: K, etag: String?) -> FetcherResult<V> = { key, _ ->
@@ -61,7 +59,6 @@ public class FakeFetcher<K : StoreKey, V : Any> : Fetcher<K, V> {
 }
 
 /** One recorded [FakeFetcher.fetch] call, appended in invocation order. */
-@ExperimentalStoreApi
 public class FakeFetcherInvocation(
     /** The key the engine asked for. */
     public val key: StoreKey,

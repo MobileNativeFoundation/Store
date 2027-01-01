@@ -1,11 +1,10 @@
-@file:OptIn(ExperimentalStoreApi::class, DelicateStoreApi::class)
+@file:OptIn(DelicateStoreApi::class)
 
 package org.mobilenativefoundation.store6.composedemo
 
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.seam.FetcherResult
 import kotlin.test.Test
 import kotlin.test.assertEquals

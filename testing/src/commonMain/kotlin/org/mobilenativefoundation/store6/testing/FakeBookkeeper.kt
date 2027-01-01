@@ -3,7 +3,6 @@ package org.mobilenativefoundation.store6.testing
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -18,7 +17,6 @@ import org.mobilenativefoundation.store6.core.seam.KeyStatus
  * exists; watermarks never reset. Records are keyed on `(namespace.value, canonicalId())`.
  * Share one instance across store instances to simulate process restart.
  */
-@ExperimentalStoreApi
 @OptIn(DelicateStoreApi::class)
 public class FakeBookkeeper : Bookkeeper {
     private class Record(

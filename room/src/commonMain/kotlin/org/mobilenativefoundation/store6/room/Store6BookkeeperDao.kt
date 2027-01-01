@@ -3,10 +3,8 @@ package org.mobilenativefoundation.store6.room
 import androidx.room3.Dao
 import androidx.room3.Query
 import androidx.room3.Upsert
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 
 /** Room primitives for the adapter-owned bookkeeping sidecar. */
-@ExperimentalStoreApi
 @Dao
 public interface Store6BookkeeperDao {
     @Query(

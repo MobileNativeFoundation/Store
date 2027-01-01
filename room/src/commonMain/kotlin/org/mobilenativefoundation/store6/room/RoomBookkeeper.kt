@@ -12,7 +12,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -41,7 +40,6 @@ import kotlin.coroutines.cancellation.CancellationException
  * storage is classified using the active caller context and treated as the corresponding storage
  * failure. Maintenance methods propagate storage failures and remain transaction-atomic.
  */
-@ExperimentalStoreApi
 public class RoomBookkeeper(
     private val database: RoomDatabase,
     private val dao: Store6BookkeeperDao,

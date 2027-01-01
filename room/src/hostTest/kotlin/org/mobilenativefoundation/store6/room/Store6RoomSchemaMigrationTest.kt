@@ -1,5 +1,3 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.room
 
 import androidx.room3.migration.Migration
@@ -32,8 +30,6 @@ internal class Store6RoomSchemaMigrationTest {
 
         val migration =
             object : Migration(1, 2) {
-                // Room 3's Migration.migrate is suspend; Store6RoomSchema.createTables stays
-                // non-suspend because androidx.sqlite 2.7.0's execSQL is still synchronous.
                 override suspend fun migrate(connection: SQLiteConnection) {
                     Store6RoomSchema.createTables(connection)
                 }
