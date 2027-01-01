@@ -69,7 +69,10 @@ class SqlDelightMutationStressTest {
                     val run = StressRun(name)
                     val start = TimeSource.Monotonic.markNow()
                     var round = 0
-                    while (start.elapsedNow() < duration) run.writeAndStop(round++)
+                    while (start.elapsedNow() < duration) {
+                        run.writeWithOneDriver(firstRound = round)
+                        round += ROUNDS_PER_DRIVER
+                    }
                     run.finish()
                     println("Store 6 mutation stress: $round rounds, ${run.server.appliedCount} writes applied")
                 } finally {
@@ -83,6 +86,9 @@ class SqlDelightMutationStressTest {
 private const val WRITERS = 4
 private const val WRITES_PER_ROUND = 25
 private const val MAX_QUEUED_WRITES = 20
+
+/** An app can close a store and open the next one on the same driver. A restarted app opens a new driver. */
+private const val ROUNDS_PER_DRIVER = 3
 
 /** A provisional key is written for this many rounds. Then a new one replaces it. */
 private const val ROUNDS_PER_PROVISIONAL_KEY = 4
@@ -98,33 +104,46 @@ private class StressRun(
     private val written = mutableMapOf<AckKey, MutableList<String>>()
     private val writtenLock = Mutex()
 
-    /** Writes, drains, and reads at the same time, then closes the store while it still works. */
-    suspend fun writeAndStop(round: Int) {
+    /**
+     * Opens the database and uses it for [ROUNDS_PER_DRIVER] rounds. Each round after the first
+     * opens a store while the closed store of the round before can still finish a save.
+     */
+    suspend fun writeWithOneDriver(firstRound: Int) {
         val file = openFileDriver(databaseName, writeAheadLog = true)
-        val driver = UnreliableDriver(file, Random(round))
+        val driver = UnreliableDriver(file, Random(firstRound))
         val lifetime = Job()
         try {
-            val store = openStore(driver) { parentScope(CoroutineScope(lifetime)) }
-            resolveDeadLetters(store)
-            driver.isReliable = false
-            coroutineScope {
-                val writers = List(WRITERS) { writer -> launch { write(store, round, writer) } }
-                val others =
-                    listOf(
-                        launch { repeatUntilClosed { store.drain(overrideBackoff = true) } },
-                        launch { repeatUntilClosed { store.drain(keysOf(0, round).first()) } },
-                        launch { repeatUntilClosed { store.stream(keysOf(1, round).first()).collect {} } },
-                    )
-                // In every fourth round, the app stops while it still writes.
-                if (round % 4 == 3) delay(random.nextLong(5, 100)) else writers.joinAll()
-                store.close()
-                others.joinAll()
-            }
-            // A closed store can still finish a save. Opening the next store during that save can fail
-            // with SQLITE_BUSY.
+            repeat(ROUNDS_PER_DRIVER) { writeAndStop(driver, lifetime, firstRound + it) }
+            // Stores on two drivers do not wait for each other. A save on this driver can make a save on
+            // the next driver fail with SQLITE_BUSY.
             lifetime.children.toList().joinAll()
         } finally {
             file.close()
+        }
+    }
+
+    /** Writes, drains, and reads at the same time, then closes the store while it still works. */
+    private suspend fun writeAndStop(
+        driver: UnreliableDriver,
+        lifetime: Job,
+        round: Int,
+    ) {
+        driver.isReliable = true
+        val store = openStore(driver) { parentScope(CoroutineScope(lifetime)) }
+        resolveDeadLetters(store)
+        driver.isReliable = false
+        coroutineScope {
+            val writers = List(WRITERS) { writer -> launch { write(store, round, writer) } }
+            val others =
+                listOf(
+                    launch { repeatUntilClosed { store.drain(overrideBackoff = true) } },
+                    launch { repeatUntilClosed { store.drain(keysOf(0, round).first()) } },
+                    launch { repeatUntilClosed { store.stream(keysOf(1, round).first()).collect {} } },
+                )
+            // In every fourth round, the app stops while it still writes.
+            if (round % 4 == 3) delay(random.nextLong(5, 100)) else writers.joinAll()
+            store.close()
+            others.joinAll()
         }
     }
 
