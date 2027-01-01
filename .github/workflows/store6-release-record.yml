@@ -1,7 +1,6 @@
 name: Store6 release record repair
 
-# GitHub offers manual runs only for workflows on the default branch, which holds Store 5.
-# The file with this name on main starts this one on store6. RELEASING.md has the command.
+# GitHub offers manual runs only for workflows on the default branch. RELEASING.md has the command.
 
 on:
   workflow_dispatch:

@@ -145,10 +145,10 @@ A trial runs steps 1 through 4 with the release credentials and then drops the d
 sends the publish request. It uses a version that no release uses, made from the root version
 without `-SNAPSHOT`, the run ID, and the attempt. For `6.0.0-SNAPSHOT`, an example is
 `6.0.0-trial50853509674.1`. To start a trial, name the branch to try after `--ref`. This command
-tries `store6`:
+tries `main`:
 
 ```shell
-gh workflow run ci.yml --repo MobileNativeFoundation/Store --ref store6 -f central_trial=true
+gh workflow run ci.yml --repo MobileNativeFoundation/Store --ref main -f central_trial=true
 ```
 
 The run skips the test matrix and the snapshot publication. Its record is the `central-trial` Actions
@@ -210,29 +210,23 @@ framework as a file in the commit instead of a URL, and publishes nothing.
 
 ## Workflows on the default branch
 
-GitHub runs schedules only from the default branch, and it offers manual runs only for workflows
-that exist there. `main` is the default branch and holds Store 5. It has a small file for each of
-two Store 6 workflows. Each file starts the workflow of the same name on `store6`:
+GitHub runs schedules only from the default branch, `main`, and it offers manual runs only for workflows
+that exist there. [`store6-full-jvm.yml`](./.github/workflows/store6-full-jvm.yml) runs the full mutations
+suite daily at 05:17 UTC or on request.
+[`store6-release-record.yml`](./.github/workflows/store6-release-record.yml) repairs a release record on
+request. [`docs-drift.yml`](./.github/workflows/docs-drift.yml) starts the workflow of the same name on the
+`docs` branch on request. When you change the input of that workflow on `docs`, change the file on `main`
+too.
 
-| File on `main` | What it starts on `store6` |
-| --- | --- |
-| `store6-full-jvm.yml` | The full mutations suite, daily at 05:17 UTC or on request |
-| `store6-release-record.yml` | The release record repair, on request |
+A push to `main` publishes nothing.
 
-The files on `main` don't check out code or read secrets. When you add, rename, or remove an input
-of the release record repair on `store6`, change the file on `main` too. When Store 6 moves to
-`main`, replace both files with the `store6` versions.
+The `5.1.x` branch holds the last Store 5 release, 5.1.0. CI on that branch is set up for `main` only. To
+release a fix from it, change `ci.yml` on that branch first.
 
-A push to `main` publishes Store 5 at its current version. When you merge a change to these files,
-put `[skip ci]` in the merge commit message.
-
-The run on `main` succeeds as soon as it starts the workflow on `store6`. To see the result of the
-daily suite, open the run on `store6`.
-
-To publish a snapshot, `VERSION_NAME` on `store6` must end in `-SNAPSHOT`. Run:
+To publish a snapshot, `VERSION_NAME` on `main` must end in `-SNAPSHOT`. Run:
 
 ```shell
-gh workflow run ci.yml --repo MobileNativeFoundation/Store --ref store6
+gh workflow run ci.yml --repo MobileNativeFoundation/Store --ref main
 ```
 
 ## Failed releases and record repair
@@ -274,7 +268,7 @@ When the release is on Central but the GitHub record is incomplete, run
 tag, original CI run ID, and original attempt. Start with a dry run:
 
 ```shell
-gh workflow run store6-release-record.yml --repo MobileNativeFoundation/Store --ref store6 \
+gh workflow run store6-release-record.yml --repo MobileNativeFoundation/Store --ref main \
   -f release_tag=v6.0.0-alpha01 -f source_run_id=RUN_ID -f source_run_attempt=1 -f dry_run=true
 ```
 

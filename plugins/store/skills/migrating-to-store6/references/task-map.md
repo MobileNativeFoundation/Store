@@ -8,7 +8,7 @@ The linked pages describe one release at a time, and the [quickstart](https://st
 
 1. Find the Store 6 version that the project resolves. Look in the version catalog, build files, and lockfiles.
 2. If it differs from the release that the quickstart names, check every spelling against the public API dump at the tag for the project's version. For `store6-core` at `6.0.0-alpha01`, the dump is <https://raw.githubusercontent.com/MobileNativeFoundation/Store/v6.0.0-alpha01/core/api/jvm/core.api>. For another artifact, drop `store6-` from the artifact id to get the module name, and use `<module>/api/jvm/<module>.api`. For declarations that are not on the JVM, use `<module>/api/<module>.klib.api`.
-3. A `SNAPSHOT` version has no tag. Use the `store6` branch, which can be newer than the snapshot.
+3. A `SNAPSHOT` version has no tag. Use the `main` branch, which can be newer than the snapshot.
 
 If a link inside a page returns 404 on `store.mobilenativefoundation.org`, keep the path and change the host to `store.mattramotar.dev`.
 

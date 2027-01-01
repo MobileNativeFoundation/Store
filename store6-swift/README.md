@@ -5,7 +5,7 @@ device and fetches them when the app needs them. A `MutationStore` also accepts 
 device is offline, shows them at once, and sends them to the server later.
 
 The app needs no Kotlin code. The package uses the Kotlin library
-[Store 6](https://github.com/MobileNativeFoundation/Store/tree/store6) as a compiled framework, and makes
+[Store 6](https://github.com/MobileNativeFoundation/Store) as a compiled framework, and makes
 the app about 4 MB bigger.
 
 ## Add the package
@@ -230,8 +230,8 @@ session, for example, start a new `Task` that calls `reset()`, and then throw an
 ## Develop the package
 
 The source is in the folder
-[`store6-swift`](https://github.com/MobileNativeFoundation/Store/tree/store6/store6-swift) on the branch
-`store6`. `swift/` contains the public Swift API. It calls the Kotlin code in `src/` through the
+[`store6-swift`](https://github.com/MobileNativeFoundation/Store/tree/main/store6-swift) on the branch
+`main`. `swift/` contains the public Swift API. It calls the Kotlin code in `src/` through the
 framework `Store6Kotlin`, which isn't part of the public API.
 
 Run these commands in the root folder of that branch. They need Java (JDK 17), and all except the first

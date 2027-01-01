@@ -2,8 +2,8 @@
 #
 # Coverage is produced by Kover and aggregated by the `:coverage` module into a
 # single JaCoCo-compatible XML, uploaded by .github/workflows/ci.yml under the
-# flag `store6`. Upstream main's Store v5 lane uploads flag `unittests` into the
-# same Codecov project.
+# flag `store6`. Store 5 uploaded the flag `unittests` into the same Codecov
+# project until 5.1.0.
 #
 # IMPORTANT INSTRUMENTATION LIMIT: Kover instruments JVM bytecode only. Common
 # code is measured through its JVM compilation, but source sets that never reach
@@ -40,12 +40,15 @@ coverage:
         threshold: 0%
         informational: true
 
-# Two upload flags exist: `store6` (this tree, aggregated by :coverage) and
-# `unittests` (upstream main's Store v5 lane). Carryforward keeps each flag's
-# last-known coverage when a commit uploads only the other flag.
+# CI uploads one flag, `store6` (this tree, aggregated by :coverage). Carryforward
+# keeps its last known coverage when a commit uploads none. Carryforward is off for
+# `unittests`, the flag of Store 5, so that its coverage doesn't count for Store 6.
 flag_management:
   default_rules:
     carryforward: true
+  individual_flags:
+    - name: unittests
+      carryforward: false
 
 # One component per published Store 6 artifact. The list mirrors the `kover(...)`
 # dependencies in coverage/build.gradle.kts exactly — if a module is added there,

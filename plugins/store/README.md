@@ -18,10 +18,10 @@ The first two skills have a `references/task-map.md` that links the documentatio
 From your project directory, run the [skills CLI](https://github.com/vercel-labs/skills):
 
 ```sh
-npx skills add https://github.com/MobileNativeFoundation/Store/tree/store6/plugins/store
+npx skills add https://github.com/MobileNativeFoundation/Store/tree/main/plugins/store
 ```
 
-Select the skills that you need and your coding agent. The command installs from the `store6` branch, so the skills can be newer than your Store 6 version. Each SKILL.md names the release that its spellings were verified against.
+Select the skills that you need and your coding agent. The command installs from the `main` branch, so the skills can be newer than your Store 6 version. Each SKILL.md names the release that its spellings were verified against.
 
 ## Maintenance
 

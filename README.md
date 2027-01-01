@@ -2,7 +2,10 @@
 
 # Store6
 
-[![codecov](https://codecov.io/gh/MobileNativeFoundation/Store/branch/store6/graph/badge.svg)](https://app.codecov.io/gh/MobileNativeFoundation/Store/tree/store6)
+[![codecov](https://codecov.io/gh/MobileNativeFoundation/Store/branch/main/graph/badge.svg)](https://app.codecov.io/gh/MobileNativeFoundation/Store/tree/main)
+
+> **Store 6 is a prerelease.** The latest stable release is Store 5.1.0. Its code and README are on the
+> [`5.1.x`](https://github.com/MobileNativeFoundation/Store/tree/5.1.x) branch.
 
 ## Store 6
 

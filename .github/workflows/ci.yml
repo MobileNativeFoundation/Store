@@ -96,7 +96,7 @@ jobs:
         # Both the upstream repo and the matt-ramotar/Store6 development fork carry a
         # CODECOV_TOKEN secret. Fork-of-fork PRs cannot read secrets, so uploads are
         # enforced only for same-repo PRs and pushes. Flag `store6` keeps this family
-        # separate from upstream main's v5 `unittests` flag in the shared Codecov project.
+        # separate from the `unittests` flag that Store 5 used in the same Codecov project.
         if: ${{ (github.repository == 'MobileNativeFoundation/Store' || github.repository == 'matt-ramotar/Store6') && (github.event.pull_request.head.repo.full_name == github.repository || github.event_name != 'pull_request') }}
         uses: codecov/codecov-action@v4
         with:

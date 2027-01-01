@@ -6,9 +6,9 @@ name: Store6 crash tests
 on:
   workflow_dispatch: {}
   push:
-    branches: [ store6 ]
+    branches: [ main, store6 ]
   pull_request:
-    branches: [ store6 ]
+    branches: [ main, store6 ]
     paths:
       - '.github/workflows/store6-crash-tests.yml'
       - 'build.gradle.kts'
