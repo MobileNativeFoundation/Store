@@ -104,6 +104,21 @@ Every removal from the stable tier goes through three stages:
 
 A removed capability gets the same cycle and a migration note.
 
+### New cases in 6.x
+
+<a id="new-cases"></a>
+
+A `when` that lists every case of a type stops compiling if a release adds a case. These rules say
+which types of core and the mutations artifacts can get new cases in a 6.x minor release. They apply
+to each type from the release in which it becomes stable. An experimental type, such as the enums of
+the `mutations.storage` package, can get new cases in any release.
+
+| Rule | Types |
+|---|---|
+| A minor release can add cases. A `when` that returns a value needs an `else` branch, and the compiler asks for it. A `when` used as a statement skips cases that it does not list. | `MutationEvent`, `MutationIntentEvent`, `DrainSchedulerEvent`, `MutationFailureKind`, `MutationPendingState` |
+| A minor release can add cases, but the compiler does not ask for `else`. Apps create these values and pass them to Store. Add `else` if your code also reads them in a `when`. | `Freshness`, `FetcherResult`, `FetchPlan`, `MutationAck`, `MutationConflictResolution`, `MutationConflictBias` |
+| No minor release adds cases. | `StoreResult`, `StoreError`, `Origin`, `MutationPresence`, `MutationPresenceState`, `MutationAcceptance`, `DrainPassOutcome` |
+
 ## 5. Release cadence
 
 <a id="cadence"></a>

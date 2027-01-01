@@ -331,6 +331,8 @@ public interface MutationServer<K : StoreKey, V : Any> {
  * The sealed variants make a canonical target on confirmed absence unrepresentable: only
  * [MutationPresentAck] can carry a canonical key. Consumers construct the legal variants; the
  * library alone constructs pushes, retirements, identities, inspection rows, and failures.
+ *
+ * A minor release can add a variant. If your code reads one in a `when`, add an `else` branch.
  */
 @ExperimentalStoreApi
 public sealed interface MutationAck<out K : StoreKey, out V : Any> {
@@ -458,6 +460,8 @@ internal fun <K : StoreKey> requireResolvedKey(
  *
  * [Retry] persists a new generation before transmission; [ServerWins] retires the intent without
  * another push. Without an installed merge, server-wins is the non-removable terminal.
+ *
+ * A minor release can add an outcome. If your code reads one in a `when`, add an `else` branch.
  */
 @ExperimentalStoreApi
 public sealed interface MutationConflictResolution<out V : Any> {

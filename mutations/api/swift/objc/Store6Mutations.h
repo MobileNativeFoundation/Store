@@ -6,9 +6,9 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSValue.h>
 
-@class Store6MutationsCoreFreshnessContext, Store6MutationsCoreKeyStatus, Store6MutationsCoreOrigin, Store6MutationsCoreStoreError, Store6MutationsCoreStoreNamespace, Store6MutationsDeadLetter, Store6MutationsKotlinAbstractCoroutineContextElement, Store6MutationsKotlinAbstractCoroutineContextKey<B, E>, Store6MutationsKotlinArray<T>, Store6MutationsKotlinByteArray, Store6MutationsKotlinByteIterator, Store6MutationsKotlinEnum<E>, Store6MutationsKotlinEnumCompanion, Store6MutationsKotlinException, Store6MutationsKotlinIllegalStateException, Store6MutationsKotlinRuntimeException, Store6MutationsKotlinThrowable, Store6MutationsKotlinUnit, Store6MutationsKotlinx_coroutines_coreCoroutineDispatcher, Store6MutationsKotlinx_coroutines_coreCoroutineDispatcherKey, Store6MutationsMutationAcceptance, Store6MutationsMutationAckRecord, Store6MutationsMutationAliasState, Store6MutationsMutationAttemptRecord, Store6MutationsMutationClientRecord, Store6MutationsMutationConflictBuilder<K, V>, Store6MutationsMutationConflictResolutionServerWins, Store6MutationsMutationEffectDisposition, Store6MutationsMutationEffectKind, Store6MutationsMutationEffectRecord, Store6MutationsMutationExecutionPhase, Store6MutationsMutationExecutionRecord, Store6MutationsMutationFailure, Store6MutationsMutationFailureKind, Store6MutationsMutationFailureRecord, Store6MutationsMutationIntentRecord, Store6MutationsMutationKeyAliasRecord, Store6MutationsMutationKeyIdentity, Store6MutationsMutationKeyTombstoneRecord, Store6MutationsMutationPendingState, Store6MutationsMutationPreconditionCandidate<K, V>, Store6MutationsMutationPresenceAbsent, Store6MutationsMutationPresenceState, Store6MutationsMutationPush<K, V>, Store6MutationsMutationRetirement, Store6MutationsMutationRetirementAck, Store6MutationsMutationStore<K, V>, Store6MutationsMutationStoreBuilder<K, V>, Store6MutationsMutationTombstoneState, Store6MutationsMutatorRef<K, V, A>, Store6MutationsMutatorRegistry<K, V>, Store6MutationsMutatorRegistryBuilder<K, V>, Store6MutationsPendingIntent, Store6MutationsStaleSet<K>;
+@class Store6MutationsCoreFreshnessContext, Store6MutationsCoreKeyStatus, Store6MutationsCoreOrigin, Store6MutationsCoreStoreError, Store6MutationsCoreStoreNamespace, Store6MutationsDeadLetter, Store6MutationsKotlinAbstractCoroutineContextElement, Store6MutationsKotlinAbstractCoroutineContextKey<B, E>, Store6MutationsKotlinArray<T>, Store6MutationsKotlinByteArray, Store6MutationsKotlinByteIterator, Store6MutationsKotlinEnum<E>, Store6MutationsKotlinEnumCompanion, Store6MutationsKotlinException, Store6MutationsKotlinIllegalStateException, Store6MutationsKotlinRuntimeException, Store6MutationsKotlinThrowable, Store6MutationsKotlinUnit, Store6MutationsKotlinx_coroutines_coreCoroutineDispatcher, Store6MutationsKotlinx_coroutines_coreCoroutineDispatcherKey, Store6MutationsMutationAcceptance, Store6MutationsMutationAckRecord, Store6MutationsMutationAliasState, Store6MutationsMutationAttemptRecord, Store6MutationsMutationClientRecord, Store6MutationsMutationConflictBuilder<K, V>, Store6MutationsMutationConflictResolutionServerWins, Store6MutationsMutationEffectDisposition, Store6MutationsMutationEffectKind, Store6MutationsMutationEffectRecord, Store6MutationsMutationEvent, Store6MutationsMutationExecutionPhase, Store6MutationsMutationExecutionRecord, Store6MutationsMutationFailure, Store6MutationsMutationFailureKind, Store6MutationsMutationFailureKindCompanion, Store6MutationsMutationFailureRecord, Store6MutationsMutationIntentEvent, Store6MutationsMutationIntentRecord, Store6MutationsMutationKeyAliasRecord, Store6MutationsMutationKeyIdentity, Store6MutationsMutationKeyTombstoneRecord, Store6MutationsMutationPendingState, Store6MutationsMutationPendingStateCompanion, Store6MutationsMutationPreconditionCandidate<K, V>, Store6MutationsMutationPresenceAbsent, Store6MutationsMutationPresenceState, Store6MutationsMutationPush<K, V>, Store6MutationsMutationRetirement, Store6MutationsMutationRetirementAck, Store6MutationsMutationStore<K, V>, Store6MutationsMutationStoreBuilder<K, V>, Store6MutationsMutationTombstoneState, Store6MutationsMutatorRef<K, V, A>, Store6MutationsMutatorRegistry<K, V>, Store6MutationsMutatorRegistryBuilder<K, V>, Store6MutationsPendingIntent, Store6MutationsStaleSet<K>;
 
-@protocol Store6MutationsCoreBookkeeper, Store6MutationsCoreFetchPlan, Store6MutationsCoreFetcher, Store6MutationsCoreFetcherResult, Store6MutationsCoreFreshness, Store6MutationsCoreFreshnessValidator, Store6MutationsCoreSourceOfTruth, Store6MutationsCoreStore, Store6MutationsCoreStoreKey, Store6MutationsCoreStoreMeta, Store6MutationsCoreStoreTelemetry, Store6MutationsCoreTransactionParticipant, Store6MutationsCoreWallClock, Store6MutationsKotlinComparable, Store6MutationsKotlinContinuation, Store6MutationsKotlinContinuationInterceptor, Store6MutationsKotlinCoroutineContext, Store6MutationsKotlinCoroutineContextElement, Store6MutationsKotlinCoroutineContextKey, Store6MutationsKotlinFunction, Store6MutationsKotlinIterator, Store6MutationsKotlinSuspendFunction1, Store6MutationsKotlinx_coroutines_coreCoroutineScope, Store6MutationsKotlinx_coroutines_coreFlow, Store6MutationsKotlinx_coroutines_coreFlowCollector, Store6MutationsKotlinx_coroutines_coreRunnable, Store6MutationsKotlinx_coroutines_coreSharedFlow, Store6MutationsMutationAck, Store6MutationsMutationCodec, Store6MutationsMutationConflictResolution, Store6MutationsMutationEvent, Store6MutationsMutationIntentEvent, Store6MutationsMutationJournalStorage, Store6MutationsMutationJournalTransaction, Store6MutationsMutationKeyResolver, Store6MutationsMutationPresence, Store6MutationsMutationServer;
+@protocol Store6MutationsCoreBookkeeper, Store6MutationsCoreFetchPlan, Store6MutationsCoreFetcher, Store6MutationsCoreFetcherResult, Store6MutationsCoreFreshness, Store6MutationsCoreFreshnessValidator, Store6MutationsCoreSourceOfTruth, Store6MutationsCoreStore, Store6MutationsCoreStoreKey, Store6MutationsCoreStoreMeta, Store6MutationsCoreStoreTelemetry, Store6MutationsCoreTransactionParticipant, Store6MutationsCoreWallClock, Store6MutationsKotlinComparable, Store6MutationsKotlinContinuation, Store6MutationsKotlinContinuationInterceptor, Store6MutationsKotlinCoroutineContext, Store6MutationsKotlinCoroutineContextElement, Store6MutationsKotlinCoroutineContextKey, Store6MutationsKotlinFunction, Store6MutationsKotlinIterator, Store6MutationsKotlinSuspendFunction1, Store6MutationsKotlinx_coroutines_coreCoroutineScope, Store6MutationsKotlinx_coroutines_coreFlow, Store6MutationsKotlinx_coroutines_coreFlowCollector, Store6MutationsKotlinx_coroutines_coreRunnable, Store6MutationsKotlinx_coroutines_coreSharedFlow, Store6MutationsMutationAck, Store6MutationsMutationCodec, Store6MutationsMutationConflictResolution, Store6MutationsMutationJournalStorage, Store6MutationsMutationJournalTransaction, Store6MutationsMutationKeyResolver, Store6MutationsMutationPresence, Store6MutationsMutationServer;
 
 NS_ASSUME_NONNULL_BEGIN
 #pragma clang diagnostic push
@@ -283,8 +283,7 @@ __attribute__((swift_name("MutationAcceptance")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 __attribute__((swift_name("MutationEvent")))
-@protocol Store6MutationsMutationEvent
-@required
+@interface Store6MutationsMutationEvent : Store6MutationsBase
 
 /**
  * @note annotations
@@ -299,8 +298,7 @@ __attribute__((swift_name("MutationEvent")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 __attribute__((swift_name("MutationIntentEvent")))
-@protocol Store6MutationsMutationIntentEvent <Store6MutationsMutationEvent>
-@required
+@interface Store6MutationsMutationIntentEvent : Store6MutationsMutationEvent
 
 /**
  * @note annotations
@@ -322,7 +320,7 @@ __attribute__((swift_name("MutationIntentEvent")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationAcknowledged")))
-@interface Store6MutationsMutationAcknowledged : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+@interface Store6MutationsMutationAcknowledged : Store6MutationsMutationIntentEvent
 
 /**
  * @note annotations
@@ -362,7 +360,7 @@ __attribute__((swift_name("MutationAcknowledged")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationAdopted")))
-@interface Store6MutationsMutationAdopted : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+@interface Store6MutationsMutationAdopted : Store6MutationsMutationIntentEvent
 
 /**
  * @note annotations
@@ -402,7 +400,7 @@ __attribute__((swift_name("MutationAdopted")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationAttempted")))
-@interface Store6MutationsMutationAttempted : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+@interface Store6MutationsMutationAttempted : Store6MutationsMutationIntentEvent
 
 /**
  * @note annotations
@@ -442,7 +440,7 @@ __attribute__((swift_name("MutationAttempted")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationCheckpointConfirmed")))
-@interface Store6MutationsMutationCheckpointConfirmed : Store6MutationsBase <Store6MutationsMutationEvent>
+@interface Store6MutationsMutationCheckpointConfirmed : Store6MutationsMutationEvent
 
 /**
  * @note annotations
@@ -476,7 +474,7 @@ __attribute__((swift_name("MutationCheckpointConfirmed")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationCheckpointFailed")))
-@interface Store6MutationsMutationCheckpointFailed : Store6MutationsBase <Store6MutationsMutationEvent>
+@interface Store6MutationsMutationCheckpointFailed : Store6MutationsMutationEvent
 
 /**
  * @note annotations
@@ -554,7 +552,7 @@ __attribute__((swift_name("MutationConflictBuilder")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationConflictObserved")))
-@interface Store6MutationsMutationConflictObserved : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+@interface Store6MutationsMutationConflictObserved : Store6MutationsMutationIntentEvent
 
 /**
  * @note annotations
@@ -635,7 +633,7 @@ __attribute__((swift_name("MutationConflictResolutionServerWins")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationDiscarded")))
-@interface Store6MutationsMutationDiscarded : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+@interface Store6MutationsMutationDiscarded : Store6MutationsMutationIntentEvent
 
 /**
  * @note annotations
@@ -675,7 +673,7 @@ __attribute__((swift_name("MutationDiscarded")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationEffectApplied")))
-@interface Store6MutationsMutationEffectApplied : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+@interface Store6MutationsMutationEffectApplied : Store6MutationsMutationIntentEvent
 
 /**
  * @note annotations
@@ -715,7 +713,7 @@ __attribute__((swift_name("MutationEffectApplied")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationEffectSkipped")))
-@interface Store6MutationsMutationEffectSkipped : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+@interface Store6MutationsMutationEffectSkipped : Store6MutationsMutationIntentEvent
 
 /**
  * @note annotations
@@ -755,7 +753,7 @@ __attribute__((swift_name("MutationEffectSkipped")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationEnqueued")))
-@interface Store6MutationsMutationEnqueued : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+@interface Store6MutationsMutationEnqueued : Store6MutationsMutationIntentEvent
 
 /**
  * @note annotations
@@ -795,7 +793,7 @@ __attribute__((swift_name("MutationEnqueued")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationFailed")))
-@interface Store6MutationsMutationFailed : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+@interface Store6MutationsMutationFailed : Store6MutationsMutationIntentEvent
 
 /**
  * @note annotations
@@ -875,22 +873,97 @@ __attribute__((swift_name("MutationFailure")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationFailureKind")))
-@interface Store6MutationsMutationFailureKind : Store6MutationsKotlinEnum<Store6MutationsMutationFailureKind *>
+@interface Store6MutationsMutationFailureKind : Store6MutationsBase
+@property (class, readonly, getter=companion) Store6MutationsMutationFailureKindCompanion *companion __attribute__((swift_name("companion")));
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+- (NSString *)description __attribute__((swift_name("description()")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) NSString *name __attribute__((swift_name("name")));
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationFailureKind.Companion")))
+@interface Store6MutationsMutationFailureKindCompanion : Store6MutationsBase
 + (instancetype)alloc __attribute__((unavailable));
 + (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
-- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
-@property (class, readonly) Store6MutationsMutationFailureKind *identity __attribute__((swift_name("identity")));
-@property (class, readonly) Store6MutationsMutationFailureKind *codec __attribute__((swift_name("codec")));
-@property (class, readonly) Store6MutationsMutationFailureKind *projection __attribute__((swift_name("projection")));
-@property (class, readonly) Store6MutationsMutationFailureKind *protocol __attribute__((swift_name("protocol")));
-@property (class, readonly) Store6MutationsMutationFailureKind *conflict __attribute__((swift_name("conflict")));
-@property (class, readonly) Store6MutationsMutationFailureKind *transport __attribute__((swift_name("transport")));
-@property (class, readonly) Store6MutationsMutationFailureKind *adoption __attribute__((swift_name("adoption")));
-@property (class, readonly) Store6MutationsMutationFailureKind *effect __attribute__((swift_name("effect")));
-@property (class, readonly) Store6MutationsMutationFailureKind *persistence __attribute__((swift_name("persistence")));
-@property (class, readonly) Store6MutationsMutationFailureKind *rejected __attribute__((swift_name("rejected")));
-+ (Store6MutationsKotlinArray<Store6MutationsMutationFailureKind *> *)values __attribute__((swift_name("values()")));
-@property (class, readonly) NSArray<Store6MutationsMutationFailureKind *> *entries __attribute__((swift_name("entries")));
++ (instancetype)companion __attribute__((swift_name("init()")));
+@property (class, readonly, getter=shared) Store6MutationsMutationFailureKindCompanion *shared __attribute__((swift_name("shared")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+- (Store6MutationsMutationFailureKind *)namedName:(NSString *)name __attribute__((swift_name("named(name:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationFailureKind *ADOPTION __attribute__((swift_name("ADOPTION")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationFailureKind *CODEC __attribute__((swift_name("CODEC")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationFailureKind *CONFLICT __attribute__((swift_name("CONFLICT")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationFailureKind *EFFECT __attribute__((swift_name("EFFECT")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationFailureKind *IDENTITY __attribute__((swift_name("IDENTITY")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationFailureKind *PERSISTENCE __attribute__((swift_name("PERSISTENCE")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationFailureKind *PROJECTION __attribute__((swift_name("PROJECTION")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationFailureKind *PROTOCOL __attribute__((swift_name("PROTOCOL")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationFailureKind *REJECTED __attribute__((swift_name("REJECTED")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationFailureKind *TRANSPORT __attribute__((swift_name("TRANSPORT")));
 @end
 
 
@@ -940,7 +1013,7 @@ __attribute__((swift_name("MutationKeyResolver")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationParked")))
-@interface Store6MutationsMutationParked : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+@interface Store6MutationsMutationParked : Store6MutationsMutationIntentEvent
 
 /**
  * @note annotations
@@ -980,17 +1053,61 @@ __attribute__((swift_name("MutationParked")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationPendingState")))
-@interface Store6MutationsMutationPendingState : Store6MutationsKotlinEnum<Store6MutationsMutationPendingState *>
+@interface Store6MutationsMutationPendingState : Store6MutationsBase
+@property (class, readonly, getter=companion) Store6MutationsMutationPendingStateCompanion *companion __attribute__((swift_name("companion")));
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+- (NSString *)description __attribute__((swift_name("description()")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) NSString *name __attribute__((swift_name("name")));
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationPendingState.Companion")))
+@interface Store6MutationsMutationPendingStateCompanion : Store6MutationsBase
 + (instancetype)alloc __attribute__((unavailable));
 + (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
-- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
-@property (class, readonly) Store6MutationsMutationPendingState *pending __attribute__((swift_name("pending")));
-@property (class, readonly) Store6MutationsMutationPendingState *inflight __attribute__((swift_name("inflight")));
-@property (class, readonly) Store6MutationsMutationPendingState *refreshing __attribute__((swift_name("refreshing")));
-@property (class, readonly) Store6MutationsMutationPendingState *adopting __attribute__((swift_name("adopting")));
-@property (class, readonly) Store6MutationsMutationPendingState *applyingEffects __attribute__((swift_name("applyingEffects")));
-+ (Store6MutationsKotlinArray<Store6MutationsMutationPendingState *> *)values __attribute__((swift_name("values()")));
-@property (class, readonly) NSArray<Store6MutationsMutationPendingState *> *entries __attribute__((swift_name("entries")));
++ (instancetype)companion __attribute__((swift_name("init()")));
+@property (class, readonly, getter=shared) Store6MutationsMutationPendingStateCompanion *shared __attribute__((swift_name("shared")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationPendingState *ADOPTING __attribute__((swift_name("ADOPTING")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationPendingState *APPLYING_EFFECTS __attribute__((swift_name("APPLYING_EFFECTS")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationPendingState *INFLIGHT __attribute__((swift_name("INFLIGHT")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationPendingState *PENDING __attribute__((swift_name("PENDING")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@property (readonly) Store6MutationsMutationPendingState *REFRESHING __attribute__((swift_name("REFRESHING")));
 @end
 
 
@@ -1265,7 +1382,7 @@ __attribute__((swift_name("MutationRejectedException")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationRetired")))
-@interface Store6MutationsMutationRetired : Store6MutationsBase <Store6MutationsMutationIntentEvent>
+@interface Store6MutationsMutationRetired : Store6MutationsMutationIntentEvent
 
 /**
  * @note annotations

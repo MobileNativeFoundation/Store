@@ -2,16 +2,21 @@ package org.mobilenativefoundation.store6.mutations.drain
 
 import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 
-/** An advisory scheduler lifecycle event scoped to a coordinator registration name. */
+/**
+ * An advisory scheduler lifecycle event scoped to a coordinator registration name.
+ *
+ * Only the library creates events. A minor release can add event types, so a `when` over an event
+ * needs an `else` branch.
+ */
 @ExperimentalStoreApi
-public sealed interface DrainSchedulerEvent {
+public abstract class DrainSchedulerEvent internal constructor() {
     /** The coordinator registration name. */
     @ExperimentalStoreApi
-    public val storeName: String
+    public abstract val storeName: String
 
     /** The observation time in Unix epoch milliseconds. */
     @ExperimentalStoreApi
-    public val occurredAtEpochMillis: Long
+    public abstract val occurredAtEpochMillis: Long
 }
 
 /** A future activation was scheduled. */
@@ -25,7 +30,7 @@ public class DrainActivationScheduled internal constructor(
     /** The requested delay in milliseconds. */
     @ExperimentalStoreApi
     public val delayMillis: Long,
-) : DrainSchedulerEvent
+) : DrainSchedulerEvent()
 
 /** A drain activation started its pass. */
 @ExperimentalStoreApi
@@ -34,7 +39,7 @@ public class DrainActivationStarted internal constructor(
     public override val storeName: String,
     @ExperimentalStoreApi
     public override val occurredAtEpochMillis: Long,
-) : DrainSchedulerEvent
+) : DrainSchedulerEvent()
 
 /** A drain pass completed and reported the remaining journal counts. */
 @ExperimentalStoreApi
@@ -51,7 +56,7 @@ public class DrainPassCompleted internal constructor(
     /** The number of terminal dead letters after the pass. */
     @ExperimentalStoreApi
     public val deadLetters: Int,
-) : DrainSchedulerEvent
+) : DrainSchedulerEvent()
 
 /**
  * The pass itself failed because draining threw, its [DrainPassProtection] expired, or its store was
@@ -67,7 +72,7 @@ public class DrainPassFailed internal constructor(
     /** The failure message. */
     @ExperimentalStoreApi
     public val message: String,
-) : DrainSchedulerEvent
+) : DrainSchedulerEvent()
 
 /** [DrainScheduler.schedule] threw, so no pending activation is tracked for the store. */
 @ExperimentalStoreApi
@@ -80,7 +85,7 @@ public class DrainScheduleFailed internal constructor(
     /** The failure message. */
     @ExperimentalStoreApi
     public val message: String,
-) : DrainSchedulerEvent
+) : DrainSchedulerEvent()
 
 /**
  * A tracked, still-pending request was cancelled when a registration was removed or a cleared pass
@@ -93,4 +98,4 @@ public class DrainActivationCancelled internal constructor(
     public override val storeName: String,
     @ExperimentalStoreApi
     public override val occurredAtEpochMillis: Long,
-) : DrainSchedulerEvent
+) : DrainSchedulerEvent()

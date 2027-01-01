@@ -14,6 +14,8 @@ import kotlin.time.Duration
  * value then fetches again. If a write overtakes that fetch too, the read serves the written value,
  * even if its policy would withhold it. If the written value is stale, a stream reports that and
  * fetches again.
+ *
+ * A minor release can add a policy. If your code reads one in a `when`, add an `else` branch.
  */
 public sealed interface Freshness {
     /**

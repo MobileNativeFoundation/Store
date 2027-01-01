@@ -682,6 +682,7 @@ private fun MutationEvent.eventName(): String =
         is MutationRetired -> "retired"
         is MutationCheckpointConfirmed -> "checkpoint-confirmed"
         is MutationCheckpointFailed -> "checkpoint-failed"
+        else -> error("Unexpected event $this")
     }
 
 private fun assertIdentity(

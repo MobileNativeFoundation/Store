@@ -1019,7 +1019,18 @@ public abstract class MutationJournalStorageContractKit : JournalStorageKillPoin
                 "PERSISTENCE",
                 "REJECTED",
             ),
-            MutationFailureKind.entries.map { it.name },
+            listOf(
+                MutationFailureKind.IDENTITY,
+                MutationFailureKind.CODEC,
+                MutationFailureKind.PROJECTION,
+                MutationFailureKind.PROTOCOL,
+                MutationFailureKind.CONFLICT,
+                MutationFailureKind.TRANSPORT,
+                MutationFailureKind.ADOPTION,
+                MutationFailureKind.EFFECT,
+                MutationFailureKind.PERSISTENCE,
+                MutationFailureKind.REJECTED,
+            ).map { it.name },
         )
 
         val storage = createStorage()
@@ -1031,8 +1042,27 @@ public abstract class MutationJournalStorageContractKit : JournalStorageKillPoin
             )
             transaction.insertAlias(alias())
             transaction.insertTombstone(tombstone())
+            listOf(
+                MutationFailureKind.REJECTED,
+                // A kind that a later version of Store added and saved.
+                MutationFailureKind.named("ADDED_LATER"),
+            ).forEach { kind ->
+                transaction.appendFailure(
+                    clientId = CLIENT_ID,
+                    clientSequence = 1L,
+                    generation = 0,
+                    kind = kind,
+                    detail = "detail",
+                    message = "message",
+                    occurredAt = 60L,
+                )
+            }
         }
         storage.transaction { transaction ->
+            assertEquals(
+                listOf(MutationFailureKind.REJECTED, MutationFailureKind.named("ADDED_LATER")),
+                transaction.failures(CLIENT_ID).map { it.kind },
+            )
             assertEquals(
                 listOf("KEY", "NAMESPACE"),
                 transaction.effects(CLIENT_ID).map { it.kind.name },

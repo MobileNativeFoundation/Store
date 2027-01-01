@@ -6,9 +6,9 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSValue.h>
 
-@class SMS__SkieTypeExportsKt, SMS__SkieSuspendWrappersKt, SMSUShort, SMSULong, SMSUInt, SMSUByte, SMSStaleSet<K>, SMSSkie_SuspendResultSuccess, SMSSkie_SuspendResultError, SMSSkie_SuspendResultCanceled, SMSSkie_SuspendResult, SMSSkie_SuspendHandler, SMSSkie_CancellationHandler, SMSSkieKotlinStateFlow<T>, SMSSkieKotlinSharedFlow<T>, SMSSkieKotlinOptionalStateFlow<T>, SMSSkieKotlinOptionalSharedFlow<T>, SMSSkieKotlinOptionalMutableStateFlow<T>, SMSSkieKotlinOptionalMutableSharedFlow<T>, SMSSkieKotlinOptionalFlow<T>, SMSSkieKotlinMutableStateFlow<T>, SMSSkieKotlinMutableSharedFlow<T>, SMSSkieKotlinFlow<T>, SMSSkieColdFlowIterator<E>, SMSShort, SMSPoisonedIntent, SMSPendingIntent, SMSNumber, SMSMutatorRegistryKt, SMSMutatorRegistryBuilder<K, V>, SMSMutatorRegistry<K, V>, SMSMutatorRef<K, V, A>, SMSMutationTombstoneState, SMSMutationStoreKt, SMSMutationStoreBuilder<K, V>, SMSMutationStore<K, V>, SMSMutationRetirementAck, SMSMutationRetirement, SMSMutationRetired, SMSMutationRejectedException, SMSMutationPush<K, V>, SMSMutationPresentAck<K, V>, SMSMutationPresenceState, SMSMutationPresencePresent<V>, SMSMutationPresenceAbsent, SMSMutationPreconditionCandidate<K, V>, SMSMutationPendingState, SMSMutationParked, SMSMutationKeyTombstoneRecord, SMSMutationKeyIdentity, SMSMutationKeyAliasRecord, SMSMutationIntentRecord, SMSMutationFailureRecord, SMSMutationFailureKind, SMSMutationFailure, SMSMutationFailed, SMSMutationExecutionRecord, SMSMutationExecutionPhase, SMSMutationEnqueued, SMSMutationEffectSkipped, SMSMutationEffectRecord, SMSMutationEffectKind, SMSMutationEffectDisposition, SMSMutationEffectApplied, SMSMutationDiscarded, SMSMutationConflictResolutionServerWins, SMSMutationConflictResolutionRetry<V>, SMSMutationConflictObserved, SMSMutationConflictBuilder<K, V>, SMSMutationClientRecord, SMSMutationCheckpointFailed, SMSMutationCheckpointConfirmed, SMSMutationAttempted, SMSMutationAttemptRecord, SMSMutationAliasState, SMSMutationAdopted, SMSMutationAcknowledged, SMSMutationAckRecord, SMSMutationAcceptance, SMSMutationAbsentAck<K, V>, SMSMutableSet<ObjectType>, SMSMutableDictionary<KeyType, ObjectType>, SMSLong, SMSKotlinx_coroutines_coreCoroutineDispatcherKey, SMSKotlinx_coroutines_coreCoroutineDispatcher, SMSKotlinUnit, SMSKotlinThrowable, SMSKotlinRuntimeException, SMSKotlinIllegalStateException, SMSKotlinException, SMSKotlinEnumCompanion, SMSKotlinEnum<E>, SMSKotlinCancellationException, SMSKotlinByteIterator, SMSKotlinByteArray, SMSKotlinArray<T>, SMSKotlinAbstractCoroutineContextKey<B, E>, SMSKotlinAbstractCoroutineContextElement, SMSInt, SMSInMemoryMutationJournalStorage, SMSFloat, SMSDouble, SMSDeadLetter, SMSCoreStoreResultRevalidated, SMSCoreStoreResultLoading, SMSCoreStoreResultError, SMSCoreStoreResultData<V>, SMSCoreStoreNamespace, SMSCoreStoreErrorPersistence, SMSCoreStoreErrorMissing, SMSCoreStoreErrorFreshnessUnsatisfiable, SMSCoreStoreErrorFetch, SMSCoreStoreErrorConversion, SMSCoreStoreErrorConflict, SMSCoreStoreError, SMSCoreOrigin, SMSCoreKeyStatus, SMSCoreKeyEvents, SMSCoreFreshnessStaleIfError, SMSCoreFreshnessMustBeFresh, SMSCoreFreshnessMaxAge, SMSCoreFreshnessLocalOnly, SMSCoreFreshnessContext, SMSCoreFreshnessCachedOrFetch, SMSCoreFetcherResultSuccess<V>, SMSCoreFetcherResultNotModified, SMSCoreFetcherResultError, SMSCoreFetcherResultDeleted, SMSCoreFetchPlanSkip, SMSCoreFetchPlanFetch, SMSCoreFetchPlanConditional, SMSByte, SMSBoolean, SMSBase, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
+@class SMS__SkieTypeExportsKt, SMS__SkieSuspendWrappersKt, SMSUShort, SMSULong, SMSUInt, SMSUByte, SMSStaleSet<K>, SMSSkie_SuspendResultSuccess, SMSSkie_SuspendResultError, SMSSkie_SuspendResultCanceled, SMSSkie_SuspendResult, SMSSkie_SuspendHandler, SMSSkie_CancellationHandler, SMSSkieKotlinStateFlow<T>, SMSSkieKotlinSharedFlow<T>, SMSSkieKotlinOptionalStateFlow<T>, SMSSkieKotlinOptionalSharedFlow<T>, SMSSkieKotlinOptionalMutableStateFlow<T>, SMSSkieKotlinOptionalMutableSharedFlow<T>, SMSSkieKotlinOptionalFlow<T>, SMSSkieKotlinMutableStateFlow<T>, SMSSkieKotlinMutableSharedFlow<T>, SMSSkieKotlinFlow<T>, SMSSkieColdFlowIterator<E>, SMSShort, SMSPoisonedIntent, SMSPendingIntent, SMSNumber, SMSMutatorRegistryKt, SMSMutatorRegistryBuilder<K, V>, SMSMutatorRegistry<K, V>, SMSMutatorRef<K, V, A>, SMSMutationTombstoneState, SMSMutationStoreKt, SMSMutationStoreBuilder<K, V>, SMSMutationStore<K, V>, SMSMutationRetirementAck, SMSMutationRetirement, SMSMutationRetired, SMSMutationRejectedException, SMSMutationPush<K, V>, SMSMutationPresentAck<K, V>, SMSMutationPresenceState, SMSMutationPresencePresent<V>, SMSMutationPresenceAbsent, SMSMutationPreconditionCandidate<K, V>, SMSMutationPendingStateCompanion, SMSMutationPendingState, SMSMutationParked, SMSMutationKeyTombstoneRecord, SMSMutationKeyIdentity, SMSMutationKeyAliasRecord, SMSMutationIntentRecord, SMSMutationIntentEvent, SMSMutationFailureRecord, SMSMutationFailureKindCompanion, SMSMutationFailureKind, SMSMutationFailure, SMSMutationFailed, SMSMutationExecutionRecord, SMSMutationExecutionPhase, SMSMutationEvent, SMSMutationEnqueued, SMSMutationEffectSkipped, SMSMutationEffectRecord, SMSMutationEffectKind, SMSMutationEffectDisposition, SMSMutationEffectApplied, SMSMutationDiscarded, SMSMutationConflictResolutionServerWins, SMSMutationConflictResolutionRetry<V>, SMSMutationConflictObserved, SMSMutationConflictBuilder<K, V>, SMSMutationClientRecord, SMSMutationCheckpointFailed, SMSMutationCheckpointConfirmed, SMSMutationAttempted, SMSMutationAttemptRecord, SMSMutationAliasState, SMSMutationAdopted, SMSMutationAcknowledged, SMSMutationAckRecord, SMSMutationAcceptance, SMSMutationAbsentAck<K, V>, SMSMutableSet<ObjectType>, SMSMutableDictionary<KeyType, ObjectType>, SMSLong, SMSKotlinx_coroutines_coreCoroutineDispatcherKey, SMSKotlinx_coroutines_coreCoroutineDispatcher, SMSKotlinUnit, SMSKotlinThrowable, SMSKotlinRuntimeException, SMSKotlinIllegalStateException, SMSKotlinException, SMSKotlinEnumCompanion, SMSKotlinEnum<E>, SMSKotlinCancellationException, SMSKotlinByteIterator, SMSKotlinByteArray, SMSKotlinArray<T>, SMSKotlinAbstractCoroutineContextKey<B, E>, SMSKotlinAbstractCoroutineContextElement, SMSInt, SMSInMemoryMutationJournalStorage, SMSFloat, SMSDouble, SMSDeadLetter, SMSCoreStoreResultRevalidated, SMSCoreStoreResultLoading, SMSCoreStoreResultError, SMSCoreStoreResultData<V>, SMSCoreStoreNamespace, SMSCoreStoreErrorPersistence, SMSCoreStoreErrorMissing, SMSCoreStoreErrorFreshnessUnsatisfiable, SMSCoreStoreErrorFetch, SMSCoreStoreErrorConversion, SMSCoreStoreErrorConflict, SMSCoreStoreError, SMSCoreOrigin, SMSCoreKeyStatus, SMSCoreKeyEvents, SMSCoreFreshnessStaleIfError, SMSCoreFreshnessMustBeFresh, SMSCoreFreshnessMaxAge, SMSCoreFreshnessLocalOnly, SMSCoreFreshnessContext, SMSCoreFreshnessCachedOrFetch, SMSCoreFetcherResultSuccess<V>, SMSCoreFetcherResultNotModified, SMSCoreFetcherResultError, SMSCoreFetcherResultDeleted, SMSCoreFetchPlanSkip, SMSCoreFetchPlanFetch, SMSCoreFetchPlanConditional, SMSByte, SMSBoolean, SMSBase, NSString, NSSet<ObjectType>, NSObject, NSNumber, NSMutableSet<ObjectType>, NSMutableDictionary<KeyType, ObjectType>, NSMutableArray<ObjectType>, NSError, NSDictionary<KeyType, ObjectType>, NSArray<ObjectType>;
 
-@protocol SMSTransactionalMutationJournalStorage, SMSSkie_DispatcherDelegate, SMSMutationServer, SMSMutationPresence, SMSMutationKeyResolver, SMSMutationJournalTransaction, SMSMutationJournalStorage, SMSMutationIntentEvent, SMSMutationEvent, SMSMutationConflictResolution, SMSMutationCodec, SMSMutationAck, SMSKotlinx_coroutines_coreStateFlow, SMSKotlinx_coroutines_coreSharedFlow, SMSKotlinx_coroutines_coreRunnable, SMSKotlinx_coroutines_coreMutableStateFlow, SMSKotlinx_coroutines_coreMutableSharedFlow, SMSKotlinx_coroutines_coreFlowCollector, SMSKotlinx_coroutines_coreFlow, SMSKotlinx_coroutines_coreCoroutineScope, SMSKotlinSuspendFunction1, SMSKotlinIterator, SMSKotlinFunction, SMSKotlinCoroutineContextKey, SMSKotlinCoroutineContextElement, SMSKotlinCoroutineContext, SMSKotlinContinuationInterceptor, SMSKotlinContinuation, SMSKotlinComparable, SMSCoreWallClock, SMSCoreTransactionParticipant, SMSCoreStoreTelemetry, SMSCoreStoreResult, SMSCoreStoreMeta, SMSCoreStoreKey, SMSCoreStore, SMSCoreSourceOfTruth, SMSCoreFreshnessValidator, SMSCoreFreshness, SMSCoreFetcherResult, SMSCoreFetcher, SMSCoreFetchPlan, SMSCoreBookkeeper, NSCopying;
+@protocol SMSTransactionalMutationJournalStorage, SMSSkie_DispatcherDelegate, SMSMutationServer, SMSMutationPresence, SMSMutationKeyResolver, SMSMutationJournalTransaction, SMSMutationJournalStorage, SMSMutationConflictResolution, SMSMutationCodec, SMSMutationAck, SMSKotlinx_coroutines_coreStateFlow, SMSKotlinx_coroutines_coreSharedFlow, SMSKotlinx_coroutines_coreRunnable, SMSKotlinx_coroutines_coreMutableStateFlow, SMSKotlinx_coroutines_coreMutableSharedFlow, SMSKotlinx_coroutines_coreFlowCollector, SMSKotlinx_coroutines_coreFlow, SMSKotlinx_coroutines_coreCoroutineScope, SMSKotlinSuspendFunction1, SMSKotlinIterator, SMSKotlinFunction, SMSKotlinCoroutineContextKey, SMSKotlinCoroutineContextElement, SMSKotlinCoroutineContext, SMSKotlinContinuationInterceptor, SMSKotlinContinuation, SMSKotlinComparable, SMSCoreWallClock, SMSCoreTransactionParticipant, SMSCoreStoreTelemetry, SMSCoreStoreResult, SMSCoreStoreMeta, SMSCoreStoreKey, SMSCoreStore, SMSCoreSourceOfTruth, SMSCoreFreshnessValidator, SMSCoreFreshness, SMSCoreFetcherResult, SMSCoreFetcher, SMSCoreFetchPlan, SMSCoreBookkeeper, NSCopying;
 
 // Due to an Obj-C/Swift interop limitation, SKIE cannot generate Swift types with a lambda type argument.
 // Example of such type is: A<() -> Unit> where A<T> is a generic class.
@@ -621,14 +621,13 @@ __attribute__((swift_name("MutationAcceptance")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 __attribute__((swift_name("MutationEvent")))
-@protocol SMSMutationEvent
-@required
+@interface SMSMutationEvent : SMSBase
+@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
 
 /**
  * @note annotations
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
-@property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
 @end
 
 
@@ -637,20 +636,19 @@ __attribute__((swift_name("MutationEvent")))
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
 __attribute__((swift_name("MutationIntentEvent")))
-@protocol SMSMutationIntentEvent <SMSMutationEvent>
-@required
-
-/**
- * @note annotations
- *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
-*/
+@interface SMSMutationIntentEvent : SMSMutationEvent
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
+@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
 
 /**
  * @note annotations
  *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 */
-@property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
 @end
 
 
@@ -660,7 +658,7 @@ __attribute__((swift_name("MutationIntentEvent")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationAcknowledged")))
-@interface SMSMutationAcknowledged : SMSBase <SMSMutationIntentEvent>
+@interface SMSMutationAcknowledged : SMSMutationIntentEvent
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
@@ -700,7 +698,7 @@ __attribute__((swift_name("MutationAcknowledged")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationAdopted")))
-@interface SMSMutationAdopted : SMSBase <SMSMutationIntentEvent>
+@interface SMSMutationAdopted : SMSMutationIntentEvent
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
@@ -740,7 +738,7 @@ __attribute__((swift_name("MutationAdopted")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationAttempted")))
-@interface SMSMutationAttempted : SMSBase <SMSMutationIntentEvent>
+@interface SMSMutationAttempted : SMSMutationIntentEvent
 @property (readonly) int32_t attempt __attribute__((swift_name("attempt")));
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
@@ -780,7 +778,7 @@ __attribute__((swift_name("MutationAttempted")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationCheckpointConfirmed")))
-@interface SMSMutationCheckpointConfirmed : SMSBase <SMSMutationEvent>
+@interface SMSMutationCheckpointConfirmed : SMSMutationEvent
 @property (readonly) NSString *clientId __attribute__((swift_name("clientId")));
 @property (readonly) int64_t confirmedThroughSequence __attribute__((swift_name("confirmedThroughSequence")));
 @property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
@@ -814,7 +812,7 @@ __attribute__((swift_name("MutationCheckpointConfirmed")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationCheckpointFailed")))
-@interface SMSMutationCheckpointFailed : SMSBase <SMSMutationEvent>
+@interface SMSMutationCheckpointFailed : SMSMutationEvent
 @property (readonly) NSString *clientId __attribute__((swift_name("clientId")));
 @property (readonly) SMSMutationFailure *failure __attribute__((swift_name("failure")));
 @property (readonly) int64_t occurredAtEpochMillis __attribute__((swift_name("occurredAtEpochMillis")));
@@ -892,7 +890,7 @@ __attribute__((swift_name("MutationConflictBuilder")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationConflictObserved")))
-@interface SMSMutationConflictObserved : SMSBase <SMSMutationIntentEvent>
+@interface SMSMutationConflictObserved : SMSMutationIntentEvent
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
@@ -973,7 +971,7 @@ __attribute__((swift_name("MutationConflictResolutionServerWins")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationDiscarded")))
-@interface SMSMutationDiscarded : SMSBase <SMSMutationIntentEvent>
+@interface SMSMutationDiscarded : SMSMutationIntentEvent
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
@@ -1013,7 +1011,7 @@ __attribute__((swift_name("MutationDiscarded")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationEffectApplied")))
-@interface SMSMutationEffectApplied : SMSBase <SMSMutationIntentEvent>
+@interface SMSMutationEffectApplied : SMSMutationIntentEvent
 @property (readonly) int32_t effectIndex __attribute__((swift_name("effectIndex")));
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
@@ -1053,7 +1051,7 @@ __attribute__((swift_name("MutationEffectApplied")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationEffectSkipped")))
-@interface SMSMutationEffectSkipped : SMSBase <SMSMutationIntentEvent>
+@interface SMSMutationEffectSkipped : SMSMutationIntentEvent
 @property (readonly) int32_t effectIndex __attribute__((swift_name("effectIndex")));
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
@@ -1093,7 +1091,7 @@ __attribute__((swift_name("MutationEffectSkipped")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationEnqueued")))
-@interface SMSMutationEnqueued : SMSBase <SMSMutationIntentEvent>
+@interface SMSMutationEnqueued : SMSMutationIntentEvent
 @property (readonly) int64_t clientSequence __attribute__((swift_name("clientSequence")));
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));
@@ -1133,7 +1131,7 @@ __attribute__((swift_name("MutationEnqueued")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationFailed")))
-@interface SMSMutationFailed : SMSBase <SMSMutationIntentEvent>
+@interface SMSMutationFailed : SMSMutationIntentEvent
 @property (readonly) SMSMutationFailure *failure __attribute__((swift_name("failure")));
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
@@ -1213,22 +1211,97 @@ __attribute__((swift_name("MutationFailure")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationFailureKind")))
-@interface SMSMutationFailureKind : SMSKotlinEnum<SMSMutationFailureKind *>
-@property (class, readonly) SMSMutationFailureKind *identity __attribute__((swift_name("identity")));
-@property (class, readonly) SMSMutationFailureKind *codec __attribute__((swift_name("codec")));
-@property (class, readonly) SMSMutationFailureKind *projection __attribute__((swift_name("projection")));
-@property (class, readonly) SMSMutationFailureKind *protocol __attribute__((swift_name("protocol")));
-@property (class, readonly) SMSMutationFailureKind *conflict __attribute__((swift_name("conflict")));
-@property (class, readonly) SMSMutationFailureKind *transport __attribute__((swift_name("transport")));
-@property (class, readonly) SMSMutationFailureKind *adoption __attribute__((swift_name("adoption")));
-@property (class, readonly) SMSMutationFailureKind *effect __attribute__((swift_name("effect")));
-@property (class, readonly) SMSMutationFailureKind *persistence __attribute__((swift_name("persistence")));
-@property (class, readonly) SMSMutationFailureKind *rejected __attribute__((swift_name("rejected")));
-@property (class, readonly) NSArray<SMSMutationFailureKind *> *entries __attribute__((swift_name("entries")));
+@interface SMSMutationFailureKind : SMSBase
+@property (class, readonly, getter=companion) SMSMutationFailureKindCompanion *companion __attribute__((swift_name("companion")));
+@property (readonly) NSString *name __attribute__((swift_name("name")));
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+- (NSString *)description __attribute__((swift_name("description()")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationFailureKind.Companion")))
+@interface SMSMutationFailureKindCompanion : SMSBase
+@property (class, readonly, getter=shared) SMSMutationFailureKindCompanion *shared __attribute__((swift_name("shared")));
+@property (readonly) SMSMutationFailureKind *ADOPTION __attribute__((swift_name("ADOPTION")));
+@property (readonly) SMSMutationFailureKind *CODEC __attribute__((swift_name("CODEC")));
+@property (readonly) SMSMutationFailureKind *CONFLICT __attribute__((swift_name("CONFLICT")));
+@property (readonly) SMSMutationFailureKind *EFFECT __attribute__((swift_name("EFFECT")));
+@property (readonly) SMSMutationFailureKind *IDENTITY __attribute__((swift_name("IDENTITY")));
+@property (readonly) SMSMutationFailureKind *PERSISTENCE __attribute__((swift_name("PERSISTENCE")));
+@property (readonly) SMSMutationFailureKind *PROJECTION __attribute__((swift_name("PROJECTION")));
+@property (readonly) SMSMutationFailureKind *PROTOCOL __attribute__((swift_name("PROTOCOL")));
+@property (readonly) SMSMutationFailureKind *REJECTED __attribute__((swift_name("REJECTED")));
+@property (readonly) SMSMutationFailureKind *TRANSPORT __attribute__((swift_name("TRANSPORT")));
 + (instancetype)alloc __attribute__((unavailable));
 + (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
-- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
-+ (SMSKotlinArray<SMSMutationFailureKind *> *)values __attribute__((swift_name("values()")));
++ (instancetype)companion __attribute__((swift_name("init()")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+- (SMSMutationFailureKind *)namedName:(NSString *)name __attribute__((swift_name("named(name:)")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
 @end
 
 
@@ -1278,7 +1351,7 @@ __attribute__((swift_name("MutationKeyResolver")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationParked")))
-@interface SMSMutationParked : SMSBase <SMSMutationIntentEvent>
+@interface SMSMutationParked : SMSMutationIntentEvent
 @property (readonly) SMSMutationFailure *failure __attribute__((swift_name("failure")));
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
@@ -1318,17 +1391,61 @@ __attribute__((swift_name("MutationParked")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationPendingState")))
-@interface SMSMutationPendingState : SMSKotlinEnum<SMSMutationPendingState *>
-@property (class, readonly) SMSMutationPendingState *pending __attribute__((swift_name("pending")));
-@property (class, readonly) SMSMutationPendingState *inflight __attribute__((swift_name("inflight")));
-@property (class, readonly) SMSMutationPendingState *refreshing __attribute__((swift_name("refreshing")));
-@property (class, readonly) SMSMutationPendingState *adopting __attribute__((swift_name("adopting")));
-@property (class, readonly) SMSMutationPendingState *applyingEffects __attribute__((swift_name("applyingEffects")));
-@property (class, readonly) NSArray<SMSMutationPendingState *> *entries __attribute__((swift_name("entries")));
+@interface SMSMutationPendingState : SMSBase
+@property (class, readonly, getter=companion) SMSMutationPendingStateCompanion *companion __attribute__((swift_name("companion")));
+@property (readonly) NSString *name __attribute__((swift_name("name")));
+- (BOOL)isEqual:(id _Nullable)other __attribute__((swift_name("isEqual(_:)")));
+- (NSUInteger)hash __attribute__((swift_name("hash()")));
+- (NSString *)description __attribute__((swift_name("description()")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+@end
+
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+__attribute__((objc_subclassing_restricted))
+__attribute__((swift_name("MutationPendingState.Companion")))
+@interface SMSMutationPendingStateCompanion : SMSBase
+@property (class, readonly, getter=shared) SMSMutationPendingStateCompanion *shared __attribute__((swift_name("shared")));
+@property (readonly) SMSMutationPendingState *ADOPTING __attribute__((swift_name("ADOPTING")));
+@property (readonly) SMSMutationPendingState *APPLYING_EFFECTS __attribute__((swift_name("APPLYING_EFFECTS")));
+@property (readonly) SMSMutationPendingState *INFLIGHT __attribute__((swift_name("INFLIGHT")));
+@property (readonly) SMSMutationPendingState *PENDING __attribute__((swift_name("PENDING")));
+@property (readonly) SMSMutationPendingState *REFRESHING __attribute__((swift_name("REFRESHING")));
 + (instancetype)alloc __attribute__((unavailable));
 + (instancetype)allocWithZone:(struct _NSZone *)zone __attribute__((unavailable));
-- (instancetype)initWithName:(NSString *)name ordinal:(int32_t)ordinal __attribute__((swift_name("init(name:ordinal:)"))) __attribute__((objc_designated_initializer)) __attribute__((unavailable));
-+ (SMSKotlinArray<SMSMutationPendingState *> *)values __attribute__((swift_name("values()")));
++ (instancetype)companion __attribute__((swift_name("init()")));
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
+
+/**
+ * @note annotations
+ *   org.mobilenativefoundation.store6.core.ExperimentalStoreApi
+*/
 @end
 
 
@@ -1603,7 +1720,7 @@ __attribute__((swift_name("MutationRejectedException")))
 */
 __attribute__((objc_subclassing_restricted))
 __attribute__((swift_name("MutationRetired")))
-@interface SMSMutationRetired : SMSBase <SMSMutationIntentEvent>
+@interface SMSMutationRetired : SMSMutationIntentEvent
 @property (readonly) int32_t generation __attribute__((swift_name("generation")));
 @property (readonly) SMSMutationKeyIdentity *identity __attribute__((swift_name("identity")));
 @property (readonly) NSString *mutationId __attribute__((swift_name("mutationId")));

@@ -75,9 +75,8 @@ internal fun deriveFollowUp(
                                 MutationPendingState.ADOPTING,
                                 MutationPendingState.APPLYING_EFFECTS,
                                 -> Duration.ZERO
-                                MutationPendingState.PENDING,
-                                MutationPendingState.REFRESHING,
-                                -> if (row.attempt == 0) {
+                                // PENDING, REFRESHING, and states that this version does not know.
+                                else -> if (row.attempt == 0) {
                                     Duration.ZERO
                                 } else {
                                     backoff.delayFor(row.attempt)

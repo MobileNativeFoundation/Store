@@ -7,10 +7,10 @@ import org.mobilenativefoundation.store6.mutations.MutationFailureKind
 /**
  * Durable mutation-journal storage seam.
  *
- * This package freezes nine logical records. Implementations persist enum names, never ordinals;
- * store every time as Unix epoch milliseconds; copy every byte array on entry and delivery; and
- * preserve the transition, uniqueness, ordering, and pruning rules enforced by the testing
- * contract kit.
+ * This package freezes nine logical records. Implementations persist the names of enum entries and
+ * failure kinds, never ordinals; read a failure kind with [MutationFailureKind.named]; store every
+ * time as Unix epoch milliseconds; copy every byte array on entry and delivery; and preserve the
+ * transition, uniqueness, ordering, and pruning rules enforced by the testing contract kit.
  *
  * [transaction] is the single generic unit-of-work door. Normal return commits every operation;
  * any thrown [Throwable], including cancellation, commits none and propagates unchanged. The

@@ -128,7 +128,7 @@ public final class org/mobilenativefoundation/store6/mutations/MutationEnqueued 
 	public fun getOccurredAtEpochMillis ()J
 }
 
-public abstract interface class org/mobilenativefoundation/store6/mutations/MutationEvent {
+public abstract class org/mobilenativefoundation/store6/mutations/MutationEvent {
 	public abstract fun getOccurredAtEpochMillis ()J
 }
 
@@ -148,10 +148,11 @@ public final class org/mobilenativefoundation/store6/mutations/MutationFailure {
 	public final fun getOccurredAtEpochMillis ()J
 }
 
-public final class org/mobilenativefoundation/store6/mutations/MutationFailureKind : java/lang/Enum {
+public final class org/mobilenativefoundation/store6/mutations/MutationFailureKind {
 	public static final field ADOPTION Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
 	public static final field CODEC Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
 	public static final field CONFLICT Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
+	public static final field Companion Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind$Companion;
 	public static final field EFFECT Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
 	public static final field IDENTITY Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
 	public static final field PERSISTENCE Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
@@ -159,12 +160,17 @@ public final class org/mobilenativefoundation/store6/mutations/MutationFailureKi
 	public static final field PROTOCOL Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
 	public static final field REJECTED Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
 	public static final field TRANSPORT Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
-	public static fun values ()[Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class org/mobilenativefoundation/store6/mutations/MutationIntentEvent : org/mobilenativefoundation/store6/mutations/MutationEvent {
+public final class org/mobilenativefoundation/store6/mutations/MutationFailureKind$Companion {
+	public final fun named (Ljava/lang/String;)Lorg/mobilenativefoundation/store6/mutations/MutationFailureKind;
+}
+
+public abstract class org/mobilenativefoundation/store6/mutations/MutationIntentEvent : org/mobilenativefoundation/store6/mutations/MutationEvent {
 	public abstract fun getIdentity ()Lorg/mobilenativefoundation/store6/mutations/MutationKeyIdentity;
 	public abstract fun getMutationId ()Ljava/lang/String;
 }
@@ -186,15 +192,20 @@ public final class org/mobilenativefoundation/store6/mutations/MutationParked : 
 	public fun getOccurredAtEpochMillis ()J
 }
 
-public final class org/mobilenativefoundation/store6/mutations/MutationPendingState : java/lang/Enum {
+public final class org/mobilenativefoundation/store6/mutations/MutationPendingState {
 	public static final field ADOPTING Lorg/mobilenativefoundation/store6/mutations/MutationPendingState;
 	public static final field APPLYING_EFFECTS Lorg/mobilenativefoundation/store6/mutations/MutationPendingState;
+	public static final field Companion Lorg/mobilenativefoundation/store6/mutations/MutationPendingState$Companion;
 	public static final field INFLIGHT Lorg/mobilenativefoundation/store6/mutations/MutationPendingState;
 	public static final field PENDING Lorg/mobilenativefoundation/store6/mutations/MutationPendingState;
 	public static final field REFRESHING Lorg/mobilenativefoundation/store6/mutations/MutationPendingState;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lorg/mobilenativefoundation/store6/mutations/MutationPendingState;
-	public static fun values ()[Lorg/mobilenativefoundation/store6/mutations/MutationPendingState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/mobilenativefoundation/store6/mutations/MutationPendingState$Companion {
 }
 
 public final class org/mobilenativefoundation/store6/mutations/MutationPreconditionCandidate {
