@@ -3634,6 +3634,9 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         private val pendingFailureHandoffs = ArrayDeque<SettledTicketHandoff>()
         private var ticketLaunchBaseline: TicketLaunchBaselineEntry<V>? = null
 
+        /** The stale epoch at the launch of the newest fetch that this stream requested. */
+        private var requestedEpoch = 0L
+
         private suspend fun sendLocked(result: StoreResult<V>) {
             producer.send(result)
             lastRefreshingResult = null
@@ -3950,6 +3953,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             baseline: TicketLaunchBaseline<V>,
         ) {
             ticketLaunchBaseline = TicketLaunchBaselineEntry(ticket, baseline)
+            requestedEpoch = maxOf(requestedEpoch, ticket.staleEpochAtLaunch)
         }
 
         /**
@@ -5018,6 +5022,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         ) {
             if (initialTicket != null) {
                 watchedTicket = initialTicket
+                requestedEpoch = maxOf(requestedEpoch, initialTicket.staleEpochAtLaunch)
                 if (initialPlan !is FetchPlan.Skip) {
                     lastRevalidationRequestedRevision = initialTicket.requestRevision
                 }
@@ -5041,8 +5046,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         reportFetchEndLocked()
                     }
                 }
-                state.staleEpochsAfter(planningEpoch).collect {
+                state.staleEpochsAfter(planningEpoch).collect { epoch ->
                     mutex.withLock {
+                        // The last fetch has ended. If it began after the invalidation, it answered it.
+                        if (watchedTicket == null && epoch <= requestedEpoch) return@withLock
                         serverDeletionObserved = false
                         requestAndDeliverLocked(
                             forceRequest = true,
