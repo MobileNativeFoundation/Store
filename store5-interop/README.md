@@ -61,6 +61,8 @@ The source of truth must meet these requirements:
   the results of `local` are not equal either, the store can fetch again after each emission of the reader.
 - Saving one key does not change the rows of other keys. A column that shows the last write of the whole
   table does that, and two open streams then fetch again and again.
+- Only one Store 6 store uses the source of truth. Open streams of the same key in two such stores can
+  fetch again and again.
 - If the reader returns rows from a cache, the cache is updated within 100 milliseconds of a write.
   Otherwise an open stream can fetch again and again.
 - The reader emits `null` if there is no row.
@@ -70,7 +72,9 @@ The source of truth must meet these requirements:
 
 A row can read back different from the value that was written, for example because a column rounds a
 field or because the reader adds data from another table. An open stream can then show the written value
-for a moment before it shows the row, or for about 100 milliseconds if the row is the same as before the write.
+for a moment before it shows the row. If the row is the same as before the write, or if the key is written
+again within that time, it shows the written value until about 100 milliseconds after the last write.
+
 If the reader returns no row after a write, for example because its query hides it, the stream keeps the
 written value. It can therefore also miss a deletion by other code in the first 100 milliseconds after a
 write. If the data in the other table changes later, the stream shows that and also starts a fetch, as

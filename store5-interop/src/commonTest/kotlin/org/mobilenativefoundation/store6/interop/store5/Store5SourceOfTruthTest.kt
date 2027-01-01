@@ -13,6 +13,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
@@ -20,8 +21,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
@@ -40,6 +43,18 @@ import org.mobilenativefoundation.store.store5.SourceOfTruth as Store5SourceOfTr
 
 class Store5SourceOfTruthTest {
     private val key = UserKey(1)
+
+    /** A copy of the rows of [table] that is 5 ms behind them. */
+    private fun TestScope.lateCache(table: UserTable): StateFlow<Map<Int, String>> {
+        val cache = MutableStateFlow(table.rows.value)
+        backgroundScope.launch {
+            table.rows.collect {
+                delay(5)
+                cache.value = it
+            }
+        }
+        return cache
+    }
 
     @Test
     fun rowsFromStore5AreReadAndNewRowsAreConverted() =
@@ -307,13 +322,7 @@ class Store5SourceOfTruthTest {
     fun laterDeletionByOtherCodeIsEmittedIfACacheWasLate() =
         runTest {
             val table = UserTable()
-            val cache = MutableStateFlow(table.rows.value)
-            backgroundScope.launch {
-                table.rows.collect {
-                    delay(5)
-                    cache.value = it
-                }
-            }
+            val cache = lateCache(table)
             val adapter = table.live { id -> cache.map { it[id] } }.adapted()
 
             adapter.reader(key).test {
@@ -387,6 +396,122 @@ class Store5SourceOfTruthTest {
                 assertEquals("old", awaitItem())
                 table.rows.value = mapOf(1 to "from a DAO")
                 assertIs<Store5SourceOfTruth.ReadException>(awaitError())
+            }
+        }
+
+    @Test
+    fun oldRowOfALateCacheIsNotShownAfterTwoWrites() =
+        runTest {
+            val table = UserTable(mapOf(1 to "old"))
+            val cache = lateCache(table)
+            val adapter = table.live { id -> cache.map { it[id] } }.adapted()
+
+            adapter.reader(key).test {
+                assertEquals("old", awaitItem())
+                adapter.write(key, "new")
+                adapter.write(key, "newer")
+                advanceTimeBy(1_000)
+                assertEquals(listOf("new", "newer"), List(2) { awaitItem() })
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun oldRowOfALateCacheIsNotShownAfterAWriteBeforeTheFirstRow() =
+        runTest {
+            val table = UserTable(mapOf(1 to "old"))
+            val cache = lateCache(table)
+            val adapter = table.live { id -> cache.map { it[id] }.onStart { delay(3) } }.adapted()
+
+            adapter.reader(key).test {
+                runCurrent()
+                adapter.write(key, "new")
+                assertEquals("new", awaitItem())
+                advanceTimeBy(1_000)
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun firstOfTwoWritesIsNotShownAfterTheSecondIfTheCollectorIsSlow() =
+        runTest {
+            val cache = MutableStateFlow(mapOf(1 to "old"))
+            val adapter =
+                Store5SourceOfTruth
+                    .of<Int, UserRow, String>(
+                        reader = { id -> cache.map { it[id] } },
+                        writer = { _, _ -> },
+                    ).adapted()
+            val collected = mutableListOf<String?>()
+            backgroundScope.launch {
+                adapter.reader(key).collect {
+                    collected += it
+                    delay(10)
+                }
+            }
+            runCurrent()
+
+            adapter.write(key, "new")
+            adapter.write(key, "newer")
+            cache.value = mapOf(1 to "new")
+            advanceTimeBy(50)
+            cache.value = mapOf(1 to "newer")
+            advanceTimeBy(1_000)
+
+            assertEquals(listOf<String?>("old", "newer"), collected)
+        }
+
+    @Test
+    fun valueWrittenDuringASlowFirstReadIsShown() =
+        runTest {
+            val table = UserTable()
+            val adapter = table.live { id -> table.rows.map { it[id] }.onStart { delay(20) } }.adapted()
+
+            adapter.reader(key).test {
+                runCurrent()
+                adapter.write(key, "new")
+                assertEquals("new", awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun valueWrittenBeforeTheFirstRowIsNotTakenForTheRow() =
+        runTest {
+            val table = UserTable()
+            val adapter =
+                Store5SourceOfTruth
+                    .of<Int, UserRow, String>(
+                        reader = { id -> table.rows.map { it[id] }.onStart { delay(20) } },
+                        writer = { id, row -> table.commit { it + (id to row.name.uppercase()) } },
+                    ).adapted()
+
+            adapter.reader(key).test {
+                runCurrent()
+                adapter.write(key, "new")
+                assertEquals("NEW", awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun oneShotReaderShowsTheFirstRowOfALateCache() =
+        runTest {
+            val table = UserTable()
+            val cache = lateCache(table)
+            val adapter =
+                Store5SourceOfTruth
+                    .of<Int, UserRow, String>(
+                        nonFlowReader = { id -> cache.value[id] },
+                        writer = { id, row -> table.commit { it + (id to row.name.uppercase()) } },
+                    ).adapted()
+
+            adapter.reader(key).test {
+                assertEquals(null, awaitItem())
+                adapter.write(key, "new")
+                assertEquals("new", awaitItem())
+                assertEquals("NEW", awaitItem())
+                expectNoEvents()
             }
         }
 

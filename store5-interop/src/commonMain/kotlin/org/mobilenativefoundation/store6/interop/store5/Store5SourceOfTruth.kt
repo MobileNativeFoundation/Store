@@ -46,6 +46,8 @@ import org.mobilenativefoundation.store.store5.SourceOfTruth as Store5SourceOfTr
  *   them.
  * - Saving one key must not change the rows of other keys, for example through a column that shows the
  *   last write of the whole table. Two open streams of such keys fetch again and again.
+ * - Use it in one Store 6 store only. Open streams of the same key in two such stores can fetch again and
+ *   again.
  * - If the reader returns rows from a cache, the cache must be updated within 100 milliseconds of a write.
  *   Otherwise an open stream can show the old row again, and it can fetch again and again.
  * - A row must not contain a value that changes without a write, such as the current time. Otherwise the
@@ -56,10 +58,11 @@ import org.mobilenativefoundation.store.store5.SourceOfTruth as Store5SourceOfTr
  *
  * A row can read back different from the value that was written, for example because a column rounds a
  * field or because the reader adds data from another table. Open streams can then show the written
- * value for a moment before the row, or for about 100 milliseconds if the row is the same as before the
- * write. If the reader returns no row after a write, for example because its query hides it, open
- * streams keep the written value. They can therefore also miss a deletion by other code in the first
- * 100 milliseconds after a write. A later change of the row is a change by other code, also if it comes
+ * value for a moment before the row. If the row is the same as before the write, or if the key is
+ * written again within that time, they show it until about 100 milliseconds after the last write. If
+ * the reader returns no row after a write, for example because its query hides it, open streams keep
+ * the written value. They can therefore also miss a deletion by other code in the first 100
+ * milliseconds after a write. A later change of the row is a change by other code, also if it comes
  * from another table, so the store emits it and fetches again.
  *
  * Both kinds of Store 5 reader work, `reader` and `nonFlowReader`. Changes made through this adapter
@@ -173,15 +176,23 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
         var seen: Mutations<V>? = null
         // Whether the source reported another row, or can have changed it in a mutation that failed.
         var reported = false
-        // The row before the last mutation, until a check shows what the source really saved.
-        var beforeMutation: Row<V>? = null
+        // The last mutation, until a check shows what the source really saved.
+        var unchecked: Unchecked<V>? = null
         // Whether the source had no row right after the last write.
         var missing = false
         var waited: Mutations<V>? = null
+        // The store reads a row back after a save. A value that is written before the source reported a row
+        // must not look like that row, so it is not emitted. A value that is written later is emitted at
+        // once, because constant writes could otherwise delay the first row without end.
+        var hasRow = false
+        var hasEmitted = false
 
         suspend fun emitRow(row: V?) {
             last = Row(row)
-            emit(row)
+            if (hasRow) {
+                hasEmitted = true
+                emit(row)
+            }
         }
 
         merge<Signal<V>>(
@@ -206,14 +217,16 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
                     } else {
                         // One signal can stand for several mutations.
                         if (mutations.applied > previous.applied) {
-                            beforeMutation = last
+                            val isOnly = unchecked == null && mutations.applied == previous.applied + 1L
+                            unchecked = Unchecked(before = last.takeIf { isOnly })
                             emitRow(mutations.row)
                         }
                         // A mutation that failed can still have changed the row.
                         if (mutations.failed > previous.failed) reported = true
                     }
                 }
-                is Signal.FromSource ->
+                is Signal.FromSource -> {
+                    hasRow = true
                     if (last == null) {
                         emitRow(signal.row)
                     } else if (signal.row != last?.value) {
@@ -221,17 +234,18 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
                     } else {
                         missing = false
                     }
+                }
                 is Signal.Waited -> waited = signal.mutations
             }
 
             val shown = last
-            if (shown == null || !reported && beforeMutation == null) return@collect
+            if (!hasRow || shown == null || !reported && unchecked == null) return@collect
             // A newer state is a signal that is still on its way. It runs this check again.
             val settled = active.mutations.value
             if (settled.running || settled !== seen) return@collect
             val check =
                 try {
-                    check(active, shown.value, beforeMutation, missing, mustWait = waited !== settled)
+                    check(active, shown.value, unchecked, missing, mustWait = waited !== settled)
                 } catch (failure: Store5SourceOfTruth.ReadException) {
                     // The source did not report a change, so the written value stays if a second try fails too.
                     if (reported) throw failure
@@ -241,11 +255,19 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
             if (active.mutations.value !== settled) return@collect
             if (check is Check.Wait) return@collect
             reported = false
-            beforeMutation = null
+            unchecked = null
             missing = check is Check.Missing
-            if (check is Check.Emit) emitRow(check.row)
+            if (check is Check.Emit) emitRow(check.row) else if (!hasEmitted) emitRow(last?.value)
         }
     }
+
+    /**
+     * A mutation that no check followed yet. [before] is the row that the source had before it. It is
+     * `null` if that row is not known, because there were several mutations or no row was shown before.
+     */
+    private class Unchecked<V>(
+        val before: Row<V>?,
+    )
 
     private sealed interface Check<V> {
         class Emit<V>(
@@ -269,24 +291,25 @@ private class Store5SourceOfTruthAdapter<Key : Any, Local : Any, K : StoreKey, V
     private suspend fun check(
         active: ActiveKey<Key, V>,
         shown: V?,
-        beforeMutation: Row<V>?,
+        unchecked: Unchecked<V>?,
         missing: Boolean,
         mustWait: Boolean,
     ): Check<V> {
         val row = readRow(active.sourceKey)
         if (row == shown) return Check.Keep()
-        if (row == null) return if (missing || beforeMutation != null) Check.Missing() else Check.Emit(null)
         // Two reads of a row are never equal if its class has no equality.
         val comparable = row == readRow(active.sourceKey)
-        if (beforeMutation == null) {
+        if (unchecked == null) {
+            if (row == null && missing) return Check.Missing()
             val isRepeated = !comparable && isSameLocal(row, shown)
             return if (isRepeated) Check.Keep() else Check.Emit(row)
         }
-        val before = beforeMutation.value
-        val isOld = row == before || !comparable && isSameLocal(row, before)
+        val before = unchecked.before
+        val isOld = before == null || row == before.value || !comparable && isSameLocal(row, before.value)
         // An old row means that the mutation left it as it was, or that the source is a cache that still
         // has to be updated.
-        return if (isOld && mustWait && !isSameLocal(row, shown)) Check.Wait() else Check.Emit(row)
+        if (isOld && mustWait && !isSameLocal(row, shown)) return Check.Wait()
+        return if (row == null) Check.Missing() else Check.Emit(row)
     }
 
     /** Returns whether both rows exist and the source would save the same for them. */

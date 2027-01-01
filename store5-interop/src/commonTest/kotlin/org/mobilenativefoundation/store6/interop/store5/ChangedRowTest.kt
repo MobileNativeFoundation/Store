@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -296,6 +297,42 @@ class ChangedRowTest {
             advanceTimeBy(5_000)
 
             assertTrue(fetches in 2..4, "$fetches fetches")
+        }
+
+    @Test
+    fun twoStoresWithOneSourceOfTruth() =
+        runTest {
+            for (queryMillis in listOf(0L, 3L, 20L)) {
+                val rows = MutableStateFlow(emptyMap<Int, String>())
+                val source =
+                    Store5SourceOfTruth
+                        .of(
+                            reader = { id: Int -> rows.map { it[id] }.onStart { delay(queryMillis) } },
+                            writer = { id: Int, name: String -> rows.update { it + (id to name.uppercase()) } },
+                        ).asStore6SourceOfTruth(USERS, UserKey::id) { it }
+                var fetches = 0
+                val collections =
+                    listOf(10L, 11L).map { fetchMillis ->
+                        val store =
+                            store<UserKey, String> {
+                                fetcher {
+                                    delay(fetchMillis)
+                                    fetches += 1
+                                    "server"
+                                }
+                                persistence(source)
+                                dispatcher(StandardTestDispatcher(testScheduler))
+                                parentScope(backgroundScope)
+                            }.asStore5Store(::UserKey)
+                        launch { store.stream(StoreReadRequest.cached(1, refresh = false)).collect {} }
+                    }
+
+                advanceTimeBy(5_000)
+
+                collections.forEach { it.cancel() }
+                // The save of one store can look like a change by other code to the other one.
+                assertTrue(fetches in 2..3, "A query of $queryMillis ms: $fetches fetches")
+            }
         }
 
     private suspend fun <T> Flow<T>.collectLateBy(
