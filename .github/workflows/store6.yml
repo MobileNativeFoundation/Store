@@ -292,6 +292,23 @@ jobs:
       - name: Run Store6 realtime sample
         run: ./gradlew :realtime-sample:run --stacktrace
 
+      - name: Build Store6 store5-interop
+        run: >
+          ./gradlew :store5-interop:build
+          -Pkotlin.native.enableKlibsCrossCompilation=true
+          -Pkotlin.apple.xcodeCompatibility.nowarn=true
+          --stacktrace
+
+      - name: Test the Android lint checks of store5-interop
+        run: ./gradlew :store5-interop-lint:build --stacktrace
+
+      - name: Build Store6 store5-interop-mutations
+        run: >
+          ./gradlew :store5-interop-mutations:build
+          -Pkotlin.native.enableKlibsCrossCompilation=true
+          -Pkotlin.apple.xcodeCompatibility.nowarn=true
+          --stacktrace
+
       - name: Build Store6 file adapter
         run: >
           ./gradlew :file:build
@@ -330,7 +347,7 @@ jobs:
           # The SQLDelight adapters and the mutation journal join one transaction through API that is
           # public only because Kotlin has no visibility between modules.
           internal_api_modules=" sqldelight mutations mutations-sqldelight "
-          for module in extension-probe testing sqldelight compose compose-demo room benchmarks devtools devtools-inspector devtools-demo devtools-demo/android mutations mutations-quickstart mutations-testing mutations-sqldelight mutations-drain mutations-drain/sample mutations-drain-meeseeks mutations-conflicts paging-androidx paging-androidx/sample graphql graphql/sample realtime realtime/sample file file/sample ktor ktor/sample opentelemetry opentelemetry/sample store6-swift; do
+          for module in extension-probe testing sqldelight compose compose-demo room benchmarks devtools devtools-inspector devtools-demo devtools-demo/android mutations mutations-quickstart mutations-testing mutations-sqldelight mutations-crash-test mutations-crash-test/android mutations-drain mutations-drain/sample mutations-drain-meeseeks mutations-conflicts store5-interop store5-interop-mutations paging-androidx paging-androidx/sample graphql graphql/sample realtime realtime/sample file file/sample ktor ktor/sample opentelemetry opentelemetry/sample store6-swift; do
             source_dir="${module}/src"
             if [[ ! -d "${source_dir}" ]]; then
               echo "ERROR: expected extension source directory is missing: ${source_dir}" >&2
@@ -389,7 +406,7 @@ jobs:
           status=0
           banned_regex='(^|[^[:alnum:]_])(runBlocking|GlobalScope|atomicfu|Channel|actor)([^[:alnum:]_]|$)|kotlinx[.]coroutines[.]channels[.][*]'
           shopt -s nullglob
-          production_source_dirs=(core/src/*Main testing/src/*Main sqldelight/src/*Main compose/src/*Main room/src/*Main devtools/src/*Main devtools-inspector/src/*Main mutations/src/*Main mutations-testing/src/*Main mutations-sqldelight/src/*Main mutations-drain/src/*Main mutations-drain-meeseeks/src/*Main mutations-conflicts/src/*Main paging-androidx/src/*Main graphql/src/*Main realtime/src/*Main file/src/*Main ktor/src/*Main opentelemetry/src/*Main)
+          production_source_dirs=(core/src/*Main testing/src/*Main sqldelight/src/*Main compose/src/*Main room/src/*Main devtools/src/*Main devtools-inspector/src/*Main mutations/src/*Main mutations-testing/src/*Main mutations-sqldelight/src/*Main mutations-drain/src/*Main mutations-drain-meeseeks/src/*Main mutations-conflicts/src/*Main store5-interop/src/*Main store5-interop-mutations/src/*Main paging-androidx/src/*Main graphql/src/*Main realtime/src/*Main file/src/*Main ktor/src/*Main opentelemetry/src/*Main)
           for source_dir in "${production_source_dirs[@]}"; do
             [[ -d "${source_dir}" ]] || continue
             if grep -rnE --include='*.kt' "${banned_regex}" "${source_dir}"; then
@@ -516,7 +533,7 @@ jobs:
           exit "${status}"
 
       - name: JS lock-discipline canary (full conformance suite on the JS lane)
-        run: ./gradlew :core:jsNodeTest :testing:jsNodeTest :mutations:jsNodeTest :mutations-testing:jsNodeTest :mutations-drain:jsNodeTest :mutations-conflicts:jsNodeTest :paging-androidx:jsNodeTest :graphql:jsNodeTest :realtime:jsNodeTest :file:jsNodeTest :ktor:jsNodeTest --stacktrace
+        run: ./gradlew :core:jsNodeTest :testing:jsNodeTest :mutations:jsNodeTest :mutations-testing:jsNodeTest :mutations-drain:jsNodeTest :mutations-conflicts:jsNodeTest :store5-interop:jsNodeTest :store5-interop-mutations:jsNodeTest :paging-androidx:jsNodeTest :graphql:jsNodeTest :realtime:jsNodeTest :file:jsNodeTest :ktor:jsNodeTest --stacktrace
 
       - name: Upload test reports
         if: ${{ failure() }}
@@ -623,6 +640,8 @@ jobs:
             :mutations-drain-meeseeks:iosSimulatorArm64Test \
             :mutations-conflicts:iosSimulatorArm64Test \
             :mutations-conflicts:macosArm64Test \
+            :store5-interop:iosSimulatorArm64Test \
+            :store5-interop-mutations:iosSimulatorArm64Test \
             :file:iosSimulatorArm64Test \
             :file:macosArm64Test \
             "-Pstore6.iosSimulatorDevice=${STORE6_IOS_SIMULATOR_DEVICE}" \
@@ -826,7 +845,7 @@ jobs:
 
       - name: Publish Store6 core to Maven local without signing
         run: >
-          ./gradlew :core:publishToMavenLocal :testing:publishToMavenLocal :sqldelight:publishToMavenLocal :compose:publishToMavenLocal :room:publishToMavenLocal :devtools:publishToMavenLocal :devtools-inspector:publishToMavenLocal :mutations:publishToMavenLocal :mutations-testing:publishToMavenLocal :mutations-sqldelight:publishToMavenLocal :mutations-drain:publishToMavenLocal :mutations-drain-meeseeks:publishToMavenLocal :mutations-conflicts:publishToMavenLocal :paging-androidx:publishToMavenLocal :graphql:publishToMavenLocal :realtime:publishToMavenLocal :file:publishToMavenLocal :ktor:publishToMavenLocal :opentelemetry:publishToMavenLocal :bom:publishToMavenLocal
+          ./gradlew :core:publishToMavenLocal :testing:publishToMavenLocal :sqldelight:publishToMavenLocal :compose:publishToMavenLocal :room:publishToMavenLocal :devtools:publishToMavenLocal :devtools-inspector:publishToMavenLocal :mutations:publishToMavenLocal :mutations-testing:publishToMavenLocal :mutations-sqldelight:publishToMavenLocal :mutations-drain:publishToMavenLocal :mutations-drain-meeseeks:publishToMavenLocal :mutations-conflicts:publishToMavenLocal :store5-interop:publishToMavenLocal :store5-interop-mutations:publishToMavenLocal :paging-androidx:publishToMavenLocal :graphql:publishToMavenLocal :realtime:publishToMavenLocal :file:publishToMavenLocal :ktor:publishToMavenLocal :opentelemetry:publishToMavenLocal :bom:publishToMavenLocal
           -Pkotlin.native.enableKlibsCrossCompilation=true
           -Pkotlin.apple.xcodeCompatibility.nowarn=true
           --stacktrace
@@ -840,7 +859,7 @@ jobs:
           # Published artifact ids are the Gradle project names below with this prefix.
           artifact_prefix="$(jq -er '.artifact_prefix' .github/release-manifest.json)"
 
-          modules=(core testing sqldelight compose room devtools devtools-inspector mutations mutations-testing mutations-sqldelight mutations-drain mutations-drain-meeseeks mutations-conflicts paging-androidx graphql realtime file ktor opentelemetry bom)
+          modules=(core testing sqldelight compose room devtools devtools-inspector mutations mutations-testing mutations-sqldelight mutations-drain mutations-drain-meeseeks mutations-conflicts store5-interop store5-interop-mutations paging-androidx graphql realtime file ktor opentelemetry bom)
           suffixes=(
             ""
             -android
@@ -882,6 +901,12 @@ jobs:
                   # publishes no js/wasmJs/macos/watchOS/tvOS/linux/mingw klibs.
                   continue
                   ;;
+                store5-interop:-macosarm64|store5-interop:-watchosarm64|store5-interop:-tvosarm64|store5-interop:-mingwx64|\
+                store5-interop-mutations:-macosarm64|store5-interop-mutations:-watchosarm64|store5-interop-mutations:-tvosarm64|store5-interop-mutations:-mingwx64)
+                  # Both interop artifacts ship the target subset of Store 5, which publishes no
+                  # macOS, watchOS, tvOS, or MinGW klibs.
+                  continue
+                  ;;
                 devtools-inspector:-watchosarm64|devtools-inspector:-tvosarm64|devtools-inspector:-linuxx64|devtools-inspector:-mingwx64)
                   # devtools-inspector ships the CMP-UI subset; Compose foundation/material3
                   # publish no watchOS/tvOS/Linux/MinGW variants.
@@ -917,6 +942,12 @@ jobs:
                 failed=1
                 continue
               fi
+              if [[ "${module}${suffix}" == "store5-interop-android" ]] \
+                && ! unzip -l "${artifact_file}" lint.jar >/dev/null; then
+                echo "Missing lint.jar, which holds the Android lint checks: ${artifact_file}" >&2
+                failed=1
+                continue
+              fi
               echo "Verified ${group_id}:${artifact_id}:${version} (${extension})"
             done
           done
@@ -932,7 +963,7 @@ jobs:
 
   native-stress:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     outputs:
       source_sha: ${{ steps.provenance.outputs.source_sha }}
       run_id: ${{ steps.provenance.outputs.run_id }}
@@ -1028,6 +1059,37 @@ jobs:
               )
               raise SystemExit(1)
           PY
+
+      - name: Run the mutation stress test for 10 minutes on the JVM and as a macOS native binary
+        shell: bash
+        env:
+          STORE6_MUTATION_STRESS_SECONDS: '600'
+        run: |
+          set -euo pipefail
+          # Gradle doesn't track the environment variable, so --rerun prevents a cached result.
+          for task in jvmTest macosArm64Test; do
+            ./gradlew ":mutations-sqldelight:${task}" --rerun \
+              --tests '*SqlDelightMutationStressTest' \
+              --stacktrace
+            python3 - "mutations-sqldelight/build/test-results/${task}" <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          minimum = int(os.environ["STORE6_MUTATION_STRESS_SECONDS"])
+          seconds = [
+              float(testcase.get("time", "0"))
+              for result_file in Path(sys.argv[1]).glob("TEST-*.xml")
+              for testcase in ET.parse(result_file).iter("testcase")
+              if testcase.get("classname", "").endswith("SqlDelightMutationStressTest")
+              and testcase.find("skipped") is None
+          ]
+          if len(seconds) != 1 or seconds[0] < minimum:
+              raise SystemExit(f"ERROR: expected one stress test of at least {minimum} s, found {seconds}")
+          print(f"The mutation stress test ran for {seconds[0]:.0f} s in {sys.argv[1]}")
+          PY
+          done
 
       - name: Upload test reports
         if: ${{ failure() }}

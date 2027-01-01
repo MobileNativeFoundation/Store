@@ -96,6 +96,13 @@ public interface Store<K : StoreKey, out V : Any> {
      * The stale mark is durable and survives process restart until a later successful fetch or
      * revalidation clears it.
      *
+     * Do not call this function, [invalidateNamespace], or [invalidateAll] in a fetcher. If the
+     * fetch succeeds, it clears the stale mark that its own fetcher set for its own key. In these
+     * cases a key can stay stale, and active streams can fetch again without end:
+     * - The fetch fails.
+     * - The fetcher makes the call in another coroutine scope, such as an application scope.
+     * - The fetchers of two or more keys make each other's keys stale.
+     *
      * @param key the key to invalidate
      * @throws StoreException if persisting the stale mark fails; resident state is not signaled
      * @throws IllegalStateException if the store is already closed
@@ -108,6 +115,9 @@ public interface Store<K : StoreKey, out V : Any> {
      * The durable namespace watermark covers keys whether or not they are currently resident.
      * Resident streams are signaled on return unless a later successful fetch already superseded
      * the watermark.
+     *
+     * Do not call this function in a fetcher, because active streams can then fetch again without
+     * end. [invalidate] describes the cases.
      *
      * @param namespace the namespace to invalidate
      * @throws StoreException if persisting the namespace watermark fails; resident state is not
@@ -122,6 +132,9 @@ public interface Store<K : StoreKey, out V : Any> {
      * The durable global watermark covers every namespace, including keys that are not currently
      * resident. Resident streams are signaled on return unless a later successful fetch already
      * superseded the watermark.
+     *
+     * Do not call this function in a fetcher, because active streams can then fetch again without
+     * end. [invalidate] describes the cases.
      *
      * @throws StoreException if persisting the global watermark fails; resident state is not
      * signaled
@@ -205,6 +218,17 @@ public interface Store<K : StoreKey, out V : Any> {
      * Collectors and value requests waiting on in-flight work are cancelled. Subsequent calls
      * to any operation fail with [IllegalStateException] and the message `Store is closed.`
      * Calling `close()` more than once has no additional effect.
+     *
+     * `close()` does not wait for the cancelled work. A save to the source of truth that has
+     * already started can still finish after `close()` returns.
+     *
+     * Before you close a database that this store uses, wait until nothing uses it anymore. On native
+     * targets, using a closed database can crash the process. Two kinds of work can still use it:
+     * - Background work, such as saving a fetched value. To wait for it, pass a scope with its own
+     *   [kotlinx.coroutines.Job] to [StoreBuilder.parentScope], and call `cancelAndJoin` on that job.
+     * - Your own calls, such as [get], [invalidate] and [clear], and your collections of [stream]. They
+     *   use the database in the coroutine that makes them, and that job doesn't wait for them. Wait
+     *   for those coroutines too.
      */
     public fun close()
 }

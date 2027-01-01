@@ -61,4 +61,4 @@ About to type `StoreBuilder`, `Fetcher.of`, `SourceOfTruth.of`, `StoreReadReques
 
 ---
 
-Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`), except `parentScope` and `dispatcher`, which `6.0.0-alpha02` adds, and the retry of an open `MaxAge` stream, which was verified against commit `7ae0d20d` before `6.0.0-alpha03` was released. Verify spellings again if you target another release.
+Last verified against the `v6.0.0-alpha01` tag (`232eb2c0`), except `parentScope` and `dispatcher`, which `6.0.0-alpha02` adds, and the retry of an open `MaxAge` stream, which was verified against commit `7ae0d20d` before `6.0.0-alpha03` was released, and the effect of `invalidate` during a fetch, which was verified against commit `99f31f22` before `6.0.0-alpha04` was released. Verify spellings again if you target another release.

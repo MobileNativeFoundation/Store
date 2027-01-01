@@ -14,8 +14,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -29,9 +31,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.mobilenativefoundation.store6.mutations.drain.DrainActivationStarted
+import org.mobilenativefoundation.store6.mutations.drain.DrainBackoff
 import org.mobilenativefoundation.store6.mutations.drain.DrainConstraints
 import org.mobilenativefoundation.store6.mutations.drain.DrainPassFailed
+import org.mobilenativefoundation.store6.mutations.drain.DrainPolicy
 import org.mobilenativefoundation.store6.mutations.drain.DrainRequest
+import org.mobilenativefoundation.store6.mutations.drain.DrainScheduler
 import org.mobilenativefoundation.store6.mutations.drain.MutationDrainCoordinator
 import org.mobilenativefoundation.store6.mutations.drain.mutationDrainCoordinator
 
@@ -191,10 +196,56 @@ class MeeseeksExecutionIntegrationTest {
             store.close()
         }
     }
+
+    @Test
+    fun writeQueuedWhileTheWorkerFinishes_isSentByAnotherTask(): Unit = runBlocking {
+        val fixture = AdapterJvmFixture()
+        val store = fixture.openStore()
+        var onCancel: () -> Unit = {}
+        val harness = MeeseeksHarness(beforeCancel = { onCancel() })
+        val storeName = uniqueStoreName("finishing-worker")
+        harness.coordinator.register(
+            storeName,
+            store,
+            DrainPolicy(
+                constraints = DrainConstraints(requiresNetwork = false, requiresCharging = false),
+                backoff = DrainBackoff(initialDelay = 1.hours, maxDelay = 1.hours),
+                drainOnEnqueue = false,
+            ),
+        )
+        val watchScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val launchPassEnded = CompletableDeferred<Unit>()
+            onCancel = { launchPassEnded.complete(Unit) }
+            watchScope.launch { harness.coordinator.watch(storeName) }
+            launchPassEnded.await()
+
+            // The pass of the first write has read the empty queue when it cancels its activation.
+            val lateWrite = AtomicInteger()
+            onCancel = {
+                if (lateWrite.getAndIncrement() == 0) {
+                    runBlocking { store.mutate(AdapterJvmKey("late"), fixture.appendRef, "+late") }
+                    // Lets watch reach the pass mutex, so that it schedules before the worker returns.
+                    Thread.sleep(50)
+                }
+            }
+            store.mutate(AdapterJvmKey("first"), fixture.appendRef, "+first")
+
+            awaitCondition(timeout = 10.seconds) {
+                fixture.backend.receivedPushes.size == 2 && store.pendingWrites().isEmpty()
+            }
+            assertEquals(listOf("+first", "+late"), fixture.backend.receivedPushes)
+        } finally {
+            watchScope.cancel()
+            harness.close()
+            store.close()
+        }
+    }
 }
 
 private class MeeseeksHarness(
     maxRetryCount: Int = 2,
+    beforeCancel: () -> Unit = {},
 ) {
     private val context = AdapterJvmAppContext()
     internal val manager: BGTaskManager
@@ -213,7 +264,15 @@ private class MeeseeksHarness(
                 }
             }
         manager = managerReference
-        coordinator = mutationDrainCoordinator(scheduler)
+        coordinator =
+            mutationDrainCoordinator(
+                object : DrainScheduler by scheduler {
+                    override fun cancel(storeName: String) {
+                        beforeCancel()
+                        scheduler.cancel(storeName)
+                    }
+                },
+            )
     }
 
     internal fun activeTasks(storeName: String) =

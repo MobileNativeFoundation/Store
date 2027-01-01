@@ -64,10 +64,17 @@ include ':mutations'
 include ':mutations-quickstart'
 include ':mutations-testing'
 include ':mutations-sqldelight'
+include ':mutations-crash-test'
+include ':mutations-crash-test-android'
+project(':mutations-crash-test-android').projectDir = file('mutations-crash-test/android')
 include ':mutations-drain'
 include ':mutations-drain-sample'
 project(':mutations-drain-sample').projectDir = file('mutations-drain/sample')
 include ':mutations-drain-meeseeks'
 include ':mutations-conflicts'
+include ':store5-interop'
+include ':store5-interop-lint'
+project(':store5-interop-lint').projectDir = file('store5-interop/lint')
+include ':store5-interop-mutations'
 include ':bom'
 include ':coverage'

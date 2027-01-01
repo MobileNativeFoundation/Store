@@ -28,6 +28,10 @@ the interface yourself.
 **SemVer is scoped to the stable tier.** A breaking change to an `@ExperimentalStoreApi` surface in
 a minor release is not a SemVer violation.
 
+**A function or property added to a stable interface has a default body.** Classes that implement the
+interface then do not need to add it. On the JVM and Android, classes that are already compiled keep
+running.
+
 ## 3. Artifacts and tiers
 
 The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every artifact ID starts with
@@ -47,6 +51,8 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-mutations-testing` | Experimental artifact in the mutations family (`@ExperimentalStoreApi`). Contract kits for journal storage and mutator purity, plus deterministic storage for crash tests. Stays experimental in 6.0.0. | alpha01 |
 | `store6-paging-androidx` | Experimental (`@ExperimentalStoreApi`). Paging 3 interop. | alpha01 |
 | `store6-opentelemetry` | Experimental (`@ExperimentalStoreApi`). Telemetry sink over the OpenTelemetry API. JVM and Android only. | alpha01 |
+| `store6-store5-interop` | Experimental (`@ExperimentalStoreApi`). Lets Store 5 code read from a Store 6 store, and Store 6 reuse a Store 5 fetcher and source of truth. | alpha05 |
+| `store6-store5-interop-mutations` | Experimental (`@ExperimentalStoreApi`). Lets code that writes to a Store 5 `MutableStore` write through `store6-mutations`. | alpha05 |
 | `store6-ktor` | Experimental (`@ExperimentalStoreApi`). HTTP fetcher kit. | alpha01 |
 | `store6-file` | Experimental (`@ExperimentalStoreApi`). Filesystem source of truth and bookkeeper. | alpha01 |
 | `store6-mutations-conflicts` | Stable track from 6.0.0-alpha05. Ready made conflict merge policies for the `conflicts { }` block of `mutationStore`. Becomes stable together with `store6-mutations`. | alpha01 |
@@ -55,9 +61,9 @@ The group coordinates are unchanged: `org.mobilenativefoundation.store`. Every a
 | `store6-devtools-inspector` | Experimental (`@ExperimentalStoreApi`). Compose Multiplatform inspector for the monitor. | alpha02 |
 | `store6-mutations-drain` | Stable track from 6.0.0-alpha05. Drains queued writes on a new write or a scheduler activation, with two optional helpers for iOS. Becomes stable together with `store6-mutations`. | alpha02 |
 | `store6-mutations-drain-meeseeks` | Stable track from 6.0.0-alpha05. Schedules drains through [Meeseeks](https://github.com/matt-ramotar/meeseeks). Android, iOS, and JVM only. Its API uses types of Meeseeks 1.x, so no 6.x release moves to Meeseeks 2. Becomes stable together with `store6-mutations`. | alpha02 |
-| `store6-swift` | Experimental. Swift package for iOS and macOS apps, published on GitHub and not on Maven Central. | alpha04 (target) |
+| `store6-swift` | Experimental. Swift package for iOS and macOS apps, published on GitHub and not on Maven Central. | alpha04 |
 
-`store5-interop` targets 6.0.0-alpha05 and is not in alpha03.
+`store5-interop` targets 6.0.0-alpha05 and is not in alpha04.
 
 A type on the stable track needs no opt in to `@ExperimentalStoreApi`, but its API can change until it
 freezes in beta01.
@@ -75,12 +81,18 @@ Up to 6.0.0-alpha04, all its types are `@ExperimentalStoreApi`, except `Transact
 To implement one of the interfaces on the stable track, you opt in to `@DelicateStoreApi`. The
 function `overlay` of the core builder and the function `runtime` stay experimental too.
 
-Recompile custom `StoreWriteHandle` and `Overlay` implementations against this version. The new
-acknowledgement methods and the projection methods that take adoption into account have Kotlin
-source defaults, but the JVM build emits abstract interface methods with `DefaultImpls`. Previously
-compiled implementations do not gain binary compatibility from those defaults. The default
-`StoreWriteHandle.applyAcknowledgement` marks stale and applies without confirming freshness or
-supplying adoption proof. The default `StoreWriteHandle.commitAcknowledgement` throws
+From 6.0.0-alpha05, a function with a default body in a public Store interface compiles to a JVM
+default method. If a later release adds such a function, a class that was compiled earlier runs the
+default body on the JVM and Android. Store keeps the `DefaultImpls` classes, because code compiled
+against an earlier version calls them.
+
+In earlier versions, a call to the added function throws `AbstractMethodError` on that class.
+6.0.0-alpha03 added `StoreWriteHandle.commitAcknowledgement`. Recompile a custom `StoreWriteHandle`
+that was compiled against 6.0.0-alpha01 or 6.0.0-alpha02 before you use it with 6.0.0-alpha03 or
+6.0.0-alpha04.
+
+The default `StoreWriteHandle.applyAcknowledgement` marks stale and applies without confirming
+freshness or supplying adoption proof. The default `StoreWriteHandle.commitAcknowledgement` throws
 `UnsupportedOperationException`.
 
 From 6.0.0-alpha05, every Store artifact depends on `store6-bom`. Gradle then uses one version for all
@@ -166,11 +178,11 @@ You can check the public API of any release from its tag.
   [`core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/`](core/src/commonTest/kotlin/org/mobilenativefoundation/store6/core/)
   (`*ConformanceTest.kt`).
 
-## 8. Mutations at 6.0.0-alpha03
+## 8. Mutations at 6.0.0-alpha04
 
 <a id="mutations"></a>
 
-The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha03.
+The following subsections state what `store6-mutations` guarantees in 6.0.0-alpha04.
 
 ### (a) The tier
 
@@ -331,8 +343,8 @@ Stores with different `MutationStoreBuilder.clientId` values can share a journal
 use the same key, even after one of them closes. Two keys are the same when they have the same
 namespace and canonical ID. This includes the keys that the server redirects writes to. The journal
 keeps one record of deleted and redirected keys for all of its stores. If the server redirects a key
-that two stores use, the second store can send its write to the first store's target key, or stop
-sending every write in that namespace.
+that two stores use, the second store can send its write to the first store's target key, move its
+write to dead letters, or stop sending every write in that namespace.
 
 Store does not detect a second process. It also does not detect two storage objects over one
 database when both stores set the same `clientId`, or when the journal has the ID `client-0`. Pass

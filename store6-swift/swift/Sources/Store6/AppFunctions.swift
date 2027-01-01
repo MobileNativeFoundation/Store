@@ -19,11 +19,14 @@ where Key: Codable & Hashable & Sendable, Mutation: StoreMutation {
     func fetch(
         key: String,
         etag: String?,
+        fetchId: Int64,
         completion: @escaping (FetchAnswer) -> Void
     ) -> any Cancellation {
         answer(completion) { [fetchValue] in
             do {
-                switch try await fetchValue(decode(key), etag) {
+                let key: Key = try decode(key)
+                let result = try await RunningFetch.$id.withValue(fetchId) { try await fetchValue(key, etag) }
+                switch result {
                 case .value(let value, let etag): return FetchAnswer.Value(value: Box(value), etag: etag)
                 case .notModified: return FetchAnswer.NotModified.shared
                 case .missing: return FetchAnswer.Missing.shared
@@ -112,6 +115,13 @@ func encode(_ value: some Encodable) throws -> String {
 
 func decode<Value: Decodable>(_ json: String) throws -> Value {
     try JSONDecoder().decode(Value.self, from: Data(json.utf8))
+}
+
+/// The fetch whose closure the current task runs. Lets the store recognize a closure that invalidates the
+/// value that it fetches.
+enum RunningFetch {
+    /// The id from Kotlin, or 0 outside a `fetch` closure.
+    @TaskLocal static var id: Int64 = 0
 }
 
 /// Calls a function of the app in a new task, and hands its answer to Kotlin.

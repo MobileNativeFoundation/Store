@@ -1,14 +1,14 @@
 # Platform targets
 
 This page lists the Kotlin targets of each Store 6 library and the platform limitations that affect
-how you use them. For the 6.0.0-alpha03 coordinates, see the [quickstart](./quickstart.md#install).
+how you use them. For the 6.0.0-alpha04 coordinates, see the [quickstart](./quickstart.md#install).
 For API tiers, see the [stability policy](../../STABILITY.md).
 
 ## Library targets
 
 The **full set** contains 12 Kotlin targets: `android`, `jvm`, `iosX64`, `iosArm64`,
 `iosSimulatorArm64`, `macosArm64`, `watchosArm64`, `tvosArm64`, `linuxX64`, `mingwX64`,
-`js`, and `wasmJs`. Five libraries declare smaller sets.
+`js`, and `wasmJs`. Seven libraries declare smaller sets.
 
 | Library | First release | Targets |
 | --- | --- | --- |
@@ -31,9 +31,11 @@ The **full set** contains 12 Kotlin targets: `android`, `jvm`, `iosX64`, `iosArm
 | [file](../../file/build.gradle.kts) | alpha01 | Full set |
 | [ktor](../../ktor/build.gradle.kts) | alpha01 | Full set |
 | [opentelemetry](../../opentelemetry/build.gradle.kts) | alpha01 | `android`, `jvm` |
+| [store5-interop](../../store5-interop/build.gradle.kts) | alpha05 | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `linuxX64`, `js`, `wasmJs` |
+| [store5-interop-mutations](../../store5-interop-mutations/build.gradle.kts) | alpha05 | `android`, `jvm`, `iosX64`, `iosArm64`, `iosSimulatorArm64`, `linuxX64`, `js`, `wasmJs` |
 
-Starting with 6.0.0-alpha02, the [BOM](../../bom/build.gradle.kts) constrains the 19 libraries in
-this table. The BOM has no target of its own.
+Starting with 6.0.0-alpha02, the [BOM](../../bom/build.gradle.kts) constrains the libraries in
+this table from their first release on. The BOM has no target of its own.
 
 ## Limitations
 

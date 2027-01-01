@@ -101,10 +101,14 @@ public class MutationDrainCoordinator internal constructor(
     public suspend fun reconcile(): Unit {
         check(!registry.isClosed) { "Drain coordinator is closed." }
         registry.snapshot().forEach { registration ->
-            if (!registration.passMutex.tryLock()) return@forEach
+            if (!registration.passMutex.tryLock()) {
+                if (registration.passRunning.value) return@forEach
+                // The holder can be watch, which only schedules an activation and sends nothing.
+                registration.passMutex.lock()
+            }
             try {
-                persistSafetyActivation(registration)
-                runPassLocked(registration)
+                if (!registration.isCurrent()) return@forEach
+                runPassLocked(registration, persistSafety = true)
             } finally {
                 registration.passMutex.unlock()
             }
@@ -117,7 +121,7 @@ public class MutationDrainCoordinator internal constructor(
      * the subscription are retried. Later enqueues run an in-process pass when
      * `drainOnEnqueue` is true, or schedule an activation with [Duration.ZERO] delay when it is
      * false. Other mutation events are ignored. Enqueues arriving during a pass are conflated and
-     * cause at most one further pass.
+     * cause at most one further pass, or one activation that is scheduled when the pass ends.
      *
      * This function never returns normally. Removing the registration or closing the coordinator
      * completes it with [CancellationException].
@@ -145,7 +149,13 @@ public class MutationDrainCoordinator internal constructor(
                     if (registration.policy.drainOnEnqueue) {
                         runPass(registration, persistSafety = false)
                     } else {
-                        scheduleZero(registration)
+                        // A pass in progress may have read the queue before this write. When it
+                        // ends, it cancels or replaces the scheduled activation, so wait for it.
+                        registration.passMutex.withLock {
+                            // One activation covers every write queued during the wait.
+                            acknowledgedKicks = kicks.value
+                            scheduleZero(registration)
+                        }
                     }
                 }
             } finally {
@@ -263,8 +273,7 @@ public class MutationDrainCoordinator internal constructor(
                 registration.reconnectPassQueued.value = false
                 queued = false
                 if (!registration.isCurrent()) return
-                persistSafetyActivation(registration)
-                runPassLocked(registration, overrideBackoff = true)
+                runPassLocked(registration, overrideBackoff = true, persistSafety = true)
             }
         } catch (failure: CancellationException) {
             throw failure
@@ -279,6 +288,22 @@ public class MutationDrainCoordinator internal constructor(
     internal suspend fun runPassLocked(
         registration: DrainRegistration,
         overrideBackoff: Boolean = false,
+        persistSafety: Boolean = false,
+    ): DrainPassOutcome {
+        registration.passRunning.value = true
+        try {
+            if (persistSafety) {
+                persistSafetyActivation(registration)
+            }
+            return runProtectedPass(registration, overrideBackoff)
+        } finally {
+            registration.passRunning.value = false
+        }
+    }
+
+    private suspend fun runProtectedPass(
+        registration: DrainRegistration,
+        overrideBackoff: Boolean,
     ): DrainPassOutcome {
         val protection =
             passProtection ?: return drainAndScheduleFollowUp(registration, overrideBackoff, null)

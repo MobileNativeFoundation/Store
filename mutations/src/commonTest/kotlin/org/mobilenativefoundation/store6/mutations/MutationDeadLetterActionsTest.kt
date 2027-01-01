@@ -1,6 +1,7 @@
 @file:OptIn(
     org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
     org.mobilenativefoundation.store6.core.DelicateStoreApi::class,
+    kotlinx.coroutines.ExperimentalCoroutinesApi::class,
 )
 
 package org.mobilenativefoundation.store6.mutations
@@ -12,9 +13,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest as coroutineRunTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
@@ -140,6 +143,24 @@ class MutationDeadLetterActionsTest {
         )
         assertEquals(emptyList(), store.pendingWrites())
         assertEquals(3L, fixture.backend.retirementRequests.last().retiredThroughSequence)
+        store.close()
+    }
+
+    @Test
+    fun drainThatReactsToTheEnqueueEvent_sendsTheRequeuedWrite() = runTest {
+        val fixture = DeadLetterFixture()
+        val store = fixture.open()
+        val parkedId = store.parkBeforeSending(fixture, value = "old")
+        val drain =
+            backgroundScope.async(UnconfinedTestDispatcher(testScheduler)) {
+                store.events.first { event -> event is MutationEnqueued }
+                store.drain()
+            }
+
+        assertNotNull(store.requeueDeadLetter(parkedId))
+        drain.await()
+
+        assertEquals(listOf("old"), fixture.backend.pushedValues)
         store.close()
     }
 

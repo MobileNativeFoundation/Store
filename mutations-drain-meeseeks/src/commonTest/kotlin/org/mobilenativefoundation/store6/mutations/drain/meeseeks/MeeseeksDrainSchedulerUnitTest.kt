@@ -82,7 +82,7 @@ class MeeseeksDrainSchedulerUnitTest {
     }
 
     @Test
-    fun scheduleRunningAdoptsWithoutReschedulingRunningId() = runTest {
+    fun scheduleWhileATaskRuns_schedulesAnotherTask() = runTest {
         val manager = ScriptedBGTaskManager()
         val scheduler = attachedScheduler(manager)
         scheduler.schedule(drainRequest())
@@ -96,6 +96,7 @@ class MeeseeksDrainSchedulerUnitTest {
         assertTrue(manager.calls.none { it == "reschedule:1" })
         assertEquals(TaskId("2"), scheduler.trackedTaskIds["users"])
 
+        // A running task that this scheduler doesn't track, for example after a pass cancelled it.
         val recoveredManager = ScriptedBGTaskManager()
         val recoveredRunningId = TaskId("recovered-running")
         recoveredManager.listedTasks =
@@ -104,8 +105,8 @@ class MeeseeksDrainSchedulerUnitTest {
 
         recoveredScheduler.schedule(drainRequest())
 
-        assertEquals(listOf("list"), recoveredManager.calls)
-        assertEquals(recoveredRunningId, recoveredScheduler.trackedTaskIds["users"])
+        assertEquals(listOf("list", "schedule:1"), recoveredManager.calls)
+        assertEquals(TaskId("1"), recoveredScheduler.trackedTaskIds["users"])
     }
 
     @Test

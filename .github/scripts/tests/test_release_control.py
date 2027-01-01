@@ -568,6 +568,36 @@ class ReleaseFixtures(unittest.TestCase):
                     CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example', ['store6-core'],
                                                  ['store6-core'], expected_publications=expected, bom='store6-bom')
 
+    def test_store5_keeps_its_own_version(self):
+        cases = [('store5', True), ('store5-jvm', True), ('store5-wasm-js', True),
+                 ('store5-interop', False), ('store5-interop-jvm', False), ('cache5', False)]
+        for field in ['dependencies', 'pom']:
+            for name, accepted in cases:
+                with self.subTest(field=field, name=name), tempfile.TemporaryDirectory() as directory:
+                    repository = Path(directory)
+                    expected = self.write_kmp_publications(repository, owner='store6-core')
+                    folder = repository / 'store6-core-jvm/6.0.0-alpha01'
+                    if field == 'pom':
+                        pom = folder / 'store6-core-jvm-6.0.0-alpha01.pom'
+                        pom.write_text(pom.read_text().replace('</project>',
+                            f'<dependencies><dependency><groupId>org.example</groupId><artifactId>{name}</artifactId>'
+                            '<version>5.1.0-beta01</version></dependency></dependencies></project>'))
+                    else:
+                        metadata = folder / 'store6-core-jvm-6.0.0-alpha01.module'
+                        data = json.loads(metadata.read_text())
+                        data['variants'][0][field] = [
+                            dict(group='org.example', module=name, version=dict(requires='5.1.0-beta01'))]
+                        metadata.write_text(json.dumps(data))
+                    arguments = dict(expected_publications=expected, bom='store6-bom')
+                    if accepted:
+                        self.assertEqual(CONTROL.publication_versions(
+                            repository, '6.0.0-alpha01', 'org.example', ['store6-core'], ['store6-core'],
+                            **arguments), 4)
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'version differs'):
+                            CONTROL.publication_versions(repository, '6.0.0-alpha01', 'org.example',
+                                                         ['store6-core'], ['store6-core'], **arguments)
+
     def write_kmp_publications(self, repository, owner='core'):
         version = '6.0.0-alpha01'
         expected = [owner] + [owner + suffix for suffix in ['-android', '-jvm', '-iosarm64']]

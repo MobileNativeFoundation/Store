@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -88,10 +89,13 @@ class SourceOfTruthConformanceTest {
                 }
             }
             persistence(sot)
+            dispatcher(StandardTestDispatcher(testScheduler))
         }
         store.stream(TestKey("1")).test {
             assertIs<StoreResult.Loading>(awaitItem())
             assertEquals("fetched", assertIs<StoreResult.Data<String>>(awaitItem()).value)
+            // Until the store has read its own save back, another writer's row counts as that save.
+            runCurrent()
 
             sot.write(TestKey("1"), "external")
 

@@ -33,4 +33,6 @@ dependencies {
     kover(projects.mutationsDrain)
     kover(projects.mutationsDrainMeeseeks)
     kover(projects.mutationsConflicts)
+    kover(projects.store5Interop)
+    kover(projects.store5InteropMutations)
 }

@@ -19,8 +19,22 @@ internal class MetaSidecar(
     transacter: Transacter,
 ) {
     init {
-        transacter.transaction { ensureSchema() }
+        // A write here can fail while another connection writes, for example a closed store's last
+        // save, so a complete schema must need no write.
+        if (!isSchemaComplete()) {
+            transacter.transaction { ensureSchema() }
+        }
     }
+
+    private fun isSchemaComplete(): Boolean =
+        queryLong(
+            """SELECT COUNT(*) FROM sqlite_master
+               WHERE type = 'table' AND name IN (
+                 'store6_meta_schema', 'store6_meta_sequence', 'store6_meta',
+                 'store6_meta_watermark')""",
+        ) == 4L &&
+            queryLong("SELECT version FROM store6_meta_schema WHERE id = 0") == SCHEMA_VERSION &&
+            queryLong("SELECT next_value FROM store6_meta_sequence WHERE id = 0") != null
 
     private fun ensureSchema() {
         executeAll(
