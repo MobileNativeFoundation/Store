@@ -155,6 +155,14 @@ internal class KeyEngine<K : StoreKey, V : Any>(
 
     /** Number of the last save that began. Written only while [writeLock] is held. */
     private val lastSaveNumber = MutableStateFlow(0L)
+
+    /**
+     * Counts the answers of fetches and the applied writes that the engine began to save. That includes
+     * deletions, "not modified", and saves that fail. Acknowledgements don't count, and a clear raises
+     * the stale epoch instead. Written while [writeLock] and [stateLock] are held, so it can't change
+     * during a save.
+     */
+    private var changeSequence = 0L
     private val freshnessIdentity = Any()
     private val statusRecoveryRequired = MutableStateFlow(false)
     private val engineJob: Job = checkNotNull(engineScope.coroutineContext[Job])
@@ -1874,6 +1882,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             )
                         attribution = result.state.attribution
                         if (result.effect == KeyEffect.Commit) {
+                            changeSequence += 1L
                             val committedAttribution = checkNotNull(attribution)
                             mutableState.value = result.state
                             committingFetch = ticket
@@ -2063,6 +2072,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                         check(result.effect == KeyEffect.CommitWrite) {
                             "Apply-write transition produced an invalid effect: ${result.effect}"
                         }
+                        if (!acknowledge) changeSequence += 1L
                         mutableState.value = result.state
                         val attribution = checkNotNull(result.state.attribution)
                         ticket.disposition.value =
@@ -2172,6 +2182,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                             staleEpoch = mutableState.value.staleEpoch,
                             namespaceVersion = namespaceVersion,
                             globalVersion = globalVersion,
+                            changeSequence = changeSequence,
                         )
                     }
                 }
@@ -2184,7 +2195,8 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         val (namespaceVersion, globalVersion) =
             acknowledgementCoordinator.freshnessVersions(keyId.namespace)
         return evidence.staleEpoch == mutableState.value.staleEpoch &&
-            evidence.namespaceVersion === namespaceVersion && evidence.globalVersion === globalVersion
+            evidence.namespaceVersion === namespaceVersion && evidence.globalVersion === globalVersion &&
+            evidence.changeSequence == changeSequence
     }
 
     internal suspend fun applyAcknowledgement(
@@ -2504,6 +2516,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                                     ),
                                                 directRevalidationOwner = ticket,
                                             )
+                                        changeSequence += 1L
                                         val revision =
                                             replaceResidenceLocked(
                                                 refreshed,
@@ -2564,7 +2577,10 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                                 FetchOutcome.Superseded
 
                             slot.overtaken -> FetchOutcome.Overtaken
-                            else -> null
+                            else -> {
+                                changeSequence += 1L
+                                null
+                            }
                         }
                     }
                 if (droppedAs != null) return@withLock droppedAs
