@@ -57,9 +57,10 @@ Each has its own memory, so a value that one store fetches would not reach the m
 has no such rule. Store 6 treats a different row as a change by other code, and it fetches again after
 such a change. If the write itself causes the difference, the store would fetch and write again and
 again. While a stream of the key is open, the adapter therefore reports such a write as an error: it
-throws `WriteException`, and the stream keeps its value and emits the error. The row stays saved. In
-rare cases a changed row looks like a change by other code, and the fetches repeat. For this reason,
-fix the cases below and do not rely on the error.
+throws `WriteException`, and the stream emits the error. The row stays saved. A stream that shows stale
+values then emits that row and does not fetch again for it. In rare cases a changed row looks like a
+change by other code, and the fetches repeat. For this reason, fix the cases below and do not rely on
+the error.
 
 These cases break the rule:
 
@@ -103,6 +104,9 @@ For code that reads through `asStore5Store`:
   Store 6 always reads through its memory.
 - When a value is in memory, a cached read of Store 5 emits it from memory and again from the source of
   truth. Store 6 emits it once.
+- If the Store 5 fetcher emits nothing, `fresh(key)` emits the local value with the origin `Fetcher`
+  and then `NoNewData`. Store 5 emits `NoNewData` first, and then the value with the origin `Cache` or
+  `SourceOfTruth`.
 - `StoreReadResponseOrigin.Fetcher.name` is always `null`.
 - `clear` throws `StoreException` if the source of truth fails. Its `cause` is the exception of
   the source of truth, or an `IllegalStateException` if the source of truth timed out.

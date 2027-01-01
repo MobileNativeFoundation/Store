@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -33,6 +34,7 @@ import kotlinx.coroutines.test.runTest
 import org.mobilenativefoundation.store6.core.internal.InMemoryBookkeeper
 import org.mobilenativefoundation.store6.core.seam.AcknowledgementTransaction
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
+import org.mobilenativefoundation.store6.core.seam.KeyStatus
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.StoreWriteHandle
 import org.mobilenativefoundation.store6.core.seam.TransactionParticipant
@@ -349,6 +351,64 @@ class CommitAcknowledgementTest {
             source.gates.clear()
             assertEquals("accepted", store.get(key, Freshness.LocalOnly))
         } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun failureAfterTheCommit_streamThatStartsAsTheReaderStops_showsAValueAtOnce() = runTest {
+        // The reader can stop between two steps of the stream's start.
+        val slowBookkeeper =
+            object : Bookkeeper by bookkeeper, TransactionParticipant by bookkeeper {
+                override suspend fun status(key: StoreKey): KeyStatus? {
+                    delay(2)
+                    return bookkeeper.status(key)
+                }
+            }
+        for (startsAfterMillis in 0L..120L) {
+            val store =
+                store<TestKey, String> {
+                    fetcher { error("unexpected fetch") }
+                    persistence(source)
+                    bookkeeper(slowBookkeeper)
+                    dispatcher(StandardTestDispatcher(testScheduler))
+                }
+            val handle = assertNotNull(store.runtime()).writeHandle
+            handle.applyAcknowledgement(key, "before", null, handle.captureFreshness(key))
+            store.stream(key, Freshness.LocalOnly).test {
+                awaitValue("before")
+                source.readerStarted.first { started -> started }
+                cancelAndIgnoreRemainingEvents()
+            }
+            source.readerStarted.value = false
+            val gate = CompletableDeferred<Unit>()
+            source.gates["accepted"] = gate
+            source.commitFailure = JointSource.CommitFailure(committed = true)
+            assertFailsWith<StoreException> {
+                handle.commitAcknowledgement(
+                    key,
+                    "accepted",
+                    null,
+                    handle.captureFreshness(key),
+                    null,
+                    transaction(),
+                )
+            }
+            testScheduler.advanceTimeBy(startsAfterMillis)
+
+            launch {
+                delay(20)
+                gate.complete(Unit)
+            }
+            val stream = store.stream(key, Freshness.LocalOnly).flowOn(StandardTestDispatcher(testScheduler))
+            stream.test {
+                do {
+                    val item = awaitItem()
+                    assertIs<StoreResult.Data<String>>(item, "after $startsAfterMillis ms")
+                } while (item.value != "accepted")
+                cancelAndIgnoreRemainingEvents()
+            }
+            source.gates.clear()
             store.close()
         }
     }
