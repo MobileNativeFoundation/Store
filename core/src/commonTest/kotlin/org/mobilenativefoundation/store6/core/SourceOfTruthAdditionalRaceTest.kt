@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -322,6 +323,7 @@ class SourceOfTruthAdditionalRaceTest {
         var fetchCalls = 0
         val store = store<TestKey, String> {
             persistence(sourceOfTruth)
+            dispatcher(StandardTestDispatcher(testScheduler))
             fetcher {
                 when (++fetchCalls) {
                     1 -> "v1"
@@ -344,6 +346,7 @@ class SourceOfTruthAdditionalRaceTest {
                 assertIs<StoreResult.Loading>(collector.awaitItem())
                 assertEquals("v1", assertIs<StoreResult.Data<String>>(collector.awaitItem()).value)
                 sourceOfTruth.liveReaderStarted.await()
+                // Until the store has read its own save back, another writer's row counts as that save.
                 runCurrent()
 
                 sourceOfTruth.publishExternal("external")
