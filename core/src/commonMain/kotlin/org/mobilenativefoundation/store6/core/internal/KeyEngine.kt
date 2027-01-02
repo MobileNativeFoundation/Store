@@ -1603,6 +1603,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
         collectorEligibleRevision: Long? = null,
         enforceCollectorEligibility: Boolean = false,
         ageLimit: StreamAgeLimit? = null,
+        waitForDeletion: Boolean = false,
     ): FetchReservation<V>? {
         while (true) {
             var statusCommittingFetch: FetchTicket? = null
@@ -1614,11 +1615,17 @@ internal class KeyEngine<K : StoreKey, V : Any>(
             val status = readStatus()
             var retryStaleStatus = false
             var pendingRevalidationOwner: FetchTicket? = null
+            var pendingDeletion: CompletableDeferred<Unit>? = null
             val planned =
                 stateLock.withLock {
                     ensureOpen()
                     val now = wallClock.nowEpochMillis()
                     val snapshot = mutableState.value
+                    // A clear would discard the answer of a fetch that starts before the clear ends.
+                    if (waitForDeletion && snapshot.fetch is FetchSlot.Idle) {
+                        pendingDeletion = destructiveMutationBarrier
+                    }
+                    if (pendingDeletion != null) return@withLock null
                     val currentResidence = residence.value
                     // Success bookkeeping does not advance the residence revision, so a commit
                     // that settled after the status read is detected by its ticket instead.
@@ -1722,6 +1729,12 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 }
 
             if (retryStaleStatus) continue
+
+            val deletion = pendingDeletion
+            if (deletion != null) {
+                deletion.await()
+                continue
+            }
 
             val owner = pendingRevalidationOwner
             if (owner != null) {
@@ -3935,6 +3948,7 @@ internal class KeyEngine<K : StoreKey, V : Any>(
                 collectorEligibleRevision = collectorPlan.eligibleRevision,
                 enforceCollectorEligibility = collectorPlan.currentIsForeignOwner,
                 ageLimit = ageLimit,
+                waitForDeletion = true,
             ) ?: return null
             onFetchReserved(reservation.ticket)
             rememberTicketLaunchBaseline(
