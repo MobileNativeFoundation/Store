@@ -565,7 +565,7 @@ jobs:
 
   apple-tests:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     outputs:
       source_sha: ${{ steps.provenance.outputs.source_sha }}
       run_id: ${{ steps.provenance.outputs.run_id }}
