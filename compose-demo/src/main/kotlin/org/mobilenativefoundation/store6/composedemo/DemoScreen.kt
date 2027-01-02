@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.composedemo
 
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +31,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.mobilenativefoundation.store6.compose.collectAsStoreState
 import org.mobilenativefoundation.store6.compose.skipEqualData
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Store
 import org.mobilenativefoundation.store6.core.StoreResult
 

@@ -1,6 +1,5 @@
 @file:OptIn(
     kotlinx.coroutines.ExperimentalCoroutinesApi::class,
-    org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class,
 )
 
 package org.mobilenativefoundation.store6.room

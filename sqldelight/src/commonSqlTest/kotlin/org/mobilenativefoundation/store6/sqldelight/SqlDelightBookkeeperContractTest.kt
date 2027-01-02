@@ -1,9 +1,8 @@
-@file:OptIn(ExperimentalCoroutinesApi::class, ExperimentalStoreApi::class)
+@file:OptIn(ExperimentalCoroutinesApi::class)
 
 package org.mobilenativefoundation.store6.sqldelight
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.testing.BookkeeperContractKit
 import kotlin.test.Test

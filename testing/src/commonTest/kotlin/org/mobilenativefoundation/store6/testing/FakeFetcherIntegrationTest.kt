@@ -5,7 +5,6 @@ import org.mobilenativefoundation.store6.core.*
 import org.mobilenativefoundation.store6.core.seam.FetcherResult
 import kotlin.test.*
 
-@OptIn(ExperimentalStoreApi::class)
 class FakeFetcherIntegrationTest {
     @Test
     fun fakeFetcher_drivesRealStore_andRecordsInvocations() = runTest {

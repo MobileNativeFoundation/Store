@@ -13,7 +13,7 @@ for a release marked as released. For API tiers, the deprecation cycle, and the 
 | 6.0.0-alpha03 | Released 2026-12-26 | Ways to discard or requeue a write that the store no longer sends, one transaction for an accepted write, and refetching for open `MaxAge` streams. |
 | 6.0.0-alpha04 | Released 2026-12-31 | The Swift package for iOS and macOS apps, a way for a server to refuse a write, and fixes for streams and invalidation. |
 | 6.0.0-alpha05 | January 2027 | The last planned API changes, Store 5 interop, and bug fixes. |
-| 6.0.0-beta01 | January 2027 | API freeze candidate for core and mutations. |
+| 6.0.0-beta01 | January 2027 | API freeze candidate for all artifacts on the stable track. |
 | 6.0.0-rc01 | January 2027 | Fixes only. |
 | 6.0.0 | February 2027 | Stable core, mutations, testing, adapters, Store 5 interop, and BOM. |
 
@@ -88,15 +88,17 @@ Not in alpha04: Store 5 interop.
 
 - The last planned changes to the core and mutations APIs. Calling `mutationStore` no longer needs an
   opt in to `@ExperimentalStoreApi`.
+- `store6-testing`, `store6-sqldelight`, `store6-room`, and `store6-compose` no longer need that opt in.
 - Store 5 interop with migration lint
   ([#834](https://github.com/MobileNativeFoundation/Store/issues/834)).
 - Fixes for known bugs in core, mutations, and the drain scheduler.
 
 ### 6.0.0-beta01: target January 2027
 
-beta01 is the API freeze candidate for core and mutations, and it adds no features. From beta01
-forward, no change to those APIs breaks source compatibility without an RC reset. 6.0.0 requires two
-weeks without API changes, and an RC reset starts them again.
+beta01 is the API freeze candidate for all artifacts on the stable track, which the
+[stability table](STABILITY.md#3-artifacts-and-tiers) lists. It adds no features. From beta01 forward,
+no change to those APIs breaks source compatibility without an RC reset. 6.0.0 requires two weeks
+without API changes, and an RC reset starts them again.
 
 ### 6.0.0-rc01: target January 2027
 

@@ -1,6 +1,7 @@
+@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
+
 package org.mobilenativefoundation.store6.testing
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Origin
 import org.mobilenativefoundation.store6.core.StoreError
 import org.mobilenativefoundation.store6.core.StoreException
@@ -16,7 +17,6 @@ import kotlin.time.Duration
  * StoreException constructors are internal). Covers all [StoreResult] states and StoreError
  * variants.
  */
-@ExperimentalStoreApi
 public object TestStoreResults {
     public fun loading(): StoreResult.Loading = StoreResults.loading()
 

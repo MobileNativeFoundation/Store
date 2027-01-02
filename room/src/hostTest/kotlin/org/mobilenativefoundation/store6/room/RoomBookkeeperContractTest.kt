@@ -1,8 +1,5 @@
-@file:OptIn(ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.room
 
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.testing.BookkeeperContractKit
 import org.mobilenativefoundation.store6.testing.MutationFaultPoint

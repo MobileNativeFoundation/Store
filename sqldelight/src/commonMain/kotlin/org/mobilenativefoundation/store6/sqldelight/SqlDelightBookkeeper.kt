@@ -3,7 +3,6 @@ package org.mobilenativefoundation.store6.sqldelight
 import app.cash.sqldelight.Transacter
 import app.cash.sqldelight.db.SqlDriver
 import org.mobilenativefoundation.store6.core.DelicateStoreApi
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.InternalStoreApi
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreMeta
@@ -39,7 +38,6 @@ import kotlin.coroutines.cancellation.CancellationException
  * even if the caller is cancelled. Maintenance operations rethrow storage failures so their
  * transactions remain exception-atomic.
  */
-@ExperimentalStoreApi
 @OptIn(DelicateStoreApi::class, InternalStoreApi::class)
 public class SqlDelightBookkeeper(
     private val driver: SqlDriver,

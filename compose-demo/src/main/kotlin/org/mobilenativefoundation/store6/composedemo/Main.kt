@@ -1,9 +1,6 @@
-@file:OptIn(ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.composedemo
 
 import androidx.compose.ui.window.singleWindowApplication
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.store
 
 fun main() {

@@ -32,7 +32,6 @@ import kotlin.time.Duration.Companion.minutes
  * There is no invalidate-divergence row: the fake is aligned to the engine's stale-mark-only,
  * next-demand consumption posture.
  */
-@OptIn(ExperimentalStoreApi::class)
 class FakeStoreConformanceTest {
     private val key = TestingKey("test", "1")
 

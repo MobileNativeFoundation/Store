@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.sqldelight
 
 import app.cash.sqldelight.db.QueryResult
@@ -7,7 +5,6 @@ import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
 import kotlinx.coroutines.test.runTest
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.testing.TestStoreMeta
 import kotlin.test.Test
 import kotlin.test.assertEquals

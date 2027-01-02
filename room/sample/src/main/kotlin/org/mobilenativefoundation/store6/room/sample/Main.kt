@@ -1,5 +1,3 @@
-@file:OptIn(org.mobilenativefoundation.store6.core.ExperimentalStoreApi::class)
-
 package org.mobilenativefoundation.store6.room.sample
 
 import androidx.room3.Dao
@@ -111,8 +109,6 @@ private class FakeApi {
 
 private val addStore6Tables =
     object : Migration(1, 2) {
-        // Room 3's Migration.migrate is suspend; Store6RoomSchema.createTables stays non-suspend
-        // because androidx.sqlite 2.7.0's execSQL is still synchronous.
         override suspend fun migrate(connection: SQLiteConnection) =
             Store6RoomSchema.createTables(connection)
     }

@@ -13,7 +13,6 @@ import kotlinx.coroutines.test.TestResult
 import org.mobilenativefoundation.store6.compose.ComposeHost
 import org.mobilenativefoundation.store6.compose.collectAsStoreState
 import org.mobilenativefoundation.store6.compose.runComposeTest
-import org.mobilenativefoundation.store6.core.ExperimentalStoreApi
 import org.mobilenativefoundation.store6.core.Store
 import org.mobilenativefoundation.store6.core.StoreKey
 import org.mobilenativefoundation.store6.core.StoreNamespace
@@ -23,8 +22,10 @@ import org.mobilenativefoundation.store6.testing.TestStoreResults
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Runs the `UserName` example from `compose/README.md`. Keep the two copies equal. */
-@OptIn(ExperimentalStoreApi::class)
+/**
+ * Runs the `UserName` example from `compose/README.md`. Keep the two copies equal, except for the opt
+ * in that the README shows for releases up to 6.0.0-alpha04.
+ */
 class UserNameReadmeTest {
     private val store = FakeStore<UserKey, User>()
     private val key = UserKey("1")
@@ -109,7 +110,6 @@ private fun Text(text: String) {
 @Composable
 private fun Column(content: @Composable () -> Unit) = content()
 
-@OptIn(ExperimentalStoreApi::class)
 @Composable
 private fun UserName(users: Store<UserKey, User>, id: String) {
     var lastUser by remember(users, id) { mutableStateOf<User?>(null) }

@@ -11,12 +11,11 @@ import org.mobilenativefoundation.store6.core.seam.Bookkeeper
 import org.mobilenativefoundation.store6.core.seam.SourceOfTruth
 import org.mobilenativefoundation.store6.core.seam.WallClock
 
-@OptIn(DelicateStoreApi::class, ExperimentalStoreApi::class)
+@OptIn(DelicateStoreApi::class)
 internal class FakeWallClock(var now: Long) : WallClock {
     override fun nowEpochMillis(): Long = now
 }
 
-@OptIn(ExperimentalStoreApi::class)
 internal fun <K : StoreKey, V : Any> storeWith(
     clock: WallClock? = null,
     bookkeeper: Bookkeeper? = null,
@@ -32,11 +31,11 @@ internal fun <K : StoreKey, V : Any> storeWith(
  * Per-key versioned cells preserve equal-value rewrites and repeated deletes without waking
  * unrelated readers.
  */
-@OptIn(DelicateStoreApi::class, ExperimentalStoreApi::class)
+@OptIn(DelicateStoreApi::class)
 internal fun <K : StoreKey, V : Any> defaultConformanceSourceOfTruth(): SourceOfTruth<K, V> =
     BorrowedConformanceInMemorySourceOfTruth()
 
-@OptIn(DelicateStoreApi::class, ExperimentalStoreApi::class)
+@OptIn(DelicateStoreApi::class)
 private class BorrowedConformanceInMemorySourceOfTruth<K : StoreKey, V : Any> :
     SourceOfTruth<K, V> {
     private class Cell<V : Any>(
